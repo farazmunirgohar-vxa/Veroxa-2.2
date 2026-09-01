@@ -4,12 +4,12 @@
 |---|---|
 | Record ID | ACTIVE-DOCS-INDEX |
 | Record type | Active-document router |
-| Version | 1.0.0 |
+| Version | 1.0.1 |
 | Status | CURRENT_ON_BUILD_BRANCH |
 | Owner | Veroxa Architecture |
 | Created at | 2026-09-01T03:40:27Z |
-| Updated at | 2026-09-01T03:40:27Z |
-| Supersedes | None |
+| Updated at | 2026-09-01T04:24:22Z |
+| Supersedes | ACTIVE-DOCS-INDEX@1.0.0 |
 | Superseded by | None |
 | Repository | farazmunirgohar-vxa/Veroxa-2.2 (github_repository_id 1353041974) |
 | Default branch baseline | Veroxa at 3d1a45dc6801b4344a248e6a6f7d88692d725871 |
@@ -27,9 +27,9 @@ This file routes readers to the one active record for each governance question. 
 | What did Gate 0 actually observe? | [current-state/CS-20260901-001.json](current-state/CS-20260901-001.json) | CS-20260901-001 | 1.0.0 | Observed; no PASS claim |
 | What founder decisions currently apply? | [governance/FOUNDER_DECISIONS.json](governance/FOUNDER_DECISIONS.json) | DECISION-REGISTER-001 | 1.0.0 | Current |
 | What actions are authorized now? | [governance/AUTHORIZATION_REGISTER.json](governance/AUTHORIZATION_REGISTER.json) | AUTHORIZATION-REGISTER-001 | 1.0.0 | Source-only authority active |
-| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.0 | Initial references captured |
-| What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.0 | Active, source-only, unverified |
-| What is the exact first task? | [tasks/CTRL-001.json](tasks/CTRL-001.json) | CTRL-001 | 1.0.0 | Implementing, not verified |
+| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.1 | Combined source checks captured; no task PASS |
+| What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.1 | Active, source-only, unverified |
+| What is the exact first task? | [tasks/CTRL-001.json](tasks/CTRL-001.json) | CTRL-001 | 1.0.1 | Implementing, not verified |
 
 ## Authority boundaries
 

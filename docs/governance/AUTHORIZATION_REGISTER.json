@@ -1,12 +1,12 @@
 {
   "record_id": "AUTHORIZATION-REGISTER-001",
   "record_type": "authorization_register",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "status": "CURRENT",
   "owner": "Veroxa Governance",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-01T03:40:27Z",
-  "supersedes": [],
+  "updated_at": "2026-09-01T04:24:22Z",
+  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.0"],
   "superseded_by": null,
   "authorizations": [
     {
@@ -51,12 +51,12 @@
     },
     {
       "authorization_id": "AUTH-GATE1-SOURCE-001",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "ACTIVE",
       "issuer": "Faraz Gohar",
       "owner": "Faraz Gohar",
       "created_at": "2026-09-01T03:40:27Z",
-      "updated_at": "2026-09-01T03:40:27Z",
+      "updated_at": "2026-09-01T04:24:22Z",
       "recorded_at": "2026-09-01T03:40:27Z",
       "effective_at": "2026-09-01T03:30:53Z",
       "expiry": "Gate 1 source-only program terminal state, supersession, or revocation",
@@ -72,15 +72,16 @@
           "baseline_sha": "3d1a45dc6801b4344a248e6a6f7d88692d725871"
         },
         {
-          "system": "local_or_zero_cost_ci",
-          "resource": "source and deterministic verification only"
+          "system": "local_workspace",
+          "resource": "source and deterministic local verification only"
         }
       ],
-      "environments": ["local workspace", "source branch", "zero-cost continuous integration if available"],
+      "environments": ["local workspace", "source branch"],
       "allowed_actions": [
         "the already-recorded one-time BOOT-000 initial repository commit",
         "create and work on source-only Gate 1 branches",
         "edit Gate 1 documentation, schemas, migrations-as-source, scripts, tests, and source files",
+        "store a workflow definition only as inactive source below ci/drafts",
         "run deterministic local tests and safety scans",
         "commit source-only Gate 1 changes to the authorized work branch",
         "create or update a source-only pull request",
@@ -90,6 +91,7 @@
         "merge to the default branch",
         "branch-protection, repository-setting, credential, or secret change",
         "paid or metered external action",
+        "workflow registration or hosted workflow execution",
         "Supabase, Sites, OpenAI, Linear, automation, provider, or other external-system mutation",
         "hosted database creation or mutation",
         "dev, staging, or production migration or deployment",
@@ -126,7 +128,7 @@
       "revocation": "Stop before the next affected action, preserve source and evidence state, record revocation, and do not resume without new authority.",
       "rollback": "Use branch-local revert or forward correction; preserve failed attempts and evidence. No destructive history rewrite.",
       "evidence_refs": ["FD-004", "FD-006", "CS-20260901-001", "EVD-BOOT-000-001"],
-      "supersedes": [],
+      "supersedes": ["AUTH-GATE1-SOURCE-001@1.0.0"],
       "superseded_by": null,
       "pass_authority": false
     }

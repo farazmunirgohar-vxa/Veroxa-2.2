@@ -4,6 +4,15 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const governanceJsonFiles = [
+  'docs/current-state/CS-20260901-001.json',
+  'docs/governance/AUTHORIZATION_REGISTER.json',
+  'docs/governance/EVIDENCE_REGISTER.json',
+  'docs/governance/FOUNDER_DECISIONS.json',
+  'docs/governance/SOURCE_MANIFEST.json',
+  'docs/programs/GATE-001.json',
+  'docs/tasks/CTRL-001.json'
+];
 const requiredFiles = [
   'db/migrations/001_build_control_ctrl001.sql',
   'db/bootstrap/bootstrap_ctrl001.psql',
@@ -20,7 +29,13 @@ const requiredFiles = [
   'ci/drafts/ctrl001.github-actions.yml',
   'package.json',
   'package-lock.json',
-  'README.md'
+  'README.md',
+  'scripts/test-postgres.mjs',
+  'scripts/validate.mjs',
+  'docs/ACTIVE_DOCS_INDEX.md',
+  ...governanceJsonFiles,
+  'docs/governance/MASTER_ADOPTION.md',
+  'docs/governance/RECORD_POLICY.md'
 ];
 
 const failures = [];
@@ -33,9 +48,26 @@ const major = Number.parseInt(process.versions.node.split('.')[0], 10);
 pass(major === 24, `Node 24 is required; observed ${process.versions.node}`);
 
 const files = new Map();
+const readCandidateFile = async (relativePath) => {
+  const candidatePaths = [resolve(root, relativePath)];
+  if (relativePath.startsWith('docs/')) {
+    candidatePaths.push(resolve(root, '..', 'ctrl001_records_work', relativePath));
+  }
+
+  let lastError;
+  for (const candidatePath of candidatePaths) {
+    try {
+      return await readFile(candidatePath, 'utf8');
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+};
+
 for (const relativePath of requiredFiles) {
   try {
-    files.set(relativePath, await readFile(resolve(root, relativePath), 'utf8'));
+    files.set(relativePath, await readCandidateFile(relativePath));
   } catch (error) {
     failures.push(`missing or unreadable ${relativePath}: ${error.message}`);
   }
@@ -45,8 +77,89 @@ const migration = files.get('db/migrations/001_build_control_ctrl001.sql') ?? ''
 const bootstrap = files.get('db/bootstrap/bootstrap_ctrl001.psql') ?? '';
 const tests = files.get('db/tests/001_ctrl001.sql') ?? '';
 const workflow = files.get('ci/drafts/ctrl001.github-actions.yml') ?? '';
-const packageJson = JSON.parse(files.get('package.json') ?? '{}');
-const packageLock = JSON.parse(files.get('package-lock.json') ?? '{}');
+const parseJson = (relativePath) => {
+  try {
+    return JSON.parse(files.get(relativePath) ?? '{}');
+  } catch (error) {
+    failures.push(`invalid JSON in ${relativePath}: ${error.message}`);
+    return {};
+  }
+};
+const packageJson = parseJson('package.json');
+const packageLock = parseJson('package-lock.json');
+const governance = new Map(governanceJsonFiles.map((relativePath) => [relativePath, parseJson(relativePath)]));
+
+const task = governance.get('docs/tasks/CTRL-001.json') ?? {};
+const gate = governance.get('docs/programs/GATE-001.json') ?? {};
+const currentState = governance.get('docs/current-state/CS-20260901-001.json') ?? {};
+const authorizations = governance.get('docs/governance/AUTHORIZATION_REGISTER.json') ?? {};
+const evidence = governance.get('docs/governance/EVIDENCE_REGISTER.json') ?? {};
+const decisions = governance.get('docs/governance/FOUNDER_DECISIONS.json') ?? {};
+const sourceManifest = governance.get('docs/governance/SOURCE_MANIFEST.json') ?? {};
+const activeDocs = files.get('docs/ACTIVE_DOCS_INDEX.md') ?? '';
+
+for (const [relativePath, record] of governance) {
+  for (const field of ['record_id', 'record_type', 'version', 'status', 'owner', 'created_at', 'updated_at', 'supersedes', 'superseded_by']) {
+    pass(Object.hasOwn(record, field), `${relativePath} lacks governing field ${field}`);
+  }
+}
+
+pass(task.task_id === 'CTRL-001', 'task record must identify CTRL-001');
+pass(task.gate_id === gate.record_id, 'task gate_id must resolve to GATE-001');
+pass(gate.active_task === task.task_id, 'Gate 1 active_task must resolve to CTRL-001');
+pass(currentState.snapshot_id === task.fresh_baseline?.current_state_id,
+  'task fresh-baseline Current State must resolve to the active snapshot');
+pass((authorizations.authorizations ?? []).some((entry) => entry.authorization_id === task.authorization?.authorization_id),
+  'task authorization must resolve to the authorization register');
+pass((decisions.decisions ?? []).some((entry) => entry.decision_id === 'FD-004'),
+  'founder decision register must contain FD-004');
+pass((evidence.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-CTRL001-STATIC-002' &&
+  entry.status === 'COMBINED_SOURCE_CHECK_PASSED_NOT_CTRL001_PASS'),
+  'evidence register must contain bounded combined CTRL-001 source-check evidence');
+pass((sourceManifest.documents ?? []).some((entry) =>
+  entry.document_id === 'VEROXA-MASTER-2.2' &&
+  entry.sha256 === 'd23ab17e2b8cb4e70ecbd9bc02d29f9d90fa631b07ea700145c21e09f84eebaa'),
+  'source manifest must bind the exact adopted Master SHA-256');
+pass((sourceManifest.repositories ?? []).some((entry) =>
+  entry.full_name === 'farazmunirgohar-vxa/Veroxa-2.2' &&
+  String(entry.repository_id) === '1353041974'),
+  'source manifest must bind the canonical Veroxa-2.2 repository identity');
+
+for (const relativePath of [
+  'docs/governance/MASTER_ADOPTION.md',
+  'docs/governance/SOURCE_MANIFEST.json',
+  'docs/governance/AUTHORIZATION_REGISTER.json',
+  'docs/governance/EVIDENCE_REGISTER.json',
+  'docs/current-state/CS-20260901-001.json',
+  'docs/programs/GATE-001.json',
+  'docs/tasks/CTRL-001.json'
+]) {
+  pass(activeDocs.includes(relativePath.replace('docs/', '')), `active-docs router does not reference ${relativePath}`);
+}
+
+const mutableSurfaces = new Set(task.mutable_surfaces ?? []);
+for (const relativePath of requiredFiles) {
+  pass(mutableSurfaces.has(relativePath), `CTRL-001 mutable surfaces omit ${relativePath}`);
+}
+pass(![...mutableSurfaces].some((relativePath) => relativePath.startsWith('.github/workflows/')),
+  'active GitHub workflow registration is outside the current authority');
+pass((task.explicit_exclusions ?? []).some((entry) => /hosted or metered workflow/i.test(entry)),
+  'CTRL-001 must explicitly exclude hosted or metered workflow execution');
+
+const highConfidenceSecretPatterns = [
+  ['GitHub token', /\bgh[pousr]_[A-Za-z0-9]{30,}\b/],
+  ['OpenAI-style secret', /\bsk-(?:proj-)?[A-Za-z0-9_-]{24,}\b/],
+  ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
+  ['Slack token', /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/],
+  ['private key', /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/],
+  ['credential-bearing PostgreSQL URL', /postgres(?:ql)?:\/\/[^\s:@/]+:[^\s@/]+@/]
+];
+for (const [relativePath, contents] of files) {
+  for (const [label, pattern] of highConfidenceSecretPatterns) {
+    pass(!pattern.test(contents), `${relativePath} contains a high-confidence ${label} pattern`);
+  }
+}
 
 for (const fragment of [
   'CREATE TYPE build_control.owner_kind',
@@ -147,13 +260,7 @@ pass(!packageJson.dependencies && !packageJson.devDependencies, 'validation laye
 pass(Object.keys(packageLock.packages ?? {}).length === 1, 'lockfile must contain only the root package');
 
 for (const relativePath of ['scripts/validate.mjs', 'scripts/test-postgres.mjs']) {
-  let source = '';
-  try {
-    source = await readFile(resolve(root, relativePath), 'utf8');
-  } catch (error) {
-    failures.push(`missing or unreadable ${relativePath}: ${error.message}`);
-    continue;
-  }
+  const source = files.get(relativePath) ?? '';
   const imports = [...source.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((match) => match[1]);
   pass(imports.every((specifier) => specifier.startsWith('node:')),
     `${relativePath} imports a non-built-in dependency`);
@@ -171,6 +278,19 @@ for (const [relativePath, contents] of files) {
 }
 
 const migrationSha256 = createHash('sha256').update(migration).digest('hex');
+const materialHash = createHash('sha256');
+for (const relativePath of requiredFiles
+  .filter((entry) => entry !== 'docs/governance/EVIDENCE_REGISTER.json')
+  .sort()) {
+  materialHash.update(relativePath);
+  materialHash.update('\0');
+  materialHash.update(files.get(relativePath) ?? '');
+  materialHash.update('\0');
+}
+const candidateMaterialSha256 = materialHash.digest('hex');
+const evidenceRegisterSha256 = createHash('sha256')
+  .update(files.get('docs/governance/EVIDENCE_REGISTER.json') ?? '')
+  .digest('hex');
 if (failures.length > 0) {
   console.error(JSON.stringify({ status: 'FAIL', failures, warnings }, null, 2));
   process.exit(1);
@@ -181,6 +301,8 @@ console.log(JSON.stringify({
   node: process.versions.node,
   files_checked: requiredFiles.length,
   migration_sha256: migrationSha256,
+  candidate_material_sha256: candidateMaterialSha256,
+  evidence_register_sha256: evidenceRegisterSha256,
   warnings,
   ctrl001_acceptance: 'NO-PASS: PostgreSQL execution and semantic no-secret/no-Product-data proof remain unverified'
 }, null, 2));

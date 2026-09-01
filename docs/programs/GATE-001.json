@@ -1,12 +1,12 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "status": "ACTIVE_SOURCE_ONLY_UNVERIFIED",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-01T03:40:27Z",
-  "supersedes": [],
+  "updated_at": "2026-09-01T04:24:22Z",
+  "supersedes": ["GATE-001@1.0.0"],
   "superseded_by": null,
   "program": {
     "program_id": "PROGRAM-BUILD-OS-001",
@@ -85,6 +85,7 @@
   },
   "material_holds": [
     "CTRL-002 cannot become eligible without independent CTRL-001 verification.",
+    "Inactive CI source under ci/drafts is allowed; workflow registration or hosted execution requires a new exact authorization.",
     "Any need for Level C, D, or E action requires a new exact authorization.",
     "The Build OS runtime placement remains undecided beyond source and disposable local test definition."
   ],

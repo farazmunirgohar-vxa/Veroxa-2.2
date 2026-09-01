@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-001",
   "record_type": "build_task",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "status": "IMPLEMENTING_SOURCE_ONLY_NOT_VERIFIED",
   "owner": "Veroxa Build Operator (bootstrap)",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-01T03:40:27Z",
-  "supersedes": [],
+  "updated_at": "2026-09-01T04:24:22Z",
+  "supersedes": ["CTRL-001@1.0.0"],
   "superseded_by": null,
   "task_id": "CTRL-001",
   "gate_id": "GATE-001",
@@ -100,7 +100,7 @@
   "authorized_scope": [
     "Build-control source and documentation",
     "PostgreSQL 17 schema and migrations as source",
-    "disposable local or build-test database verification at zero external cost",
+    "disposable local database verification at zero external cost",
     "JSON, schema, unit, migration, permission, and security tests",
     "source-only commits and pull request on build/gate1-ctrl-001"
   ],
@@ -111,13 +111,14 @@
     "merge or default-branch mutation beyond the already-recorded BOOT-000 commit",
     "repository settings, branch protection, credentials, or secrets",
     "Supabase, Sites, OpenAI, Linear, automation, provider, or other external-system mutation",
+    "hosted or metered workflow registration or execution",
     "hosted dev, staging, or production database or migration",
     "deployment or production action",
     "provider activation, publishing, outreach, spending, deletion, credential change, Momo production repair, or restaurant-truth change"
   ],
   "implementation_route": [
     "Record exact adopted-source hashes, new-repository identity, current-state observations, founder decisions, authorization, Gate 1, and this task contract.",
-    "Define PostgreSQL 17 Build-control records with NOLOGIN owner, reader, and writer roles; owner-owned objects; reader SELECT; and a writer limited to narrow fixed-search-path append APIs with no direct table DML.",
+    "Define PostgreSQL 17 Build-control records with separate NOLOGIN owner, identity-admin, reader, and writer roles; owner-owned objects; identity-admin-only owner registration; reader and writer read access; and no runtime append authority in CTRL-001.",
     "Deny PUBLIC and any present anon, authenticated, or service_role execution or table access.",
     "Create deterministic validation and disposable-database tests for identity, version, status, timestamps, supersession, permissions, append-only behavior, and clean bootstrap.",
     "Run local validation, record limitations, and submit exact source bytes for independent review."
@@ -132,18 +133,22 @@
   ],
   "verification": {
     "required_commands": [
-      "npm ci",
-      "npm test",
-      "psql -X -v ON_ERROR_STOP=1 against a fresh disposable PostgreSQL 17 database using the migration, bootstrap, and test SQL"
+      "npm ci --ignore-scripts --offline --no-audit --no-fund",
+      "npm run test:static",
+      "CTRL001_DISPOSABLE_DATABASE=YES CTRL001_ISOLATED_CLUSTER=YES TEST_DATABASE_URL=<fresh-generated-local-postgresql-17-url> npm run test:postgres"
     ],
     "required_checks": [
       "parse every JSON file",
       "validate record schema and cross-reference integrity",
       "scan source for secret-value patterns and prohibited customer data",
       "apply migration and bootstrap from empty state",
-      "verify owner, reader, and writer permissions plus PUBLIC, anon, authenticated, and service_role denial where roles exist",
+      "verify owner, identity-admin, reader, and writer permissions plus PUBLIC, anon, authenticated, and service_role denial where roles exist",
+      "prove an injected first-bootstrap failure rolls back schema, roles, and ledger state",
+      "prove two concurrent bootstrap contenders converge to one checksum-bound ledger row",
+      "prove a same-checksum rerun is an exact catalog and data no-op",
       "attempt direct mutation and silent overwrite abuse",
       "exercise valid append and explicit supersession",
+      "prove two concurrent next-version contenders produce exactly one winner with the expected conflict",
       "perform clean re-bootstrap or document intended non-idempotency behavior",
       "independent verifier reads the exact candidate commit"
     ],
