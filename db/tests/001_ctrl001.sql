@@ -366,6 +366,121 @@ SELECT pg_temp.expect_failure($sql$
   )
 $sql$, 'forbidden secret-sensitive or Product data|secret value');
 
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.append_record(
+    'TEST-AWS-SECRET-VALUE', 'program', 1, 'OWNER-CTRL001-TEST', 'active',
+    clock_timestamp(), NULL, NULL,
+    jsonb_build_object(
+      'name', 'x', 'purpose', 'AKIA' || repeat('A', 16),
+      'scope', jsonb_build_array('x'), 'exclusions', '[]'::jsonb,
+      'start_condition', 'x', 'terminal_condition', 'x'
+    )
+  )
+$sql$, 'forbidden secret-sensitive or Product data|secret value');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.append_record(
+    'TEST-WEAK-PERMISSIONS', 'architecture_contract', 1,
+    'OWNER-CTRL001-TEST', 'draft', clock_timestamp(), NULL, NULL,
+    '{
+      "plane":"Build OS",
+      "purpose":"x",
+      "inputs_provenance":"x",
+      "outputs_state_transitions":"x",
+      "invariants":["x"],
+      "permissions":{"append":{"role":"writer"}},
+      "idempotency_concurrency":"x",
+      "errors_holds":["x"],
+      "quality_evaluation":"x",
+      "evidence_definition":"x",
+      "compatibility":"x"
+    }'::jsonb
+  )
+$sql$, 'architecture_contract payload field type is invalid');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.append_record(
+    'TEST-WEAK-CURRENT-STATE', 'current_state', 1,
+    'OWNER-CTRL001-TEST', 'partial', clock_timestamp(), NULL, NULL,
+    '{
+      "observed_at":"2026-09-01T00:00:04Z",
+      "user_timezone":"Etc/UTC",
+      "observer_owner_id":"OWNER-CTRL001-TEST",
+      "observations":[{
+        "system":"local",
+        "resource":"synthetic",
+        "environment":"Build-test",
+        "observed_identity":{"nested":{"hidden":"value"}},
+        "evidence_refs":[],
+        "confidence":"partial",
+        "limitations":["x"],
+        "conflicts":[],
+        "classification":"Keep",
+        "requirement_refs":[],
+        "contract_refs":[],
+        "invalidation_events":["x"]
+      }],
+      "unresolved_unknowns":["x"],
+      "limitations":["x"]
+    }'::jsonb
+  )
+$sql$, 'current_state observation field type is invalid');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.append_record(
+    'TEST-WEAK-EVIDENCE', 'evidence', 1,
+    'OWNER-CTRL001-TEST', 'recorded', clock_timestamp(), NULL, NULL,
+    '{
+      "evidence_type":"test",
+      "claim":"x",
+      "source_refs":[{"source_identity":"synthetic","extra":{"hidden":"value"}}],
+      "captured_at":"2026-09-01T00:00:05Z",
+      "result":"x",
+      "limitations":["x"],
+      "does_not_prove":"x",
+      "integrity_sha256":"0000000000000000000000000000000000000000000000000000000000000000"
+    }'::jsonb
+  )
+$sql$, 'evidence payload field type is invalid');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.append_record(
+    'TEST-WEAK-AUTHORIZATION', 'authorization', 1,
+    'OWNER-CTRL001-TEST', 'proposed', clock_timestamp(), NULL, NULL,
+    '{
+      "issuer_owner_id":"OWNER-CTRL001-TEST",
+      "action_class":"B",
+      "systems":["local"],
+      "environments":["Build-test"],
+      "allowed_actions":["test"],
+      "exclusions":["production"],
+      "limits":{"budget":{"usd":0}},
+      "conditions":{"external_actions_locked":true},
+      "valid_from":"2026-09-01T00:00:00Z",
+      "rollback_plan":"x"
+    }'::jsonb
+  )
+$sql$, 'authorization payload field type is invalid');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.append_record(
+    'TEST-WEAK-DECISION', 'decision', 1,
+    'OWNER-CTRL001-TEST', 'open', clock_timestamp(), NULL, NULL,
+    '{
+      "decision_type":"Architecture",
+      "question":"x",
+      "disposition":"open",
+      "alternatives":[{"label":"hidden object"}],
+      "rationale":"x",
+      "evidence_refs":[],
+      "impact":["x"],
+      "decision_owner_id":"OWNER-CTRL001-TEST",
+      "reconsideration_triggers":["x"],
+      "required_evidence":["x"]
+    }'::jsonb
+  )
+$sql$, 'decision payload field type is invalid');
+
 RESET ROLE;
 SET ROLE veroxa_build_writer;
 

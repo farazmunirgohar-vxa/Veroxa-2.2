@@ -198,6 +198,10 @@ for (const fragment of [
   'CREATE TABLE build_control.record_versions',
   'CREATE VIEW build_control.record_history',
   'CREATE VIEW build_control.record_heads',
+  'CREATE FUNCTION build_control.jsonb_is_nonempty_string_array',
+  'CREATE FUNCTION build_control.jsonb_is_nonempty_string_map',
+  'CREATE FUNCTION build_control.jsonb_is_nonempty_scalar_map',
+  'CREATE FUNCTION build_control.jsonb_is_source_ref_array',
   'CREATE FUNCTION build_control.append_record',
   'CREATE FUNCTION build_control.register_owner',
   'SECURITY DEFINER',
@@ -269,6 +273,11 @@ for (const fragment of [
   'payload_sha256',
   'independent recomputation',
   'record_history',
+  'architecture_contract payload field type is invalid',
+  'current_state observation field type is invalid',
+  'evidence payload field type is invalid',
+  'authorization payload field type is invalid',
+  'decision payload field type is invalid',
   'ROLLBACK;'
 ]) {
   pass(tests.includes(fragment), `SQL tests are missing required abuse/readback proof: ${fragment}`);

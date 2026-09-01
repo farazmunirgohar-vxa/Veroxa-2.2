@@ -40,8 +40,12 @@ sequence, or function access.
 - A record begins at version 1. Every later version must be exactly `n + 1`
   and explicitly supersede `n` under a per-record transaction advisory lock.
 - Foreign keys use `RESTRICT`; there are no cascade deletes.
-- Payload keys are allowlisted by record kind. Nested secret-field and Product
-  identifier names are rejected after case/punctuation normalization.
+- Payload keys are allowlisted by record kind. Nested permissions are
+  non-empty string maps; Current State observed identities and authorization
+  limits/conditions are non-empty scalar maps; Evidence source references have
+  one exact bounded shape; and Decision alternatives/impacts are string arrays.
+  Nested secret-field and Product identifier names are rejected after
+  case/punctuation normalization.
 - Common live-token, private-key, bearer-token, credential-in-URL, and secret
   assignment patterns are rejected.
 - The schema has no tenant, restaurant, customer, menu, media, password, token,
@@ -74,7 +78,7 @@ supersession) live on every row in `record_versions`.
   append.
 - `ci/drafts/ctrl001.github-actions.yml` — deliberately inactive CI draft with
   actions pinned to full commit SHAs, checkout credentials disabled, read-only
-  repository permission, and a digest-pinned PostgreSQL 17.6 image.
+  repository permission, and a digest-pinned PostgreSQL 17.11 image.
 
 No canonical Program, Gate 0 Current State, founder authorization, Evidence,
 or Decision rows are seeded. Those records must be compiled from the adopted
@@ -155,11 +159,15 @@ It proves:
 - Trigger/privilege controls are not superuser-proof and are not claimed to be;
   a database superuser or object owner can disable triggers or alter DDL.
 - AC-003 (no secrets and no Product/tenant data in Build OS) remains
-  **unverified**. Key allowlists, narrow typed fields, nested/case-normalized
-  identifier rejection, and common credential-pattern rejection are only
-  defense in depth; they cannot prove semantic absence from ordinary prose.
-  Upstream classification, minimum-data policy, review, and secret scanning
-  remain required.
+  **unverified**. Root allowlists, bounded nested shapes, normalized forbidden
+  keys, and high-confidence credential patterns reduce the admission surface
+  but cannot establish semantic absence from arbitrary prose. CTRL-001
+  therefore keeps runtime append authority ungranted. Before AC-003 can pass,
+  an independent verifier must inspect the frozen candidate and the complete
+  synthetic row set, confirm that only declared Build-control fixtures were
+  admitted, and preserve a bounded scan report with its limitations. Generic
+  or external record ingestion remains locked for later classification and
+  action-authority gates.
 - A failed first migration is preserved by the test/CI execution log while its
   database transaction is fully rolled back. A durable external Evidence record
   for failed attempts must be added by the later Build OS evidence pipeline.

@@ -234,6 +234,117 @@ BEGIN
 END;
 $function$;
 
+CREATE FUNCTION build_control.jsonb_is_nonempty_string_array(p_value jsonb)
+RETURNS boolean
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+PARALLEL SAFE
+SET search_path = pg_catalog, build_control
+AS $function$
+BEGIN
+  IF jsonb_typeof(p_value) <> 'array' OR jsonb_array_length(p_value) = 0 THEN
+    RETURN false;
+  END IF;
+
+  RETURN build_control.jsonb_is_string_array(p_value);
+END;
+$function$;
+
+CREATE FUNCTION build_control.jsonb_is_nonempty_string_map(p_value jsonb)
+RETURNS boolean
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+PARALLEL SAFE
+SET search_path = pg_catalog, build_control
+AS $function$
+BEGIN
+  IF jsonb_typeof(p_value) <> 'object' OR p_value = '{}'::jsonb THEN
+    RETURN false;
+  END IF;
+
+  RETURN NOT EXISTS (
+    SELECT 1
+    FROM jsonb_each(p_value) AS item(key, value)
+    WHERE item.key !~ '^[a-z][a-z0-9_]{0,63}$'
+       OR jsonb_typeof(item.value) <> 'string'
+       OR btrim(item.value #>> '{}') = ''
+  );
+END;
+$function$;
+
+CREATE FUNCTION build_control.jsonb_is_nonempty_scalar_map(p_value jsonb)
+RETURNS boolean
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+PARALLEL SAFE
+SET search_path = pg_catalog, build_control
+AS $function$
+BEGIN
+  IF jsonb_typeof(p_value) <> 'object' OR p_value = '{}'::jsonb THEN
+    RETURN false;
+  END IF;
+
+  RETURN NOT EXISTS (
+    SELECT 1
+    FROM jsonb_each(p_value) AS item(key, value)
+    WHERE item.key !~ '^[a-z][a-z0-9_]{0,63}$'
+       OR jsonb_typeof(item.value) NOT IN ('string', 'number', 'boolean')
+       OR (jsonb_typeof(item.value) = 'string' AND btrim(item.value #>> '{}') = '')
+  );
+END;
+$function$;
+
+CREATE FUNCTION build_control.jsonb_is_source_ref_array(p_value jsonb)
+RETURNS boolean
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+PARALLEL SAFE
+SET search_path = pg_catalog, build_control
+AS $function$
+DECLARE
+  item jsonb;
+BEGIN
+  IF jsonb_typeof(p_value) <> 'array' OR jsonb_array_length(p_value) = 0 THEN
+    RETURN false;
+  END IF;
+
+  FOR item IN SELECT value FROM jsonb_array_elements(p_value)
+  LOOP
+    IF jsonb_typeof(item) <> 'object' THEN
+      RETURN false;
+    END IF;
+
+    IF NOT build_control.jsonb_has_only_keys(item, ARRAY[
+      'source_identity', 'source_type', 'integrity_sha256', 'captured_at'
+    ]) OR NOT build_control.jsonb_has_required_keys(item, ARRAY['source_identity'])
+      OR jsonb_typeof(item -> 'source_identity') <> 'string'
+      OR btrim(item ->> 'source_identity') = ''
+      OR (item ? 'source_type' AND (
+        jsonb_typeof(item -> 'source_type') <> 'string'
+        OR btrim(item ->> 'source_type') = ''
+      ))
+      OR (item ? 'integrity_sha256' AND (
+        jsonb_typeof(item -> 'integrity_sha256') <> 'string'
+        OR (item ->> 'integrity_sha256') !~ '^[0-9a-f]{64}$'
+      ))
+      OR (item ? 'captured_at' AND (
+        jsonb_typeof(item -> 'captured_at') <> 'string'
+        OR (item ->> 'captured_at') !~
+          '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$'
+      ))
+    THEN
+      RETURN false;
+    END IF;
+  END LOOP;
+
+  RETURN true;
+END;
+$function$;
+
 CREATE FUNCTION build_control.payload_has_forbidden_key(p_payload jsonb)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -286,7 +397,7 @@ STRICT
 PARALLEL SAFE
 SET search_path = pg_catalog, build_control
 AS $function$
-  SELECT p_payload::text ~* $secret_pattern$(-----BEGIN[[:space:]][A-Z0-9[:space:]]*PRIVATE[[:space:]]KEY-----|github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-(proj-)?[A-Za-z0-9_-]{20,}|sb_(secret|publishable)_[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|bearer[[:space:]]+[A-Za-z0-9._~-]{16,}|(password|passwd|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret)[[:space:]]*[:=][[:space:]]*["']?[^[:space:]"',}]{8,}|://[^/@:[:space:]]+:[^/@[:space:]]+@)$secret_pattern$;
+  SELECT p_payload::text ~* $secret_pattern$(-----BEGIN[[:space:]][A-Z0-9[:space:]]*PRIVATE[[:space:]]KEY-----|github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{20,}|sb_(secret|publishable)_[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{35}|(sk|rk)_live_[A-Za-z0-9]{16,}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|bearer[[:space:]]+[A-Za-z0-9._~-]{16,}|(password|passwd|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret)[[:space:]]*[:=][[:space:]]*["']?[^[:space:]"',}]{8,}|://[^/@:[:space:]]+:[^/@[:space:]]+@)$secret_pattern$;
 $function$;
 
 CREATE FUNCTION build_control.validate_ref(
@@ -423,13 +534,17 @@ BEGIN
     IF jsonb_typeof(observation -> 'system') <> 'string'
       OR jsonb_typeof(observation -> 'resource') <> 'string'
       OR jsonb_typeof(observation -> 'environment') <> 'string'
-      OR jsonb_typeof(observation -> 'observed_identity') <> 'object'
+      OR NOT build_control.jsonb_is_nonempty_scalar_map(observation -> 'observed_identity')
       OR NOT build_control.jsonb_is_string_array(observation -> 'evidence_refs')
       OR NOT build_control.jsonb_is_string_array(observation -> 'limitations')
       OR NOT build_control.jsonb_is_string_array(observation -> 'conflicts')
       OR NOT build_control.jsonb_is_string_array(observation -> 'requirement_refs')
       OR NOT build_control.jsonb_is_string_array(observation -> 'contract_refs')
       OR NOT build_control.jsonb_is_string_array(observation -> 'invalidation_events')
+      OR (observation ? 'notes' AND (
+        jsonb_typeof(observation -> 'notes') <> 'string'
+        OR btrim(observation ->> 'notes') = ''
+      ))
     THEN
       RAISE EXCEPTION 'current_state observation field type is invalid'
         USING ERRCODE = '23514';
@@ -462,7 +577,7 @@ CREATE FUNCTION build_control.validate_record_payload(
 )
 RETURNS void
 LANGUAGE plpgsql
-IMMUTABLE
+STABLE
 STRICT
 SET search_path = pg_catalog, build_control
 AS $function$
@@ -584,7 +699,7 @@ BEGIN
       OR jsonb_typeof(p_payload -> 'inputs_provenance') <> 'string'
       OR jsonb_typeof(p_payload -> 'outputs_state_transitions') <> 'string'
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'invariants')
-      OR jsonb_typeof(p_payload -> 'permissions') <> 'object'
+      OR NOT build_control.jsonb_is_nonempty_string_map(p_payload -> 'permissions')
       OR jsonb_typeof(p_payload -> 'idempotency_concurrency') <> 'string'
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'errors_holds')
       OR jsonb_typeof(p_payload -> 'quality_evaluation') <> 'string'
@@ -597,6 +712,10 @@ BEGIN
       OR jsonb_typeof(p_payload -> 'observer_owner_id') <> 'string'
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'unresolved_unknowns')
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'limitations')
+      OR (p_payload ? 'proposed_first_task' AND (
+        jsonb_typeof(p_payload -> 'proposed_first_task') <> 'string'
+        OR btrim(p_payload ->> 'proposed_first_task') = ''
+      ))
     THEN RAISE EXCEPTION 'current_state payload field type is invalid' USING ERRCODE = '23514'; END IF;
     PERFORM build_control.validate_current_state_observations(p_payload -> 'observations');
     IF p_payload ? 'active_execution_authority_ref' AND p_payload -> 'active_execution_authority_ref' <> 'null'::jsonb THEN
@@ -609,7 +728,7 @@ BEGIN
     PERFORM build_control.validate_rfc3339_timestamp(p_payload ->> 'captured_at', 'captured_at');
     IF jsonb_typeof(p_payload -> 'evidence_type') <> 'string'
       OR jsonb_typeof(p_payload -> 'claim') <> 'string'
-      OR jsonb_typeof(p_payload -> 'source_refs') <> 'array'
+      OR NOT build_control.jsonb_is_source_ref_array(p_payload -> 'source_refs')
       OR jsonb_typeof(p_payload -> 'result') <> 'string'
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'limitations')
       OR jsonb_typeof(p_payload -> 'does_not_prove') <> 'string'
@@ -623,8 +742,8 @@ BEGIN
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'environments')
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'allowed_actions')
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'exclusions')
-      OR jsonb_typeof(p_payload -> 'limits') <> 'object'
-      OR jsonb_typeof(p_payload -> 'conditions') <> 'object'
+      OR NOT build_control.jsonb_is_nonempty_scalar_map(p_payload -> 'limits')
+      OR NOT build_control.jsonb_is_nonempty_scalar_map(p_payload -> 'conditions')
       OR jsonb_typeof(p_payload -> 'rollback_plan') <> 'string'
     THEN RAISE EXCEPTION 'authorization payload field type is invalid' USING ERRCODE = '23514'; END IF;
     IF p_payload ? 'program_ref' AND p_payload -> 'program_ref' <> 'null'::jsonb THEN
@@ -639,10 +758,10 @@ BEGIN
     IF p_payload ->> 'decision_type' NOT IN ('Founder', 'Architecture', 'Policy')
       OR p_payload ->> 'disposition' NOT IN ('open', 'deferred', 'decided')
       OR jsonb_typeof(p_payload -> 'question') <> 'string'
-      OR jsonb_typeof(p_payload -> 'alternatives') <> 'array'
+      OR NOT build_control.jsonb_is_nonempty_string_array(p_payload -> 'alternatives')
       OR jsonb_typeof(p_payload -> 'rationale') <> 'string'
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'evidence_refs')
-      OR jsonb_typeof(p_payload -> 'impact') NOT IN ('array', 'object')
+      OR NOT build_control.jsonb_is_nonempty_string_array(p_payload -> 'impact')
       OR jsonb_typeof(p_payload -> 'decision_owner_id') <> 'string'
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'reconsideration_triggers')
       OR NOT build_control.jsonb_is_string_array(p_payload -> 'required_evidence')
@@ -1095,6 +1214,10 @@ ALTER TYPE build_control.record_status OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.jsonb_has_only_keys(jsonb, text[]) OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.jsonb_has_required_keys(jsonb, text[]) OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.jsonb_is_string_array(jsonb) OWNER TO veroxa_build_owner;
+ALTER FUNCTION build_control.jsonb_is_nonempty_string_array(jsonb) OWNER TO veroxa_build_owner;
+ALTER FUNCTION build_control.jsonb_is_nonempty_string_map(jsonb) OWNER TO veroxa_build_owner;
+ALTER FUNCTION build_control.jsonb_is_nonempty_scalar_map(jsonb) OWNER TO veroxa_build_owner;
+ALTER FUNCTION build_control.jsonb_is_source_ref_array(jsonb) OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.payload_has_forbidden_key(jsonb) OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.payload_has_secret_value(jsonb) OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.validate_ref(jsonb, text) OWNER TO veroxa_build_owner;

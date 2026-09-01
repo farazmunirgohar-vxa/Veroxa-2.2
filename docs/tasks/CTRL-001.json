@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-001",
   "record_type": "build_task",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "status": "IMPLEMENTING_SOURCE_ONLY_NOT_VERIFIED",
   "owner": "Veroxa Build Operator (bootstrap)",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-01T16:08:43Z",
-  "supersedes": ["CTRL-001@1.0.3"],
+  "updated_at": "2026-09-01T23:44:24Z",
+  "supersedes": ["CTRL-001@1.0.4"],
   "superseded_by": null,
   "task_id": "CTRL-001",
   "gate_id": "GATE-001",
@@ -125,13 +125,19 @@
     "Create deterministic validation and disposable-database tests for identity, version, status, timestamps, supersession, permissions, append-only behavior, and clean bootstrap.",
     "Fail closed before database contact unless the target is numeric loopback PostgreSQL on explicit port 5432 with both isolation assertions, a delimited disposable name, no password, no query parameters, and no fragment; require exact output markers.",
     "Fingerprint governed definitions, ownership, ACLs, functions, triggers, constraints, roles, and table rows before and after a same-checksum rerun; independently recompute stored record hashes and exercise hardened anon, authenticated, and service_role fixtures.",
+    "Constrain nested payloads to bounded string maps, scalar maps, typed source-reference objects, or string arrays; extend high-confidence credential rejection; and keep all runtime append authority locked pending later classification and action-authority gates.",
     "Bind the inactive proof workflow to the current PostgreSQL 17.11 official-image index digest and exact pull-request head while retaining zero hosted runs under current authority.",
     "Run local validation, record limitations, and submit exact source bytes for independent review."
   ],
   "acceptance_criteria": [
     {"criterion_id": "CTRL-001-AC-001", "condition": "Every admitted record has stable ID, version, owner, timestamps, status, supersedes, and superseded_by.", "state": "NOT_INDEPENDENTLY_VERIFIED"},
     {"criterion_id": "CTRL-001-AC-002", "condition": "Evidence and decision history cannot be silently overwritten and may change only through append or immutable supersession.", "state": "NOT_INDEPENDENTLY_VERIFIED"},
-    {"criterion_id": "CTRL-001-AC-003", "condition": "No secret value or Product tenant or customer data is admitted.", "state": "NOT_INDEPENDENTLY_VERIFIED"},
+    {
+      "criterion_id": "CTRL-001-AC-003",
+      "condition": "No secret value or Product tenant or customer data is admitted.",
+      "state": "NOT_INDEPENDENTLY_VERIFIED",
+      "proof_rule": "Automated schema, key, shape, and high-confidence value checks are defense in depth, not semantic proof. PASS additionally requires an independent review of the frozen candidate and complete synthetic admitted-row set; runtime or external ingestion remains locked."
+    },
     {"criterion_id": "CTRL-001-AC-004", "condition": "A clean PostgreSQL 17 bootstrap succeeds with intended roles, ownership, grants, and denials.", "state": "NOT_RUN"},
     {"criterion_id": "CTRL-001-AC-005", "condition": "Schema, unit, migration, permission, append-only, supersession-abuse, and readback tests pass against the exact candidate.", "state": "NOT_RUN"},
     {"criterion_id": "CTRL-001-AC-006", "condition": "Repository and documentation contain no imported old code, live secret values, or customer data.", "state": "NOT_INDEPENDENTLY_VERIFIED"}
@@ -147,6 +153,7 @@
       "parse every JSON file",
       "validate record schema and cross-reference integrity",
       "scan source for secret-value patterns and prohibited customer data",
+      "reject nested objects or mixed arrays in permissions, observed identities, evidence source references, authorization limits or conditions, and decision alternatives or impacts",
       "prove the database runner rejects non-loopback hosts, missing or non-5432 ports, URL credentials/options/fragments, unsafe database names, missing isolation assertions, and inexact success markers before database contact",
       "apply migration and bootstrap from empty state",
       "verify owner, identity-admin, reader, and writer permissions plus PUBLIC, anon, authenticated, and service_role denial where roles exist",
@@ -156,6 +163,7 @@
       "attempt direct mutation and silent overwrite abuse",
       "exercise valid append and explicit supersession",
       "prove two concurrent next-version contenders produce exactly one winner with the expected conflict",
+      "independent verifier reviews every frozen source file and every admitted synthetic row for semantic secret or Product-data absence, recording scope and limitations",
       "perform clean re-bootstrap or document intended non-idempotency behavior",
       "independent verifier reads the exact candidate commit"
     ],
@@ -182,7 +190,7 @@
     "JSON and schema validation output",
     "PostgreSQL schema and permission readback",
     "unit, migration, permission, append-only, supersession-abuse, and clean-bootstrap results",
-    "secret and customer-data scan output with limitations",
+    "secret and customer-data scan output plus an independent exact-candidate and admitted-row review with explicit semantic limitations",
     "independent verifier decision and limitations"
   ],
   "successor": {
