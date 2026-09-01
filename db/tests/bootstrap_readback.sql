@@ -28,8 +28,13 @@ BEGIN
   END IF;
 
   IF EXISTS (
-    SELECT 1 FROM pg_tables
-    WHERE schemaname = 'build_control' AND tableowner <> 'veroxa_build_owner'
+    SELECT 1
+    FROM pg_class AS c
+    JOIN pg_namespace AS n ON n.oid = c.relnamespace
+    JOIN pg_roles AS r ON r.oid = c.relowner
+    WHERE n.nspname = 'build_control'
+      AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f', 'i')
+      AND r.rolname <> 'veroxa_build_owner'
   ) OR EXISTS (
     SELECT 1
     FROM pg_proc AS p
@@ -37,7 +42,7 @@ BEGIN
     JOIN pg_roles AS r ON r.oid = p.proowner
     WHERE n.nspname = 'build_control' AND r.rolname <> 'veroxa_build_owner'
   ) THEN
-    RAISE EXCEPTION 'object owner mismatch';
+    RAISE EXCEPTION 'relation, view, index, sequence, or function owner mismatch';
   END IF;
 
   IF (SELECT count(*) FROM pg_trigger AS t
@@ -56,18 +61,27 @@ BEGIN
     RAISE EXCEPTION 'required trigger missing or disabled';
   END IF;
 
-  IF EXISTS (
-    SELECT 1
-    FROM pg_proc AS p
-    JOIN pg_namespace AS n ON n.oid = p.pronamespace
-    WHERE n.nspname = 'build_control'
-      AND p.prosecdef
-      AND (
-        p.proname NOT IN ('append_record', 'register_owner')
-        OR NOT (p.proconfig @> ARRAY['search_path=pg_catalog, build_control'])
-      )
-  ) THEN
-    RAISE EXCEPTION 'SECURITY DEFINER function allowlist/search_path mismatch';
+  IF to_regprocedure('build_control.register_owner(text,build_control.owner_kind,text,name)') IS NULL
+    OR to_regprocedure('build_control.append_record(text,build_control.record_kind,integer,text,build_control.record_status,timestamp with time zone,integer,text,jsonb)') IS NULL
+    OR (SELECT count(*) FROM pg_proc AS p
+        JOIN pg_namespace AS n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'build_control' AND p.prosecdef) <> 2
+    OR EXISTS (
+      SELECT 1
+      FROM pg_proc AS p
+      JOIN pg_namespace AS n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'build_control'
+        AND p.prosecdef
+        AND (
+          p.oid NOT IN (
+            to_regprocedure('build_control.register_owner(text,build_control.owner_kind,text,name)'),
+            to_regprocedure('build_control.append_record(text,build_control.record_kind,integer,text,build_control.record_status,timestamp with time zone,integer,text,jsonb)')
+          )
+          OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog, build_control']
+        )
+    )
+  THEN
+    RAISE EXCEPTION 'exact SECURITY DEFINER signature set/search_path mismatch';
   END IF;
 
   IF EXISTS (
@@ -98,6 +112,53 @@ BEGIN
     )
   THEN
     RAISE EXCEPTION 'runtime writer has mutation/append authority before caller binding';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_roles AS exposed
+    WHERE exposed.rolname IN ('anon', 'authenticated', 'service_role')
+      AND (
+        has_schema_privilege(exposed.rolname, 'build_control', 'USAGE')
+        OR has_schema_privilege(exposed.rolname, 'build_control', 'CREATE')
+        OR EXISTS (
+          SELECT 1 FROM pg_class AS c
+          JOIN pg_namespace AS n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'build_control'
+            AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+            AND has_table_privilege(
+              exposed.rolname,
+              c.oid,
+              'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
+            )
+        )
+        OR EXISTS (
+          SELECT 1 FROM pg_class AS c
+          JOIN pg_namespace AS n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'build_control'
+            AND c.relkind = 'S'
+            AND has_sequence_privilege(exposed.rolname, c.oid, 'SELECT,USAGE,UPDATE')
+        )
+        OR EXISTS (
+          SELECT 1 FROM pg_proc AS p
+          JOIN pg_namespace AS n ON n.oid = p.pronamespace
+          WHERE n.nspname = 'build_control'
+            AND has_function_privilege(exposed.rolname, p.oid, 'EXECUTE')
+        )
+      )
+  ) THEN
+    RAISE EXCEPTION 'exposed role has effective build_control access';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_auth_members AS membership
+    JOIN pg_roles AS granted_role ON granted_role.oid = membership.roleid
+    JOIN pg_roles AS member_role ON member_role.oid = membership.member
+    WHERE granted_role.rolname IN ('anon', 'authenticated', 'service_role')
+       OR member_role.rolname IN ('anon', 'authenticated', 'service_role')
+  ) THEN
+    RAISE EXCEPTION 'exposed-role fixture has an unexpected membership';
   END IF;
 
   IF EXISTS (

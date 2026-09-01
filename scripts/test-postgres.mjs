@@ -57,6 +57,27 @@ const stdoutHasExactMarker = (stdout, marker) => stdout
   .split(/\r?\n/)
   .some((line) => line.trim() === marker);
 
+const extractExactFingerprint = (stdout) => {
+  const matches = stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^catalog-fingerprint:[0-9a-f]{64}$/.test(line));
+  if (matches.length !== 1) {
+    throw new Error(`Expected exactly one canonical catalog fingerprint; observed ${matches.length}.`);
+  }
+  return matches[0].slice('catalog-fingerprint:'.length);
+};
+
+const buildChildEnv = (environment) => {
+  const sanitized = Object.fromEntries(
+    Object.entries(environment).filter(([name]) => !name.startsWith('PG'))
+  );
+  sanitized.PSQLRC = '/dev/null';
+  sanitized.PGCONNECT_TIMEOUT = '5';
+  sanitized.PGOPTIONS = '-c statement_timeout=20000 -c lock_timeout=10000';
+  return sanitized;
+};
+
 const runTargetSafetySelfTest = () => {
   const accepted = [
     'postgresql://postgres@127.0.0.1:5432/ctrl001_test',
@@ -97,12 +118,43 @@ const runTargetSafetySelfTest = () => {
     || stdoutHasExactMarker('prefix-clean-suffix\n', 'clean')) {
     throw new Error('Exact marker matching self-test failed.');
   }
+  const expectedFingerprint = 'a'.repeat(64);
+  if (extractExactFingerprint(`catalog-fingerprint:${expectedFingerprint}\n`) !== expectedFingerprint) {
+    throw new Error('Canonical fingerprint extraction self-test failed.');
+  }
+  for (const unsafeOutput of [
+    `prefix-catalog-fingerprint:${expectedFingerprint}\n`,
+    `catalog-fingerprint:${'a'.repeat(32)}\n`,
+    `catalog-fingerprint:${expectedFingerprint}\ncatalog-fingerprint:${expectedFingerprint}\n`
+  ]) {
+    let refused = false;
+    try {
+      extractExactFingerprint(unsafeOutput);
+    } catch {
+      refused = true;
+    }
+    if (!refused) throw new Error('Fingerprint parser accepted ambiguous or inexact output.');
+  }
+  const sanitized = buildChildEnv({
+    PATH: '/test/bin',
+    PGPASSWORD: 'must-not-survive',
+    PGSERVICE: 'must-not-survive',
+    PSQLRC: 'must-not-survive'
+  });
+  if (sanitized.PGPASSWORD || sanitized.PGSERVICE
+    || sanitized.PSQLRC !== '/dev/null'
+    || sanitized.PGCONNECT_TIMEOUT !== '5'
+    || sanitized.PGOPTIONS !== '-c statement_timeout=20000 -c lock_timeout=10000'
+    || sanitized.PATH !== '/test/bin') {
+    throw new Error('Inherited PostgreSQL environment sanitization self-test failed.');
+  }
 
   console.log(JSON.stringify({
     status: 'RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS',
     accepted_cases: accepted.length,
     rejected_cases: rejected.length,
-    exact_marker_cases: 3,
+    exact_marker_cases: 7,
+    environment_sanitization_cases: 1,
     ctrl001_acceptance: 'NO-PASS: this offline guard test does not execute PostgreSQL'
   }, null, 2));
 };
@@ -122,12 +174,7 @@ assertSafeTarget({
   isolatedFlag: process.env.CTRL001_ISOLATED_CLUSTER
 });
 
-const childEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !name.startsWith('PG'))
-);
-childEnv.PSQLRC = '/dev/null';
-childEnv.PGCONNECT_TIMEOUT = '5';
-childEnv.PGOPTIONS = '-c statement_timeout=20000 -c lock_timeout=10000';
+const childEnv = buildChildEnv(process.env);
 
 const psqlVersion = spawnSync('psql', ['--version'], {
   encoding: 'utf8', env: childEnv, timeout: 5000
@@ -189,21 +236,21 @@ const runAsync = (file, variables = {}) => new Promise((resolvePromise, rejectPr
   });
 });
 
-const fingerprint = () => {
+const fingerprint = (includeBuildControlData = false) => {
   const result = runSync(resolve(root, 'db/tests/catalog_fingerprint.sql'), {
-    marker: 'catalog-fingerprint:'
+    variables: { include_build_control_data: includeBuildControlData ? '1' : '0' }
   });
-  return result.stdout.match(/catalog-fingerprint:([0-9a-f]{32})/)?.[1];
+  return extractExactFingerprint(result.stdout);
 };
 
 runSync(resolve(root, 'db/tests/pre_bootstrap_absent.sql'), { marker: 'clean' });
-const beforeFailure = fingerprint();
+const beforeFailure = fingerprint(false);
 runSync(bootstrapPath, {
   variables: { migration_sha256: migrationSha256, ctrl001_test_fail_after_migration: '1' },
   expectFailure: /22012.*division by zero|division by zero.*22012/is
 });
 runSync(resolve(root, 'db/tests/post_failure_absent.sql'), { marker: 'rollback-clean' });
-const afterFailure = fingerprint();
+const afterFailure = fingerprint(false);
 if (!beforeFailure || beforeFailure !== afterFailure) {
   throw new Error('Injected failure changed the schema/role catalog fingerprint.');
 }
@@ -221,10 +268,10 @@ if (bootstrapResults.some((result) => result.code !== 0 || !stdoutHasExactMarker
   throw new Error(`Concurrent bootstrap failed: ${bootstrapResults.map((result) => result.stderr.slice(-1000)).join('\n')}`);
 }
 
-const beforeRerun = fingerprint();
+const beforeRerun = fingerprint(true);
 runSync(bootstrapPath, { variables: baseBootstrapVars, marker: 'ctrl001-bootstrap-ok' });
-const afterRerun = fingerprint();
-if (beforeRerun !== afterRerun) throw new Error('Same-checksum rerun changed the catalog fingerprint.');
+const afterRerun = fingerprint(true);
+if (beforeRerun !== afterRerun) throw new Error('Same-checksum rerun changed the catalog or governed data fingerprint.');
 
 runSync(resolve(root, 'db/tests/bootstrap_readback.sql'), {
   variables: { migration_sha256: migrationSha256 }, marker: 'bootstrap-readback-ok'

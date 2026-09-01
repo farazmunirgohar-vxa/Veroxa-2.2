@@ -256,6 +256,39 @@ SELECT pg_temp.assert_true(
   'full-record digest chain must bind version two to version one'
 );
 
+SELECT pg_temp.assert_true(
+  NOT EXISTS (
+    SELECT 1
+    FROM build_control.record_versions AS rv
+    WHERE rv.record_id = 'TEST-PROGRAM-001'
+      AND rv.record_sha256 IS DISTINCT FROM encode(sha256(convert_to(jsonb_build_object(
+        'record_id', rv.record_id,
+        'version', rv.version,
+        'record_kind', rv.record_kind::text,
+        'owner_id', rv.owner_id,
+        'status', rv.status::text,
+        'recorded_at_utc', to_char(rv.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'effective_at_utc', to_char(rv.effective_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'supersedes_version', rv.supersedes_version,
+        'supersession_reason', rv.supersession_reason,
+        'payload_sha256', rv.payload_sha256,
+        'previous_record_sha256', rv.previous_record_sha256
+      )::text, 'UTF8')), 'hex')
+  ),
+  'every stored full-record digest must match an independent recomputation'
+);
+
+SELECT pg_temp.assert_true(
+  (SELECT superseded_by_version = 2
+   FROM build_control.record_history
+   WHERE record_id = 'TEST-PROGRAM-001' AND version = 1)
+  AND
+  (SELECT superseded_by_version IS NULL
+   FROM build_control.record_history
+   WHERE record_id = 'TEST-PROGRAM-001' AND version = 2),
+  'record history must expose exact derived forward supersession'
+);
+
 SET ROLE veroxa_build_owner;
 SELECT pg_temp.expect_failure($sql$
   SELECT build_control.append_record(

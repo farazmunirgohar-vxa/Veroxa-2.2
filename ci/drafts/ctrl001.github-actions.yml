@@ -3,11 +3,14 @@ name: CTRL-001 source and PostgreSQL proof
 on:
   pull_request:
     paths:
+      - "AGENTS.md"
       - "db/**"
+      - "docs/**"
       - "scripts/**"
       - "package.json"
       - "package-lock.json"
       - "README.md"
+      - "ci/drafts/ctrl001.github-actions.yml"
       - ".github/workflows/ctrl001.yml"
   workflow_dispatch:
 
@@ -24,9 +27,9 @@ jobs:
     timeout-minutes: 12
     services:
       postgres:
-        # Docker Official Image tag and multi-architecture manifest digest,
-        # verified through Docker Hub tag metadata on 2026-09-01 UTC.
-        image: postgres:17.6-alpine3.22@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+        # PostgreSQL 17.11 and this Docker Official Image multi-platform index
+        # digest were verified through official sources on 2026-09-01 UTC.
+        image: postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4
         env:
           POSTGRES_DB: ctrl001_ci
           POSTGRES_USER: postgres
@@ -49,6 +52,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Use Node 24
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -57,11 +61,19 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - name: Verify exact checked-out head
+        env:
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+
       - name: Verify lockfile without install scripts
         run: npm ci --ignore-scripts --offline --no-audit --no-fund
 
       - name: Run no-dependency source validation
         run: npm run test:static
+
+      - name: Prove disposable-target runner guards offline
+        run: npm run test:runner-guard
 
       - name: Run disposable PostgreSQL 17 proof
         run: npm run test:postgres

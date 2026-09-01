@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "status": "SOURCE_AND_GATE0_REFERENCES_CAPTURED_NO_TASK_PASS",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-01T15:49:32Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.2"],
+  "updated_at": "2026-09-01T16:08:56Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.3"],
   "superseded_by": null,
   "entries": [
     {
@@ -292,6 +292,70 @@
         "The results were RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS and STATIC_LINT_PASS_NOT_CTRL001_PASS; this entry creates no task or gate PASS."
       ],
       "supersedes": ["EVD-CTRL001-STATIC-003@1.0.0"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-STATIC-005",
+      "version": "1.0.0",
+      "status": "COMBINED_SOURCE_CHECK_PASSED_NOT_CTRL001_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-01T16:04:27Z",
+      "updated_at": "2026-09-01T16:04:27Z",
+      "observed_at": "2026-09-01T16:04:27Z",
+      "claim": "The CTRL-001 proof-strengthening repair passed the offline runner self-test with 2 accepted targets, 13 refused targets, 7 exact-marker/fingerprint cases, and inherited PostgreSQL-environment sanitization; the combined 29-file candidate then passed the dependency-free static validator on Node 24.19.0 with zero warnings.",
+      "method": "direct Node execution of scripts/test-postgres.mjs --self-test-target-safety followed by scripts/validate.mjs in the isolated local source workspace",
+      "identity": "sha256:b7b5f7fc459f6de724ce70eab9af377a8aaff9f46d946e5cd266a271b3995d18",
+      "identity_scope": "sorted candidate path and UTF-8 content framing for every CTRL-001 file except the self-referential Evidence register and mutable Active Documents router",
+      "limitations": [
+        "The Evidence register and Active Documents router are excluded from the material digest to avoid self-reference and router-order recursion; the exact Git commit and tree must identify the whole candidate.",
+        "The expanded catalog/data SHA-256, negative exposed-role fixtures, derived forward supersession, independent full-record hash recomputation, rollback, permissions, rerun, and concurrency proofs are source-defined but have not executed against PostgreSQL 17 in this environment.",
+        "Pattern and schema checks cannot prove semantic absence of every secret or Product-data value.",
+        "The inactive workflow definition was corrected but not registered or executed; no hosted or metered run was authorized.",
+        "The results were RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS and STATIC_LINT_PASS_NOT_CTRL001_PASS; this entry creates no task or gate PASS."
+      ],
+      "supersedes": ["EVD-CTRL001-STATIC-004@1.0.0"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-SUPPLY-001",
+      "version": "1.0.1",
+      "status": "UPSTREAM_IDENTITIES_READBACK_VERIFIED_NOT_EXECUTED",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-01T16:06:24Z",
+      "updated_at": "2026-09-01T16:06:24Z",
+      "observed_at": "2026-09-01T16:06:24Z",
+      "claim": "PostgreSQL 17.11 is the current PostgreSQL 17 patch release; the inactive CI draft binds the official postgres:17.11-alpine3.24 multi-platform index digest, and the checkout and setup-node action commits were re-read at their exact SHAs.",
+      "method": "official PostgreSQL 17.11 release documentation and Docker Official Image tag/index readback, plus authenticated GitHub exact-commit readback",
+      "identity": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683;actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020;postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4",
+      "limitations": [
+        "Identity readback does not prove the behavior or security of the referenced action code or image contents.",
+        "The workflow remains inactive under ci/drafts and no hosted or metered run was authorized or started.",
+        "The PostgreSQL image and actions were not executed by this source-only packet.",
+        "This entry supersedes the stale PostgreSQL 17.6 image identity in EVD-CTRL001-SUPPLY-001@1.0.0 and creates no task or gate PASS."
+      ],
+      "supersedes": ["EVD-CTRL001-SUPPLY-001@1.0.0"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-STATIC-006",
+      "version": "1.0.0",
+      "status": "COMBINED_SOURCE_CHECK_PASSED_NOT_CTRL001_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-01T16:08:56Z",
+      "updated_at": "2026-09-01T16:08:56Z",
+      "observed_at": "2026-09-01T16:08:56Z",
+      "claim": "After current PostgreSQL 17 supply-chain refresh, the CTRL-001 runner proof and combined 29-file dependency-free static validator passed on Node 24.19.0 with zero warnings.",
+      "method": "direct Node execution of scripts/test-postgres.mjs --self-test-target-safety followed by scripts/validate.mjs in the isolated local source workspace",
+      "identity": "sha256:399f668956ce1095270840cb31d63480496abc21c0b7ab70a2a0f3cbc4b6576a",
+      "identity_scope": "sorted candidate path and UTF-8 content framing for every CTRL-001 file except the self-referential Evidence register and mutable Active Documents router",
+      "limitations": [
+        "The Evidence register and Active Documents router are excluded from the material digest to avoid self-reference and router-order recursion; the exact Git commit and tree must identify the whole candidate.",
+        "PostgreSQL execution remains unavailable locally; all database behavior, including the expanded fingerprint, privilege denials, rollback, rerun, and concurrency proofs, remains unexecuted.",
+        "Pattern and schema checks cannot prove semantic absence of every secret or Product-data value.",
+        "The inactive workflow was not registered or executed; no hosted or metered run was authorized.",
+        "The results were RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS and STATIC_LINT_PASS_NOT_CTRL001_PASS; this entry creates no task or gate PASS."
+      ],
+      "supersedes": ["EVD-CTRL001-STATIC-005@1.0.0"],
       "superseded_by": null
     }
   ],

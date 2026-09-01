@@ -77,6 +77,10 @@ for (const relativePath of requiredFiles) {
 const migration = files.get('db/migrations/001_build_control_ctrl001.sql') ?? '';
 const bootstrap = files.get('db/bootstrap/bootstrap_ctrl001.psql') ?? '';
 const tests = files.get('db/tests/001_ctrl001.sql') ?? '';
+const preBootstrap = files.get('db/tests/pre_bootstrap_absent.sql') ?? '';
+const postFailure = files.get('db/tests/post_failure_absent.sql') ?? '';
+const bootstrapReadback = files.get('db/tests/bootstrap_readback.sql') ?? '';
+const catalogFingerprint = files.get('db/tests/catalog_fingerprint.sql') ?? '';
 const workflow = files.get('ci/drafts/ctrl001.github-actions.yml') ?? '';
 const postgresRunner = files.get('scripts/test-postgres.mjs') ?? '';
 const parseJson = (relativePath) => {
@@ -192,6 +196,7 @@ for (const fragment of [
   'CREATE TABLE build_control.control_owners',
   'CREATE TABLE build_control.record_identities',
   'CREATE TABLE build_control.record_versions',
+  'CREATE VIEW build_control.record_history',
   'CREATE VIEW build_control.record_heads',
   'CREATE FUNCTION build_control.append_record',
   'CREATE FUNCTION build_control.register_owner',
@@ -203,6 +208,7 @@ for (const fragment of [
   'payload_has_secret_value',
   'previous_record_sha256',
   'record_sha256',
+  'superseded_by_version',
   'assert_exact_record_ref',
   'validate_rfc3339_timestamp',
   'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA build_control FROM PUBLIC',
@@ -261,9 +267,45 @@ for (const fragment of [
   'confdeltype',
   'aclexplode',
   'payload_sha256',
+  'independent recomputation',
+  'record_history',
   'ROLLBACK;'
 ]) {
   pass(tests.includes(fragment), `SQL tests are missing required abuse/readback proof: ${fragment}`);
+}
+
+for (const fragment of [
+  "ARRAY['anon', 'authenticated', 'service_role']",
+  'NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS'
+]) {
+  pass(preBootstrap.includes(fragment), `pre-bootstrap role fixture is missing: ${fragment}`);
+}
+for (const fragment of [
+  'failed bootstrap left build-control roles behind',
+  'exposed-role test fixture is not hardened',
+  'failed bootstrap left an exposed-role membership behind'
+]) {
+  pass(postFailure.includes(fragment), `failure rollback proof is missing: ${fragment}`);
+}
+for (const fragment of [
+  'exact SECURITY DEFINER signature set/search_path mismatch',
+  'has_schema_privilege',
+  'has_table_privilege',
+  'has_sequence_privilege',
+  'has_function_privilege',
+  'exposed role has effective build_control access'
+]) {
+  pass(bootstrapReadback.includes(fragment), `bootstrap privilege readback is missing: ${fragment}`);
+}
+for (const fragment of [
+  'include_build_control_data',
+  'pg_get_functiondef',
+  'pg_get_triggerdef',
+  'pg_get_constraintdef',
+  'to_jsonb(row_data)',
+  'sha256'
+]) {
+  pass(catalogFingerprint.includes(fragment), `catalog/data fingerprint is missing: ${fragment}`);
 }
 
 const usesLines = workflow.match(/^\s*-?\s*uses:\s*\S+/gm) ?? [];
@@ -273,10 +315,20 @@ for (const line of usesLines) {
 }
 pass(/image:\s*postgres:17\.\d+-alpine[^\s]*@sha256:[0-9a-f]{64}/i.test(workflow),
   'workflow PostgreSQL service must pin the PostgreSQL 17 minor tag and immutable manifest digest');
+pass(workflow.includes('postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4'),
+  'workflow PostgreSQL image must match the current independently read-back 17.11 index digest');
 pass(workflow.includes('permissions:\n  contents: read'), 'workflow permissions must be read-only');
 pass(!/pull_request_target\s*:/i.test(workflow), 'pull_request_target is forbidden');
 pass(workflow.includes('persist-credentials: false'), 'checkout must not persist repository credentials');
 pass(workflow.includes('CTRL001_ISOLATED_CLUSTER: "YES"'), 'workflow must mark its database cluster isolated');
+pass(workflow.includes('ref: ${{ github.event.pull_request.head.sha || github.sha }}'),
+  'workflow checkout must bind the pull-request head rather than a synthetic merge ref');
+pass(workflow.includes('test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"'),
+  'workflow must read back the exact checked-out head');
+pass(workflow.includes('- "docs/**"') && workflow.includes('- "AGENTS.md"'),
+  'workflow paths must include governance records and repository policy');
+pass(workflow.includes('npm run test:runner-guard'),
+  'workflow must execute the offline runner-target guard before PostgreSQL');
 
 pass(packageJson.private === true, 'package must remain private/non-publishable');
 pass(packageJson.engines?.node === '>=24 <25', 'package must pin the Node 24 major');
@@ -292,6 +344,8 @@ for (const fragment of [
   'parsedUrl.search',
   'parsedUrl.hash',
   'stdoutHasExactMarker',
+  'extractExactFingerprint',
+  'buildChildEnv',
   '--self-test-target-safety'
 ]) {
   pass(postgresRunner.includes(fragment), `PostgreSQL runner safety guard is missing: ${fragment}`);

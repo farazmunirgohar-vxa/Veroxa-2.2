@@ -134,6 +134,7 @@ BEGIN
   IF to_regclass('build_control.control_owners') IS NULL
     OR to_regclass('build_control.record_identities') IS NULL
     OR to_regclass('build_control.record_versions') IS NULL
+    OR to_regclass('build_control.record_history') IS NULL
     OR to_regclass('build_control.record_heads') IS NULL
     OR to_regprocedure('build_control.append_record(text,build_control.record_kind,integer,text,build_control.record_status,timestamp with time zone,integer,text,jsonb)') IS NULL
   THEN

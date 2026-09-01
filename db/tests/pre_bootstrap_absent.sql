@@ -17,8 +17,32 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'disposable target is not empty';
   END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_roles
+    WHERE rolname LIKE 'veroxa_build_%'
+       OR rolname IN ('anon', 'authenticated', 'service_role')
+  ) THEN
+    RAISE EXCEPTION 'isolated cluster already contains CTRL-001 or exposed-role identities';
+  END IF;
 END;
 $test$;
+
+-- Hardened fixture roles let the disposable-cluster proof exercise the exact
+-- exposed-role revocations. They are test identities, not Product roles.
+DO $fixtures$
+DECLARE
+  role_name text;
+BEGIN
+  FOREACH role_name IN ARRAY ARRAY['anon', 'authenticated', 'service_role']
+  LOOP
+    EXECUTE format(
+      'CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS',
+      role_name
+    );
+  END LOOP;
+END;
+$fixtures$;
 
 SELECT CASE
   WHEN to_regnamespace('build_control') IS NULL THEN 'clean'

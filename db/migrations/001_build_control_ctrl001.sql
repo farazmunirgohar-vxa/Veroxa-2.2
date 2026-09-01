@@ -127,6 +127,30 @@ CREATE TABLE build_control.record_versions (
 CREATE INDEX record_versions_kind_status_idx
   ON build_control.record_versions (record_kind, status, record_id, version DESC);
 
+CREATE VIEW build_control.record_history
+WITH (security_barrier = true)
+AS
+SELECT
+  rv.record_id,
+  rv.version,
+  rv.record_kind,
+  rv.owner_id,
+  o.owner_kind,
+  rv.status,
+  rv.recorded_at,
+  rv.effective_at,
+  rv.supersedes_version,
+  lead(rv.version) OVER (
+    PARTITION BY rv.record_id ORDER BY rv.version
+  ) AS superseded_by_version,
+  rv.supersession_reason,
+  rv.payload,
+  rv.payload_sha256,
+  rv.previous_record_sha256,
+  rv.record_sha256
+FROM build_control.record_versions AS rv
+JOIN build_control.control_owners AS o ON o.owner_id = rv.owner_id;
+
 CREATE VIEW build_control.record_heads
 WITH (security_barrier = true)
 AS
@@ -1039,6 +1063,7 @@ GRANT SELECT ON build_control.schema_migrations,
   build_control.control_owners,
   build_control.record_identities,
   build_control.record_versions,
+  build_control.record_history,
   build_control.record_heads
 TO veroxa_build_reader, veroxa_build_writer;
 GRANT EXECUTE ON FUNCTION build_control.register_owner(
@@ -1059,6 +1084,7 @@ ALTER TABLE build_control.schema_migrations OWNER TO veroxa_build_owner;
 ALTER TABLE build_control.control_owners OWNER TO veroxa_build_owner;
 ALTER TABLE build_control.record_identities OWNER TO veroxa_build_owner;
 ALTER TABLE build_control.record_versions OWNER TO veroxa_build_owner;
+ALTER VIEW build_control.record_history OWNER TO veroxa_build_owner;
 ALTER VIEW build_control.record_heads OWNER TO veroxa_build_owner;
 
 ALTER TYPE build_control.owner_kind OWNER TO veroxa_build_owner;

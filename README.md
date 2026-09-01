@@ -15,7 +15,8 @@ versions. Every governing version carries a typed owner, two timestamps,
 constrained status, explicit supersession, a kind-allowlisted payload, and a
 database-computed SHA-256 digest over the full stored record. Version 2 and
 later also bind the predecessor's full-record digest. A separate payload digest
-supports payload-only comparison.
+supports payload-only comparison. The read-only `record_history` view derives
+the forward `superseded_by_version` edge without rewriting prior rows.
 
 The runtime writer has no direct table mutation privilege. The control plane
 defines two narrow `SECURITY DEFINER` functions with fixed search paths:
@@ -64,7 +65,8 @@ supersession) live on every row in `record_versions`.
 - `db/bootstrap/bootstrap_ctrl001.psql` — checksum-bound, advisory-locked,
   transactional first apply and same-checksum no-op rerun.
 - `db/tests/001_ctrl001.sql` — eight-kind schema/unit/permission/abuse/readback
-  tests in a rolled-back transaction.
+  tests in a rolled-back transaction, including independent full-record hash
+  recomputation and forward-supersession readback.
 - `db/tests/concurrency_*.sql` — fixed SQL for the two-session one-winner proof.
 - `scripts/validate.mjs` — Node 24, no-dependency source/supply-chain validator.
 - `scripts/test-postgres.mjs` — shell-free `psql -X` orchestration for failed
@@ -133,9 +135,12 @@ It proves:
 1. an injected first-apply failure rolls back the schema;
 2. two concurrent bootstrap processes produce one checksum-ledger row;
 3. a specified same-checksum rerun is a verified no-op;
-4. schema, unit, permission, mutation-abuse, grants, defaults, functions,
-   triggers, ownership, hash, and catalog readback assertions pass;
-5. two concurrent attempts to append the same next version produce exactly one
+4. the rerun preserves a SHA-256 fingerprint over governed catalog definitions,
+   ownership, ACLs, functions, triggers, constraints, roles, and table rows;
+5. schema, unit, permission, mutation-abuse, grants, defaults, functions,
+   triggers, ownership, hash, negative exposed-role, and catalog readback
+   assertions pass;
+6. two concurrent attempts to append the same next version produce exactly one
    winner.
 
 ## Evidence and limitations
@@ -160,8 +165,8 @@ It proves:
   for failed attempts must be added by the later Build OS evidence pipeline.
 - Owner registration is immutable in this foundation. Owner lifecycle/rotation
   beyond registering a new owner identity requires a later versioned contract.
-- The CI PostgreSQL service is pinned to the supplied Docker Hub manifest-list
-  digest for `postgres:17.6-alpine3.22`. The action SHAs are source-pinned, but
+- The CI PostgreSQL service is pinned to the read-back Docker Hub index digest
+  for `postgres:17.11-alpine3.24`. The action SHAs are source-pinned, but
   neither the image nor action contents were executed or independently
   re-read by this source-only packet.
 - The workflow remains an inactive draft. Activating it requires a separate
