@@ -1,0 +1,16 @@
+{
+  "name": "veroxa-2-2-ctrl001-build-control",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Source-only PostgreSQL 17 draft for Veroxa Gate 1 CTRL-001",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "test": "node scripts/validate.mjs",
+    "test:static": "node scripts/validate.mjs",
+    "test:postgres": "node scripts/test-postgres.mjs",
+    "test:all": "npm run test:static && npm run test:postgres"
+  }
+}

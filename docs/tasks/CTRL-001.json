@@ -1,0 +1,183 @@
+{
+  "record_id": "CTRL-001",
+  "record_type": "build_task",
+  "version": "1.0.0",
+  "status": "IMPLEMENTING_SOURCE_ONLY_NOT_VERIFIED",
+  "owner": "Veroxa Build Operator (bootstrap)",
+  "created_at": "2026-09-01T03:40:27Z",
+  "updated_at": "2026-09-01T03:40:27Z",
+  "supersedes": [],
+  "superseded_by": null,
+  "task_id": "CTRL-001",
+  "gate_id": "GATE-001",
+  "outcome": "Create the source, schemas, tests, documentation, and initial records that establish Build OS program, gate, requirement, architecture-contract, Current State, Evidence, Authorization, Decision, and record-version foundations without touching Product OS or any live environment.",
+  "requirement_links": [
+    "BUILD-001",
+    "BUILD-002",
+    "GOV-001",
+    "GOV-002",
+    "GOV-003",
+    "GOV-004",
+    "GOV-005",
+    "GOV-006",
+    "GOV-007",
+    "GOV-008",
+    "GOV-009",
+    "GOV-010",
+    "GOV-011",
+    "GOV-012",
+    "SEC-009"
+  ],
+  "contract_links": [
+    "BUILD-CURRENT-STATE@1.0",
+    "BUILD-TASK@1.0",
+    "BUILD-EVIDENCE@1.0",
+    "BUILD-AUTHORIZATION@1.0"
+  ],
+  "fresh_baseline": {
+    "current_state_id": "CS-20260901-001",
+    "observed_at": "2026-09-01T03:30:53Z",
+    "repository": "farazmunirgohar-vxa/Veroxa-2.2",
+    "repository_id": "1353041974",
+    "default_branch": "Veroxa",
+    "baseline_sha": "3d1a45dc6801b4344a248e6a6f7d88692d725871",
+    "active_work_branch": "build/gate1-ctrl-001",
+    "legacy_resources": "historical and unbound",
+    "runtime_state": "not deployed",
+    "limitations": ["Branch protection and CI are unverified", "No Build OS runtime or append-only enforcement exists yet"]
+  },
+  "dependencies": [
+    {"id": "FD-001", "required_state": "APPROVED", "observed_state": "APPROVED"},
+    {"id": "FD-004", "required_state": "source-only authority", "observed_state": "APPROVED_WITH_NARROWER_SCOPE"},
+    {"id": "CS-20260901-001", "required_state": "recorded current state", "observed_state": "OBSERVED_WITH_LIMITATIONS_NO_PASS_CLAIM"},
+    {"id": "BOOT-000", "required_state": "canonical repo and work branch established", "observed_state": "SOURCE_IDENTITY_RECORDED_NOT_INDEPENDENTLY_VERIFIED_HERE"}
+  ],
+  "lease": {
+    "mode": "BOOTSTRAP_COORDINATION_ONLY",
+    "status": "NOT_MACHINE_ENFORCED",
+    "owner": "Veroxa root build operator",
+    "started_at": "2026-09-01T03:30:53Z",
+    "expires_at": null,
+    "failure_domains": ["CTRL-001 governance records", "CTRL-001 PostgreSQL schema and tests", "CTRL-001 integration review"],
+    "limitation": "CTRL-003 lease enforcement does not exist yet. Human or root-agent coordination must prevent overlapping writes; no automated runner is authorized."
+  },
+  "authorization": {
+    "authorization_id": "AUTH-GATE1-SOURCE-001",
+    "action_classes": ["A", "B_LIMITED_SOURCE_ONLY"],
+    "budget_currency": "USD",
+    "maximum_external_spend": 0
+  },
+  "mutable_surfaces": [
+    "docs/ACTIVE_DOCS_INDEX.md",
+    "docs/governance/MASTER_ADOPTION.md",
+    "docs/governance/RECORD_POLICY.md",
+    "docs/governance/SOURCE_MANIFEST.json",
+    "docs/governance/FOUNDER_DECISIONS.json",
+    "docs/governance/AUTHORIZATION_REGISTER.json",
+    "docs/governance/EVIDENCE_REGISTER.json",
+    "docs/current-state/CS-20260901-001.json",
+    "docs/programs/GATE-001.json",
+    "docs/tasks/CTRL-001.json",
+    "db/migrations/001_build_control_ctrl001.sql",
+    "db/bootstrap/bootstrap_ctrl001.psql",
+    "db/tests/001_ctrl001.sql",
+    "db/tests/pre_bootstrap_absent.sql",
+    "db/tests/post_failure_absent.sql",
+    "db/tests/bootstrap_readback.sql",
+    "db/tests/catalog_fingerprint.sql",
+    "db/tests/concurrency_setup.sql",
+    "db/tests/concurrency_contender.sql",
+    "db/tests/concurrency_contender_a.sql",
+    "db/tests/concurrency_contender_b.sql",
+    "db/tests/concurrency_verify.sql",
+    "scripts/validate.mjs",
+    "scripts/test-postgres.mjs",
+    "ci/drafts/ctrl001.github-actions.yml",
+    "package.json",
+    "package-lock.json",
+    "README.md"
+  ],
+  "authorized_scope": [
+    "Build-control source and documentation",
+    "PostgreSQL 17 schema and migrations as source",
+    "disposable local or build-test database verification at zero external cost",
+    "JSON, schema, unit, migration, permission, and security tests",
+    "source-only commits and pull request on build/gate1-ctrl-001"
+  ],
+  "explicit_exclusions": [
+    "Product OS mutation or Product feature work",
+    "customer, restaurant, tenant, media, rights, or production-row data",
+    "old Veroxa code import or old task, release, or PASS resumption",
+    "merge or default-branch mutation beyond the already-recorded BOOT-000 commit",
+    "repository settings, branch protection, credentials, or secrets",
+    "Supabase, Sites, OpenAI, Linear, automation, provider, or other external-system mutation",
+    "hosted dev, staging, or production database or migration",
+    "deployment or production action",
+    "provider activation, publishing, outreach, spending, deletion, credential change, Momo production repair, or restaurant-truth change"
+  ],
+  "implementation_route": [
+    "Record exact adopted-source hashes, new-repository identity, current-state observations, founder decisions, authorization, Gate 1, and this task contract.",
+    "Define PostgreSQL 17 Build-control records with NOLOGIN owner, reader, and writer roles; owner-owned objects; reader SELECT; and a writer limited to narrow fixed-search-path append APIs with no direct table DML.",
+    "Deny PUBLIC and any present anon, authenticated, or service_role execution or table access.",
+    "Create deterministic validation and disposable-database tests for identity, version, status, timestamps, supersession, permissions, append-only behavior, and clean bootstrap.",
+    "Run local validation, record limitations, and submit exact source bytes for independent review."
+  ],
+  "acceptance_criteria": [
+    {"criterion_id": "CTRL-001-AC-001", "condition": "Every admitted record has stable ID, version, owner, timestamps, status, supersedes, and superseded_by.", "state": "NOT_INDEPENDENTLY_VERIFIED"},
+    {"criterion_id": "CTRL-001-AC-002", "condition": "Evidence and decision history cannot be silently overwritten and may change only through append or immutable supersession.", "state": "NOT_INDEPENDENTLY_VERIFIED"},
+    {"criterion_id": "CTRL-001-AC-003", "condition": "No secret value or Product tenant or customer data is admitted.", "state": "NOT_INDEPENDENTLY_VERIFIED"},
+    {"criterion_id": "CTRL-001-AC-004", "condition": "A clean PostgreSQL 17 bootstrap succeeds with intended roles, ownership, grants, and denials.", "state": "NOT_RUN"},
+    {"criterion_id": "CTRL-001-AC-005", "condition": "Schema, unit, migration, permission, append-only, supersession-abuse, and readback tests pass against the exact candidate.", "state": "NOT_RUN"},
+    {"criterion_id": "CTRL-001-AC-006", "condition": "Repository and documentation contain no imported old code, live secret values, or customer data.", "state": "NOT_INDEPENDENTLY_VERIFIED"}
+  ],
+  "verification": {
+    "required_commands": [
+      "npm ci",
+      "npm test",
+      "psql -X -v ON_ERROR_STOP=1 against a fresh disposable PostgreSQL 17 database using the migration, bootstrap, and test SQL"
+    ],
+    "required_checks": [
+      "parse every JSON file",
+      "validate record schema and cross-reference integrity",
+      "scan source for secret-value patterns and prohibited customer data",
+      "apply migration and bootstrap from empty state",
+      "verify owner, reader, and writer permissions plus PUBLIC, anon, authenticated, and service_role denial where roles exist",
+      "attempt direct mutation and silent overwrite abuse",
+      "exercise valid append and explicit supersession",
+      "perform clean re-bootstrap or document intended non-idempotency behavior",
+      "independent verifier reads the exact candidate commit"
+    ],
+    "executor_may_create_pass": false,
+    "current_verification_state": "NOT_COMPLETE"
+  },
+  "budget": {
+    "currency": "USD",
+    "maximum_external_spend": 0,
+    "maximum_recurring_commitment": 0,
+    "hosted_paid_runs": 0,
+    "primary_implementation_routes": 1,
+    "materially_different_repair_attempts_before_escalation": 2
+  },
+  "failure_and_rollback": {
+    "containment": "Stop the affected source path; do not broaden authority or mutate any external system.",
+    "repair": "Use forward repair on the source branch and disposable local or build-test database; preserve failed attempt evidence.",
+    "rollback": "Use branch-local revert or a superseding source correction; do not rewrite or delete governance or evidence history.",
+    "escalation": "After two materially different failed repair strategies, or on authority, security, or data ambiguity, record the block and request the smallest exact decision or authority."
+  },
+  "evidence_required": [
+    "exact candidate commit and tree identity",
+    "migration and bootstrap identities",
+    "JSON and schema validation output",
+    "PostgreSQL schema and permission readback",
+    "unit, migration, permission, append-only, supersession-abuse, and clean-bootstrap results",
+    "secret and customer-data scan output with limitations",
+    "independent verifier decision and limitations"
+  ],
+  "successor": {
+    "task_id": "CTRL-002",
+    "current_state": "BLOCKED_DEPENDENCY",
+    "eligibility_condition": "CTRL-001 exact candidate independently verified and evidence recorded",
+    "automatic_activation_authorized": false
+  },
+  "pass_claim": false
+}

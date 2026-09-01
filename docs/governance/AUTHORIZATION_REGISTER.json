@@ -1,0 +1,162 @@
+{
+  "record_id": "AUTHORIZATION-REGISTER-001",
+  "record_type": "authorization_register",
+  "version": "1.0.0",
+  "status": "CURRENT",
+  "owner": "Veroxa Governance",
+  "created_at": "2026-09-01T03:40:27Z",
+  "updated_at": "2026-09-01T03:40:27Z",
+  "supersedes": [],
+  "superseded_by": null,
+  "authorizations": [
+    {
+      "authorization_id": "AUTH-GATE0-READ-001",
+      "version": "1.0.0",
+      "status": "CLOSED_AFTER_AUTHORIZED_READBACK",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-01T03:40:27Z",
+      "updated_at": "2026-09-01T03:40:27Z",
+      "recorded_at": "2026-09-01T03:40:27Z",
+      "effective_at": "2026-09-01T03:30:53Z",
+      "expiry": "Gate 0 readback completion or revocation, whichever occurred first",
+      "programs_and_gates": ["GATE-000"],
+      "action_classes": ["A"],
+      "systems": ["GitHub", "Supabase", "Sites", "OpenAI", "Linear", "design and collaboration tools", "automations", "local source artifacts"],
+      "environments": ["metadata and configuration readback only"],
+      "allowed_actions": [
+        "read and reconcile connected-system metadata",
+        "read prior evidence without importing old authority",
+        "calculate local content hashes",
+        "produce Current State and Keep, Repair, Replace, Retire, or Unknown classifications"
+      ],
+      "explicit_exclusions": [
+        "merge",
+        "source, branch, pull request, or issue mutation",
+        "migration or database mutation",
+        "deployment or configuration change",
+        "credential or provider action",
+        "publishing or outreach",
+        "spending or deletion",
+        "customer-data access beyond minimum metadata",
+        "Momo production-data or restaurant-truth mutation"
+      ],
+      "budget": {"currency": "USD", "maximum_external_spend": 0, "recurring_commitment": 0},
+      "conditions": ["least privilege", "no secret values", "state limitations recorded"],
+      "revocation": "Founder STOP or REVOKE command before the next affected action",
+      "evidence_refs": ["FD-003", "CS-20260901-001"],
+      "supersedes": [],
+      "superseded_by": null,
+      "completion_claim": "Authorization use closed; this is not a Gate 0 PASS claim."
+    },
+    {
+      "authorization_id": "AUTH-GATE1-SOURCE-001",
+      "version": "1.0.0",
+      "status": "ACTIVE",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-01T03:40:27Z",
+      "updated_at": "2026-09-01T03:40:27Z",
+      "recorded_at": "2026-09-01T03:40:27Z",
+      "effective_at": "2026-09-01T03:30:53Z",
+      "expiry": "Gate 1 source-only program terminal state, supersession, or revocation",
+      "programs_and_gates": ["BOOT-000", "GATE-001", "CTRL-001", "CTRL-002", "CTRL-003", "CTRL-004", "CTRL-005", "CTRL-006", "CTRL-007", "CTRL-008"],
+      "action_classes": ["A", "B_LIMITED_SOURCE_ONLY"],
+      "systems": [
+        {
+          "system": "GitHub",
+          "resource": "farazmunirgohar-vxa/Veroxa-2.2",
+          "repository_id": "1353041974",
+          "default_branch": "Veroxa",
+          "authorized_work_branch": "build/gate1-ctrl-001",
+          "baseline_sha": "3d1a45dc6801b4344a248e6a6f7d88692d725871"
+        },
+        {
+          "system": "local_or_zero_cost_ci",
+          "resource": "source and deterministic verification only"
+        }
+      ],
+      "environments": ["local workspace", "source branch", "zero-cost continuous integration if available"],
+      "allowed_actions": [
+        "the already-recorded one-time BOOT-000 initial repository commit",
+        "create and work on source-only Gate 1 branches",
+        "edit Gate 1 documentation, schemas, migrations-as-source, scripts, tests, and source files",
+        "run deterministic local tests and safety scans",
+        "commit source-only Gate 1 changes to the authorized work branch",
+        "create or update a source-only pull request",
+        "perform read-only evidence collection and ordinary in-scope source or test repair"
+      ],
+      "explicit_exclusions": [
+        "merge to the default branch",
+        "branch-protection, repository-setting, credential, or secret change",
+        "paid or metered external action",
+        "Supabase, Sites, OpenAI, Linear, automation, provider, or other external-system mutation",
+        "hosted database creation or mutation",
+        "dev, staging, or production migration or deployment",
+        "Product OS code or Product tenant data",
+        "old-code import or old task or release resumption",
+        "provider activation, publishing, paid advertising, or outreach",
+        "spending, deletion, credential change, Momo production repair, or restaurant-truth change",
+        "any Level C, D, or E action"
+      ],
+      "budget": {
+        "currency": "USD",
+        "maximum_external_spend": 0,
+        "maximum_recurring_commitment": 0,
+        "hosted_paid_runs": 0,
+        "implementation_routes_per_task": 1,
+        "materially_different_repair_attempts_before_escalation": 2
+      },
+      "preconditions": [
+        "VEROXA-MASTER-2.2 v1.0 remains adopted",
+        "CS-20260901-001 or a valid successor remains current for the affected assumption",
+        "repository and branch identity match this envelope",
+        "work remains source-only and contains no secret values or Product tenant data",
+        "independent verification is required before any task PASS",
+        "all unknown or unlisted scope is denied"
+      ],
+      "invalidation_events": [
+        "founder STOP or REVOKE",
+        "repository, default branch, work branch, or baseline identity drift",
+        "security, secret, tenant-data, or supply-chain concern",
+        "scope requires an excluded system or environment",
+        "any cost above zero",
+        "Master, decision, task, or contract supersession that affects scope"
+      ],
+      "revocation": "Stop before the next affected action, preserve source and evidence state, record revocation, and do not resume without new authority.",
+      "rollback": "Use branch-local revert or forward correction; preserve failed attempts and evidence. No destructive history rewrite.",
+      "evidence_refs": ["FD-004", "FD-006", "CS-20260901-001", "EVD-BOOT-000-001"],
+      "supersedes": [],
+      "superseded_by": null,
+      "pass_authority": false
+    }
+  ],
+  "reservations": [
+    {
+      "reservation_id": "RESERVATION-LEVEL-E-001",
+      "version": "1.0.0",
+      "status": "ACTIVE_DENY_UNLESS_SEPARATELY_AUTHORIZED",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-01T03:40:27Z",
+      "updated_at": "2026-09-01T03:40:27Z",
+      "recorded_at": "2026-09-01T03:40:27Z",
+      "action_class": "E",
+      "reserved_actions": [
+        "publishing",
+        "provider activation",
+        "client outreach",
+        "spending",
+        "paid advertising",
+        "deletion",
+        "credential changes",
+        "Momo production-data repair",
+        "restaurant-owned truth changes",
+        "other irreversible or externally consequential actions"
+      ],
+      "supersedes": [],
+      "superseded_by": null
+    }
+  ],
+  "default_action_time_decision": "DENY_UNKNOWN_OR_OUT_OF_SCOPE",
+  "gate_waiver_allowed": false
+}

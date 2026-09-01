@@ -1,0 +1,93 @@
+{
+  "record_id": "GATE-001",
+  "record_type": "build_gate",
+  "version": "1.0.0",
+  "status": "ACTIVE_SOURCE_ONLY_UNVERIFIED",
+  "owner": "Veroxa Build Program",
+  "created_at": "2026-09-01T03:40:27Z",
+  "updated_at": "2026-09-01T03:40:27Z",
+  "supersedes": [],
+  "superseded_by": null,
+  "program": {
+    "program_id": "PROGRAM-BUILD-OS-001",
+    "version": "1.0.0",
+    "name": "Minimal Auto-Build Control Plane",
+    "status": "ACTIVE_WITH_NARROW_SOURCE_ONLY_AUTHORITY",
+    "owner": "Veroxa Build Program",
+    "created_at": "2026-09-01T03:40:27Z",
+    "updated_at": "2026-09-01T03:40:27Z",
+    "start_condition": "Adopted Master, recorded Gate 0 Current State and placement, and FD-004 authority",
+    "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
+    "supersedes": [],
+    "superseded_by": null
+  },
+  "outcome": "Create and self-prove the minimal Build OS before it may govern any Product OS work.",
+  "dependencies": [
+    {"dependency": "FD-001", "state": "APPROVED"},
+    {"dependency": "FD-002", "state": "APPROVED"},
+    {"dependency": "FD-004", "state": "APPROVED_WITH_NARROWER_SCOPE"},
+    {"dependency": "CS-20260901-001", "state": "RECORDED_WITH_UNKNOWNS_NO_PASS_CLAIM"},
+    {"dependency": "physical-placement decision", "state": "SOURCE_PLACEMENT_DECIDED_RUNTIME_DEFERRED"},
+    {"dependency": "BOOT-000", "state": "SOURCE_IDENTITY_RECORDED_NOT_INDEPENDENTLY_VERIFIED_HERE"}
+  ],
+  "authority": {
+    "authorization_id": "AUTH-GATE1-SOURCE-001",
+    "scope": "one bootstrap commit plus source-only Gate 1 branches, docs, source, tests, commits, and pull requests at zero external spend",
+    "full_proposed_levels_a_through_c_active": false,
+    "level_c_active": false,
+    "level_d_active": false,
+    "level_e_active": false
+  },
+  "physical_architecture": {
+    "canonical_repository": "farazmunirgohar-vxa/Veroxa-2.2",
+    "repository_id": "1353041974",
+    "default_branch": "Veroxa",
+    "baseline_sha": "3d1a45dc6801b4344a248e6a6f7d88692d725871",
+    "active_work_branch": "build/gate1-ctrl-001",
+    "source_layout": ["docs/", "db/", "scripts/", "ci/drafts/"],
+    "build_test_database": "PostgreSQL 17 disposable local or build-test target; source definition allowed, external database mutation not authorized",
+    "deployed_runtime": null,
+    "product_infrastructure": null
+  },
+  "tasks": [
+    {"task_id": "CTRL-001", "status": "IMPLEMENTING_SOURCE_ONLY", "depends_on": []},
+    {"task_id": "CTRL-002", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-001 independently verified"]},
+    {"task_id": "CTRL-003", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-002 independently verified"]},
+    {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
+    {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
+    {"task_id": "CTRL-006", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-005 independently verified"]},
+    {"task_id": "CTRL-007", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-006 independently verified"]},
+    {"task_id": "CTRL-008", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-007 independently verified"]}
+  ],
+  "active_task": "CTRL-001",
+  "next_task_pointer": null,
+  "explicit_boundary": [
+    "No Product feature work",
+    "No old-code import or old-task resumption",
+    "No merge, database mutation, deployment, production, provider, customer-data, publishing, outreach, spending, deletion, credential, Momo-repair, or restaurant-truth action"
+  ],
+  "exit_evidence_required": [
+    "CTRL-001 through CTRL-008 exact-candidate independent verification",
+    "exactly one runner, one recovery controller, and one guard",
+    "non-overlap and immediate successor activation",
+    "action-time authorization and fail-closed exclusions",
+    "executor and verifier separation",
+    "ordinary recovery with changed strategy",
+    "usage and zero-spend enforcement for current authority",
+    "revocation, terminal evidence, and clean shutdown",
+    "updated Current State with limitations"
+  ],
+  "budget": {
+    "currency": "USD",
+    "maximum_external_spend": 0,
+    "maximum_recurring_commitment": 0,
+    "hosted_paid_runs": 0
+  },
+  "material_holds": [
+    "CTRL-002 cannot become eligible without independent CTRL-001 verification.",
+    "Any need for Level C, D, or E action requires a new exact authorization.",
+    "The Build OS runtime placement remains undecided beyond source and disposable local test definition."
+  ],
+  "completion_claim": false,
+  "pass_claim": false
+}

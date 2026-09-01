@@ -1,0 +1,170 @@
+# Veroxa 2.2 Gate 1 CTRL-001 — source-only draft
+
+This packet defines the first Build OS control-store foundation for a fresh
+Veroxa 2.2 repository. It is intentionally limited to source, a disposable or
+Build-test PostgreSQL 17 database, tests, and draft CI. It does not create
+Product OS tables, import old Veroxa code, connect providers, touch production,
+deploy, publish, spend money, or admit restaurant/tenant data.
+
+## Outcome
+
+The migration creates eight governing record kinds: Program, Gate,
+Requirement, Architecture Contract, Current State, Evidence, Authorization,
+and Decision. A stable logical identity points to immutable, exactly ordered
+versions. Every governing version carries a typed owner, two timestamps,
+constrained status, explicit supersession, a kind-allowlisted payload, and a
+database-computed SHA-256 digest over the full stored record. Version 2 and
+later also bind the predecessor's full-record digest. A separate payload digest
+supports payload-only comparison.
+
+The runtime writer has no direct table mutation privilege. The control plane
+defines two narrow `SECURITY DEFINER` functions with fixed search paths:
+
+- `build_control.register_owner(...)` — identity-administrator only
+- `build_control.append_record(...)` — defined for disposable tests, but not
+  granted to a runtime role in CTRL-001
+
+The owner, identity administrator, reader, and writer are separate hardened
+`NOLOGIN NOINHERIT` roles with no role memberships. The owner owns the schema
+and tables but is not a runtime identity. The identity administrator alone may
+register a typed owner and bind it to an existing database principal. The
+writer receives read access only; it cannot append a governing record or
+register a founder or other owner identity. `PUBLIC` and, when
+present, `anon`, `authenticated`, and `service_role` receive no schema, table,
+sequence, or function access.
+
+## Important boundaries
+
+- The tables are append-only. `UPDATE`, `DELETE`, and `TRUNCATE` are rejected.
+- A record begins at version 1. Every later version must be exactly `n + 1`
+  and explicitly supersede `n` under a per-record transaction advisory lock.
+- Foreign keys use `RESTRICT`; there are no cascade deletes.
+- Payload keys are allowlisted by record kind. Nested secret-field and Product
+  identifier names are rejected after case/punctuation normalization.
+- Common live-token, private-key, bearer-token, credential-in-URL, and secret
+  assignment patterns are rejected.
+- The schema has no tenant, restaurant, customer, menu, media, password, token,
+  key, or secret-value columns.
+- Action-time authorization enforcement is deliberately not claimed here; that
+  belongs to CTRL-004. CTRL-001 stores the immutable authorization foundation.
+- No runtime role can append records yet. The append function additionally
+  requires the session's database principal to match the registered typed
+  owner and rejects authoritative terminal states. This prevents a generic
+  writer from forging owner attribution, PASS/verified state, or active
+  authority before later verifier and action-time contracts exist.
+
+`record_identities` are immutable logical handles, not mutable governing
+versions. The acceptance fields (version, owner, timestamps, status, and
+supersession) live on every row in `record_versions`.
+
+## Files
+
+- `db/migrations/001_build_control_ctrl001.sql` — PostgreSQL 17 schema,
+  validation, append APIs, grants, ownership, and immutability controls.
+- `db/bootstrap/bootstrap_ctrl001.psql` — checksum-bound, advisory-locked,
+  transactional first apply and same-checksum no-op rerun.
+- `db/tests/001_ctrl001.sql` — eight-kind schema/unit/permission/abuse/readback
+  tests in a rolled-back transaction.
+- `db/tests/concurrency_*.sql` — fixed SQL for the two-session one-winner proof.
+- `scripts/validate.mjs` — Node 24, no-dependency source/supply-chain validator.
+- `scripts/test-postgres.mjs` — shell-free `psql -X` orchestration for failed
+  first apply, rollback, concurrent bootstrap, rerun, SQL tests, and concurrent
+  append.
+- `ci/drafts/ctrl001.github-actions.yml` — deliberately inactive CI draft with
+  actions pinned to full commit SHAs, checkout credentials disabled, read-only
+  repository permission, and a digest-pinned PostgreSQL 17.6 image.
+
+No canonical Program, Gate 0 Current State, founder authorization, Evidence,
+or Decision rows are seeded. Those records must be compiled from the adopted
+Master, exact Gate 0 evidence, physical-placement decision, and FD-004
+authority. The tests use clearly synthetic `TEST-*` records and roll back the
+main fixture transaction.
+
+## Local static verification
+
+Use the workspace-provided Node 24 runtime:
+
+```bash
+npm ci --ignore-scripts
+npm run test:static
+```
+
+The validator checks required files and controls, eight-kind coverage,
+append-only and secret/Product guards, fixed function search paths, lack of
+cascade deletes, a dependency-free lockfile, full-SHA pinning for every GitHub
+Action, and the PostgreSQL service image digest. It prints the migration
+SHA-256 used by the database bootstrap. Its successful status is
+`STATIC_LINT_PASS_NOT_CTRL001_PASS`, not Gate acceptance.
+
+## Disposable PostgreSQL verification
+
+The integration runner refuses to proceed unless all of these are true:
+
+- Node major is 24;
+- `psql` is installed;
+- `CTRL001_DISPOSABLE_DATABASE=YES` is explicit;
+- `CTRL001_ISOLATED_CLUSTER=YES` is explicit;
+- the database name contains `ctrl001`, `test`, `ci`, `scratch`, or
+  `disposable` as a delimited marker;
+- the `build_control` schema does not already exist.
+
+Example for a genuinely disposable, empty database:
+
+```bash
+export TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:5432/ctrl001_test'
+export CTRL001_DISPOSABLE_DATABASE='YES'
+export CTRL001_ISOLATED_CLUSTER='YES'
+npm run test:postgres
+```
+
+The runner passes the migration checksum through `psql` arguments, never shell
+interpolation. SQL is loaded only from fixed files with `-X` and
+`ON_ERROR_STOP=1`. It proves:
+
+1. an injected first-apply failure rolls back the schema;
+2. two concurrent bootstrap processes produce one checksum-ledger row;
+3. a specified same-checksum rerun is a verified no-op;
+4. schema, unit, permission, mutation-abuse, grants, defaults, functions,
+   triggers, ownership, hash, and catalog readback assertions pass;
+5. two concurrent attempts to append the same next version produce exactly one
+   winner.
+
+## Evidence and limitations
+
+- Overall CTRL-001 acceptance: **NO-PASS**. Static lint is not evidence that the
+  PostgreSQL contract works or that the governing gate may advance.
+- Evidence level after static validation: source checks only. Do not promote it
+  to `test-verified` without the isolated database run and independent review.
+- PostgreSQL behavior is `unverified` until `npm run test:postgres` passes on an
+  isolated PostgreSQL 17 database. PostgreSQL 17 is an implementation boundary
+  selected for this packet; the Master does not itself prove this exact minor.
+- Trigger/privilege controls are not superuser-proof and are not claimed to be;
+  a database superuser or object owner can disable triggers or alter DDL.
+- AC-003 (no secrets and no Product/tenant data in Build OS) remains
+  **unverified**. Key allowlists, narrow typed fields, nested/case-normalized
+  identifier rejection, and common credential-pattern rejection are only
+  defense in depth; they cannot prove semantic absence from ordinary prose.
+  Upstream classification, minimum-data policy, review, and secret scanning
+  remain required.
+- A failed first migration is preserved by the test/CI execution log while its
+  database transaction is fully rolled back. A durable external Evidence record
+  for failed attempts must be added by the later Build OS evidence pipeline.
+- Owner registration is immutable in this foundation. Owner lifecycle/rotation
+  beyond registering a new owner identity requires a later versioned contract.
+- The CI PostgreSQL service is pinned to the supplied Docker Hub manifest-list
+  digest for `postgres:17.6-alpine3.22`. The action SHAs are source-pinned, but
+  neither the image nor action contents were executed or independently
+  re-read by this source-only packet.
+- The workflow remains an inactive draft. Activating it requires a separate
+  governed repository change and exact-head review.
+- No production, provider, external, Product, tenant, or restaurant behavior is
+  verified or authorized by this packet.
+
+Incremental spend: **US$0**.
+
+Source-specification evidence used for this draft:
+
+- Canonical Master SHA-256:
+  `d23ab17e2b8cb4e70ecbd9bc02d29f9d90fa631b07ea700145c21e09f84eebaa`
+- Complete Source archive SHA-256:
+  `9f5d7294b856f71a9770eea7ef9a1c0b911f8ac4902d96fcda00f31f496b608e`
