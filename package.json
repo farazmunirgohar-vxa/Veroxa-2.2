@@ -8,9 +8,10 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "test": "node scripts/validate.mjs",
+    "test": "npm run test:static && npm run test:runner-guard",
     "test:static": "node scripts/validate.mjs",
+    "test:runner-guard": "node scripts/test-postgres.mjs --self-test-target-safety",
     "test:postgres": "node scripts/test-postgres.mjs",
-    "test:all": "npm run test:static && npm run test:postgres"
+    "test:all": "npm test && npm run test:postgres"
   }
 }

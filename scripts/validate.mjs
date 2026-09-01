@@ -78,6 +78,7 @@ const migration = files.get('db/migrations/001_build_control_ctrl001.sql') ?? ''
 const bootstrap = files.get('db/bootstrap/bootstrap_ctrl001.psql') ?? '';
 const tests = files.get('db/tests/001_ctrl001.sql') ?? '';
 const workflow = files.get('ci/drafts/ctrl001.github-actions.yml') ?? '';
+const postgresRunner = files.get('scripts/test-postgres.mjs') ?? '';
 const parseJson = (relativePath) => {
   try {
     return JSON.parse(files.get(relativePath) ?? '{}');
@@ -281,6 +282,20 @@ pass(packageJson.private === true, 'package must remain private/non-publishable'
 pass(packageJson.engines?.node === '>=24 <25', 'package must pin the Node 24 major');
 pass(!packageJson.dependencies && !packageJson.devDependencies, 'validation layer must have no dependencies');
 pass(Object.keys(packageLock.packages ?? {}).length === 1, 'lockfile must contain only the root package');
+pass(packageJson.scripts?.['test:runner-guard'] === 'node scripts/test-postgres.mjs --self-test-target-safety',
+  'package must expose the offline runner-target safety self-test');
+
+for (const fragment of [
+  "new Set(['127.0.0.1', '[::1]'])",
+  "parsedUrl.port !== '5432'",
+  'parsedUrl.password',
+  'parsedUrl.search',
+  'parsedUrl.hash',
+  'stdoutHasExactMarker',
+  '--self-test-target-safety'
+]) {
+  pass(postgresRunner.includes(fragment), `PostgreSQL runner safety guard is missing: ${fragment}`);
+}
 
 for (const relativePath of ['scripts/validate.mjs', 'scripts/test-postgres.mjs']) {
   const source = files.get(relativePath) ?? '';

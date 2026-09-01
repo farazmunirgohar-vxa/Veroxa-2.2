@@ -5,25 +5,122 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const databaseUrl = process.env.TEST_DATABASE_URL;
+const allowedHosts = new Set(['127.0.0.1', '[::1]']);
+
+const assertSafeTarget = ({ databaseUrl, disposableFlag, isolatedFlag }) => {
+  if (!databaseUrl || disposableFlag !== 'YES' || isolatedFlag !== 'YES') {
+    throw new Error('Set TEST_DATABASE_URL plus both CTRL001_DISPOSABLE_DATABASE=YES and CTRL001_ISOLATED_CLUSTER=YES.');
+  }
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(databaseUrl);
+  } catch {
+    throw new Error('TEST_DATABASE_URL must be a valid PostgreSQL URL.');
+  }
+  if (!['postgres:', 'postgresql:'].includes(parsedUrl.protocol)) {
+    throw new Error('Refusing a non-PostgreSQL TEST_DATABASE_URL.');
+  }
+  if (!allowedHosts.has(parsedUrl.hostname)) {
+    throw new Error('Refusing a non-loopback database host; use numeric 127.0.0.1 or ::1 only.');
+  }
+  if (parsedUrl.port !== '5432') {
+    throw new Error('Refusing a database URL without the explicit allowed port 5432.');
+  }
+  if (parsedUrl.password) {
+    throw new Error('Refusing a password-bearing database URL because process arguments are observable.');
+  }
+  if (parsedUrl.search) {
+    throw new Error('Refusing database URL query parameters because they can change connection behavior.');
+  }
+  if (parsedUrl.hash) {
+    throw new Error('Refusing a database URL fragment.');
+  }
+
+  let databaseName;
+  try {
+    databaseName = decodeURIComponent(parsedUrl.pathname.replace(/^\//, ''));
+  } catch {
+    throw new Error('Refusing a database name with invalid percent encoding.');
+  }
+  if (!databaseName || databaseName.includes('/') || databaseName.includes('\0')) {
+    throw new Error('Refusing an empty or multi-segment database name.');
+  }
+  if (!/(^|[-_])(ctrl001|test|ci|scratch|disposable)([-_]|$)/i.test(databaseName)) {
+    throw new Error('Refusing database name without a delimited disposable/test marker.');
+  }
+
+  return { parsedUrl, databaseName };
+};
+
+const stdoutHasExactMarker = (stdout, marker) => stdout
+  .split(/\r?\n/)
+  .some((line) => line.trim() === marker);
+
+const runTargetSafetySelfTest = () => {
+  const accepted = [
+    'postgresql://postgres@127.0.0.1:5432/ctrl001_test',
+    'postgres://postgres@[::1]:5432/disposable-ctrl001'
+  ];
+  const passwordBearingUrl = new URL(accepted[0]);
+  passwordBearingUrl.password = 'secret';
+  for (const databaseUrl of accepted) {
+    assertSafeTarget({ databaseUrl, disposableFlag: 'YES', isolatedFlag: 'YES' });
+  }
+
+  const rejected = [
+    {},
+    { databaseUrl: accepted[0], disposableFlag: 'NO', isolatedFlag: 'YES' },
+    { databaseUrl: accepted[0], disposableFlag: 'YES', isolatedFlag: 'NO' },
+    { databaseUrl: 'https://127.0.0.1:5432/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://postgres@db.example.com:5432/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://postgres@localhost:5432/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://postgres@127.0.0.1/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://postgres@127.0.0.1:6543/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: passwordBearingUrl.href, disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/ctrl001_test?sslmode=disable', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/ctrl001_test#fragment', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/veroxa', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/ctrl001_test%2Fother', disposableFlag: 'YES', isolatedFlag: 'YES' }
+  ];
+  for (const candidate of rejected) {
+    let refused = false;
+    try {
+      assertSafeTarget(candidate);
+    } catch {
+      refused = true;
+    }
+    if (!refused) throw new Error(`Runner guard accepted unsafe target: ${candidate.databaseUrl ?? '(missing URL)'}`);
+  }
+  if (!stdoutHasExactMarker(' clean \n', 'clean')
+    || stdoutHasExactMarker('not_clean\n', 'clean')
+    || stdoutHasExactMarker('prefix-clean-suffix\n', 'clean')) {
+    throw new Error('Exact marker matching self-test failed.');
+  }
+
+  console.log(JSON.stringify({
+    status: 'RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS',
+    accepted_cases: accepted.length,
+    rejected_cases: rejected.length,
+    exact_marker_cases: 3,
+    ctrl001_acceptance: 'NO-PASS: this offline guard test does not execute PostgreSQL'
+  }, null, 2));
+};
 
 if (Number.parseInt(process.versions.node.split('.')[0], 10) !== 24) {
   throw new Error(`Node 24 is required; observed ${process.versions.node}`);
 }
-if (!databaseUrl
-  || process.env.CTRL001_DISPOSABLE_DATABASE !== 'YES'
-  || process.env.CTRL001_ISOLATED_CLUSTER !== 'YES') {
-  throw new Error('Set TEST_DATABASE_URL plus both CTRL001_DISPOSABLE_DATABASE=YES and CTRL001_ISOLATED_CLUSTER=YES.');
+if (process.argv.includes('--self-test-target-safety')) {
+  runTargetSafetySelfTest();
+  process.exit(0);
 }
 
-const parsedUrl = new URL(databaseUrl);
-const databaseName = parsedUrl.pathname.replace(/^\//, '');
-if (!/(^|[-_])(ctrl001|test|ci|scratch|disposable)([-_]|$)/i.test(databaseName)) {
-  throw new Error('Refusing database name without a delimited disposable/test marker.');
-}
-if (parsedUrl.password) {
-  throw new Error('Refusing a password-bearing database URL because process arguments are observable.');
-}
+const databaseUrl = process.env.TEST_DATABASE_URL;
+assertSafeTarget({
+  databaseUrl,
+  disposableFlag: process.env.CTRL001_DISPOSABLE_DATABASE,
+  isolatedFlag: process.env.CTRL001_ISOLATED_CLUSTER
+});
 
 const childEnv = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith('PG'))
@@ -60,7 +157,7 @@ const runSync = (file, { variables = {}, marker, expectFailure } = {}) => {
     if (succeeded || !expectFailure.test(result.stderr ?? '')) {
       throw new Error(`Expected exact failure ${expectFailure} from ${file}; exit=${result.status}; stderr=${result.stderr?.slice(-2000)}`);
     }
-  } else if (!succeeded || (marker && !result.stdout.includes(marker))) {
+  } else if (!succeeded || (marker && !stdoutHasExactMarker(result.stdout, marker))) {
     throw new Error(`Phase failed or omitted marker ${marker ?? '(none)'}: ${file}; exit=${result.status}; stderr=${result.stderr?.slice(-2000)}`);
   }
   return result;
@@ -120,7 +217,7 @@ const secondBootstrap = runAsync(bootstrapPath, {
   ...baseBootstrapVars, ctrl001_test_hold_lock_seconds: '0'
 });
 const bootstrapResults = await Promise.all([firstBootstrap, secondBootstrap]);
-if (bootstrapResults.some((result) => result.code !== 0 || !result.stdout.includes('ctrl001-bootstrap-ok'))) {
+if (bootstrapResults.some((result) => result.code !== 0 || !stdoutHasExactMarker(result.stdout, 'ctrl001-bootstrap-ok'))) {
   throw new Error(`Concurrent bootstrap failed: ${bootstrapResults.map((result) => result.stderr.slice(-1000)).join('\n')}`);
 }
 
@@ -139,7 +236,10 @@ const contenders = await Promise.all([
   runAsync(resolve(root, 'db/tests/concurrency_contender_a.sql')),
   runAsync(resolve(root, 'db/tests/concurrency_contender_b.sql'))
 ]);
-const winners = contenders.filter((result) => result.code === 0 && /concurrency-contender-[ab]-ok/i.test(result.stdout));
+const winners = contenders.filter((result) => result.code === 0 && (
+  stdoutHasExactMarker(result.stdout, 'concurrency-contender-a-ok')
+  || stdoutHasExactMarker(result.stdout, 'concurrency-contender-b-ok')
+));
 const losers = contenders.filter((result) => result.code !== 0 && /40001.*must supersede head|must supersede head.*40001/is.test(result.stderr));
 if (winners.length !== 1 || losers.length !== 1) {
   throw new Error(`Expected exact one-winner/40001-loser proof; exits=${contenders.map((result) => result.code).join(',')}`);

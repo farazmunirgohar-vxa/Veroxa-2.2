@@ -86,15 +86,18 @@ Use the workspace-provided Node 24 runtime:
 
 ```bash
 npm ci --ignore-scripts
-npm run test:static
+npm test
 ```
 
 The validator checks required files and controls, eight-kind coverage,
 append-only and secret/Product guards, fixed function search paths, lack of
 cascade deletes, a dependency-free lockfile, full-SHA pinning for every GitHub
-Action, and the PostgreSQL service image digest. It prints the migration
-SHA-256 used by the database bootstrap. Its successful status is
-`STATIC_LINT_PASS_NOT_CTRL001_PASS`, not Gate acceptance.
+Action, and the PostgreSQL service image digest. The offline runner-guard test
+also proves that unsafe target URLs and false-positive output markers are
+rejected without opening a database connection. The validator prints the
+migration SHA-256 used by the database bootstrap. Successful statuses are
+`STATIC_LINT_PASS_NOT_CTRL001_PASS` and
+`RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS`, not Gate acceptance.
 
 ## Disposable PostgreSQL verification
 
@@ -104,6 +107,10 @@ The integration runner refuses to proceed unless all of these are true:
 - `psql` is installed;
 - `CTRL001_DISPOSABLE_DATABASE=YES` is explicit;
 - `CTRL001_ISOLATED_CLUSTER=YES` is explicit;
+- the URL protocol is PostgreSQL and its host is numeric loopback
+  `127.0.0.1` or `::1` (hostnames, including `localhost`, are rejected);
+- port `5432` is explicitly present;
+- the URL contains no password, query parameters, or fragment;
 - the database name contains `ctrl001`, `test`, `ci`, `scratch`, or
   `disposable` as a delimited marker;
 - the `build_control` schema does not already exist.
@@ -119,7 +126,9 @@ npm run test:postgres
 
 The runner passes the migration checksum through `psql` arguments, never shell
 interpolation. SQL is loaded only from fixed files with `-X` and
-`ON_ERROR_STOP=1`. It proves:
+`ON_ERROR_STOP=1`. Inherited `PG*` variables are removed, and success markers
+must occupy an exact trimmed output line; `not_clean` cannot satisfy `clean`.
+It proves:
 
 1. an injected first-apply failure rolls back the schema;
 2. two concurrent bootstrap processes produce one checksum-ledger row;
