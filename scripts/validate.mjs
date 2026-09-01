@@ -14,6 +14,7 @@ const governanceJsonFiles = [
   'docs/tasks/CTRL-001.json'
 ];
 const requiredFiles = [
+  'AGENTS.md',
   'db/migrations/001_build_control_ctrl001.sql',
   'db/bootstrap/bootstrap_ctrl001.psql',
   'db/tests/001_ctrl001.sql',
@@ -114,7 +115,7 @@ pass((authorizations.authorizations ?? []).some((entry) => entry.authorization_i
 pass((decisions.decisions ?? []).some((entry) => entry.decision_id === 'FD-004'),
   'founder decision register must contain FD-004');
 pass((evidence.entries ?? []).some((entry) =>
-  entry.evidence_id === 'EVD-CTRL001-STATIC-002' &&
+  entry.evidence_id.startsWith('EVD-CTRL001-STATIC-') &&
   entry.status === 'COMBINED_SOURCE_CHECK_PASSED_NOT_CTRL001_PASS'),
   'evidence register must contain bounded combined CTRL-001 source-check evidence');
 pass((sourceManifest.documents ?? []).some((entry) =>
@@ -137,6 +138,24 @@ for (const relativePath of [
 ]) {
   pass(activeDocs.includes(relativePath.replace('docs/', '')), `active-docs router does not reference ${relativePath}`);
 }
+for (const record of governance.values()) {
+  pass(activeDocs.includes(`| ${record.record_id} | ${record.version} |`),
+    `active-docs router version is stale for ${record.record_id}`);
+}
+const markdownRecordFields = (relativePath) => {
+  const contents = files.get(relativePath) ?? '';
+  const recordId = contents.match(/\| Record ID \|\s*`?([^|`]+)`?\s*\|/i)?.[1]?.trim();
+  const version = contents.match(/\| Version \|\s*([^|]+)\|/i)?.[1]?.trim();
+  return { recordId, version };
+};
+for (const relativePath of ['docs/governance/MASTER_ADOPTION.md', 'docs/governance/RECORD_POLICY.md']) {
+  const { recordId, version } = markdownRecordFields(relativePath);
+  pass(Boolean(recordId && version), `${relativePath} lacks a parseable Record ID or Version`);
+  pass(activeDocs.includes(`| ${recordId} | ${version} |`),
+    `active-docs router version is stale for ${recordId ?? relativePath}`);
+}
+pass(activeDocs.includes('| REPO-POLICY-001 | 1.0.1 |'),
+  'active-docs router version is stale for REPO-POLICY-001');
 
 const mutableSurfaces = new Set(task.mutable_surfaces ?? []);
 for (const relativePath of requiredFiles) {
@@ -144,6 +163,10 @@ for (const relativePath of requiredFiles) {
 }
 pass(![...mutableSurfaces].some((relativePath) => relativePath.startsWith('.github/workflows/')),
   'active GitHub workflow registration is outside the current authority');
+pass((files.get('AGENTS.md') ?? '').includes('the narrower authorization controls the action'),
+  'repository policy must make narrower action authorization controlling');
+pass((files.get('AGENTS.md') ?? '').includes('registering or executing a hosted or metered workflow'),
+  'repository policy must keep hosted or metered workflow execution locked');
 pass((task.explicit_exclusions ?? []).some((entry) => /hosted or metered workflow/i.test(entry)),
   'CTRL-001 must explicitly exclude hosted or metered workflow execution');
 
@@ -280,7 +303,10 @@ for (const [relativePath, contents] of files) {
 const migrationSha256 = createHash('sha256').update(migration).digest('hex');
 const materialHash = createHash('sha256');
 for (const relativePath of requiredFiles
-  .filter((entry) => entry !== 'docs/governance/EVIDENCE_REGISTER.json')
+  .filter((entry) => ![
+    'docs/ACTIVE_DOCS_INDEX.md',
+    'docs/governance/EVIDENCE_REGISTER.json'
+  ].includes(entry))
   .sort()) {
   materialHash.update(relativePath);
   materialHash.update('\0');
@@ -291,8 +317,22 @@ const candidateMaterialSha256 = materialHash.digest('hex');
 const evidenceRegisterSha256 = createHash('sha256')
   .update(files.get('docs/governance/EVIDENCE_REGISTER.json') ?? '')
   .digest('hex');
+const latestStaticEvidence = (evidence.entries ?? [])
+  .filter((entry) => entry.evidence_id.startsWith('EVD-CTRL001-STATIC-'))
+  .at(-1);
+pass(latestStaticEvidence?.identity === `sha256:${candidateMaterialSha256}`,
+  'latest combined source-check evidence must match the computed candidate material digest');
 if (failures.length > 0) {
-  console.error(JSON.stringify({ status: 'FAIL', failures, warnings }, null, 2));
+  console.error(JSON.stringify({
+    status: 'FAIL',
+    node: process.versions.node,
+    files_checked: requiredFiles.length,
+    migration_sha256: migrationSha256,
+    candidate_material_sha256: candidateMaterialSha256,
+    evidence_register_sha256: evidenceRegisterSha256,
+    failures,
+    warnings
+  }, null, 2));
   process.exit(1);
 }
 

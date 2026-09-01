@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "status": "SOURCE_AND_GATE0_REFERENCES_CAPTURED_NO_TASK_PASS",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-01T04:24:22Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.0"],
+  "updated_at": "2026-09-01T04:42:25Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.1"],
   "superseded_by": null,
   "entries": [
     {
@@ -67,6 +67,22 @@
       "identity": "github:1353041974@3d1a45dc6801b4344a248e6a6f7d88692d725871",
       "limitations": ["Exact tree contents and branch protection are not verified by this record; independent readback remains required."],
       "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-BOOT-000-001",
+      "version": "1.0.1",
+      "status": "SOURCE_IDENTITY_RECORDED_NOT_INDEPENDENTLY_VERIFIED_HERE",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-01T04:35:11Z",
+      "updated_at": "2026-09-01T04:35:11Z",
+      "observed_at": "2026-09-01T04:35:11Z",
+      "source_commit_created_at": "2026-09-01T03:35:02Z",
+      "claim": "A fresh readback confirmed BOOT-000 commit 3d1a45dc6801b4344a248e6a6f7d88692d725871 and its GitHub creation timestamp; build/gate1-ctrl-001 remains the bounded source-work branch.",
+      "method": "authenticated GitHub exact-commit readback",
+      "identity": "github:1353041974@3d1a45dc6801b4344a248e6a6f7d88692d725871",
+      "limitations": ["Branch protection remains unverified; this corrected observation time does not create task or gate PASS."],
+      "supersedes": ["EVD-BOOT-000-001@1.0.0"],
       "superseded_by": null
     },
     {
@@ -177,10 +193,10 @@
     {
       "evidence_id": "EVD-CTRL001-STATIC-001",
       "version": "1.0.0",
-      "status": "SUPERSEDED_SOURCE_CHECK_NOT_CTRL001_PASS",
+      "status": "SOURCE_CHECK_PASSED_NOT_CTRL001_PASS",
       "owner": "Veroxa Verification",
       "created_at": "2026-09-01T04:18:26Z",
-      "updated_at": "2026-09-01T04:24:22Z",
+      "updated_at": "2026-09-01T04:18:26Z",
       "observed_at": "2026-09-01T04:18:26Z",
       "claim": "The CTRL-001 source packet completed an offline lockfile install and its no-dependency static validator on Node 24.19.0 with 16 files checked and zero warnings.",
       "method": "npm ci --offline followed by npm test in the isolated local source workspace",
@@ -192,7 +208,7 @@
         "The validator result was STATIC_LINT_PASS_NOT_CTRL001_PASS; this entry creates no task or gate PASS."
       ],
       "supersedes": [],
-      "superseded_by": "EVD-CTRL001-STATIC-002@1.0.0"
+      "superseded_by": null
     },
     {
       "evidence_id": "EVD-CTRL001-SUPPLY-001",
@@ -232,6 +248,27 @@
         "The validator result was STATIC_LINT_PASS_NOT_CTRL001_PASS; this entry creates no task or gate PASS."
       ],
       "supersedes": ["EVD-CTRL001-STATIC-001@1.0.0"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-STATIC-003",
+      "version": "1.0.0",
+      "status": "COMBINED_SOURCE_CHECK_PASSED_NOT_CTRL001_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-01T04:42:25Z",
+      "updated_at": "2026-09-01T04:42:25Z",
+      "observed_at": "2026-09-01T04:42:25Z",
+      "claim": "The forward-corrected CTRL-001 candidate completed JSON parsing, governance path, record-version routing, authority-boundary, high-confidence secret-pattern, supply-chain-pin, and schema source checks on Node 24.19.0 across 29 candidate files with zero warnings.",
+      "method": "npm run test:static using the dependency-free combined-packet validator after the independent governance review corrections",
+      "identity": "sha256:65184d4397453d75affab7f137c63e9ca2e7ad1a57a0dd73913271ba03bc5272",
+      "identity_scope": "sorted candidate path and UTF-8 content framing for every CTRL-001 file except the self-referential Evidence register and mutable Active Documents router",
+      "limitations": [
+        "The Evidence register and Active Documents router are excluded from the material digest to avoid self-reference and router-order recursion; the exact Git commit and tree must identify the whole candidate.",
+        "PostgreSQL bootstrap, rollback, permission, rerun, and concurrency behavior remain unexecuted because PostgreSQL 17 is unavailable locally.",
+        "Pattern and schema checks cannot prove semantic absence of every secret or Product-data value.",
+        "The validator result was STATIC_LINT_PASS_NOT_CTRL001_PASS; this entry creates no task or gate PASS."
+      ],
+      "supersedes": ["EVD-CTRL001-STATIC-002@1.0.0"],
       "superseded_by": null
     }
   ],

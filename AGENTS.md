@@ -1,7 +1,12 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
-Status: adopted bootstrap policy v1.0  
-Effective: 2026-09-01 UTC  
+Record ID: `REPO-POLICY-001`  
+Version: 1.0.1  
+Status: proposed forward correction on `build/gate1-ctrl-001`  
+Created: 2026-09-01T03:35:02Z  
+Updated: 2026-09-01T04:35:11Z  
+Supersedes: `REPO-POLICY-001@1.0.0` if this branch is later authorized and merged  
+Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
 
@@ -18,15 +23,15 @@ The word “Proposed” remains in the uploaded filename only. Founder adoption 
 
 ## Authority precedence
 
-Use the first applicable authority:
+Use the first applicable authority for deciding what action may be taken:
 
 1. Current explicit founder instruction or revocation within its exact scope.
-2. This repository policy and the adopted canonical master.
-3. Versioned requirement, architecture-contract, authorization, and decision records on the default branch.
+2. This repository policy and the adopted canonical Master.
+3. Current versioned requirement, architecture-contract, authorization, and decision records on the default branch or exact governed candidate.
 4. A refreshed, evidence-linked Current State snapshot.
 5. Exact reviewed source, tests, release records, and verified runtime evidence.
 
-Unknown or conflicting authority fails closed. Narrative status, issue state, a screenshot, a prior PASS, or a mutable branch label is not proof.
+This is a normative action-authority order. Verified observation may disprove a factual description of current state, but it cannot create authority, amend the Product Constitution, waive a gate, or broaden a task. Where a broad policy and a narrower current authorization overlap, the narrower authorization controls the action. Unknown or conflicting authority fails closed. Narrative status, issue state, a screenshot, a prior PASS, or a mutable branch label is not proof.
 
 ## Clean-build boundary
 
@@ -46,9 +51,9 @@ The legacy Supabase project, legacy Sites project and domains, legacy Linear wor
 Founder approval recorded 2026-09-01 authorizes:
 
 - read-only analysis;
-- this one direct empty-repository bootstrap commit;
-- subsequent source, documentation, schema, migration-file, test, CI, branch, and pull-request work for Gate 1;
-- local, synthetic, and CI verification that uses no production or customer data;
+- the already-recorded direct empty-repository bootstrap commit;
+- subsequent source, documentation, schema, migration-file, test, inactive-CI-definition, branch, and pull-request work for Gate 1;
+- local and synthetic verification that uses no production or customer data;
 - safe retry and repair within the same bounded Gate 1 packet.
 
 Current external spend ceiling: **US$0**.
@@ -56,6 +61,7 @@ Current external spend ceiling: **US$0**.
 This authority does **not** permit:
 
 - merging a pull request;
+- registering or executing a hosted or metered workflow, including moving the inactive CI definition into `.github/workflows/`;
 - production or staging deployment or migration;
 - creation, binding, reset, branching, or mutation of a Supabase project;
 - creation, deployment, domain change, or mutation of a Sites project;
@@ -64,7 +70,7 @@ This authority does **not** permit:
 - access to or mutation of restaurant/customer data or media;
 - publishing, scheduling, outreach, paid advertising, deletion, credential changes, restaurant-truth changes, or any irreversible or externally consequential action.
 
-After this bootstrap commit, all mutations must occur on a bounded branch and be presented through a pull request. A separate exact authorization is required before merge, deployment, production action, paid use, or any Level E consequence.
+After the bootstrap commit, all mutations must occur on a bounded branch and be presented through a pull request. A separate exact authorization is required before merge, hosted workflow execution, deployment, production action, paid use, or any Level E consequence.
 
 ## Execution rules
 

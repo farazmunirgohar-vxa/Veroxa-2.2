@@ -4,12 +4,14 @@
 |---|---|
 | Record ID | MASTER-ADOPTION-001 |
 | Record type | Master adoption and source-precedence decision |
-| Version | 1.0.0 |
+| Version | 1.0.1 |
 | Status | ADOPTED_RECORDED |
 | Owner / decision authority | Faraz Gohar, Founder |
+| Created at | 2026-09-01T03:40:27Z |
+| Updated at | 2026-09-01T04:35:11Z |
 | Recorded at | 2026-09-01T03:40:27Z |
 | Effective no later than | 2026-09-01T03:30:53Z |
-| Supersedes | Governing authority of the prior source archive and earlier planning documents; it does not erase them |
+| Supersedes | MASTER-ADOPTION-001@1.0.0; governing authority of the prior source archive and earlier planning documents; it does not erase them |
 | Superseded by | None |
 | Decision reference | FD-001 |
 
@@ -19,16 +21,13 @@ Faraz Gohar adopts VEROXA-MASTER-2.2 v1.0 as the single canonical human-readable
 
 The adoption confirms the consolidated Product Constitution under FD-002. It does not copy old implementation code and, by itself, grants no build, merge, migration, deployment, provider, publishing, spending, credential, deletion, outreach, customer-data, Momo-repair, or restaurant-truth authority.
 
-## Source precedence
+## Precedence boundary
 
-1. Verified current behavior and state, within the scope actually observed.
-2. Exact source, applied configuration and migrations, and deployment evidence for the new Veroxa 2.2 estate.
-3. Current tests, security and evaluation evidence, and versioned architecture contracts.
-4. This adopted Master and the decisions that validly amend it.
-5. Current State, program, task, evidence, authorization, and decision records.
-6. The prior source archive, old repository, old tasks, old deployments, old automations, chats, and planning documents as historical evidence only.
+For action authority and what Veroxa may do, the repository `AGENTS.md` order controls: current explicit founder instruction within scope; the repository policy and this adopted Master; current versioned requirement, contract, authorization, and decision records; refreshed Current State; then exact reviewed source, tests, release records, and verified runtime evidence. Observed behavior can describe reality, but it cannot create authority, amend the Product Constitution, or excuse a failed gate.
 
-Conflicts are named and resolved through the higher-authority source. Historical evidence is preserved or explicitly superseded; it is never silently rewritten to match a preferred narrative.
+For descriptive claims about what already exists, exact verified current behavior may disprove stale narrative. Such a conflict must be recorded and reconciled through the governing process; it does not silently rewrite this Master or any historical evidence.
+
+Within the human-readable source-document chain, this adopted Master and valid founder-approved amendments govern over the prior source archive, old repository, old tasks, old deployments, old automations, chats, and earlier planning documents. Those lower sources remain historical evidence only.
 
 ## New-repository binding
 
