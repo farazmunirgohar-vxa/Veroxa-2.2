@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-002",
   "record_type": "build_task",
-  "version": "1.0.5",
-  "status": "RUN4_SUCCESS_REPLACEMENT_VERIFIER_DENY_DEPENDENCY_INTEGRITY_CORRECTION_PENDING_CANDIDATE_RUN",
+  "version": "1.0.6",
+  "status": "EXECUTION1_FIXTURE_FAILURE_SAME_STRATEGY_FINAL_RUN_PENDING",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-02T03:03:02Z",
-  "updated_at": "2026-09-02T23:21:32Z",
-  "supersedes": ["CTRL-002@1.0.4"],
+  "updated_at": "2026-09-02T23:42:47Z",
+  "supersedes": ["CTRL-002@1.0.5"],
   "superseded_by": null,
   "task_id": "CTRL-002",
   "gate_id": "GATE-001",
@@ -76,8 +76,8 @@
     "maximum_job_minutes_per_run": 12,
     "correction_strategy": "dependency-integrity-and-evidence-bound-pass",
     "maximum_workflow_executions": 2,
-    "workflow_executions_used": 0,
-    "same_strategy_repair_executions_remaining": 1,
+    "workflow_executions_used": 1,
+    "same_strategy_repair_executions_remaining": 0,
     "final_independent_verifier_count": 1,
     "preferred_verifier_comment_to_reuse": 5505664649,
     "replacement_verifier_permitted_only_if_preferred_unavailable": true
@@ -191,7 +191,7 @@
       "unauthorized transition execution"
     ],
     "executor_may_create_pass": false,
-    "workflow_state": "RUN4_SUCCEEDED_ON_FROZEN_PREDECESSOR_DEPENDENCY_INTEGRITY_CORRECTION_PENDING_FIRST_AUTHORIZED_EXECUTION",
+    "workflow_state": "AUTHORIZATION_007_EXECUTION1_FAILED_INCIDENTAL_FIXTURE_EXPECTATION_FINAL_EXECUTION_PENDING",
     "independent_verifier_state": "DENY_COMMENT_5505664649_INVALIDATED_BY_CORRECTION_PENDING_ONE_FINAL_ULTRA_VERIFIER"
   },
   "explicit_exclusions": [
@@ -210,7 +210,7 @@
     "dependency_integrity_strategies_authorized": 1,
     "dependency_integrity_strategies_used": 1,
     "maximum_workflow_executions_this_authorization": 2,
-    "workflow_executions_used_this_authorization": 0,
+    "workflow_executions_used_this_authorization": 1,
     "attempts": [
       {
         "run_id": 33587751894,
@@ -255,9 +255,23 @@
         "terminal_blocking_comment_id": 5505684305,
         "independent_verifier_finding": "Dependency and coverage admission or activation accepted headless task identities; missing predecessor heads disappeared through the eligibility inner join; and version 1 allowed a false terminal PASS without evidence-bound atomic closeout.",
         "authorized_correction_strategy": "Require planned-only first task versions, exact current heads for dependency and coverage admission and activation, missing-head fail-closed eligibility, incomplete-graph atomic-closeout rejection, and exact owner-role regressions."
+      },
+      {
+        "run_id": 33696236524,
+        "job_id": 100465590531,
+        "head": "be8a36a4f0278890d246c3372269f5c049ddd6ca",
+        "tree": "b53035a46237126aee78ca93c9908788487bf095",
+        "parent": "b37e330f352c99cf0e22b4f2215bbd4407fb8de0",
+        "source_bundle_sha256": "35cd4ccdecb93491e6376aae1ddb10c6a0ecc1f1ed727b8b949852175cc9348d",
+        "result": "FAILED_INCIDENTAL_SAME_STRATEGY_FIXTURE_EXPECTATION",
+        "passed_before_failure": ["exact head", "dependency-free lockfile", "CTRL-002 static validation", "offline CTRL-002 target guards", "full frozen CTRL-001 PostgreSQL 17 regression"],
+        "failure": "The strengthened stale-epoch closeout check returned stale or missing wave, while the pre-existing negative fixture accepted only stale or inactive wave.",
+        "repair": "Accept either fail-closed stale-wave wording at that negative assertion; no control behavior or strategy changes.",
+        "correction_checkpoint_comment_id": 5518055409,
+        "failure_checkpoint_comment_id": 5518062690
       }
     ],
-    "repair_rule": "Apply only the one authorization -007 dependency-integrity strategy. Permit one automatic candidate workflow execution and at most one final automatic execution only for an incidental same-strategy implementation or fixture defect; then use exactly one final GPT-5.6-sol Ultra verifier, preferring reactivation of the replacement verifier that issued comment 5505664649.",
+    "repair_rule": "The one authorization -007 dependency-integrity strategy remains unchanged. Execution 1 exposed only a stale-error fixture expectation and engaged the sole same-strategy repair; exactly one final automatic execution remains, with no third run. On success use exactly one final GPT-5.6-sol Ultra verifier, preferring reactivation of the replacement verifier that issued comment 5505664649.",
     "stop_rule": "Stop at CTRL-002 PASS or the next blocking report."
   },
   "successor": {

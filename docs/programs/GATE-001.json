@@ -1,21 +1,21 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.9",
-  "status": "ACTIVE_CTRL001_PASS_CTRL002_RUN4_SUCCESS_REPLACEMENT_VERIFIER_DENY_DEPENDENCY_INTEGRITY_CORRECTION_PENDING_RUN",
+  "version": "1.0.10",
+  "status": "ACTIVE_CTRL001_PASS_CTRL002_EXECUTION1_FIXTURE_FAILURE_FINAL_RUN_PENDING",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T23:21:32Z",
-  "supersedes": ["GATE-001@1.0.8"],
+  "updated_at": "2026-09-02T23:42:47Z",
+  "supersedes": ["GATE-001@1.0.9"],
   "superseded_by": null,
   "program": {
     "program_id": "PROGRAM-A",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "name": "Minimal Auto-Build Control Plane",
-    "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_DEPENDENCY_INTEGRITY_CORRECTION_PENDING_CANDIDATE_RUN",
+    "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_EXECUTION1_FIXTURE_FAILURE_FINAL_RUN_PENDING",
     "owner": "Veroxa Build Program",
     "created_at": "2026-09-01T03:40:27Z",
-    "updated_at": "2026-09-02T23:21:32Z",
+    "updated_at": "2026-09-02T23:42:47Z",
     "start_condition": "Adopted Operations Manual v2.0, recorded Gate 0 Current State and placement, and FD-004 authority",
     "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
     "supersedes": [],
@@ -53,7 +53,7 @@
   },
   "tasks": [
     {"task_id": "CTRL-001", "status": "PASSED", "depends_on": []},
-    {"task_id": "CTRL-002", "status": "RUN4_SUCCEEDED_REPLACEMENT_VERIFIER_DENIED_DEPENDENCY_INTEGRITY_CORRECTION_SOURCE_CANDIDATE", "depends_on": ["CTRL-001 PASSED"]},
+    {"task_id": "CTRL-002", "status": "EXECUTION1_FAILED_INCIDENTAL_FIXTURE_EXPECTATION_FINAL_RUN_PENDING", "depends_on": ["CTRL-001 PASSED"]},
     {"task_id": "CTRL-003", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-002 independently verified"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
     {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
@@ -104,15 +104,15 @@
     "additional_verifier_agents_authorized": 0
     ,"observed_ctrl002_workflow_executions_before_this_authorization": 4
     ,"maximum_ctrl002_workflow_executions_this_authorization": 2
-    ,"ctrl002_workflow_executions_used_this_authorization": 0
+    ,"ctrl002_workflow_executions_used_this_authorization": 1
     ,"final_independent_verifier_count": 1
     ,"preferred_verifier_prior_comment_id": 5505664649
   },
   "material_holds": [
     "CTRL-001 is exact-head PASS; PR #1 must remain open, draft, unmerged, and source-frozen.",
     "The CTRL-001 workflow remains byte-identical and PR #1-bound; exactly one separate CTRL-002 workflow may execute only on the new stacked draft PR and build/gate1-ctrl-002.",
-    "CTRL-002 run 33596833080 succeeded on exact head b37e330f352c99cf0e22b4f2215bbd4407fb8de0, but replacement-verifier comment 5505664649 denied dependency integrity and evidence-bound version-one PASS.",
-    "CTRL-002 cannot pass without an authorized unchanged-workflow execution succeeding on the corrected exact head and exactly one GPT-5.6-sol Ultra verifier issuing PASS; at most one incidental same-strategy repair and second automatic execution are permitted.",
+    "CTRL-002 execution 1 under authorization -007, run/job 33696236524 / 100465590531 on exact head be8a36a4f0278890d246c3372269f5c049ddd6ca, passed exact-head, static, guard, and full frozen CTRL-001 proofs but failed only because a stale-epoch negative fixture expected the prior error wording.",
+    "The incidental same-strategy fixture correction is engaged. CTRL-002 cannot pass without the one remaining automatic unchanged-workflow execution succeeding on the final exact head and exactly one GPT-5.6-sol Ultra verifier issuing PASS; no third execution is permitted.",
     "Any need for Level C, D, or E action requires a new exact authorization.",
     "The Build OS runtime placement remains undecided beyond source and disposable local test definition."
   ],

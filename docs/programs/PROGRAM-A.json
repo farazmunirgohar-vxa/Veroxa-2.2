@@ -1,12 +1,12 @@
 {
   "record_id": "PROGRAM-A",
   "record_type": "build_program",
-  "version": "1.0.3",
-  "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_DEPENDENCY_INTEGRITY_CORRECTION_PENDING_CANDIDATE_RUN",
+  "version": "1.0.4",
+  "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_EXECUTION1_FIXTURE_FAILURE_FINAL_RUN_PENDING",
   "owner": "Veroxa Architecture",
   "created_at": "2026-09-02T03:03:02Z",
-  "updated_at": "2026-09-02T23:21:32Z",
-  "supersedes": ["PROGRAM-A@1.0.2"],
+  "updated_at": "2026-09-02T23:42:47Z",
+  "supersedes": ["PROGRAM-A@1.0.3"],
   "superseded_by": null,
   "name": "Program A - Controlled Foundation",
   "finite": true,
@@ -99,8 +99,8 @@
   },
   "pass_claim": false,
   "limitations": [
-    "Only CTRL-001 is independently passed; CTRL-002 run 33596833080 succeeded on frozen head b37e330f352c99cf0e22b4f2215bbd4407fb8de0, but replacement-verifier comment 5505664649 denied dependency and evidence integrity.",
-    "Authorization VXA-AUTH-G1A-2026-09-02-007 permits one dependency-integrity correction strategy, at most two existing-workflow executions, and exactly one final verifier, preferring reactivation of the replacement verifier that issued comment 5505664649.",
+    "Only CTRL-001 is independently passed; CTRL-002 execution 1 under authorization -007, run/job 33696236524 / 100465590531 on head be8a36a4f0278890d246c3372269f5c049ddd6ca, passed static, guard, and frozen CTRL-001 proofs but failed at an incidental stale-error fixture expectation.",
+    "Authorization VXA-AUTH-G1A-2026-09-02-007 permits the engaged same-strategy fixture correction and exactly one final automatic workflow execution, followed on success by exactly one final verifier, preferring reactivation of the replacement verifier that issued comment 5505664649.",
     "CTRL-003 through CTRL-008 remain dependency-blocked.",
     "No persistent coordinator, production Build-control database, Product OS, Supabase, Sites, provider, or external delivery is activated."
   ]

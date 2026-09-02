@@ -227,6 +227,16 @@ It proves:
   dependency/head integrity and evidence-bound PASS gaps; terminal blocker
   comment `5505684305` closed that attempt. The authorization `-007` correction
   requires a new exact-head workflow success and one final Ultra verifier.
+- Authorization `-007` execution 1, run/job `33696236524 / 100465590531`,
+  checked out exact head `be8a36a4f0278890d246c3372269f5c049ddd6ca`, tree
+  `b53035a46237126aee78ca93c9908788487bf095`, and source bundle
+  `35cd4ccdecb93491e6376aae1ddb10c6a0ecc1f1ed727b8b949852175cc9348d`.
+  Exact-head, static, target-guard, and frozen CTRL-001 PostgreSQL proofs passed;
+  the run then failed because the strengthened closeout returned `stale or
+  missing wave` while one stale-epoch negative fixture accepted only `stale or
+  inactive wave`. The sole same-strategy repair widens that negative fixture
+  expectation. One final automatic execution remains, and no third run or
+  further correction is authorized.
 - The earlier CTRL-002 PostgreSQL 17 suites passed, but they do not validate
   this corrected source. PostgreSQL behavior remains candidate-only until the
   unchanged PR #2-bound workflow passes `npm run test:postgres` and

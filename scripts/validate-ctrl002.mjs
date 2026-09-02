@@ -40,6 +40,17 @@ const dependencyBlockedCtrl002 = Object.freeze({
   blockingCommentId: 5505684305
 });
 
+const failedCandidate = Object.freeze({
+  commit: 'be8a36a4f0278890d246c3372269f5c049ddd6ca',
+  tree: 'b53035a46237126aee78ca93c9908788487bf095',
+  parent: 'b37e330f352c99cf0e22b4f2215bbd4407fb8de0',
+  workflowRunId: 33696236524,
+  workflowJobId: 100465590531,
+  sourceBundleSha256: '35cd4ccdecb93491e6376aae1ddb10c6a0ecc1f1ed727b8b949852175cc9348d',
+  correctionCommentId: 5518055409,
+  failureCommentId: 5518062690
+});
+
 const protectedCtrl001 = Object.freeze({
   '.github/workflows/ctrl001.yml': 'dc99786f0d157e75efa5ed674f39089281fa62e6b0b6ea8806e326f7f6aad46e',
   'db/migrations/001_build_control_ctrl001.sql': 'd85c51fff246884524ab4249cecb66155b26d9731f24a140042d441c4dee9ce3',
@@ -175,8 +186,8 @@ pass(ctrl002.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
   && ctrl002.authorization?.maximum_job_minutes_per_run === 12
   && ctrl002.authorization?.correction_strategy === 'dependency-integrity-and-evidence-bound-pass'
   && ctrl002.authorization?.maximum_workflow_executions === 2
-  && ctrl002.authorization?.workflow_executions_used === 0
-  && ctrl002.authorization?.same_strategy_repair_executions_remaining === 1
+  && ctrl002.authorization?.workflow_executions_used === 1
+  && ctrl002.authorization?.same_strategy_repair_executions_remaining === 0
   && ctrl002.authorization?.final_independent_verifier_count === 1
   && ctrl002.authorization?.preferred_verifier_comment_to_reuse === dependencyBlockedCtrl002.verifierCommentId
   && ctrl002.authorization?.replacement_verifier_permitted_only_if_preferred_unavailable === true,
@@ -227,7 +238,7 @@ pass(currentState.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-0
   && currentState.authorization?.dependency_integrity_strategies_authorized === 1
   && currentState.authorization?.dependency_integrity_strategies_used === 1
   && currentState.authorization?.maximum_workflow_executions === 2
-  && currentState.authorization?.workflow_executions_used === 0
+  && currentState.authorization?.workflow_executions_used === 1
   && currentState.authorization?.final_independent_verifier_count === 1
   && currentState.authorization?.preferred_verifier_comment_to_reuse === dependencyBlockedCtrl002.verifierCommentId
   && currentState.authorization?.replacement_verifier_only_if_preferred_unavailable === true,
@@ -241,8 +252,14 @@ pass(githubObservation?.observed_identity?.successor_pull_request?.frozen_depend
   && githubObservation?.observed_identity?.successor_pull_request?.frozen_dependency_blocked_tree_sha
     === dependencyBlockedCtrl002.tree
   && githubObservation?.observed_identity?.successor_pull_request?.frozen_dependency_blocked_parent_sha
-    === dependencyBlockedCtrl002.parent,
-  'Current State lacks the exact frozen dependency-blocked PR #2 head');
+    === dependencyBlockedCtrl002.parent
+  && githubObservation?.observed_identity?.successor_pull_request?.authorization_007_execution_1_head_sha
+    === failedCandidate.commit
+  && githubObservation?.observed_identity?.successor_pull_request?.authorization_007_execution_1_tree_sha
+    === failedCandidate.tree
+  && githubObservation?.observed_identity?.successor_pull_request?.authorization_007_execution_1_parent_sha
+    === failedCandidate.parent,
+  'Current State lacks the frozen predecessor or exact authorization -007 execution-1 PR #2 head');
 pass(ciObservation?.observed_identity?.ctrl002_run_4_id === String(dependencyBlockedCtrl002.workflowRunId)
   && ciObservation?.observed_identity?.ctrl002_run_4_job_id === String(dependencyBlockedCtrl002.workflowJobId)
   && ciObservation?.observed_identity?.ctrl002_run_4_head === dependencyBlockedCtrl002.commit
@@ -253,6 +270,18 @@ pass(ciObservation?.observed_identity?.ctrl002_run_4_id === String(dependencyBlo
   && String(ciObservation?.observed_identity?.ctrl002_run_4_terminal_blocker)
     .includes(String(dependencyBlockedCtrl002.blockingCommentId)),
   'Current State lacks exact run 4, replacement-verifier DENY, or terminal blocker evidence');
+pass(ciObservation?.observed_identity?.ctrl002_run_5_id === String(failedCandidate.workflowRunId)
+  && ciObservation?.observed_identity?.ctrl002_run_5_job_id === String(failedCandidate.workflowJobId)
+  && ciObservation?.observed_identity?.ctrl002_run_5_head === failedCandidate.commit
+  && ciObservation?.observed_identity?.ctrl002_run_5_tree === failedCandidate.tree
+  && ciObservation?.observed_identity?.ctrl002_run_5_parent === failedCandidate.parent
+  && ciObservation?.observed_identity?.ctrl002_run_5_source_bundle_sha256 === failedCandidate.sourceBundleSha256
+  && String(ciObservation?.observed_identity?.ctrl002_run_5_correction_checkpoint)
+    .includes(String(failedCandidate.correctionCommentId))
+  && String(ciObservation?.observed_identity?.ctrl002_run_5_failure_checkpoint)
+    .includes(String(failedCandidate.failureCommentId))
+  && ciObservation?.observed_identity?.authorization_007_workflow_executions_used === 1,
+  'Current State lacks exact authorization -007 execution-1 failure evidence');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-004'
     && entry.version === '1.0.1'
@@ -278,18 +307,24 @@ pass((authorizationRegister.authorizations ?? []).some((entry) =>
   'Authorization Register lacks immutable closure of authorization -006');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
-    && entry.status === 'ACTIVE_ONE_DEPENDENCY_INTEGRITY_AND_EVIDENCE_BOUND_PASS_CORRECTION'
+    && entry.version === '1.0.1'
+    && entry.status === 'ACTIVE_FINAL_SAME_STRATEGY_FIXTURE_CORRECTION_EXECUTION_PENDING'
     && entry.budget?.maximum_paid_spend === 0
     && entry.budget?.maximum_workflow_executions === 2
-    && entry.budget?.workflow_executions_used === 0
+    && entry.budget?.workflow_executions_used === 1
     && entry.budget?.dependency_integrity_strategies_authorized === 1
     && entry.budget?.dependency_integrity_strategies_used === 1
+    && entry.budget?.same_strategy_fixture_repairs_authorized === 1
+    && entry.budget?.same_strategy_fixture_repairs_used === 1
     && entry.budget?.final_independent_verifier_count === 1
     && entry.budget?.additional_simultaneous_verifier_agents === 0
-    && entry.frozen_predecessor_evidence?.commit === dependencyBlockedCtrl002.commit
-    && entry.frozen_predecessor_evidence?.replacement_verifier_deny_comment_id
-      === dependencyBlockedCtrl002.verifierCommentId),
-  'Authorization Register lacks the active exact dependency-integrity envelope');
+    && entry.frozen_execution_1_evidence?.commit === failedCandidate.commit
+    && entry.frozen_execution_1_evidence?.tree === failedCandidate.tree
+    && entry.frozen_execution_1_evidence?.workflow_run_id === failedCandidate.workflowRunId
+    && entry.frozen_execution_1_evidence?.workflow_job_id === failedCandidate.workflowJobId
+    && entry.frozen_execution_1_evidence?.source_bundle_sha256 === failedCandidate.sourceBundleSha256
+    && entry.frozen_execution_1_evidence?.failure_checkpoint_comment_id === failedCandidate.failureCommentId),
+  'Authorization Register lacks the active exact final-execution envelope');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-003'
     && /CLOSED.*CTRL.?001.*PASS/i.test(entry.status)),
@@ -347,10 +382,21 @@ pass((evidenceRegister.entries ?? []).some((entry) =>
   entry.evidence_id === 'EVD-AUTH-G1A-007'
     && String(entry.identity).includes('VXA-AUTH-G1A-2026-09-02-007')),
   'Evidence Register lacks authorization -007 evidence');
+pass((evidenceRegister.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-CTRL002-CI-005'
+    && entry.status === 'EXACT_HEAD_WORKFLOW_FAILED_INCIDENTAL_FIXTURE_EXPECTATION_NO_PASS'
+    && String(entry.identity).includes(String(failedCandidate.workflowRunId))
+    && String(entry.identity).includes(String(failedCandidate.workflowJobId))
+    && String(entry.identity).includes(failedCandidate.commit)
+    && String(entry.identity).includes(failedCandidate.tree)
+    && String(entry.identity).includes(failedCandidate.sourceBundleSha256)
+    && entry.correction_checkpoint_comment_id === failedCandidate.correctionCommentId
+    && entry.failure_checkpoint_comment_id === failedCandidate.failureCommentId),
+  'Evidence Register lacks exact authorization -007 execution-1 failure evidence');
 const correctionEvidence = (evidenceRegister.entries ?? []).find((entry) =>
-  entry.evidence_id === 'EVD-CTRL002-CORRECTION-002');
-pass(correctionEvidence?.status === 'DEPENDENCY_INTEGRITY_SOURCE_VALIDATED_PENDING_CANDIDATE_RUN',
-  'Evidence Register lacks the source-validated dependency-integrity correction');
+  entry.evidence_id === 'EVD-CTRL002-REPAIR-003');
+pass(correctionEvidence?.status === 'SAME_STRATEGY_FIXTURE_SOURCE_VALIDATED_PENDING_FINAL_EXECUTION',
+  'Evidence Register lacks the source-validated same-strategy final fixture correction');
 
 const migration = text('db/migrations/002_build_control_program_dag.sql');
 for (const fragment of [
@@ -434,7 +480,7 @@ for (const fragment of [
   'dependency endpoints must share one wave and epoch',
   'invalid task supersession',
   'uncovered mandatory gate exits',
-  'stale or inactive wave',
+  'stale or missing wave|stale or inactive wave',
   'historically activated wave',
   'historically activated program',
   'Verifier bypass: reopen the active frozen wave',
@@ -569,7 +615,7 @@ pass(Object.keys(packageJson.dependencies ?? {}).length === 0
   'CTRL-002 must remain dependency-free');
 
 const activeDocs = text('docs/ACTIVE_DOCS_INDEX.md');
-pass(activeDocs.includes('| Version | 1.0.16 |')
+pass(activeDocs.includes('| Version | 1.0.17 |')
   && activeDocs.includes('VXA-AUTH-G1A-2026-09-02-007')
   && activeDocs.includes('5505664649'),
   'Active Documents Index must route the dependency-integrity correction authority');

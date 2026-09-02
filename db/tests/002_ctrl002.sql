@@ -510,7 +510,7 @@ SELECT pg_temp.expect_failure($sql$
     '5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff',
     'CS-20260901-001@1.0.9'
   )
-$sql$, 'stale or inactive wave');
+$sql$, 'stale or missing wave|stale or inactive wave');
 
 CREATE TEMP TABLE ctrl002_event_result AS
 SELECT build_control.close_task_pass_atomic(

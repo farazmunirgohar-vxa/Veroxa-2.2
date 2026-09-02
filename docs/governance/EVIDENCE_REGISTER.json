@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.16",
-  "status": "CTRL001_PASS_CTRL002_RUN4_SUCCESS_REPLACEMENT_VERIFIER_DENY_DEPENDENCY_INTEGRITY_CORRECTION_SOURCE_VALIDATED_PENDING_RUN",
+  "version": "1.0.17",
+  "status": "CTRL001_PASS_CTRL002_EXECUTION1_FIXTURE_FAILURE_FINAL_REPAIR_SOURCE_PENDING_RUN",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T23:21:32Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.15"],
+  "updated_at": "2026-09-02T23:42:47Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.16"],
   "superseded_by": null,
   "entries": [
     {
@@ -968,9 +968,51 @@
       ],
       "supersedes": ["EVD-CTRL002-VERIFIER-002@1.0.0 only as the latest source-correction state; all DENY and run evidence remains preserved"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-CI-005",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_WORKFLOW_FAILED_INCIDENTAL_FIXTURE_EXPECTATION_NO_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T23:42:47Z",
+      "updated_at": "2026-09-02T23:42:47Z",
+      "observed_at": "2026-09-02T23:42:47Z",
+      "claim": "Authorization -007 execution 1, CTRL-002 workflow run 33696236524 and job 100465590531, checked out exact head be8a36a4f0278890d246c3372269f5c049ddd6ca, tree b53035a46237126aee78ca93c9908788487bf095, parent b37e330f352c99cf0e22b4f2215bbd4407fb8de0, and source bundle 35cd4ccdecb93491e6376aae1ddb10c6a0ecc1f1ed727b8b949852175cc9348d. Exact-head, dependency-free lockfile, static validation, target guard, and the complete frozen CTRL-001 PostgreSQL suite passed; CTRL-002 stopped at db/tests/002_ctrl002.sql line 513 because the strengthened stale-epoch closeout returned stale or missing wave while the negative fixture accepted only stale or inactive wave.",
+      "method": "authenticated exact run/job/step/complete-log readback plus exact commit/tree/parent and source-bundle association",
+      "identity": "github-actions:run/33696236524:job/100465590531@be8a36a4f0278890d246c3372269f5c049ddd6ca:tree/b53035a46237126aee78ca93c9908788487bf095:parent/b37e330f352c99cf0e22b4f2215bbd4407fb8de0:source-bundle/35cd4ccdecb93491e6376aae1ddb10c6a0ecc1f1ed727b8b949852175cc9348d",
+      "correction_checkpoint_comment_id": 5518055409,
+      "failure_checkpoint_comment_id": 5518062690,
+      "limitations": [
+        "This failed execution creates no CTRL-002, gate, merge, release, deployment, or Product capability PASS.",
+        "The failure occurred before completion of the CTRL-002 behavioral suite, so only the explicitly observed earlier stages are claimed.",
+        "Complete-log review supports classification as an incidental same-strategy fixture expectation defect; exactly one final automatic execution remains and no third run is authorized.",
+        "Account billed-spend ledger data remains unavailable; zero paid spend is an authorization ceiling, not an independently confirmed billing fact."
+      ],
+      "supersedes": ["EVD-CTRL002-CORRECTION-002@1.0.0 for execution state only"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-REPAIR-003",
+      "version": "1.0.0",
+      "status": "SAME_STRATEGY_FIXTURE_SOURCE_VALIDATED_PENDING_FINAL_EXECUTION",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T23:42:47Z",
+      "updated_at": "2026-09-02T23:42:47Z",
+      "observed_at": "2026-09-02T23:42:47Z",
+      "claim": "The sole authorized same-strategy fixture correction widens only the stale-wave negative assertion to accept the observed stricter stale or missing wave rejection as well as the prior stale or inactive wave rejection. The dependency-integrity implementation, protected CTRL-001 source, workflows, bootstrap, runner, package dependency surface, and all substantive adversarial expectations remain unchanged from execution 1.",
+      "method": "one-line negative-fixture expectation correction, static validator update, JSON parsing, frozen CTRL-001 hashing, unchanged workflow hashing, offline package installation and runner-guard validation",
+      "identity": "sha256:74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208",
+      "identity_scope": "sorted CTRL-002 candidate path and content framing under the validator's documented exclusion for the self-referential Evidence register",
+      "limitations": [
+        "Local source validation is candidate evidence only; the sole final PostgreSQL 17 workflow execution is still required.",
+        "No third execution or further fixture, implementation, or strategy correction is authorized regardless of the final workflow result.",
+        "Exactly one final GPT-5.6-sol Ultra verifier must independently review the unchanged successful final head and complete logs before CTRL-002 may pass."
+      ],
+      "supersedes": ["EVD-CTRL002-CI-005@1.0.0 only as the latest candidate source state; the failed run remains preserved"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_RUN4_SUCCESS_REPLACEMENT_VERIFIER_DENY_BOUND_DEPENDENCY_INTEGRITY_CORRECTION_PENDING_RUN",
+  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_EXECUTION1_INCIDENTAL_FIXTURE_FAILURE_BOUND_FINAL_EXECUTION_PENDING",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": false},
   "notes": [
@@ -981,6 +1023,8 @@
     "Authorization -005 supplies exactly one historical-freeze correction, one existing-workflow rerun, and same-verifier review; no further material strategy or second verifier is authorized.",
     "CTRL-002 run 4 passed its then-defined suite, but replacement-verifier comment 5505664649 denied headless dependency/coverage and version-one PASS integrity; terminal blocker 5505684305 closed authorization -006.",
     "Authorization -007 supplies exactly one dependency-integrity strategy, at most two unchanged-workflow executions, and exactly one final Ultra verifier, preferring the replacement-verifier identity from comment 5505664649.",
-    "CTRL-002 remains a source candidate until its corrected bound workflow and single-verifier final exact-head review pass; no Gate 1, merge, release, deployment, or Product capability PASS is claimed."
+    "Authorization -007 execution 1, run/job 33696236524 / 100465590531 on head be8a36a4f0278890d246c3372269f5c049ddd6ca, passed exact-head, static, target-guard, and frozen CTRL-001 proofs but failed at the stale-wave negative fixture after the implementation emitted the stricter stale or missing wave rejection.",
+    "The sole same-strategy fixture correction is source-validated and one final automatic execution remains; no third run or further correction is authorized.",
+    "CTRL-002 remains a source candidate until its final bound workflow and single-verifier exact-head review pass; no Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }

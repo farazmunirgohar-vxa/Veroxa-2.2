@@ -4,12 +4,12 @@
 |---|---|
 | Record ID | ACTIVE-DOCS-INDEX |
 | Record type | Active-document router |
-| Version | 1.0.16 |
+| Version | 1.0.17 |
 | Status | CURRENT_ON_BUILD_BRANCH |
 | Owner | Veroxa Architecture |
 | Created at | 2026-09-01T03:40:27Z |
-| Updated at | 2026-09-02T23:31:20Z |
-| Supersedes | ACTIVE-DOCS-INDEX@1.0.15 |
+| Updated at | 2026-09-02T23:42:47Z |
+| Supersedes | ACTIVE-DOCS-INDEX@1.0.16 |
 | Superseded by | None |
 | Repository | farazmunirgohar-vxa/Veroxa-2.2 (github_repository_id 1353041974) |
 | Default branch baseline | Veroxa at 3d1a45dc6801b4344a248e6a6f7d88692d725871 |
@@ -23,18 +23,18 @@ This file routes readers to the one active record for each governance question. 
 
 | Question | Active record | Stable ID | Version | Status |
 |---|---|---|---|---|
-| What repository-wide operating policy applies? | [../AGENTS.md](../AGENTS.md) | REPO-POLICY-001 | 1.0.7 | Current controlled candidate on this branch |
+| What repository-wide operating policy applies? | [../AGENTS.md](../AGENTS.md) | REPO-POLICY-001 | 1.0.8 | Current controlled candidate on this branch |
 | What governs Veroxa 2.2? | [governance/MASTER_ADOPTION.md](governance/MASTER_ADOPTION.md) | MASTER-ADOPTION-001 | 2.0.0 | Operations Manual v2.0 adopted; recorded |
 | Which source artifacts and repositories are authoritative? | [governance/SOURCE_MANIFEST.json](governance/SOURCE_MANIFEST.json) | SOURCE-MANIFEST-001 | 2.0.0 | Current |
 | How are governance records versioned and superseded? | [governance/RECORD_POLICY.md](governance/RECORD_POLICY.md) | RECORD-POLICY-001 | 1.0.1 | Current |
-| What did Gate 0/current-control refresh actually observe? | [current-state/CS-20260901-001.json](current-state/CS-20260901-001.json) | CS-20260901-001 | 1.0.11 | CTRL-001 PASS; CTRL-002 run 4 success, replacement-verifier DENY, and dependency-integrity correction pending |
+| What did Gate 0/current-control refresh actually observe? | [current-state/CS-20260901-001.json](current-state/CS-20260901-001.json) | CS-20260901-001 | 1.0.12 | CTRL-001 PASS; CTRL-002 execution 1 fixture failure; final automatic execution pending |
 | What founder decisions currently apply? | [governance/FOUNDER_DECISIONS.json](governance/FOUNDER_DECISIONS.json) | DECISION-REGISTER-001 | 1.0.1 | Current |
-| What actions are authorized now? | [governance/AUTHORIZATION_REGISTER.json](governance/AUTHORIZATION_REGISTER.json) | AUTHORIZATION-REGISTER-001 | 1.0.7 | Authorizations -005 and -006 closed at blockers; -007 permits one dependency-integrity correction, at most two bound runs, and one final verifier |
-| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.16 | CTRL-002 run 4, replacement-verifier DENY, blocker, authorization -007, and corrected source evidence captured |
-| What finite build program and DAG apply? | [programs/PROGRAM-A.json](programs/PROGRAM-A.json) | PROGRAM-A | 1.0.3 | Finite Gate 1 wave; complete task-head integrity and evidence-bound PASS correction; CTRL-002 primary next |
-| What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.9 | CTRL-001 PASS; CTRL-002 run 4 succeeded, replacement verifier denied, dependency-integrity correction pending |
+| What actions are authorized now? | [governance/AUTHORIZATION_REGISTER.json](governance/AUTHORIZATION_REGISTER.json) | AUTHORIZATION-REGISTER-001 | 1.0.8 | Authorization -007 execution 1 failed at an incidental fixture; one final automatic execution and one final verifier remain |
+| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.17 | Execution 1 exact-head failure and the sole same-strategy fixture correction are bound; final execution pending |
+| What finite build program and DAG apply? | [programs/PROGRAM-A.json](programs/PROGRAM-A.json) | PROGRAM-A | 1.0.4 | Finite Gate 1 wave; execution 1 fixture failure; final automatic execution pending |
+| What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.10 | CTRL-001 PASS; CTRL-002 execution 1 fixture failure; final automatic execution pending |
 | What is the exact predecessor task state? | [tasks/CTRL-001.json](tasks/CTRL-001.json) | CTRL-001 | 1.0.9 | PASS on exact workflow and independent-verifier evidence |
-| What is the active task contract? | [tasks/CTRL-002.json](tasks/CTRL-002.json) | CTRL-002 | 1.0.5 | Run 4 succeeded but replacement verifier denied; dependency-integrity and evidence-bound-PASS correction pending candidate run |
+| What is the active task contract? | [tasks/CTRL-002.json](tasks/CTRL-002.json) | CTRL-002 | 1.0.6 | Execution 1 failed at an incidental fixture expectation; same-strategy repair is pending the sole final execution |
 | What immutable artifact binds CTRL-001 PASS? | [evidence/CTRL-001-PASS.json](evidence/CTRL-001-PASS.json) | CTRL-001-PASS-EVIDENCE | 1.0.0 | Exact commit, tree, workflow, verifier, and candidate digest bound |
 
 ## Authority boundaries

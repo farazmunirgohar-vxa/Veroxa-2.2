@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.7
+Version: 1.0.8
 Status: current controlled candidate on `build/gate1-ctrl-002`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-02T23:31:20Z
-Supersedes: `REPO-POLICY-001@1.0.6`
+Updated: 2026-09-02T23:42:47Z
+Supersedes: `REPO-POLICY-001@1.0.7`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -60,6 +60,8 @@ Authorization `VXA-AUTH-G1A-2026-09-02-004` closed when the independent CTRL-002
 - exact owner-role adversarial regressions for headless dependencies, versionless coverage, version-1 terminal states, complete rollback, deterministic primary-next preservation, and all earlier irreversible-freeze and CTRL-001 proofs;
 - at most two automatic executions of the existing unchanged PR #2-bound CTRL-002 workflow under its zero-cost, one-job, 12-minute, pinned PostgreSQL 17 restrictions, with a second execution allowed only for an incidental same-strategy implementation or fixture defect; and
 - exactly one final GPT-5.6-sol Ultra independent verifier, preferring reactivation of the verifier that issued comment `5505664649` and permitting one replacement only if that identity is unavailable. The verifier may use no subagents and may mutate repository state only through its single verdict comment on PR #2.
+
+Authorization `-007` execution 1 is preserved at commit `be8a36a4f0278890d246c3372269f5c049ddd6ca`, tree `b53035a46237126aee78ca93c9908788487bf095`, run/job `33696236524 / 100465590531`, and source bundle `35cd4ccdecb93491e6376aae1ddb10c6a0ecc1f1ed727b8b949852175cc9348d`. It passed exact-head, static, target-guard, and all frozen CTRL-001 PostgreSQL proofs, then failed because the stricter stale-wave rejection text did not match the older negative-fixture expectation. The authorized incidental same-strategy correction changes only that expectation plus its validator and evidence bindings. Exactly one automatic execution remains; no third execution or further correction is authorized.
 
 PR #1 must remain open, draft, unmerged, and source-frozen. Its existing `.github/workflows/ctrl001.yml` remains byte-identical and must remain unable to execute outside PR #1 and `build/gate1-ctrl-001`.
 
