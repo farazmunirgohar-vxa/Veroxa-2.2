@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.14",
-  "status": "CTRL001_PASS_CTRL002_RUN2_FAILURE_REPAIR2_SOURCE_VALIDATED_PENDING_FINAL_RERUN",
+  "version": "1.0.15",
+  "status": "CTRL001_PASS_CTRL002_RUN3_SUCCESS_VERIFIER_DENY_FREEZE_CORRECTION_SOURCE_VALIDATED_PENDING_SOLE_RERUN",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T03:45:41Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.13"],
+  "updated_at": "2026-09-02T05:41:19Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.14"],
   "superseded_by": null,
   "entries": [
     {
@@ -795,15 +795,89 @@
       ],
       "supersedes": [],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-CI-003",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_POSTGRESQL17_WORKFLOW_PASSED_NOT_TASK_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T05:41:19Z",
+      "updated_at": "2026-09-02T05:41:19Z",
+      "observed_at": "2026-09-02T05:41:19Z",
+      "claim": "Authorized CTRL-002 workflow run 33588479463 and job 100117437631 succeeded on exact head b0b82424c84c6c1f27a337296fcc8f2660307919 and tree 826591ab39847ddf59f428611cdc846d0a35c981 with source bundle 59cd0a0672cab841054356113dc4e16e66935bc061976a837e5718f5d2f889b0, preserving every CTRL-001 and CTRL-002 regression then present.",
+      "method": "authenticated PR #2, branch, commit, tree, workflow-run, one-job, step, and exact-head association readback",
+      "identity": "github-actions:run/33588479463:job/100117437631@b0b82424c84c6c1f27a337296fcc8f2660307919:tree/826591ab39847ddf59f428611cdc846d0a35c981:source-bundle/59cd0a0672cab841054356113dc4e16e66935bc061976a837e5718f5d2f889b0",
+      "limitations": [
+        "Workflow success is candidate evidence only and cannot create CTRL-002 or Gate 1 PASS.",
+        "The independent verifier subsequently denied this exact head.",
+        "The connected readback does not expose billed-spend ledger data; zero paid spend remains the authorization ceiling rather than an independently confirmed billing fact."
+      ],
+      "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-VERIFIER-001",
+      "version": "1.0.0",
+      "status": "INDEPENDENT_EXACT_HEAD_DENY_BLOCKED",
+      "owner": "Independent CTRL-002 Verifier",
+      "created_at": "2026-09-02T05:41:19Z",
+      "updated_at": "2026-09-02T05:41:19Z",
+      "observed_at": "2026-09-02T05:41:19Z",
+      "claim": "The independent verifier denied CTRL-002 exact head b0b82424c84c6c1f27a337296fcc8f2660307919 because an owner could append active/frozen wave version 2 to draft/unfrozen version 3, inject a priority-0 task, and reactivate the same wave and control epoch, changing primary-next.",
+      "method": "read-only exact-head semantic review and authenticated PR #2 comment readback",
+      "identity": "independent-verifier:ctrl002@b0b82424c84c6c1f27a337296fcc8f2660307919:deny:pr-comment/5504163174",
+      "limitations": [
+        "The DENY is bounded to the reviewed CTRL-002 candidate and creates no merge, deployment, Product OS, or successor authority.",
+        "Any corrected source head requires a new read-only decision by the same verifier agent under authorization -005."
+      ],
+      "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-AUTH-G1A-005",
+      "version": "1.0.0",
+      "status": "FOUNDER_ONE_ADDITIONAL_IRREVERSIBLE_FREEZE_CORRECTION_AUTHORIZATION_CAPTURED",
+      "owner": "Veroxa Governance",
+      "created_at": "2026-09-02T05:41:19Z",
+      "updated_at": "2026-09-02T05:41:19Z",
+      "observed_at": "2026-09-02T05:41:19Z",
+      "claim": "Faraz Gohar authorized exactly one additional irreversible-wave-freeze correction strategy, one rerun of only the existing PR #2 CTRL-002 workflow, and reuse of the same verifier agent, with no further material strategy, second verifier, paid spend, merge, production, Supabase, Sites, Product OS, external delivery, destructive action, or secret/data access.",
+      "method": "direct founder authorization capture and bounded normalization",
+      "identity": "authorization:VXA-AUTH-G1A-2026-09-02-005@1.0.0",
+      "limitations": ["Authorization stops at CTRL-002 PASS or the next blocker and does not authorize the recommended successor prompt."],
+      "supersedes": ["EVD-AUTH-G1A-004@1.0.0 after its independent-verifier-DENY terminal condition"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-CORRECTION-001",
+      "version": "1.0.0",
+      "status": "IRREVERSIBLE_HISTORICAL_FREEZE_SOURCE_VALIDATED_PENDING_SOLE_RERUN",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T05:41:19Z",
+      "updated_at": "2026-09-02T05:41:19Z",
+      "observed_at": "2026-09-02T05:41:19Z",
+      "claim": "The one authorized correction treats immutable active/frozen version history as the permanent freeze fact, serializes activation and graph admission, closes the wave state machine, preserves terminal graph immutability, requires a new identity and strictly newer epoch for later compilation, and adds the exact owner-role priority-0 bypass regression.",
+      "method": "forward-only migration, adversarial PostgreSQL test, bootstrap/catalog readback, task/governance record, static validator, JSON parse, frozen CTRL-001 hash, workflow-definition, and offline runner-guard validation",
+      "identity": "sha256:b1110f541222611a001416b85b72aa5ea01e788c9fe8f79b1752a01dffc54cdf",
+      "identity_scope": "sorted CTRL-002 candidate path and content framing under the validator's documented exclusion for the self-referential Evidence register",
+      "limitations": [
+        "Local source validation is candidate evidence only; the corrected PostgreSQL 17 suite has not yet run in the bound workflow.",
+        "Exactly one rerun remains and any new material failure is a blocker.",
+        "The same verifier agent must review the final unchanged exact head after workflow success."
+      ],
+      "supersedes": ["EVD-CTRL002-REPAIR-002@1.0.0 as the latest source candidate; historical run and failure evidence remain preserved"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_RUNS1_2_AND_BOTH_REPAIRS_BOUND_FINAL_RERUN_PENDING",
+  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_RUN3_SUCCESS_AND_VERIFIER_DENY_BOUND_ONE_FREEZE_CORRECTION_PENDING_SOLE_RERUN",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": false},
   "notes": [
     "CTRL-001 PASS is bound to exact commit, tree, workflow, verifier comment, and candidate digest evidence.",
     "CTRL-002 run 1 failed before its behavioral tests; repair strategy 1 was source-validated and its exact-head PostgreSQL 17 rerun is preserved as run 2.",
-    "CTRL-002 run 2 reached atomic closeout behavior; repair strategy 2 removes the deterministic-identity collision while preserving the inherited secret guard, and is pending the final authorized rerun.",
-    "CTRL-002 remains a source candidate until its bound workflow and independent final exact-head review pass; no Gate 1, merge, release, deployment, or Product capability PASS is claimed."
+    "CTRL-002 run 2 reached atomic closeout behavior; repair strategy 2 removed the deterministic-identity collision while preserving the inherited secret guard.",
+    "CTRL-002 run 3 passed its full candidate suite, but the independent verifier denied its latest-head-only wave freeze in comment 5504163174.",
+    "Authorization -005 supplies exactly one historical-freeze correction, one existing-workflow rerun, and same-verifier review; no further material strategy or second verifier is authorized.",
+    "CTRL-002 remains a source candidate until its corrected bound workflow and reused-verifier final exact-head review pass; no Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }

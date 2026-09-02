@@ -2,17 +2,17 @@
   "snapshot_id": "CS-20260901-001",
   "record_id": "CS-20260901-001",
   "record_type": "gate_0_current_state",
-  "version": "1.0.9",
-  "status": "OBSERVED_CTRL001_PASS_CTRL002_RUN2_FAILED_REPAIR2_PENDING_FINAL_RERUN",
+  "version": "1.0.10",
+  "status": "OBSERVED_CTRL001_PASS_CTRL002_RUN3_SUCCESS_VERIFIER_DENY_FREEZE_CORRECTION_PENDING_ONE_RERUN",
   "owner": "Veroxa Architecture",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T03:45:41Z",
-  "supersedes": ["CS-20260901-001@1.0.8"],
+  "updated_at": "2026-09-02T05:41:19Z",
+  "supersedes": ["CS-20260901-001@1.0.9"],
   "superseded_by": null,
-  "observed_at": "2026-09-02T03:45:41Z",
+  "observed_at": "2026-09-02T05:41:19Z",
   "user_facing_timezone": "America/Chicago",
-  "user_facing_observed_at": "2026-09-01T22:45:41-05:00",
-  "refresh_scope": "Exact CTRL-001 PASS and both draft PR relationships remain preserved. CTRL-002 run 2 reached atomic closeout behavior, exposed a deterministic-identity collision with the inherited secret detector, and repair strategy 2 is pending the final authorized rerun; unrelated platform observations remain carried forward without refresh.",
+  "user_facing_observed_at": "2026-09-02T00:41:19-05:00",
+  "refresh_scope": "Exact CTRL-001 PASS, both open draft unmerged PR relationships, the blocked CTRL-002 head/tree, successful run 3, and verifier DENY remain preserved without contradiction. Authorization -005 permits one irreversible historical-freeze correction, one existing-workflow rerun, and reuse of the same verifier; unrelated platform observations remain carried forward without refresh.",
   "observer": {
     "identity": "ChatGPT Work Mode readback operators",
     "methods": [
@@ -20,25 +20,26 @@
       "exact PR #1 metadata, file, tree, review, comment, workflow-run, and status readback",
       "local SHA-256 verification of supplied DOCX artifacts",
       "exact successful CTRL-001 workflow and independent-verifier PASS readback",
-      "read-only source-document hash verification and exact successor-branch relationship readback"
+      "read-only source-document hash verification and exact successor-branch relationship readback",
+      "exact PR #2 blocked-head, successful CTRL-002 workflow, and verifier-DENY comment readback"
     ],
     "limitations": [
       "Connector responses were observed during this session but raw response payloads were not committed as immutable evidence artifacts.",
       "No secret values or customer rows were read or copied into this snapshot.",
       "Supabase, Sites, Linear, automations, OpenAI, and design/collaboration observations were not refreshed and remain carried forward with their prior timestamps and limitations.",
-      "The refresh confirms CTRL-001 PASS only; CTRL-002 source, hosted PostgreSQL 17 behavior, and final independent review remain unverified.",
+      "CTRL-002 run 3 proves its blocked source/test candidate on PostgreSQL 17, but verifier comment 5504163174 denied task PASS and the corrected source still requires its sole rerun and reused-verifier review.",
       "Branch protection, account billed-spend ledger, and unrelated external systems were not refreshed or changed."
     ]
   },
   "systems": [
     {
       "observation_id": "OBS-GITHUB-REPO-001",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "status": "RECORDED",
       "owner": "Veroxa Architecture",
       "created_at": "2026-09-01T03:40:27Z",
-      "updated_at": "2026-09-02T03:34:37Z",
-      "supersedes": ["OBS-GITHUB-REPO-001@1.4.0"],
+      "updated_at": "2026-09-02T05:41:19Z",
+      "supersedes": ["OBS-GITHUB-REPO-001@1.5.0"],
       "superseded_by": null,
       "system": "github",
       "resource": "farazmunirgohar-vxa/Veroxa-2.2",
@@ -85,15 +86,17 @@
           "head_branch": "build/gate1-ctrl-002",
           "initial_inactive_head_sha": "5dfca57bec0ba859898d07d4cb20a9b060f036e5",
           "initial_inactive_tree_sha": "575d9791ea3133ba0f4ebf7cc901cc6469cf5b57",
+          "blocked_head_sha": "b0b82424c84c6c1f27a337296fcc8f2660307919",
+          "blocked_tree_sha": "826591ab39847ddf59f428611cdc846d0a35c981",
           "base_branch": "build/gate1-ctrl-001",
           "base_sha": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f"
         }
       },
-      "evidence_refs": ["EVD-G0-GITHUB-001", "EVD-BOOT-000-001", "EVD-G0-GITHUB-REFRESH-002", "EVD-CTRL001-CI-005", "EVD-CTRL001-VERIFIER-002", "EVD-AUTH-G1A-004"],
+      "evidence_refs": ["EVD-G0-GITHUB-001", "EVD-BOOT-000-001", "EVD-G0-GITHUB-REFRESH-002", "EVD-CTRL001-CI-005", "EVD-CTRL001-VERIFIER-002", "EVD-CTRL002-CI-003", "EVD-CTRL002-VERIFIER-001", "EVD-AUTH-G1A-005"],
       "confidence": "verified",
       "limitations": [
         "PR #1 was read back open, draft, unmerged, on build/gate1-ctrl-001 at the exact verified CTRL-001 head and tree.",
-        "The CTRL-002 branch was created at that exact predecessor; its stacked pull-request identity remains pending readback in this source version.",
+        "PR #2 was read back open, draft, unmerged, at blocked head b0b82424c84c6c1f27a337296fcc8f2660307919 and exact stacked base build/gate1-ctrl-001; the correction head remains pending until commit.",
         "The repository readback does not prove branch protection or required-review configuration."
       ],
       "conflicts": [],
@@ -107,7 +110,7 @@
         "active work branch name or identity changes, or the branch is deleted; ordinary commits to the established branch do not invalidate this repository-identity observation",
         "permission or installation scope changes"
       ],
-      "active_authority": "VXA-AUTH-G1A-2026-09-02-004",
+      "active_authority": "VXA-AUTH-G1A-2026-09-02-005",
       "notes": "This is the sole new Veroxa 2.2 implementation repository. The old repository is historical and unbound."
     },
     {
@@ -136,12 +139,12 @@
     },
     {
       "observation_id": "OBS-GITHUB-CI-001",
-      "version": "1.7.0",
-      "status": "RECORDED_CTRL001_PASS_CTRL002_RUN2_FAILED_REPAIR2_PENDING_FINAL_RERUN",
+      "version": "1.8.0",
+      "status": "RECORDED_CTRL001_PASS_CTRL002_RUN3_SUCCESS_VERIFIER_DENY_FREEZE_CORRECTION_PENDING_ONE_RERUN",
       "owner": "Veroxa Architecture",
       "created_at": "2026-09-01T03:40:27Z",
-      "updated_at": "2026-09-02T03:45:41Z",
-      "supersedes": ["OBS-GITHUB-CI-001@1.6.0"],
+      "updated_at": "2026-09-02T05:41:19Z",
+      "supersedes": ["OBS-GITHUB-CI-001@1.7.0"],
       "superseded_by": null,
       "system": "github",
       "resource": "farazmunirgohar-vxa/Veroxa-2.2 CI",
@@ -156,7 +159,7 @@
         "observed_ctrl001_independent_verifier_result": "pass_comment_5503472695",
         "preserved_ctrl001_path": ".github/workflows/ctrl001.yml",
         "pending_ctrl002_path": ".github/workflows/ctrl002.yml",
-        "ctrl002_workflow_state": "run2_failed_repair2_pending_final_rerun",
+        "ctrl002_workflow_state": "run3_success_verifier_deny_freeze_correction_pending_one_rerun",
         "authorized_ctrl002_pull_request": 2,
         "ctrl002_run_1_id": "33587751894",
         "ctrl002_run_1_job_id": "100115328060",
@@ -166,22 +169,29 @@
         "ctrl002_run_2_job_id": "100116374507",
         "ctrl002_run_2_head": "aa1dbdb1e62d98b395ec515fffb7552390b128c1",
         "ctrl002_run_2_result": "failed_deterministic_event_prefix_collision_with_inherited_secret_detector",
+        "ctrl002_run_3_id": "33588479463",
+        "ctrl002_run_3_job_id": "100117437631",
+        "ctrl002_run_3_head": "b0b82424c84c6c1f27a337296fcc8f2660307919",
+        "ctrl002_run_3_tree": "826591ab39847ddf59f428611cdc846d0a35c981",
+        "ctrl002_run_3_result": "success",
+        "ctrl002_run_3_source_bundle_sha256": "59cd0a0672cab841054356113dc4e16e66935bc061976a837e5718f5d2f889b0",
+        "ctrl002_independent_verifier_result": "deny_comment_5504163174_irreversible_wave_freeze_bypass",
         "authorized_ctrl002_head_branch": "build/gate1-ctrl-002",
         "authorized_ctrl002_stacked_base": "build/gate1-ctrl-001",
         "permissions": "contents:read",
         "maximum_job_minutes": 12,
         "maximum_paid_spend_usd": 0
       },
-      "evidence_refs": ["EVD-CTRL001-CI-005", "EVD-CTRL001-VERIFIER-002", "EVD-AUTH-G1A-004", "EVD-CTRL002-CI-001", "EVD-CTRL002-CI-002"],
-      "confidence": "verified_ctrl001_partial_ctrl002",
-      "limitations": ["Run 2 stopped during the atomic closeout behavior test; repair strategy 2 is the final strategy under the authorization ceiling and requires a new exact-head run.", "Account billed-spend and remaining included-minute balances remain unavailable; no paid spend is authorized.", "No required-check or repository-setting change is authorized."],
+      "evidence_refs": ["EVD-CTRL001-CI-005", "EVD-CTRL001-VERIFIER-002", "EVD-CTRL002-CI-001", "EVD-CTRL002-CI-002", "EVD-CTRL002-CI-003", "EVD-CTRL002-VERIFIER-001", "EVD-AUTH-G1A-005"],
+      "confidence": "verified_ctrl001_and_ctrl002_run3_with_verifier_deny",
+      "limitations": ["Run 3 succeeded, but its exact head is denied and cannot create CTRL-002 PASS; the one authorized irreversible-freeze correction requires exactly one rerun and the same verifier.", "Account billed-spend and remaining included-minute balances remain unavailable; no paid spend is authorized.", "No required-check or repository-setting change is authorized."],
       "conflicts": [],
       "classification": "Keep_CTRL001_Implement_CTRL002",
       "requirement_refs": ["BUILD-007", "BUILD-013", "SEC-009"],
       "contract_refs": ["BUILD-EVIDENCE@1.0", "BUILD-RELEASE@1.0"],
       "invalidation_events": ["CTRL-001 workflow bytes or PR #1 relationship change", "CTRL-002 stacked PR identity readback", "CTRL-002 exact-head workflow or verifier result"],
-      "active_authority": "VXA-AUTH-G1A-2026-09-02-004",
-      "notes": "CTRL-001 remains frozen PASS. CTRL-002 run 2 preserved the full CTRL-001 regression and reached CTRL-002 atomic closeout behavior; repair strategy 2 replaces only the new colliding event/outbox prefixes and is pending the final authorized rerun."
+      "active_authority": "VXA-AUTH-G1A-2026-09-02-005",
+      "notes": "CTRL-001 remains frozen PASS. CTRL-002 run 3 preserved every regression and succeeded, but independent review denied its latest-head-only freeze model. The correction uses immutable activation history and is pending the sole authorized rerun."
     },
     {
       "observation_id": "OBS-SUPABASE-ORG-001",
@@ -507,7 +517,7 @@
     ],
     "Repair": [
       "Verify and then establish appropriate default-branch protection",
-      "Implement and independently verify exactly one PR-bound CTRL-002 workflow under VXA-AUTH-G1A-2026-09-02-004 while preserving CTRL-001 bytes and evidence"
+      "Complete the one irreversible-freeze correction, sole PR #2-bound CTRL-002 rerun, and reused-verifier review under VXA-AUTH-G1A-2026-09-02-005 while preserving CTRL-001 bytes and evidence"
     ],
     "Replace": [
       "Legacy Supabase project as a Veroxa 2.2 execution target",
@@ -519,7 +529,7 @@
     ],
     "Unknown": [
       "Default-branch protection and required checks",
-      "Final CTRL-002 workflow result, independent exact-head decision, and actual billable-spend readback",
+      "Corrected CTRL-002 sole-rerun result, reused-verifier exact-head decision, and actual billable-spend readback",
       "Linear team reuse decision",
       "Veroxa 2.2 Supabase placement",
       "Veroxa 2.2 Sites placement and domain binding",
@@ -545,16 +555,20 @@
     "product_infrastructure": "unselected; legacy Supabase and Sites resources remain historical/unbound",
     "old_code_import": "prohibited by current authority"
   },
-  "active_execution_authority": "VXA-AUTH-G1A-2026-09-02-004",
+  "active_execution_authority": "VXA-AUTH-G1A-2026-09-02-005",
   "authorization": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-02-004",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-02-005",
     "maximum_external_spend": 0,
     "active_ctrl002_workflow_count": 1,
-    "maximum_job_minutes_per_run": 12
+    "maximum_job_minutes_per_run": 12,
+    "additional_irreversible_freeze_strategies_authorized": 1,
+    "additional_irreversible_freeze_strategies_used": 1,
+    "additional_material_strategies_remaining": 0,
+    "same_verifier_required": true
   },
   "unresolved_unknowns": [
     "Exact default-branch protection state",
-    "Final CTRL-002 workflow result, independent exact-head decision, included-minute availability, and actual paid-spend readback",
+    "Corrected CTRL-002 sole-rerun result, reused-verifier exact-head decision, included-minute availability, and actual paid-spend readback",
     "Durable runtime placement for Build OS after source proof",
     "Whether a clean Supabase project will be created or another isolated target chosen",
     "Whether a new Sites project/domain binding is required and when",
@@ -568,5 +582,5 @@
   "task_pass_claim": true,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": false},
   "current_state_invalidation_required": "The disposable CTRL-001 atomic closeout proof must append CS-20260901-001@1.0.9 invalidation before projecting CTRL-002 eligible.",
-  "notes": "This immutable successor records exact CTRL-001 PASS and CTRL-002 authorization while carrying unrelated platform observations forward. It does not claim CTRL-002, Gate 1, merge, release, deployment, or Product capability PASS."
+  "notes": "This immutable successor records exact CTRL-001 PASS, successful but verifier-denied CTRL-002 run 3, and the one additional freeze-correction authorization while carrying unrelated platform observations forward. It does not claim CTRL-002, Gate 1, merge, release, deployment, or Product capability PASS."
 }

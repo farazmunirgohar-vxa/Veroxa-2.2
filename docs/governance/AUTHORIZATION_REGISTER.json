@@ -1,12 +1,12 @@
 {
   "record_id": "AUTHORIZATION-REGISTER-001",
   "record_type": "authorization_register",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "status": "CURRENT",
   "owner": "Veroxa Governance",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T03:34:37Z",
-  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.4"],
+  "updated_at": "2026-09-02T05:41:19Z",
+  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.5"],
   "superseded_by": null,
   "authorizations": [
     {
@@ -473,6 +473,151 @@
       "supersedes": ["VXA-AUTH-G1A-2026-09-02-003 only after its CTRL-001 PASS terminal condition"],
       "superseded_by": null,
       "pass_authority": "one separate independent verifier must issue PASS on the final exact CTRL-002 head; executor self-approval is forbidden"
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-02-004",
+      "version": "1.0.1",
+      "status": "CLOSED_AT_CTRL002_INDEPENDENT_VERIFIER_DENY",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-02T03:23:40Z",
+      "updated_at": "2026-09-02T05:41:19Z",
+      "recorded_at": "2026-09-02T05:41:19Z",
+      "effective_at": "2026-09-02T03:23:40Z",
+      "expiry": "Reached when the independent verifier denied CTRL-002 exact head b0b82424c84c6c1f27a337296fcc8f2660307919 in PR #2 comment 5504163174 after successful workflow run 33588479463",
+      "programs_and_gates": ["PROGRAM-A", "GATE-001", "CTRL-001 atomic closeout", "CTRL-002"],
+      "action_classes": ["HISTORICAL_CLOSED_CTRL002_PACKET"],
+      "governing_source": {
+        "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+        "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+      },
+      "terminal_evidence": {
+        "commit": "b0b82424c84c6c1f27a337296fcc8f2660307919",
+        "tree": "826591ab39847ddf59f428611cdc846d0a35c981",
+        "workflow_run_id": 33588479463,
+        "workflow_job_id": 100117437631,
+        "workflow_result": "SUCCESS",
+        "source_bundle_sha256": "59cd0a0672cab841054356113dc4e16e66935bc061976a837e5718f5d2f889b0",
+        "verifier_decision": "DENY",
+        "verifier_comment_id": 5504163174
+      },
+      "systems": [{
+        "system": "GitHub",
+        "resource": "farazmunirgohar-vxa/Veroxa-2.2",
+        "pull_request": 2,
+        "head_branch": "build/gate1-ctrl-002",
+        "stacked_base": "build/gate1-ctrl-001"
+      }],
+      "environments": ["historical exact CTRL-002 source and disposable PostgreSQL 17 proof only"],
+      "allowed_actions": ["no further action authorized by this closed version"],
+      "explicit_exclusions": ["all prior exclusions remain preserved"],
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "materially_distinct_repair_strategy_ceiling": 2,
+        "materially_distinct_repair_strategies_used": 2,
+        "separate_verifier_agents": 1
+      },
+      "conditions": ["closed authority cannot authorize a new action"],
+      "invalidation_events": ["independent CTRL-002 verifier DENY"],
+      "revocation": "Not applicable; this authority reached its next-blocking-report terminal condition.",
+      "rollback": "Preserve the exact source, successful run, verifier DENY, and failed-run history.",
+      "evidence_refs": ["EVD-CTRL002-CI-003", "EVD-CTRL002-VERIFIER-001"],
+      "supersedes": ["VXA-AUTH-G1A-2026-09-02-004@1.0.0"],
+      "superseded_by": "VXA-AUTH-G1A-2026-09-02-005@1.0.0",
+      "pass_authority": false
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-02-005",
+      "version": "1.0.0",
+      "status": "ACTIVE_ONE_ADDITIONAL_IRREVERSIBLE_FREEZE_CORRECTION",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-02T05:41:19Z",
+      "updated_at": "2026-09-02T05:41:19Z",
+      "recorded_at": "2026-09-02T05:41:19Z",
+      "effective_at": "2026-09-02T05:41:19Z",
+      "expiry": "CTRL-002 PASS, the next material failure or blocking report, supersession, or founder revocation, whichever occurs first",
+      "programs_and_gates": ["PROGRAM-A", "GATE-001", "CTRL-002 irreversible-wave-freeze correction"],
+      "action_classes": ["A", "B_LIMITED_SOURCE_ONLY", "B_LIMITED_ZERO_COST_CTRL002_CI"],
+      "governing_source": {
+        "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+        "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+      },
+      "blocked_predecessor_evidence": {
+        "commit": "b0b82424c84c6c1f27a337296fcc8f2660307919",
+        "tree": "826591ab39847ddf59f428611cdc846d0a35c981",
+        "workflow_run_id": 33588479463,
+        "workflow_job_id": 100117437631,
+        "source_bundle_sha256": "59cd0a0672cab841054356113dc4e16e66935bc061976a837e5718f5d2f889b0",
+        "verifier_decision": "DENY",
+        "verifier_comment_id": 5504163174,
+        "frozen_ctrl001_head": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+        "frozen_ctrl001_tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532"
+      },
+      "systems": [{
+        "system": "GitHub",
+        "resource": "farazmunirgohar-vxa/Veroxa-2.2",
+        "preserved_pull_request": 1,
+        "authorized_pull_request": 2,
+        "authorized_work_branch": "build/gate1-ctrl-002",
+        "stacked_base": "build/gate1-ctrl-001",
+        "pull_request_state": "open draft unmerged"
+      }],
+      "environments": ["local source workspace", "existing stacked draft pull request", "one standard GitHub-hosted Ubuntu job with one disposable PostgreSQL 17 service"],
+      "allowed_actions": [
+        "refresh exact repository, pull-request, branch, workflow, and verifier evidence read-only and fail closed on contradiction",
+        "make one forward-only correction that turns historical activation into the permanent freeze fact and closes the verifier bypass",
+        "add the exact owner-role active-v2, draft-v3, priority-0 injection, same-epoch-reactivation regression",
+        "rerun only the existing PR #2-bound CTRL-002 workflow exactly once",
+        "reuse the same independent verifier agent that issued comment 5504163174 for read-only review of the unchanged final exact head",
+        "record correction, workflow, verifier, and terminal checkpoint evidence on PR #2"
+      ],
+      "explicit_exclusions": [
+        "merge, default-branch mutation, repository settings, or branch protection",
+        "production, staging, Supabase, Sites, Product OS, provider, or external delivery",
+        "customer, restaurant, tenant, Momo, media, rights, secret, or production data",
+        "publication, outreach, paid runner, paid overage, credentials, secret values, deletion, or destructive action",
+        "manual workflow dispatch, dependency cache, artifact upload, retained database, or retained backup",
+        "a second verifier agent, another workflow, or any additional materially distinct correction strategy"
+      ],
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_recurring_commitment": 0,
+        "active_ctrl002_workflow_count": 1,
+        "maximum_job_minutes_per_run": 12,
+        "ordinary_repair_strategy_ceiling": 2,
+        "ordinary_repair_strategies_used": 2,
+        "additional_irreversible_freeze_strategies_authorized": 1,
+        "additional_irreversible_freeze_strategies_used": 1,
+        "additional_material_strategies_remaining": 0,
+        "separate_verifier_agents": 1,
+        "additional_verifier_agents": 0,
+        "artifact_uploads": 0,
+        "dependency_caches": 0
+      },
+      "conditions": [
+        "PR #1 remains open, draft, unmerged, and source-frozen",
+        "PR #2 remains the existing open stacked draft targeting build/gate1-ctrl-001",
+        "the existing workflow remains pull-request-only, contents:read, one standard Ubuntu job, 12 minutes, pinned actions and PostgreSQL 17, with temporary storage and disposable databases only",
+        "the sole rerun must succeed before reused-verifier review",
+        "any candidate source change invalidates the prior review",
+        "stop on any new material failure, CTRL-002 PASS, or the next blocking report"
+      ],
+      "invalidation_events": [
+        "founder STOP or REVOKE",
+        "any exact predecessor, PR, branch, workflow, or verifier contradiction",
+        "any new material workflow failure",
+        "any need for a second verifier or additional strategy",
+        "CTRL-002 PASS or a blocking report"
+      ],
+      "revocation": "Stop before the next affected action, preserve the exact source and evidence, and record the terminal checkpoint.",
+      "rollback": "Forward-only branch correction only; preserve all earlier runs and verifier decisions. No destructive rollback is authorized.",
+      "evidence_refs": ["EVD-CTRL002-CI-003", "EVD-CTRL002-VERIFIER-001", "EVD-AUTH-G1A-005", "EVD-CTRL002-CORRECTION-001"],
+      "supersedes": ["VXA-AUTH-G1A-2026-09-02-004@1.0.1 only after its verifier-DENY terminal condition"],
+      "superseded_by": null,
+      "pass_authority": "the same separate verifier agent that issued PR #2 comment 5504163174 must issue PASS on the final unchanged exact head; executor self-approval and a second verifier are forbidden"
     }
   ],
   "reservations": [

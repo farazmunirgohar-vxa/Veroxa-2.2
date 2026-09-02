@@ -1,17 +1,17 @@
 {
   "record_id": "CTRL-002",
   "record_type": "build_task",
-  "version": "1.0.3",
-  "status": "REPAIR_STRATEGY2_EVENT_IDENTITY_PREFIX_PENDING_FINAL_RERUN",
+  "version": "1.0.4",
+  "status": "RUN3_SUCCESS_VERIFIER_DENY_IRREVERSIBLE_FREEZE_CORRECTION_PENDING_SOLE_RERUN",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-02T03:03:02Z",
-  "updated_at": "2026-09-02T03:45:41Z",
-  "supersedes": ["CTRL-002@1.0.2"],
+  "updated_at": "2026-09-02T05:41:19Z",
+  "supersedes": ["CTRL-002@1.0.3"],
   "superseded_by": null,
   "task_id": "CTRL-002",
   "gate_id": "GATE-001",
   "program_id": "PROGRAM-A",
-  "outcome": "Implement and independently verify the minimum finite Program-and-DAG control packet with an active frozen wave/control epoch, dependency integrity, deterministic eligibility and primary-next projections, immutable supersession, complete gate-exit coverage, and atomic CTRL-001 closeout that makes CTRL-002 eligible.",
+  "outcome": "Implement and independently verify the minimum finite Program-and-DAG control packet with an irreversible historically frozen wave/control epoch, permanently immutable structural graph, strictly newer successor-wave compilation, dependency integrity, deterministic eligibility and primary-next projections, immutable supersession, complete gate-exit coverage, and atomic CTRL-001 closeout that makes CTRL-002 eligible.",
   "governing_source": {
     "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
     "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
@@ -25,6 +25,17 @@
     "workflow_job_id": 100101183541,
     "verifier_comment_id": 5503472695,
     "candidate_sha256": "5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff"
+  },
+  "blocked_predecessor": {
+    "commit": "b0b82424c84c6c1f27a337296fcc8f2660307919",
+    "tree": "826591ab39847ddf59f428611cdc846d0a35c981",
+    "workflow_run_id": 33588479463,
+    "workflow_job_id": 100117437631,
+    "workflow_result": "SUCCESS",
+    "source_bundle_sha256": "59cd0a0672cab841054356113dc4e16e66935bc061976a837e5718f5d2f889b0",
+    "independent_verifier_decision": "DENY",
+    "independent_verifier_comment_id": 5504163174,
+    "finding": "An owner could append active/frozen version 2 to draft/unfrozen version 3, inject a priority-0 task, and reactivate the same wave and epoch because structural guards consulted only the latest head."
   },
   "active_wave": {
     "wave_id": "WAVE-G1-001",
@@ -42,7 +53,7 @@
     }
   ],
   "authorization": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-02-004",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-02-005",
     "action_classes": [
       "A",
       "B_LIMITED_SOURCE_ONLY",
@@ -51,7 +62,13 @@
     "maximum_external_spend": 0,
     "maximum_job_minutes_per_run": 12,
     "repair_strategy_ceiling": 2,
-    "separate_verifier_count": 1
+    "ordinary_repair_strategies_used": 2,
+    "additional_irreversible_freeze_strategies_authorized": 1,
+    "additional_irreversible_freeze_strategies_used": 1,
+    "additional_material_strategies_remaining": 0,
+    "separate_verifier_count": 1,
+    "same_verifier_comment_to_reuse": 5504163174,
+    "additional_verifier_count": 0
   },
   "source_binding": {
     "repository": "farazmunirgohar-vxa/Veroxa-2.2",
@@ -94,42 +111,42 @@
     {
       "criterion_id": "CTRL-002-AC-001",
       "condition": "Finite program, gate, task, active-wave, and control-epoch records are internally consistent and complete.",
-      "state": "SOURCE_IMPLEMENTING"
+      "state": "CORRECTION_SOURCE_IMPLEMENTED_PENDING_SOLE_RERUN"
     },
     {
       "criterion_id": "CTRL-002-AC-002",
       "condition": "Dependency admission rejects cycles, self-edges, missing tasks, and cross-wave or cross-epoch edges.",
-      "state": "SOURCE_IMPLEMENTING"
+      "state": "CORRECTION_SOURCE_IMPLEMENTED_PENDING_SOLE_RERUN"
     },
     {
       "criterion_id": "CTRL-002-AC-003",
       "condition": "One authoritative eligible set and primary-next projection are deterministic and stale waves fail closed.",
-      "state": "SOURCE_IMPLEMENTING"
+      "state": "CORRECTION_SOURCE_IMPLEMENTED_PENDING_SOLE_RERUN"
     },
     {
       "criterion_id": "CTRL-002-AC-004",
-      "condition": "The finite frozen wave prevents later preemption and assigns each eligible task one finite contiguous starvation rank under a total deterministic order.",
-      "state": "SOURCE_IMPLEMENTING"
+      "condition": "Any historical active/frozen version permanently freezes that wave and epoch, prevents draft or unfrozen rollback, and prevents priority preemption while assigning every eligible task one finite contiguous starvation rank under a total deterministic order.",
+      "state": "CORRECTION_SOURCE_IMPLEMENTED_PENDING_SOLE_RERUN"
     },
     {
       "criterion_id": "CTRL-002-AC-005",
-      "condition": "Duplicate intent, uncovered mandatory gate exits, invalid supersession, and post-freeze graph mutation are rejected.",
-      "state": "SOURCE_IMPLEMENTING"
+      "condition": "Duplicate intent, uncovered mandatory gate exits, invalid supersession, terminal graph reopening, same-wave reactivation, and post-activation task, dependency, gate, exit-criterion, or coverage mutation are rejected; later compilation requires a new wave identity and strictly newer control epoch.",
+      "state": "CORRECTION_SOURCE_IMPLEMENTED_PENDING_SOLE_RERUN"
     },
     {
       "criterion_id": "CTRL-002-AC-006",
       "condition": "In one disposable PostgreSQL transaction, exact evidence is admitted, CTRL-001 becomes PASSED by immutable supersession, applicable locks are released, Current State is invalidated, one successor event and pending outbox row are emitted, and CTRL-002 becomes eligible; interruption rolls all effects back and identical replay is idempotent.",
-      "state": "SOURCE_IMPLEMENTING"
+      "state": "CORRECTION_SOURCE_IMPLEMENTED_PENDING_SOLE_RERUN"
     },
     {
       "criterion_id": "CTRL-002-AC-007",
       "condition": "The exact inherited CTRL-001 workflow remains byte-identical and unable to run outside PR #1/branch CTRL-001, while the complete CTRL-001 PostgreSQL 17 regression suite passes before CTRL-002 tests.",
-      "state": "SOURCE_IMPLEMENTING"
+      "state": "CORRECTION_SOURCE_IMPLEMENTED_PENDING_SOLE_RERUN"
     },
     {
       "criterion_id": "CTRL-002-AC-008",
-      "condition": "One independent read-only verifier reviews the final exact candidate after the single bound workflow succeeds; any source change invalidates that review.",
-      "state": "PENDING_FINAL_EXACT_HEAD"
+      "condition": "The same independent verifier that issued DENY comment 5504163174 performs a read-only review of the corrected final exact head after the sole bound rerun succeeds; any source change invalidates that review and no second verifier is permitted.",
+      "state": "PRIOR_DENY_REVIEW_INVALIDATED_BY_CORRECTION_PENDING_REUSED_VERIFIER"
     }
   ],
   "verification": {
@@ -148,12 +165,17 @@
       "stale wave/control epoch",
       "invalid supersession",
       "post-freeze graph mutation",
+      "historically activated wave draft or unfreeze rollback",
+      "owner-role priority-0 task injection",
+      "same-wave and same-epoch reactivation",
+      "terminal supersession graph reopening",
+      "non-monotonic successor wave control epoch",
       "interrupted atomic closeout",
       "unauthorized transition execution"
     ],
     "executor_may_create_pass": false,
-    "workflow_state": "RUN2_FAILED_SECRET_GUARD_PREFIX_COLLISION_REPAIR2_PENDING_FINAL_RERUN",
-    "independent_verifier_state": "NOT_STARTED"
+    "workflow_state": "RUN3_SUCCEEDED_ON_BLOCKED_HEAD_CORRECTION_PENDING_EXACTLY_ONE_RERUN",
+    "independent_verifier_state": "DENY_COMMENT_5504163174_INVALIDATED_BY_CORRECTION_PENDING_SAME_VERIFIER_REREVIEW"
   },
   "explicit_exclusions": [
     "merge, default-branch mutation, repository settings, or branch protection",
@@ -165,6 +187,9 @@
   "failure_and_repair": {
     "strategy_ceiling": 2,
     "current_material_strategies_used": 2,
+    "additional_irreversible_freeze_strategies_authorized": 1,
+    "additional_irreversible_freeze_strategies_used": 1,
+    "additional_material_strategies_remaining": 0,
     "attempts": [
       {
         "run_id": 33587751894,
@@ -183,9 +208,21 @@
         "passed_before_failure": ["exact head", "lockfile", "CTRL-002 static validation", "offline target guards", "full CTRL-001 PostgreSQL 17 regression", "CTRL-002 failure rollback", "concurrent bootstrap", "same-checksum rerun", "bootstrap readback"],
         "failure": "The deterministic TASK-EVT- prefix contains the substring SK-EVT-, which collided with the inherited high-confidence sk- secret detector; TASK-OUT- had the same latent collision",
         "repair_strategy": "Use non-colliding CTRL-EVT- and CTRL-OUT- deterministic prefixes and assert the resulting typed event/outbox rows remain accepted by the unchanged secret/Product guards"
+      },
+      {
+        "run_id": 33588479463,
+        "job_id": 100117437631,
+        "head": "b0b82424c84c6c1f27a337296fcc8f2660307919",
+        "tree": "826591ab39847ddf59f428611cdc846d0a35c981",
+        "source_bundle_sha256": "59cd0a0672cab841054356113dc4e16e66935bc061976a837e5718f5d2f889b0",
+        "result": "WORKFLOW_SUCCEEDED_INDEPENDENT_VERIFIER_DENIED",
+        "passed": ["exact head", "lockfile", "CTRL-002 static validation", "offline target guards", "full CTRL-001 PostgreSQL 17 regression", "complete CTRL-002 PostgreSQL 17 candidate suite"],
+        "independent_verifier_comment_id": 5504163174,
+        "independent_verifier_finding": "Latest-head-only freeze guards allowed active/frozen v2 to be superseded by draft/unfrozen v3, followed by owner-role priority-0 task injection and same-epoch reactivation.",
+        "authorized_correction_strategy": "Use immutable activation history as the permanent freeze fact, serialize graph writes and activation on one program lock, close wave transitions, require a new identity with strictly newer epoch for later compilation, and reproduce the exact owner-role bypass adversarially."
       }
     ],
-    "repair_rule": "Use forward-only in-scope corrections, preserve failed run evidence, rerun only the CTRL-002 workflow, and obtain a new exact-head verifier decision after any source change.",
+    "repair_rule": "Make only the one additionally authorized irreversible-freeze correction, preserve all earlier runs and the DENY, rerun only the existing CTRL-002 workflow once, then reuse the same verifier agent on the unchanged exact head.",
     "stop_rule": "Stop at CTRL-002 PASS or the next blocking report."
   },
   "successor": {

@@ -154,7 +154,10 @@ CREATE TABLE build_control.wave_versions (
       AND supersession_reason IS NOT NULL
       AND btrim(supersession_reason) <> '')
   ),
-  CONSTRAINT wave_versions_active_frozen CHECK (status <> 'active' OR frozen),
+  CONSTRAINT wave_versions_freeze_shape CHECK (
+    (status = 'draft' AND NOT frozen)
+    OR (status IN ('active', 'superseded', 'completed') AND frozen)
+  ),
   CONSTRAINT wave_versions_time_finite CHECK (isfinite(recorded_at))
 );
 
@@ -574,21 +577,47 @@ BEGIN
 END;
 $function$;
 
+CREATE FUNCTION build_control.validate_wave_identity_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, build_control
+AS $function$
+DECLARE
+  latest_control_epoch bigint;
+BEGIN
+  -- Serialize every compilation identity with activation and graph mutation.
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.program_id, 0));
+  SELECT max(control_epoch) INTO latest_control_epoch
+  FROM build_control.wave_identities
+  WHERE program_id = NEW.program_id;
+  IF latest_control_epoch IS NOT NULL
+    AND NEW.control_epoch <= latest_control_epoch
+  THEN
+    RAISE EXCEPTION
+      'new wave % control epoch % must be strictly newer than program % epoch %',
+      NEW.wave_id, NEW.control_epoch, NEW.program_id, latest_control_epoch
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
 CREATE FUNCTION build_control.validate_gate_identity_insert()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, build_control
 AS $function$
 BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.program_id, 0));
   IF EXISTS (
     SELECT 1
     FROM build_control.wave_identities AS identity
-    JOIN build_control.wave_heads AS head ON head.wave_id = identity.wave_id
+    JOIN build_control.wave_versions AS version ON version.wave_id = identity.wave_id
     WHERE identity.program_id = NEW.program_id
-      AND head.status = 'active'
-      AND head.frozen
+      AND version.status = 'active'
+      AND version.frozen
   ) THEN
-    RAISE EXCEPTION 'active frozen program % rejects new gate identities', NEW.program_id
+    RAISE EXCEPTION 'historically activated program % rejects new gate identities', NEW.program_id
       USING ERRCODE = '55000';
   END IF;
   RETURN NEW;
@@ -602,16 +631,46 @@ SET search_path = pg_catalog, build_control
 AS $function$
 DECLARE
   prior build_control.wave_versions;
+  prior_found boolean;
+  wave_program text;
+  wave_epoch bigint;
+  historically_activated boolean;
 BEGIN
+  SELECT program_id, control_epoch INTO wave_program, wave_epoch
+  FROM build_control.wave_identities
+  WHERE wave_id = NEW.wave_id;
+  IF wave_program IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(wave_program, 0));
+  END IF;
   SELECT * INTO prior FROM build_control.wave_versions
   WHERE wave_id = NEW.wave_id ORDER BY version DESC LIMIT 1;
+  prior_found := FOUND;
+  SELECT EXISTS (
+    SELECT 1 FROM build_control.wave_versions
+    WHERE wave_id = NEW.wave_id AND status = 'active' AND frozen
+  ) INTO historically_activated;
+  IF NOT historically_activated AND EXISTS (
+    SELECT 1
+    FROM build_control.wave_identities AS other_identity
+    JOIN build_control.wave_versions AS other_version
+      ON other_version.wave_id = other_identity.wave_id
+    WHERE other_identity.program_id = wave_program
+      AND other_identity.wave_id <> NEW.wave_id
+      AND other_identity.control_epoch >= wave_epoch
+      AND other_version.status = 'active'
+      AND other_version.frozen
+  ) THEN
+    RAISE EXCEPTION
+      'wave % epoch % cannot compile after program % activated the same or a newer control epoch',
+      NEW.wave_id, wave_epoch, wave_program USING ERRCODE = '55000';
+  END IF;
   IF NEW.version = 1 THEN
-    IF FOUND OR NEW.status <> 'draft' OR NEW.frozen THEN
+    IF prior_found OR NEW.status <> 'draft' OR NEW.frozen THEN
       RAISE EXCEPTION 'wave % must begin as unfrozen draft version 1', NEW.wave_id
         USING ERRCODE = '23514';
     END IF;
   ELSE
-    IF NOT FOUND OR prior.version <> NEW.version - 1
+    IF NOT prior_found OR prior.version <> NEW.version - 1
       OR NEW.supersedes_version <> prior.version
     THEN
       RAISE EXCEPTION 'invalid wave supersession for % version %',
@@ -624,6 +683,90 @@ BEGIN
     IF prior.status IN ('superseded', 'completed') THEN
       RAISE EXCEPTION 'terminal wave % cannot be superseded', NEW.wave_id
         USING ERRCODE = '23514';
+    END IF;
+    IF historically_activated THEN
+      IF NOT NEW.frozen OR NEW.status = 'draft' THEN
+        RAISE EXCEPTION
+          'historically activated wave % cannot return to draft or unfrozen state',
+          NEW.wave_id USING ERRCODE = '55000';
+      END IF;
+      IF prior.status <> 'active'
+        OR NEW.status NOT IN ('superseded', 'completed')
+      THEN
+        RAISE EXCEPTION
+          'historically activated wave % may transition only once to a frozen terminal state',
+          NEW.wave_id USING ERRCODE = '23514';
+      END IF;
+    END IF;
+    IF NEW.status = 'active' THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM build_control.program_heads
+        WHERE program_id = wave_program AND status = 'active'
+      ) THEN
+        RAISE EXCEPTION 'program % is not active', wave_program
+          USING ERRCODE = '55000';
+      END IF;
+      IF (SELECT count(*) FROM build_control.gate_identities
+          WHERE program_id = wave_program)
+        <> (SELECT finite_gate_count FROM build_control.program_identities
+            WHERE program_id = wave_program)
+      THEN
+        RAISE EXCEPTION 'finite program % gate count is incomplete', wave_program
+          USING ERRCODE = '23514';
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM build_control.task_identities
+        WHERE wave_id = NEW.wave_id AND control_epoch = wave_epoch
+      ) THEN
+        RAISE EXCEPTION 'wave % has no finite task set', NEW.wave_id
+          USING ERRCODE = '23514';
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM build_control.gate_exit_criteria AS criterion
+        LEFT JOIN build_control.gate_exit_coverage AS coverage
+          ON coverage.exit_criterion_id = criterion.exit_criterion_id
+        LEFT JOIN build_control.task_identities AS covering_task
+          ON covering_task.task_id = coverage.task_id
+          AND covering_task.wave_id = NEW.wave_id
+          AND covering_task.control_epoch = wave_epoch
+        JOIN build_control.gate_identities AS gate
+          ON gate.gate_id = criterion.gate_id
+        WHERE gate.program_id = wave_program
+          AND criterion.mandatory
+        GROUP BY criterion.exit_criterion_id
+        HAVING count(covering_task.task_id) = 0
+      ) THEN
+        RAISE EXCEPTION 'wave % has uncovered mandatory gate exits', NEW.wave_id
+          USING ERRCODE = '23514';
+      END IF;
+      IF EXISTS (
+        SELECT 1
+        FROM build_control.wave_heads AS other_head
+        JOIN build_control.wave_identities AS other_identity
+          ON other_identity.wave_id = other_head.wave_id
+        WHERE other_identity.program_id = wave_program
+          AND other_head.wave_id <> NEW.wave_id
+          AND other_head.status = 'active'
+          AND other_head.frozen
+      ) THEN
+        RAISE EXCEPTION 'program % already has an active wave', wave_program
+          USING ERRCODE = '55000';
+      END IF;
+      IF EXISTS (
+        SELECT 1
+        FROM build_control.wave_identities AS other_identity
+        JOIN build_control.wave_versions AS other_version
+          ON other_version.wave_id = other_identity.wave_id
+        WHERE other_identity.program_id = wave_program
+          AND other_identity.wave_id <> NEW.wave_id
+          AND other_identity.control_epoch >= wave_epoch
+          AND other_version.status = 'active'
+          AND other_version.frozen
+      ) THEN
+        RAISE EXCEPTION
+          'wave % epoch % is not newer than every historically activated program % wave',
+          NEW.wave_id, wave_epoch, wave_program USING ERRCODE = '55000';
+      END IF;
     END IF;
   END IF;
   RETURN NEW;
@@ -648,12 +791,28 @@ BEGIN
     RAISE EXCEPTION 'task % gate and wave do not share one program', NEW.task_id
       USING ERRCODE = '23514';
   END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(wave_program, 0));
   IF EXISTS (
-    SELECT 1 FROM build_control.wave_heads
+    SELECT 1 FROM build_control.wave_versions
     WHERE wave_id = NEW.wave_id AND status = 'active' AND frozen
   ) THEN
-    RAISE EXCEPTION 'active frozen wave % rejects new task identities', NEW.wave_id
+    RAISE EXCEPTION 'historically activated wave % rejects new task identities', NEW.wave_id
       USING ERRCODE = '55000';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM build_control.wave_identities AS other_identity
+    JOIN build_control.wave_versions AS other_version
+      ON other_version.wave_id = other_identity.wave_id
+    WHERE other_identity.program_id = wave_program
+      AND other_identity.wave_id <> NEW.wave_id
+      AND other_identity.control_epoch >= NEW.control_epoch
+      AND other_version.status = 'active'
+      AND other_version.frozen
+  ) THEN
+    RAISE EXCEPTION
+      'wave % epoch % cannot compile after program % activated that epoch or newer',
+      NEW.wave_id, NEW.control_epoch, wave_program USING ERRCODE = '55000';
   END IF;
   RETURN NEW;
 END;
@@ -711,6 +870,7 @@ DECLARE
   task_epoch bigint;
   dependency_wave text;
   dependency_epoch bigint;
+  task_program text;
 BEGIN
   SELECT wave_id, control_epoch INTO task_wave, task_epoch
   FROM build_control.task_identities WHERE task_id = NEW.task_id;
@@ -724,6 +884,10 @@ BEGIN
     RAISE EXCEPTION 'dependency endpoints must share one wave and epoch'
       USING ERRCODE = '23514';
   END IF;
+  SELECT program_id INTO task_program
+  FROM build_control.wave_identities
+  WHERE wave_id = task_wave AND control_epoch = task_epoch;
+  PERFORM pg_advisory_xact_lock(hashtextextended(task_program, 0));
   IF EXISTS (
     WITH RECURSIVE predecessors(task_id) AS (
       SELECT NEW.depends_on_task_id
@@ -738,11 +902,26 @@ BEGIN
       NEW.task_id, NEW.depends_on_task_id USING ERRCODE = '23514';
   END IF;
   IF EXISTS (
-    SELECT 1 FROM build_control.wave_heads
+    SELECT 1 FROM build_control.wave_versions
     WHERE wave_id = task_wave AND status = 'active' AND frozen
   ) THEN
-    RAISE EXCEPTION 'active frozen wave % rejects dependency changes', task_wave
+    RAISE EXCEPTION 'historically activated wave % rejects dependency changes', task_wave
       USING ERRCODE = '55000';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM build_control.wave_identities AS other_identity
+    JOIN build_control.wave_versions AS other_version
+      ON other_version.wave_id = other_identity.wave_id
+    WHERE other_identity.program_id = task_program
+      AND other_identity.wave_id <> task_wave
+      AND other_identity.control_epoch >= task_epoch
+      AND other_version.status = 'active'
+      AND other_version.frozen
+  ) THEN
+    RAISE EXCEPTION
+      'wave % epoch % rejects dependency compilation after that program epoch or newer activated',
+      task_wave, task_epoch USING ERRCODE = '55000';
   END IF;
   RETURN NEW;
 END;
@@ -758,15 +937,18 @@ DECLARE
 BEGIN
   SELECT program_id INTO gate_program
   FROM build_control.gate_identities WHERE gate_id = NEW.gate_id;
+  IF gate_program IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(gate_program, 0));
+  END IF;
   IF EXISTS (
     SELECT 1
     FROM build_control.wave_identities AS identity
-    JOIN build_control.wave_heads AS head ON head.wave_id = identity.wave_id
+    JOIN build_control.wave_versions AS version ON version.wave_id = identity.wave_id
     WHERE identity.program_id = gate_program
-      AND head.status = 'active'
-      AND head.frozen
+      AND version.status = 'active'
+      AND version.frozen
   ) THEN
-    RAISE EXCEPTION 'active frozen program % rejects new gate exit criteria', gate_program
+    RAISE EXCEPTION 'historically activated program % rejects new gate exit criteria', gate_program
       USING ERRCODE = '55000';
   END IF;
   RETURN NEW;
@@ -782,21 +964,43 @@ DECLARE
   exit_gate text;
   task_gate text;
   task_wave text;
+  task_epoch bigint;
+  task_program text;
 BEGIN
   SELECT gate_id INTO exit_gate FROM build_control.gate_exit_criteria
   WHERE exit_criterion_id = NEW.exit_criterion_id;
-  SELECT gate_id, wave_id INTO task_gate, task_wave FROM build_control.task_identities
+  SELECT gate_id, wave_id, control_epoch INTO task_gate, task_wave, task_epoch
+  FROM build_control.task_identities
   WHERE task_id = NEW.task_id;
   IF exit_gate IS NULL OR task_gate IS NULL OR exit_gate <> task_gate THEN
     RAISE EXCEPTION 'gate exit % cannot be covered by task % from another gate',
       NEW.exit_criterion_id, NEW.task_id USING ERRCODE = '23514';
   END IF;
+  SELECT program_id INTO task_program
+  FROM build_control.wave_identities
+  WHERE wave_id = task_wave AND control_epoch = task_epoch;
+  PERFORM pg_advisory_xact_lock(hashtextextended(task_program, 0));
   IF EXISTS (
-    SELECT 1 FROM build_control.wave_heads
+    SELECT 1 FROM build_control.wave_versions
     WHERE wave_id = task_wave AND status = 'active' AND frozen
   ) THEN
-    RAISE EXCEPTION 'active frozen wave % rejects coverage changes', task_wave
+    RAISE EXCEPTION 'historically activated wave % rejects coverage changes', task_wave
       USING ERRCODE = '55000';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM build_control.wave_identities AS other_identity
+    JOIN build_control.wave_versions AS other_version
+      ON other_version.wave_id = other_identity.wave_id
+    WHERE other_identity.program_id = task_program
+      AND other_identity.wave_id <> task_wave
+      AND other_identity.control_epoch >= task_epoch
+      AND other_version.status = 'active'
+      AND other_version.frozen
+  ) THEN
+    RAISE EXCEPTION
+      'wave % epoch % rejects coverage compilation after that program epoch or newer activated',
+      task_wave, task_epoch USING ERRCODE = '55000';
   END IF;
   RETURN NEW;
 END;
@@ -844,6 +1048,30 @@ BEGIN
       USING ERRCODE = '55000';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(wave_identity.program_id, 0));
+  IF EXISTS (
+    SELECT 1 FROM build_control.wave_versions
+    WHERE wave_id = p_wave_id AND status = 'active' AND frozen
+  ) THEN
+    RAISE EXCEPTION
+      'historically activated wave % cannot be reactivated; use a new wave identity and strictly newer control epoch',
+      p_wave_id USING ERRCODE = '55000';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM build_control.wave_identities AS other_identity
+    JOIN build_control.wave_versions AS other_version
+      ON other_version.wave_id = other_identity.wave_id
+    WHERE other_identity.program_id = wave_identity.program_id
+      AND other_identity.wave_id <> p_wave_id
+      AND other_identity.control_epoch >= p_control_epoch
+      AND other_version.status = 'active'
+      AND other_version.frozen
+  ) THEN
+    RAISE EXCEPTION
+      'wave % epoch % is not newer than every historically activated program % wave',
+      p_wave_id, p_control_epoch, wave_identity.program_id
+      USING ERRCODE = '55000';
+  END IF;
   SELECT * INTO wave_head FROM build_control.wave_heads WHERE wave_id = p_wave_id;
   IF wave_head.version <> p_expected_version OR wave_head.status <> 'draft'
     OR wave_head.frozen
@@ -1230,6 +1458,10 @@ CREATE TRIGGER gate_versions_validate_insert
 BEFORE INSERT ON build_control.gate_versions
 FOR EACH ROW EXECUTE FUNCTION build_control.validate_gate_version_insert();
 
+CREATE TRIGGER wave_identities_validate_insert
+BEFORE INSERT ON build_control.wave_identities
+FOR EACH ROW EXECUTE FUNCTION build_control.validate_wave_identity_insert();
+
 CREATE TRIGGER gate_identities_validate_insert
 BEFORE INSERT ON build_control.gate_identities
 FOR EACH ROW EXECUTE FUNCTION build_control.validate_gate_identity_insert();
@@ -1360,6 +1592,7 @@ $ownership$;
 
 ALTER FUNCTION build_control.validate_program_version_insert() OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.validate_gate_version_insert() OWNER TO veroxa_build_owner;
+ALTER FUNCTION build_control.validate_wave_identity_insert() OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.validate_gate_identity_insert() OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.validate_wave_version_insert() OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.validate_task_identity_insert() OWNER TO veroxa_build_owner;

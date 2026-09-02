@@ -66,13 +66,48 @@ BEGIN
     END IF;
   END LOOP;
 
-  IF to_regprocedure('build_control.activate_wave(text,integer,bigint)') IS NULL
+  IF to_regprocedure('build_control.validate_wave_identity_insert()') IS NULL
+    OR to_regprocedure('build_control.activate_wave(text,integer,bigint)') IS NULL
     OR to_regprocedure('build_control.project_eligible_set(text,bigint)') IS NULL
     OR to_regprocedure(
       'build_control.close_task_pass_atomic(text,integer,text,text,bigint,text,text,text,bigint,bigint,bigint,text,text)'
     ) IS NULL
   THEN
     RAISE EXCEPTION 'required CTRL-002 functions are missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger AS trigger
+    JOIN pg_class AS class ON class.oid = trigger.tgrelid
+    JOIN pg_namespace AS namespace ON namespace.oid = class.relnamespace
+    WHERE namespace.nspname = 'build_control'
+      AND class.relname = 'wave_identities'
+      AND trigger.tgname = 'wave_identities_validate_insert'
+      AND NOT trigger.tgisinternal
+      AND trigger.tgenabled = 'O'
+  ) THEN
+    RAISE EXCEPTION 'wave identities lack monotonic control-epoch validation';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint AS constraint_record
+    JOIN pg_class AS class ON class.oid = constraint_record.conrelid
+    JOIN pg_namespace AS namespace ON namespace.oid = class.relnamespace
+    WHERE namespace.nspname = 'build_control'
+      AND class.relname = 'wave_versions'
+      AND constraint_record.conname = 'wave_versions_freeze_shape'
+      AND constraint_record.convalidated
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_trigger AS trigger
+    JOIN pg_class AS class ON class.oid = trigger.tgrelid
+    JOIN pg_namespace AS namespace ON namespace.oid = class.relnamespace
+    WHERE namespace.nspname = 'build_control'
+      AND class.relname = 'wave_versions'
+      AND trigger.tgname = 'wave_versions_validate_insert'
+      AND NOT trigger.tgisinternal
+      AND trigger.tgenabled = 'O'
+  ) THEN
+    RAISE EXCEPTION 'wave versions lack irreversible freeze-shape enforcement';
   END IF;
 
   IF has_function_privilege(

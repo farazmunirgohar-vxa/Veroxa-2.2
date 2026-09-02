@@ -1,12 +1,12 @@
 {
   "record_id": "PROGRAM-A",
   "record_type": "build_program",
-  "version": "1.0.1",
-  "status": "ACTIVE_FINITE_GATE1_WAVE_PR2_BOUND",
+  "version": "1.0.2",
+  "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_IRREVERSIBLE_FREEZE_CORRECTION_PENDING_RERUN",
   "owner": "Veroxa Architecture",
   "created_at": "2026-09-02T03:03:02Z",
-  "updated_at": "2026-09-02T03:34:37Z",
-  "supersedes": ["PROGRAM-A@1.0.0"],
+  "updated_at": "2026-09-02T05:41:19Z",
+  "supersedes": ["PROGRAM-A@1.0.1"],
   "superseded_by": null,
   "name": "Program A - Controlled Foundation",
   "finite": true,
@@ -62,8 +62,15 @@
       "deterministic_order ascending",
       "task_id ascending"
     ],
-    "starvation_safety": "The active wave is finite and frozen before eligibility; no later task or dependency insertion can preempt a task, and every eligible task receives one finite contiguous rank.",
+    "starvation_safety": "The active wave is finite and frozen before eligibility; immutable activation history permanently rejects later task or dependency insertion even after terminal supersession, and every eligible task receives one finite contiguous rank.",
     "authoritative_primary_next": "CTRL-002"
+  },
+  "irreversible_wave_freeze": {
+    "permanent_fact": "Any historical active/frozen version permanently freezes that wave and control epoch.",
+    "immutable_graph": ["task identities", "dependencies", "gate identities", "exit criteria", "coverage"],
+    "terminal_supersession_reopens_graph": false,
+    "later_compilation_requires": ["new wave identity", "strictly newer control epoch"],
+    "serialized_by": "one program-scoped advisory transaction lock shared by activation and graph admission"
   },
   "gate_exit_coverage": [
     { "exit_id": "EXIT-G1-CTRL-001", "covered_by": ["CTRL-001"] },
@@ -76,14 +83,14 @@
     { "exit_id": "EXIT-G1-CTRL-008", "covered_by": ["CTRL-008"] }
   ],
   "authority": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-02-004",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-02-005",
     "maximum_external_spend_usd": 0,
     "merge_authorized": false,
     "production_authorized": false
   },
   "pass_claim": false,
   "limitations": [
-    "Only CTRL-001 is independently passed; CTRL-002 remains a candidate until its exact-head workflow and separate verifier pass.",
+    "Only CTRL-001 is independently passed; CTRL-002 run 33588479463 succeeded but its exact-head verifier denied the predecessor candidate, so one authorized freeze correction awaits its sole rerun and reused-verifier decision.",
     "CTRL-003 through CTRL-008 remain dependency-blocked.",
     "No persistent coordinator, production Build-control database, Product OS, Supabase, Sites, provider, or external delivery is activated."
   ]

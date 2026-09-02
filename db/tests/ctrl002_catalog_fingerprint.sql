@@ -39,6 +39,7 @@ WITH ctrl002_objects AS (
       'validate_program_version_insert',
       'validate_gate_identity_insert',
       'validate_gate_version_insert',
+      'validate_wave_identity_insert',
       'validate_wave_version_insert',
       'validate_task_identity_insert',
       'validate_task_version_insert',

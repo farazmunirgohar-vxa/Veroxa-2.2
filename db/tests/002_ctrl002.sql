@@ -272,20 +272,20 @@ SELECT pg_temp.expect_failure($sql$
 $sql$, 'stale or inactive wave');
 
 SELECT pg_temp.expect_failure($sql$
-  INSERT INTO build_control.task_identities (
-    task_id, gate_id, wave_id, control_epoch, intent_key,
-    deterministic_priority, deterministic_order, eligible_after
-  ) VALUES (
-    'CTRL-103', 'GATE-001', 'WAVE-G1-001', 1,
-    'late-task-injection', 1, 103, '2026-09-01T00:00:00Z'
-  )
-$sql$, 'active frozen wave.*rejects new task');
+  INSERT INTO build_control.task_dependencies (task_id, depends_on_task_id)
+  VALUES ('CTRL-102', 'CTRL-002')
+$sql$, 'historically activated wave.*rejects dependency');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.gate_exit_coverage (exit_criterion_id, task_id)
+  VALUES ('EXIT-G1-CTRL-001', 'CTRL-002')
+$sql$, 'historically activated wave.*rejects coverage');
 
 SELECT pg_temp.expect_failure($sql$
   INSERT INTO build_control.gate_identities (
     gate_id, program_id, ordinal, intent_key
   ) VALUES ('GATE-002', 'PROGRAM-A', 2, 'late-gate-injection')
-$sql$, 'active frozen program.*rejects new gate');
+$sql$, 'historically activated program.*rejects new gate');
 
 SELECT pg_temp.expect_failure($sql$
   INSERT INTO build_control.gate_exit_criteria (
@@ -293,7 +293,7 @@ SELECT pg_temp.expect_failure($sql$
   ) VALUES (
     'EXIT-G1-LATE', 'GATE-001', 99, 'Late uncovered exit', true
   )
-$sql$, 'active frozen program.*rejects new gate exit');
+$sql$, 'historically activated program.*rejects new gate exit');
 
 SELECT pg_temp.expect_failure($sql$
   UPDATE build_control.task_versions SET status = 'passed'
@@ -405,7 +405,58 @@ SELECT pg_temp.assert_true(
 
 SELECT pg_temp.assert_true(
   (SELECT task_id FROM build_control.primary_next) = 'CTRL-002',
-  'deterministic primary-next must become CTRL-002'
+  'deterministic primary-next must become CTRL-002 before the owner-role bypass attempt'
+);
+
+SELECT pg_temp.expect_failure($sql$
+  DO $verifier_bypass$
+  BEGIN
+    INSERT INTO build_control.wave_versions (
+      wave_id, version, status, frozen, supersedes_version, supersession_reason
+    ) VALUES (
+      'WAVE-G1-001', 3, 'draft', false, 2,
+      'Verifier bypass: reopen the active frozen wave'
+    );
+    INSERT INTO build_control.task_identities (
+      task_id, gate_id, wave_id, control_epoch, intent_key,
+      deterministic_priority, deterministic_order, eligible_after
+    ) VALUES (
+      'CTRL-103', 'GATE-001', 'WAVE-G1-001', 1,
+      'verifier-priority-zero-injection', 0, 103,
+      '2026-09-01T00:00:00Z'
+    );
+    INSERT INTO build_control.task_versions (
+      task_id, version, status, recorded_at
+    ) VALUES (
+      'CTRL-103', 1, 'planned', '2026-09-02T02:49:00Z'
+    );
+    PERFORM build_control.activate_wave('WAVE-G1-001', 3, 1);
+  END;
+  $verifier_bypass$
+$sql$, 'historically activated wave.*cannot return to draft or unfrozen');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.task_identities (
+    task_id, gate_id, wave_id, control_epoch, intent_key,
+    deterministic_priority, deterministic_order, eligible_after
+  ) VALUES (
+    'CTRL-103', 'GATE-001', 'WAVE-G1-001', 1,
+    'verifier-priority-zero-injection', 0, 103, '2026-09-01T00:00:00Z'
+  )
+$sql$, 'historically activated wave.*rejects new task');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.activate_wave('WAVE-G1-001', 3, 1)
+$sql$, 'historically activated wave.*cannot be reactivated');
+
+SELECT pg_temp.assert_true(
+  (SELECT version = 2 AND status = 'active' AND frozen
+   FROM build_control.wave_heads WHERE wave_id = 'WAVE-G1-001')
+  AND NOT EXISTS (
+    SELECT 1 FROM build_control.task_identities WHERE task_id = 'CTRL-103'
+  )
+  AND (SELECT task_id FROM build_control.primary_next) = 'CTRL-002',
+  'owner-role reopen, planned priority-0 injection, and same-epoch reactivation must fail closed without changing primary-next'
 );
 
 SELECT pg_temp.assert_true(
@@ -458,6 +509,106 @@ SELECT pg_temp.expect_failure($sql$
     'CS-20260901-001@1.0.9'
   )
 $sql$, 'contradictory evidence');
+
+INSERT INTO build_control.wave_versions (
+  wave_id, version, status, frozen, supersedes_version, supersession_reason,
+  recorded_at
+) VALUES (
+  'WAVE-G1-001', 3, 'superseded', true, 2,
+  'Terminal supersession after the finite wave proof',
+  '2026-09-02T02:50:00Z'
+);
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.wave_versions (
+    wave_id, version, status, frozen, supersedes_version, supersession_reason
+  ) VALUES (
+    'WAVE-G1-001', 4, 'draft', false, 3,
+    'Terminal reopen attempt'
+  )
+$sql$, 'terminal wave.*cannot be superseded');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.task_identities (
+    task_id, gate_id, wave_id, control_epoch, intent_key,
+    deterministic_priority, deterministic_order, eligible_after
+  ) VALUES (
+    'CTRL-104', 'GATE-001', 'WAVE-G1-001', 1,
+    'terminal-priority-zero-injection', 0, 104, '2026-09-01T00:00:00Z'
+  )
+$sql$, 'historically activated wave.*rejects new task');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.task_dependencies (task_id, depends_on_task_id)
+  VALUES ('CTRL-102', 'CTRL-002')
+$sql$, 'historically activated wave.*rejects dependency');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.gate_exit_coverage (exit_criterion_id, task_id)
+  VALUES ('EXIT-G1-CTRL-001', 'CTRL-002')
+$sql$, 'historically activated wave.*rejects coverage');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.gate_identities (
+    gate_id, program_id, ordinal, intent_key
+  ) VALUES ('GATE-002', 'PROGRAM-A', 2, 'terminal-gate-reopen')
+$sql$, 'historically activated program.*rejects new gate');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.gate_exit_criteria (
+    exit_criterion_id, gate_id, ordinal, description, mandatory
+  ) VALUES (
+    'EXIT-G1-TERMINAL-REOPEN', 'GATE-001', 99,
+    'Terminal head must not reopen exit criteria', true
+  )
+$sql$, 'historically activated program.*rejects new gate exit');
+
+SELECT pg_temp.assert_true(
+  (SELECT version = 3 AND status = 'superseded' AND frozen
+   FROM build_control.wave_heads WHERE wave_id = 'WAVE-G1-001')
+  AND NOT EXISTS (
+    SELECT 1 FROM build_control.task_identities
+    WHERE task_id IN ('CTRL-103', 'CTRL-104')
+  ),
+  'terminal supersession must remain frozen and must not reopen the old graph'
+);
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.wave_identities (
+    wave_id, program_id, control_epoch
+  ) VALUES ('WAVE-G1-STALE', 'PROGRAM-A', 2)
+$sql$, 'must be strictly newer than program.*epoch 2');
+
+INSERT INTO build_control.wave_identities (
+  wave_id, program_id, control_epoch, created_at
+) VALUES (
+  'WAVE-G1-003', 'PROGRAM-A', 3, '2026-09-02T02:51:00Z'
+);
+INSERT INTO build_control.wave_versions (
+  wave_id, version, status, frozen, recorded_at
+) VALUES (
+  'WAVE-G1-003', 1, 'draft', false, '2026-09-02T02:51:01Z'
+);
+INSERT INTO build_control.task_identities (
+  task_id, gate_id, wave_id, control_epoch, intent_key,
+  deterministic_priority, deterministic_order, eligible_after, created_at
+) VALUES (
+  'CTRL-201', 'GATE-001', 'WAVE-G1-003', 3,
+  'strictly-newer-wave-compilation', 0, 201,
+  '2026-09-01T00:00:00Z', '2026-09-02T02:51:02Z'
+);
+INSERT INTO build_control.task_versions (
+  task_id, version, status, recorded_at
+) VALUES (
+  'CTRL-201', 1, 'planned', '2026-09-02T02:51:03Z'
+);
+
+SELECT pg_temp.assert_true(
+  (SELECT status = 'draft' AND NOT frozen
+   FROM build_control.wave_heads WHERE wave_id = 'WAVE-G1-003')
+  AND NOT EXISTS (SELECT 1 FROM build_control.primary_next),
+  'later compilation must use a new wave and strictly newer epoch without projecting a draft task'
+);
 
 RESET ROLE;
 

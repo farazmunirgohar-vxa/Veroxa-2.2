@@ -76,9 +76,12 @@ sequence, or function access.
   authority before later verifier and action-time contracts exist.
 
 CTRL-002 adds immutable finite Program, Gate, active wave/control epoch, Task,
-dependency, and gate-exit coverage records. A frozen wave prevents graph or
-coverage mutation; one deterministic total order projects the eligible set and
-primary next task. The atomic closeout function admits exact evidence,
+dependency, and gate-exit coverage records. Any historical active/frozen wave
+version is a permanent freeze fact: the same wave can never return to draft or
+unfrozen state, and its task, dependency, gate, exit-criterion, and coverage
+graph cannot reopen after terminal supersession. Later compilation requires a
+new wave identity and strictly newer control epoch. One deterministic total
+order projects the eligible set and primary next task. The atomic closeout function admits exact evidence,
 supersedes CTRL-001 to PASSED, releases its locks, records Current State
 invalidation, emits one successor event/outbox pair, and proves CTRL-002
 eligibility in one transaction. Identical replay is idempotent; contradictory
@@ -113,8 +116,10 @@ supersession) live on every row in `record_versions`.
   schema plus checksum-bound transactional bootstrap.
 - `db/tests/002_ctrl002.sql` — deterministic and adversarial PostgreSQL 17
   proof for cycles, missing dependencies, duplicate intent, uncovered exits,
-  stale waves, invalid supersession, frozen-graph mutation, atomic rollback,
-  strict idempotency, eligibility, and starvation-safe ordering.
+  stale waves, invalid supersession, historical frozen-graph mutation, the
+  verifier's owner-role draft/unfreeze and priority-0 injection bypass,
+  terminal non-reopening, monotonic successor epochs, atomic rollback, strict
+  idempotency, eligibility, and starvation-safe ordering.
 - `scripts/validate-ctrl002.mjs` and `scripts/test-ctrl002-postgres.mjs` —
   dependency-free source and disposable-database validation.
 - `ci/drafts/ctrl002.github-actions.yml` and
@@ -204,12 +209,16 @@ It proves:
 - Overall CTRL-001 acceptance: **PASS** on the exact commit, tree, workflow,
   verifier comment, and candidate digest recorded above. This is source/test
   acceptance only and is not merge, deployment, Product OS, or Gate 1 exit.
-- Overall CTRL-002 acceptance: **CANDIDATE ONLY**. PR #2 is bound; the one
-  PostgreSQL 17 workflow must still succeed on the final exact head, and
-  the one separate verifier independently issues PASS on that unchanged head.
-- CTRL-002 PostgreSQL behavior is unverified until `npm run test:postgres` and
-  `npm run test:ctrl002-postgres` pass in the bound workflow. PostgreSQL 17 is
-  an implementation boundary selected for this packet.
+- Overall CTRL-002 acceptance: **CANDIDATE ONLY**. Workflow run/job
+  `33588479463 / 100117437631` succeeded on blocked head
+  `b0b82424c84c6c1f27a337296fcc8f2660307919`, but independent verifier comment
+  `5504163174` issued DENY for an irreversible-wave-freeze bypass. The corrected
+  exact head requires its sole authorized rerun and a new decision by that same
+  verifier agent.
+- The earlier CTRL-002 PostgreSQL 17 suite passed, but that does not validate
+  the corrected source. PostgreSQL behavior remains candidate-only until the
+  one PR #2-bound rerun passes `npm run test:postgres` and
+  `npm run test:ctrl002-postgres` on the corrected exact head.
 - Trigger/privilege controls are not superuser-proof and are not claimed to be;
   a database superuser or object owner can disable triggers or alter DDL.
 - Secret/Product-data guards and source scans are defense in depth; CTRL-002's
@@ -228,12 +237,14 @@ It proves:
   proves schema/data, ownership, ACL, trigger, and hash restoration, not an
   independent cluster-global role disaster recovery. The archive and both
   databases remain only in the ephemeral service and are not uploaded.
-- Authorization `VXA-AUTH-G1A-2026-09-02-003` closed at CTRL-001 PASS. Current
-  authorization `VXA-AUTH-G1A-2026-09-02-004` permits only this atomic closeout
-  and CTRL-002 packet, one stacked draft PR, one PR-bound CTRL-002 workflow,
-  two materially distinct repair strategies, and one separate verifier.
-  It does not permit manual dispatch, paid overage, artifacts, cache storage,
-  repository settings, merge, deployment, production, or external delivery.
+- Authorization `VXA-AUTH-G1A-2026-09-02-003` closed at CTRL-001 PASS, and
+  `VXA-AUTH-G1A-2026-09-02-004` closed at the independent CTRL-002 DENY after
+  both ordinary repair strategies were consumed. Current authorization
+  `VXA-AUTH-G1A-2026-09-02-005` permits exactly one additional irreversible
+  freeze correction, one rerun of the existing PR #2 workflow, and reuse of
+  the same verifier. It permits no further material strategy, second verifier,
+  manual dispatch, paid overage, artifacts, cache storage, repository settings,
+  merge, deployment, production, or external delivery.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 

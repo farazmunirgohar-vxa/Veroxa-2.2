@@ -252,6 +252,10 @@ console.log(JSON.stringify({
   complete_gate_exit_coverage: 'test-verified',
   stale_wave_rejection: 'test-verified',
   immutable_supersession: 'test-verified',
+  irreversible_historical_wave_freeze: 'test-verified',
+  owner_role_priority_zero_bypass_rejection: 'test-verified',
+  terminal_supersession_graph_non_reopening: 'test-verified',
+  strictly_newer_successor_wave_epoch: 'test-verified',
   deterministic_starvation_safe_ordering: 'test-verified',
   ctrl001_atomic_closeout_and_ctrl002_eligibility: 'test-verified',
   ctrl002_acceptance: 'CANDIDATE ONLY: independent exact-head verification remains required'
