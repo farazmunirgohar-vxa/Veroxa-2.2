@@ -2,7 +2,7 @@
   "name": "veroxa-2-2-ctrl001-build-control",
   "version": "0.1.0",
   "private": true,
-  "description": "Source-only PostgreSQL 17 draft for Veroxa Gate 1 CTRL-001",
+  "description": "Controlled PostgreSQL 17 verification candidate for Veroxa Gate 1 CTRL-001",
   "type": "module",
   "engines": {
     "node": ">=24 <25"

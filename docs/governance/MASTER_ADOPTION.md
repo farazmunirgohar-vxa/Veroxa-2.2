@@ -1,25 +1,25 @@
-# Veroxa OS 2.2 Master Adoption Record
+# Veroxa OS 2.2 Operations Manual Adoption Record
 
 | Control field | Value |
 |---|---|
 | Record ID | MASTER-ADOPTION-001 |
 | Record type | Master adoption and source-precedence decision |
-| Version | 1.0.1 |
+| Version | 2.0.0 |
 | Status | ADOPTED_RECORDED |
 | Owner / decision authority | Faraz Gohar, Founder |
 | Created at | 2026-09-01T03:40:27Z |
-| Updated at | 2026-09-01T04:35:11Z |
-| Recorded at | 2026-09-01T03:40:27Z |
-| Effective no later than | 2026-09-01T03:30:53Z |
-| Supersedes | MASTER-ADOPTION-001@1.0.0; governing authority of the prior source archive and earlier planning documents; it does not erase them |
+| Updated at | 2026-09-02T00:32:39Z |
+| Recorded at | 2026-09-02T00:32:39Z |
+| Effective no later than | 2026-09-02T00:32:39Z |
+| Supersedes | MASTER-ADOPTION-001@1.0.1; governing authority of VEROXA-MASTER-2.2 v1.0, the prior source archive, and earlier planning documents; it does not erase them |
 | Superseded by | None |
-| Decision reference | FD-001 |
+| Decision reference | FD-001@2.0.0; VXA-AUTH-G1A-2026-09-01-002 |
 
 ## Adopted authority
 
-Faraz Gohar adopts VEROXA-MASTER-2.2 v1.0 as the single canonical human-readable specification for understanding, designing, building, verifying, operating, repairing, and expanding Veroxa OS 2.2. The exact source filename and SHA-256 are recorded in SOURCE-MANIFEST-001.
+Faraz Gohar adopts **VEROXA-OPERATIONS-MANUAL-2.0** as the single canonical human-readable specification for understanding, designing, building, verifying, operating, repairing, and expanding Veroxa OS 2.2 and its Work Engine. The adopted source is `Veroxa_OS_2_2_Complete_Build_and_Work_Engine_Operations_Manual_v2.0_Proposed(1).docx`, SHA-256 `09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c`, computed over the original DOCX bytes and recorded in SOURCE-MANIFEST-001.
 
-The adoption confirms the consolidated Product Constitution under FD-002. It does not copy old implementation code and, by itself, grants no build, merge, migration, deployment, provider, publishing, spending, credential, deletion, outreach, customer-data, Momo-repair, or restaurant-truth authority.
+The adoption confirms and supersedes the earlier human-readable Master while preserving its history. It confirms the consolidated Product Constitution under FD-002. Adoption alone grants no action authority; the same founder message separately grants only the narrow CTRL-001 actions durably recorded as `VXA-AUTH-G1A-2026-09-01-002`.
 
 ## Precedence boundary
 
@@ -27,7 +27,7 @@ For action authority and what Veroxa may do, the repository `AGENTS.md` order co
 
 For descriptive claims about what already exists, exact verified current behavior may disprove stale narrative. Such a conflict must be recorded and reconciled through the governing process; it does not silently rewrite this Master or any historical evidence.
 
-Within the human-readable source-document chain, this adopted Master and valid founder-approved amendments govern over the prior source archive, old repository, old tasks, old deployments, old automations, chats, and earlier planning documents. Those lower sources remain historical evidence only.
+Within the human-readable source-document chain, this adopted Operations Manual v2.0 and valid founder-approved amendments govern over VEROXA-MASTER-2.2 v1.0, the prior source archive, old repository, old tasks, old deployments, old automations, chats, and earlier planning documents. Those lower sources remain historical evidence only.
 
 ## New-repository binding
 
@@ -37,4 +37,4 @@ The old farazmunirgohar-vxa/Veroxa repository and all resources bound to it rema
 
 ## Evidence limitation
 
-This record memorializes the founder decisions available in the current session. Exact UI event timestamps for the approvals were not independently exported; 2026-09-01T03:30:53Z is the Gate 0 observation cutoff by which the decisions were treated as effective. This limitation does not broaden their scope.
+The supplied manual bytes were locally hashed and matched the founder-provided SHA-256 exactly. Exact UI event timestamps were not independently exported; the UTC recording time above is used as the bounded effective time. This limitation does not broaden the adoption or the separate action authorization.

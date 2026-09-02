@@ -28,6 +28,7 @@ const requiredFiles = [
   'db/tests/concurrency_contender_b.sql',
   'db/tests/concurrency_verify.sql',
   'ci/drafts/ctrl001.github-actions.yml',
+  '.github/workflows/ctrl001.yml',
   'package.json',
   'package-lock.json',
   'README.md',
@@ -81,7 +82,7 @@ const preBootstrap = files.get('db/tests/pre_bootstrap_absent.sql') ?? '';
 const postFailure = files.get('db/tests/post_failure_absent.sql') ?? '';
 const bootstrapReadback = files.get('db/tests/bootstrap_readback.sql') ?? '';
 const catalogFingerprint = files.get('db/tests/catalog_fingerprint.sql') ?? '';
-const workflow = files.get('ci/drafts/ctrl001.github-actions.yml') ?? '';
+const workflow = files.get('.github/workflows/ctrl001.yml') ?? '';
 const postgresRunner = files.get('scripts/test-postgres.mjs') ?? '';
 const parseJson = (relativePath) => {
   try {
@@ -124,9 +125,10 @@ pass((evidence.entries ?? []).some((entry) =>
   entry.status === 'COMBINED_SOURCE_CHECK_PASSED_NOT_CTRL001_PASS'),
   'evidence register must contain bounded combined CTRL-001 source-check evidence');
 pass((sourceManifest.documents ?? []).some((entry) =>
-  entry.document_id === 'VEROXA-MASTER-2.2' &&
-  entry.sha256 === 'd23ab17e2b8cb4e70ecbd9bc02d29f9d90fa631b07ea700145c21e09f84eebaa'),
-  'source manifest must bind the exact adopted Master SHA-256');
+  entry.document_id === 'VEROXA-OPERATIONS-MANUAL-2.0' &&
+  entry.governance_status === 'ADOPTED_BY_VXA-AUTH-G1A-2026-09-01-002' &&
+  entry.sha256 === '09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c'),
+  'source manifest must bind the exact adopted Operations Manual v2.0 SHA-256');
 pass((sourceManifest.repositories ?? []).some((entry) =>
   entry.full_name === 'farazmunirgohar-vxa/Veroxa-2.2' &&
   String(entry.repository_id) === '1353041974'),
@@ -159,21 +161,23 @@ for (const relativePath of ['docs/governance/MASTER_ADOPTION.md', 'docs/governan
   pass(activeDocs.includes(`| ${recordId} | ${version} |`),
     `active-docs router version is stale for ${recordId ?? relativePath}`);
 }
-pass(activeDocs.includes('| REPO-POLICY-001 | 1.0.1 |'),
+pass(activeDocs.includes('| REPO-POLICY-001 | 1.0.2 |'),
   'active-docs router version is stale for REPO-POLICY-001');
 
 const mutableSurfaces = new Set(task.mutable_surfaces ?? []);
 for (const relativePath of requiredFiles) {
   pass(mutableSurfaces.has(relativePath), `CTRL-001 mutable surfaces omit ${relativePath}`);
 }
-pass(![...mutableSurfaces].some((relativePath) => relativePath.startsWith('.github/workflows/')),
-  'active GitHub workflow registration is outside the current authority');
+const activeWorkflowSurfaces = [...mutableSurfaces]
+  .filter((relativePath) => relativePath.startsWith('.github/workflows/'));
+pass(activeWorkflowSurfaces.length === 1 && activeWorkflowSurfaces[0] === '.github/workflows/ctrl001.yml',
+  'current authority permits exactly one active CTRL-001 workflow');
 pass((files.get('AGENTS.md') ?? '').includes('the narrower authorization controls the action'),
   'repository policy must make narrower action authorization controlling');
-pass((files.get('AGENTS.md') ?? '').includes('registering or executing a hosted or metered workflow'),
-  'repository policy must keep hosted or metered workflow execution locked');
-pass((task.explicit_exclusions ?? []).some((entry) => /hosted or metered workflow/i.test(entry)),
-  'CTRL-001 must explicitly exclude hosted or metered workflow execution');
+pass((files.get('AGENTS.md') ?? '').includes('VXA-AUTH-G1A-2026-09-01-002'),
+  'repository policy must record the exact narrow workflow authorization');
+pass((task.explicit_exclusions ?? []).some((entry) => /additional workflow|outside draft PR #1/i.test(entry)),
+  'CTRL-001 must exclude any additional or out-of-scope workflow');
 
 const highConfidenceSecretPatterns = [
   ['GitHub token', /\bgh[pousr]_[A-Za-z0-9]{30,}\b/],
@@ -327,11 +331,20 @@ pass(/image:\s*postgres:17\.\d+-alpine[^\s]*@sha256:[0-9a-f]{64}/i.test(workflow
 pass(workflow.includes('postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4'),
   'workflow PostgreSQL image must match the current independently read-back 17.11 index digest');
 pass(workflow.includes('permissions:\n  contents: read'), 'workflow permissions must be read-only');
+pass(workflow.includes('timeout-minutes: 12'), 'workflow job must enforce the 12-minute limit');
+pass(workflow.includes('runs-on: ubuntu-24.04'), 'workflow must use one standard Ubuntu runner');
+pass(workflow.includes('github.event.pull_request.number == 1'), 'workflow must be limited to PR #1');
+pass(workflow.includes('github.event.pull_request.draft == true'), 'workflow must be limited to the draft PR');
+pass(workflow.includes("github.head_ref == 'build/gate1-ctrl-001'"),
+  'workflow must be limited to the existing CTRL-001 branch');
+pass(!/workflow_dispatch\s*:/i.test(workflow), 'manual workflow dispatch is outside the authorization');
 pass(!/pull_request_target\s*:/i.test(workflow), 'pull_request_target is forbidden');
 pass(workflow.includes('persist-credentials: false'), 'checkout must not persist repository credentials');
 pass(workflow.includes('CTRL001_ISOLATED_CLUSTER: "YES"'), 'workflow must mark its database cluster isolated');
-pass(workflow.includes('ref: ${{ github.event.pull_request.head.sha || github.sha }}'),
+pass(workflow.includes('ref: ${{ github.event.pull_request.head.sha }}'),
   'workflow checkout must bind the pull-request head rather than a synthetic merge ref');
+pass(!workflow.includes('cache:'), 'workflow must not create a dependency cache under the zero-paid-spend envelope');
+pass(!/upload-artifact/i.test(workflow), 'workflow must not upload artifacts under the zero-paid-spend envelope');
 pass(workflow.includes('test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"'),
   'workflow must read back the exact checked-out head');
 pass(workflow.includes('- "docs/**"') && workflow.includes('- "AGENTS.md"'),

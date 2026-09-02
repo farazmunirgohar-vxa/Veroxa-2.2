@@ -1,8 +1,8 @@
-# Veroxa 2.2 Gate 1 CTRL-001 — source-only draft
+# Veroxa 2.2 Gate 1 CTRL-001 — controlled verification candidate
 
 This packet defines the first Build OS control-store foundation for a fresh
 Veroxa 2.2 repository. It is intentionally limited to source, a disposable or
-Build-test PostgreSQL 17 database, tests, and draft CI. It does not create
+Build-test PostgreSQL 17 database, tests, and one narrowly authorized CI workflow. It does not create
 Product OS tables, import old Veroxa code, connect providers, touch production,
 deploy, publish, spend money, or admit restaurant/tenant data.
 
@@ -76,13 +76,15 @@ supersession) live on every row in `record_versions`.
 - `scripts/test-postgres.mjs` — shell-free `psql -X` orchestration for failed
   first apply, rollback, concurrent bootstrap, rerun, SQL tests, and concurrent
   append.
-- `ci/drafts/ctrl001.github-actions.yml` — deliberately inactive CI draft with
-  actions pinned to full commit SHAs, checkout credentials disabled, read-only
-  repository permission, and a digest-pinned PostgreSQL 17.11 image.
+- `ci/drafts/ctrl001.github-actions.yml` — preserved inactive precursor.
+- `.github/workflows/ctrl001.yml` — the sole active workflow authorized by
+  `VXA-AUTH-G1A-2026-09-01-002`, gated to draft PR #1 and
+  `build/gate1-ctrl-001`, with pinned actions/image, `contents: read`, no
+  credential persistence, cache, or artifact upload, and a 12-minute limit.
 
 No canonical Program, Gate 0 Current State, founder authorization, Evidence,
 or Decision rows are seeded. Those records must be compiled from the adopted
-Master, exact Gate 0 evidence, physical-placement decision, and FD-004
+Operations Manual v2.0, exact Gate 0 evidence, physical-placement decision, and FD-004
 authority. The tests use clearly synthetic `TEST-*` records and roll back the
 main fixture transaction.
 
@@ -150,12 +152,13 @@ It proves:
 ## Evidence and limitations
 
 - Overall CTRL-001 acceptance: **NO-PASS**. Static lint is not evidence that the
-  PostgreSQL contract works or that the governing gate may advance.
+  PostgreSQL contract works or that the governing gate may advance. The active
+  workflow must pass on the exact PR head and an independent verifier must review it.
 - Evidence level after static validation: source checks only. Do not promote it
   to `test-verified` without the isolated database run and independent review.
 - PostgreSQL behavior is `unverified` until `npm run test:postgres` passes on an
   isolated PostgreSQL 17 database. PostgreSQL 17 is an implementation boundary
-  selected for this packet; the Master does not itself prove this exact minor.
+  selected for this packet; the Operations Manual does not itself prove this exact minor.
 - Trigger/privilege controls are not superuser-proof and are not claimed to be;
   a database superuser or object owner can disable triggers or alter DDL.
 - AC-003 (no secrets and no Product/tenant data in Build OS) remains
@@ -174,19 +177,21 @@ It proves:
 - Owner registration is immutable in this foundation. Owner lifecycle/rotation
   beyond registering a new owner identity requires a later versioned contract.
 - The CI PostgreSQL service is pinned to the read-back Docker Hub index digest
-  for `postgres:17.11-alpine3.24`. The action SHAs are source-pinned, but
-  neither the image nor action contents were executed or independently
-  re-read by this source-only packet.
-- The workflow remains an inactive draft. Activating it requires a separate
-  governed repository change and exact-head review.
+  for `postgres:17.11-alpine3.24`. The action SHAs are source-pinned; execution
+  evidence is recorded separately from source identity.
+- Authorization `VXA-AUTH-G1A-2026-09-01-002` permits this one workflow only.
+  It does not permit manual dispatch, another branch or PR, paid overage,
+  artifacts, cache storage, repository settings, merge, or deployment.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 
 Incremental spend: **US$0**.
 
-Source-specification evidence used for this draft:
+Source-specification evidence used for this candidate:
 
-- Canonical Master SHA-256:
+- Canonical Operations Manual v2.0 SHA-256:
+  `09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c`
+- Superseded Canonical Master v1.0 SHA-256:
   `d23ab17e2b8cb4e70ecbd9bc02d29f9d90fa631b07ea700145c21e09f84eebaa`
 - Complete Source archive SHA-256:
   `9f5d7294b856f71a9770eea7ef9a1c0b911f8ac4902d96fcda00f31f496b608e`

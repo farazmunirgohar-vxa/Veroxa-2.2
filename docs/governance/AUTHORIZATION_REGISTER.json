@@ -1,12 +1,12 @@
 {
   "record_id": "AUTHORIZATION-REGISTER-001",
   "record_type": "authorization_register",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "status": "CURRENT",
   "owner": "Veroxa Governance",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-01T04:24:22Z",
-  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.0"],
+  "updated_at": "2026-09-02T00:32:39Z",
+  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.1"],
   "superseded_by": null,
   "authorizations": [
     {
@@ -131,6 +131,88 @@
       "supersedes": ["AUTH-GATE1-SOURCE-001@1.0.0"],
       "superseded_by": null,
       "pass_authority": false
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-01-002",
+      "version": "1.0.0",
+      "status": "ACTIVE",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-02T00:32:39Z",
+      "updated_at": "2026-09-02T00:32:39Z",
+      "recorded_at": "2026-09-02T00:32:39Z",
+      "effective_at": "2026-09-02T00:32:39Z",
+      "expiry": "CTRL-001 PASS, the next blocking report, supersession, or founder revocation, whichever occurs first",
+      "programs_and_gates": ["GATE-000 current-control refresh", "GATE-001", "CTRL-001"],
+      "action_classes": ["A", "B_LIMITED_SOURCE_ONLY", "B_LIMITED_ZERO_COST_CTRL001_CI"],
+      "systems": [
+        {
+          "system": "GitHub",
+          "resource": "farazmunirgohar-vxa/Veroxa-2.2",
+          "repository_id": "1353041974",
+          "pull_request": 1,
+          "pull_request_state": "open draft",
+          "default_branch": "Veroxa",
+          "authorized_work_branch": "build/gate1-ctrl-001",
+          "observed_starting_head_sha": "9e0c4c9204c5e92ce0a4736f04a502bbb14a4bed"
+        },
+        {
+          "system": "local_source_artifacts",
+          "resource": "Veroxa_OS_2_2_Complete_Build_and_Work_Engine_Operations_Manual_v2.0_Proposed(1).docx",
+          "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+        }
+      ],
+      "environments": ["local workspace", "authorized source branch", "one standard GitHub-hosted Ubuntu runner with one disposable PostgreSQL 17 service container"],
+      "allowed_actions": [
+        "record adoption of VEROXA-OPERATIONS-MANUAL-2.0 and refresh Gate 0 and current-control records",
+        "activate exactly one CTRL-001 workflow at .github/workflows/ctrl001.yml on draft PR #1",
+        "run and safely rerun that workflow only for CTRL-001 evidence on build/gate1-ctrl-001",
+        "make forward-only CTRL-001 source, test, and documentation repairs on build/gate1-ctrl-001",
+        "use one logically separate verifier agent for an independent read-only exact-head review",
+        "record evidence and checkpoint comments on PR #1"
+      ],
+      "explicit_exclusions": [
+        "merge",
+        "default-branch mutation",
+        "repository-setting or branch-protection change",
+        "production, deployment, or hosted database mutation",
+        "Supabase, Sites, Product OS, customer data, or restaurant data",
+        "publication, scheduling, outreach, provider activation, or paid advertising",
+        "external providers beyond the workflow's pinned public PostgreSQL service image and pinned GitHub Actions",
+        "paid runners, paid overages, credentials, secrets, deletion, or destructive actions",
+        "any workflow other than .github/workflows/ctrl001.yml or any run outside draft PR #1 and build/gate1-ctrl-001"
+      ],
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_recurring_commitment": 0,
+        "active_workflow_count": 1,
+        "maximum_job_minutes_per_run": 12,
+        "artifact_uploads": 0,
+        "dependency_caches": 0
+      },
+      "conditions": [
+        "workflow permissions are contents:read only",
+        "workflow is pull-request triggered only and job-gated to draft PR #1, the same repository, and build/gate1-ctrl-001",
+        "workflow checks out and verifies github.event.pull_request.head.sha",
+        "only a standard Ubuntu runner and disposable loopback PostgreSQL 17 service are used",
+        "no artifact upload, dependency cache, credential persistence, paid runner, or paid overage",
+        "executor cannot self-approve; PASS requires independent exact-head review of every acceptance criterion",
+        "stop at CTRL-001 PASS or the next blocking report"
+      ],
+      "invalidation_events": [
+        "founder STOP or REVOKE",
+        "PR #1 closes, ceases to be draft, changes repository, or changes head branch",
+        "workflow permissions, runner class, timeout, trigger, or path exceeds this envelope",
+        "any paid-spend exposure, secret, Product/customer data, security concern, or excluded-system dependency",
+        "CTRL-001 PASS or a blocking report"
+      ],
+      "revocation": "Stop before the next affected action, preserve exact source and evidence state, and record the terminal checkpoint.",
+      "rollback": "Use forward-only repair or a branch-local revert commit; preserve every run and failed-attempt record; never rewrite or delete history.",
+      "evidence_refs": ["FD-001@2.0.0", "FD-004@1.1.0", "EVD-SRC-003", "CS-20260901-001"],
+      "supersedes": ["AUTH-GATE1-SOURCE-001 only where its CTRL-001 workflow lock and adopted-source precondition conflict with this narrower authorization"],
+      "superseded_by": null,
+      "pass_authority": "independent verifier decision required; executor self-approval forbidden"
     }
   ],
   "reservations": [

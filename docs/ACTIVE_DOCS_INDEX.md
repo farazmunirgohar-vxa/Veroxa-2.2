@@ -4,12 +4,12 @@
 |---|---|
 | Record ID | ACTIVE-DOCS-INDEX |
 | Record type | Active-document router |
-| Version | 1.0.5 |
+| Version | 1.0.6 |
 | Status | CURRENT_ON_BUILD_BRANCH |
 | Owner | Veroxa Architecture |
 | Created at | 2026-09-01T03:40:27Z |
-| Updated at | 2026-09-01T23:44:24Z |
-| Supersedes | ACTIVE-DOCS-INDEX@1.0.4 |
+| Updated at | 2026-09-02T00:32:39Z |
+| Supersedes | ACTIVE-DOCS-INDEX@1.0.5 |
 | Superseded by | None |
 | Repository | farazmunirgohar-vxa/Veroxa-2.2 (github_repository_id 1353041974) |
 | Default branch baseline | Veroxa at 3d1a45dc6801b4344a248e6a6f7d88692d725871 |
@@ -21,24 +21,24 @@ This file routes readers to the one active record for each governance question. 
 
 | Question | Active record | Stable ID | Version | Status |
 |---|---|---|---|---|
-| What repository-wide operating policy applies? | [../AGENTS.md](../AGENTS.md) | REPO-POLICY-001 | 1.0.1 | Proposed forward correction on this branch |
-| What governs Veroxa 2.2? | [governance/MASTER_ADOPTION.md](governance/MASTER_ADOPTION.md) | MASTER-ADOPTION-001 | 1.0.1 | Adopted; recorded |
-| Which source artifacts and repositories are authoritative? | [governance/SOURCE_MANIFEST.json](governance/SOURCE_MANIFEST.json) | SOURCE-MANIFEST-001 | 1.0.0 | Current |
+| What repository-wide operating policy applies? | [../AGENTS.md](../AGENTS.md) | REPO-POLICY-001 | 1.0.2 | Current controlled candidate on this branch |
+| What governs Veroxa 2.2? | [governance/MASTER_ADOPTION.md](governance/MASTER_ADOPTION.md) | MASTER-ADOPTION-001 | 2.0.0 | Operations Manual v2.0 adopted; recorded |
+| Which source artifacts and repositories are authoritative? | [governance/SOURCE_MANIFEST.json](governance/SOURCE_MANIFEST.json) | SOURCE-MANIFEST-001 | 2.0.0 | Current |
 | How are governance records versioned and superseded? | [governance/RECORD_POLICY.md](governance/RECORD_POLICY.md) | RECORD-POLICY-001 | 1.0.1 | Current |
-| What did Gate 0 actually observe? | [current-state/CS-20260901-001.json](current-state/CS-20260901-001.json) | CS-20260901-001 | 1.0.2 | Observed; no PASS claim |
-| What founder decisions currently apply? | [governance/FOUNDER_DECISIONS.json](governance/FOUNDER_DECISIONS.json) | DECISION-REGISTER-001 | 1.0.0 | Current |
-| What actions are authorized now? | [governance/AUTHORIZATION_REGISTER.json](governance/AUTHORIZATION_REGISTER.json) | AUTHORIZATION-REGISTER-001 | 1.0.1 | Source-only authority active |
-| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.5 | Payload-boundary source checks captured; no task PASS |
-| What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.1 | Active, source-only, unverified |
-| What is the exact first task? | [tasks/CTRL-001.json](tasks/CTRL-001.json) | CTRL-001 | 1.0.5 | Implementing, not verified |
+| What did Gate 0/current-control refresh actually observe? | [current-state/CS-20260901-001.json](current-state/CS-20260901-001.json) | CS-20260901-001 | 1.0.3 | Bounded GitHub refresh; no PASS claim |
+| What founder decisions currently apply? | [governance/FOUNDER_DECISIONS.json](governance/FOUNDER_DECISIONS.json) | DECISION-REGISTER-001 | 1.0.1 | Current |
+| What actions are authorized now? | [governance/AUTHORIZATION_REGISTER.json](governance/AUTHORIZATION_REGISTER.json) | AUTHORIZATION-REGISTER-001 | 1.0.2 | Narrow CTRL-001 source and zero-cost CI authority active |
+| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.6 | Workflow-activation candidate captured; no task PASS |
+| What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.2 | Active, narrow CTRL-001 CI authorized, unverified |
+| What is the exact first task? | [tasks/CTRL-001.json](tasks/CTRL-001.json) | CTRL-001 | 1.0.6 | Implementing, not verified |
 
 ## Authority boundaries
 
-- VEROXA-MASTER-2.2 v1.0, identified by its exact SHA-256 in the source manifest, is the adopted canonical human-readable specification.
+- VEROXA-OPERATIONS-MANUAL-2.0, identified by its exact SHA-256 in the source manifest, is the adopted canonical human-readable specification. VEROXA-MASTER-2.2 v1.0 is preserved as a superseded historical reference.
 - This repository is the sole source authority for the new Veroxa 2.2 implementation.
 - The old farazmunirgohar-vxa/Veroxa repository, its code, releases, tasks, PASS claims, deployments, runners, and automations are historical and unbound. They may be referenced as evidence but must not be imported, resumed, or treated as current authority.
-- The Veroxa Complete Source Archive v1.0 and earlier planning documents are historical source evidence. They do not override the adopted Master, current records, or verified Current State.
-- The current authorization is narrower than the Master’s proposed Levels A-C charter: it permits one bootstrap commit and source-only Gate 1 branch, test, commit, and pull-request work at no external spend. It does not authorize merge, deployment, database mutation, provider action, Product OS work, or any Level E consequence.
+- The Veroxa Complete Source Archive v1.0 and earlier planning documents are historical source evidence. They do not override the adopted Operations Manual, current records, or verified Current State.
+- The current authorization remains narrower than the Operations Manual’s proposed Levels A-C charter: it permits CTRL-001 source work and exactly one draft-PR workflow with `contents: read`, a 12-minute limit, and zero paid spend. It does not authorize merge, repository settings, persistent database mutation, deployment, provider action, Product OS work, or any Level E consequence.
 - No record listed here claims that Gate 0, Gate 1, or CTRL-001 has passed.
 
 ## Update rule

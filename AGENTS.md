@@ -1,25 +1,26 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.1  
-Status: proposed forward correction on `build/gate1-ctrl-001`  
+Version: 1.0.2
+Status: current controlled candidate on `build/gate1-ctrl-001`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-01T04:35:11Z  
-Supersedes: `REPO-POLICY-001@1.0.0` if this branch is later authorized and merged  
+Updated: 2026-09-02T00:32:39Z
+Supersedes: `REPO-POLICY-001@1.0.1`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
 
 ## Governing source
 
-The founder adopted **VEROXA-MASTER-2.2 v1.0** as the canonical human-readable product and build specification.
+The founder adopted **VEROXA-OPERATIONS-MANUAL-2.0** as the canonical human-readable product, build, and Work Engine operations specification through authorization `VXA-AUTH-G1A-2026-09-01-002`.
 
-- Canonical master source artifact: `Veroxa_OS_2_2_Canonical_Master_Build_Specification_v1.0_Proposed(1).docx`
-- Canonical master SHA-256: `d23ab17e2b8cb4e70ecbd9bc02d29f9d90fa631b07ea700145c21e09f84eebaa`
+- Canonical operations-manual source artifact: `Veroxa_OS_2_2_Complete_Build_and_Work_Engine_Operations_Manual_v2.0_Proposed(1).docx`
+- Canonical operations-manual SHA-256: `09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c`
+- Superseded canonical reference: `Veroxa_OS_2_2_Canonical_Master_Build_Specification_v1.0_Proposed(1).docx`, SHA-256 `d23ab17e2b8cb4e70ecbd9bc02d29f9d90fa631b07ea700145c21e09f84eebaa`
 - Historical source archive: `Veroxa_Complete_Source_v1.0.docx`
 - Historical archive SHA-256: `9f5d7294b856f71a9770eea7ef9a1c0b911f8ac4902d96fcda00f31f496b608e`
 
-The word “Proposed” remains in the uploaded filename only. Founder adoption on 2026-09-01 makes the identified bytes governing until a properly versioned supersession is approved.
+The word “Proposed” remains in the uploaded filename only. Founder adoption makes the identified Operations Manual v2.0 bytes governing until a properly versioned supersession is approved. Prior documents remain preserved as source evidence and do not retain governing precedence.
 
 ## Authority precedence
 
@@ -48,20 +49,24 @@ The legacy Supabase project, legacy Sites project and domains, legacy Linear wor
 
 ## Current build authority
 
-Founder approval recorded 2026-09-01 authorizes:
+Founder approvals recorded 2026-09-01 and 2026-09-02 UTC authorize:
 
 - read-only analysis;
 - the already-recorded direct empty-repository bootstrap commit;
-- subsequent source, documentation, schema, migration-file, test, inactive-CI-definition, branch, and pull-request work for Gate 1;
+- subsequent source, documentation, schema, migration-file, test, branch, and pull-request work for Gate 1;
 - local and synthetic verification that uses no production or customer data;
-- safe retry and repair within the same bounded Gate 1 packet.
+- safe retry and repair within the same bounded Gate 1 packet;
+- for CTRL-001 only, exactly one active workflow at `.github/workflows/ctrl001.yml` on draft PR #1 and branch `build/gate1-ctrl-001`;
+- that workflow’s safe execution and rerun only for CTRL-001 evidence, with `contents: read`, one standard Ubuntu job, a 12-minute job timeout, no artifact upload or dependency cache, and maximum paid spend of US$0;
+- one logically separate verifier agent performing an independent read-only review of the final exact head; and
+- PR #1 evidence and checkpoint comments.
 
 Current external spend ceiling: **US$0**.
 
 This authority does **not** permit:
 
 - merging a pull request;
-- registering or executing a hosted or metered workflow, including moving the inactive CI definition into `.github/workflows/`;
+- any second active workflow, manual-dispatch route, workflow outside draft PR #1 or the existing CTRL-001 branch, paid runner, paid overage, artifact upload, or dependency cache;
 - production or staging deployment or migration;
 - creation, binding, reset, branching, or mutation of a Supabase project;
 - creation, deployment, domain change, or mutation of a Sites project;
@@ -70,7 +75,7 @@ This authority does **not** permit:
 - access to or mutation of restaurant/customer data or media;
 - publishing, scheduling, outreach, paid advertising, deletion, credential changes, restaurant-truth changes, or any irreversible or externally consequential action.
 
-After the bootstrap commit, all mutations must occur on a bounded branch and be presented through a pull request. A separate exact authorization is required before merge, hosted workflow execution, deployment, production action, paid use, or any Level E consequence.
+After the bootstrap commit, all mutations must occur on a bounded branch and be presented through a pull request. Authorization `VXA-AUTH-G1A-2026-09-01-002` is the sole exception to the prior workflow lock and controls only the exact CTRL-001 verification route above. A separate exact authorization is still required before merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
 
 ## Execution rules
 
