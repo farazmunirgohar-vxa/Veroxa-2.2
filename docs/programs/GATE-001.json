@@ -1,21 +1,21 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.3",
-  "status": "ACTIVE_CTRL001_AUTHORIZED_CANONICAL_CORRECTION_UNVERIFIED",
+  "version": "1.0.4",
+  "status": "ACTIVE_CTRL001_PASS_CTRL002_AUTHORIZED_NOT_VERIFIED",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T01:40:10Z",
-  "supersedes": ["GATE-001@1.0.2"],
+  "updated_at": "2026-09-02T03:23:40Z",
+  "supersedes": ["GATE-001@1.0.3"],
   "superseded_by": null,
   "program": {
-    "program_id": "PROGRAM-BUILD-OS-001",
+    "program_id": "PROGRAM-A",
     "version": "1.0.0",
     "name": "Minimal Auto-Build Control Plane",
-    "status": "ACTIVE_WITH_NARROW_SOURCE_ONLY_AUTHORITY",
+    "status": "ACTIVE_FINITE_GATE1_WAVE",
     "owner": "Veroxa Build Program",
     "created_at": "2026-09-01T03:40:27Z",
-    "updated_at": "2026-09-01T03:40:27Z",
+    "updated_at": "2026-09-02T03:23:40Z",
     "start_condition": "Adopted Operations Manual v2.0, recorded Gate 0 Current State and placement, and FD-004 authority",
     "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
     "supersedes": [],
@@ -31,8 +31,8 @@
     {"dependency": "BOOT-000", "state": "SOURCE_IDENTITY_RECORDED_NOT_INDEPENDENTLY_VERIFIED_HERE"}
   ],
   "authority": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-02-003",
-    "scope": "one additional bounded CTRL-001 events/outbox plus disposable PostgreSQL 17 backup/restore correction strategy on the existing branch, draft PR, workflow, standard runner, 12-minute limit, and zero-paid-spend envelope; no broader hosted or external action",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-02-004",
+    "scope": "one atomic CTRL-001 closeout plus one finite Program-and-DAG CTRL-002 packet, stacked draft PR, exact PR-bound PostgreSQL 17 workflow, two-strategy repair ceiling, one verifier, 12-minute limit, and zero-paid-spend envelope",
     "full_proposed_levels_a_through_c_active": false,
     "level_c_active": false,
     "level_d_active": false,
@@ -43,15 +43,16 @@
     "repository_id": "1353041974",
     "default_branch": "Veroxa",
     "baseline_sha": "3d1a45dc6801b4344a248e6a6f7d88692d725871",
-    "active_work_branch": "build/gate1-ctrl-001",
-    "source_layout": ["docs/", "db/", "scripts/", "ci/drafts/", ".github/workflows/ctrl001.yml"],
-    "build_test_database": "PostgreSQL 17 disposable GitHub Actions service container for CTRL-001 only; no persistent or external database mutation",
+    "active_work_branch": "build/gate1-ctrl-002",
+    "stacked_base": "build/gate1-ctrl-001",
+    "source_layout": ["docs/", "db/", "scripts/", "ci/drafts/", ".github/workflows/ctrl001.yml", ".github/workflows/ctrl002.yml"],
+    "build_test_database": "one disposable PostgreSQL 17 GitHub Actions service for the bound CTRL-002 draft PR; no persistent or external database mutation",
     "deployed_runtime": null,
     "product_infrastructure": null
   },
   "tasks": [
-    {"task_id": "CTRL-001", "status": "IMPLEMENTING_AUTHORIZED_CANONICAL_CORRECTION_NOT_VERIFIED", "depends_on": []},
-    {"task_id": "CTRL-002", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-001 independently verified"]},
+    {"task_id": "CTRL-001", "status": "PASSED", "depends_on": []},
+    {"task_id": "CTRL-002", "status": "AUTHORIZED_IMPLEMENTING_NOT_VERIFIED", "depends_on": ["CTRL-001 PASSED"]},
     {"task_id": "CTRL-003", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-002 independently verified"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
     {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
@@ -59,8 +60,8 @@
     {"task_id": "CTRL-007", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-006 independently verified"]},
     {"task_id": "CTRL-008", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-007 independently verified"]}
   ],
-  "active_task": "CTRL-001",
-  "next_task_pointer": null,
+  "active_task": "CTRL-002",
+  "next_task_pointer": "CTRL-002",
   "explicit_boundary": [
     "No Product feature work",
     "No old-code import or old-task resumption",
@@ -78,21 +79,24 @@
     "updated Current State with limitations",
     "CTRL-001 atomic immutable Build OS event and pending outbox proof with idempotency, integrity, authorization, ACL, rejection, rollback, and concurrency coverage",
     "CTRL-001 PostgreSQL 17 synthetic schema backup and fresh-database restore with exact catalog/data, ownership, ACL, trigger, and hash readback"
+    ,"CTRL-002 finite Program, Gate, Task, active wave/control epoch, dependency DAG, deterministic eligible set, primary-next, immutable supersession, and complete gate-exit coverage proof"
   ],
   "budget": {
     "currency": "USD",
     "maximum_external_spend": 0,
     "maximum_recurring_commitment": 0,
     "hosted_paid_runs": 0,
-    "active_ctrl001_workflows": 1,
+    "preserved_ctrl001_workflows": 1,
+    "active_ctrl002_workflows": 1,
     "maximum_job_minutes_per_run": 12,
     "observed_standard_runner_attempts_before_correction": 3,
-    "additional_correction_strategies": 1
+    "ctrl002_materially_distinct_repair_strategy_ceiling": 2,
+    "separate_ctrl002_verifier_agents": 1
   },
   "material_holds": [
-    "CTRL-002 cannot become eligible without independent CTRL-001 verification.",
-    "Only .github/workflows/ctrl001.yml may execute, only on draft PR #1 and build/gate1-ctrl-001, with contents:read, a 12-minute limit, and zero paid spend.",
-    "The prior exact-head workflow passed but the independent verifier denied canonical completeness; only the one additional events/outbox and disposable backup/restore correction strategy authorized by VXA-AUTH-G1A-2026-09-02-003 may proceed.",
+    "CTRL-001 is exact-head PASS; PR #1 must remain open, draft, unmerged, and source-frozen.",
+    "The CTRL-001 workflow remains byte-identical and PR #1-bound; exactly one separate CTRL-002 workflow may execute only on the new stacked draft PR and build/gate1-ctrl-002.",
+    "CTRL-002 cannot pass without its PostgreSQL 17 workflow and one separate independent exact-head verifier decision.",
     "Any need for Level C, D, or E action requires a new exact authorization.",
     "The Build OS runtime placement remains undecided beyond source and disposable local test definition."
   ],

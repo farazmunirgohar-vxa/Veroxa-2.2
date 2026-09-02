@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-001",
   "record_type": "build_task",
-  "version": "1.0.8",
-  "status": "REPAIRING_RUN4_DEFERRED_TRIGGER_TEST_ORDERING_NOT_VERIFIED",
+  "version": "1.0.9",
+  "status": "PASSED",
   "owner": "Veroxa Build Operator (bootstrap)",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T02:17:04Z",
-  "supersedes": ["CTRL-001@1.0.7"],
+  "updated_at": "2026-09-02T03:23:40Z",
+  "supersedes": ["CTRL-001@1.0.8"],
   "superseded_by": null,
   "task_id": "CTRL-001",
   "gate_id": "GATE-001",
@@ -36,7 +36,7 @@
   ],
   "fresh_baseline": {
     "current_state_id": "CS-20260901-001",
-    "observed_at": "2026-09-02T02:17:04Z",
+    "observed_at": "2026-09-02T03:23:40Z",
     "repository": "farazmunirgohar-vxa/Veroxa-2.2",
     "repository_id": "1353041974",
     "default_branch": "Veroxa",
@@ -44,13 +44,14 @@
     "active_work_branch": "build/gate1-ctrl-001",
     "legacy_resources": "historical and unbound",
     "runtime_state": "not deployed",
-    "observed_prior_candidate_head": "bafaf0cbe3deb0bc7f568dad7189fc1f7dfc0f65",
-    "limitations": ["Branch protection remains unverified", "Run 33582488922 reached the corrected-head SQL abuse suite but failed when pending deferred completeness events preempted the intended TRUNCATE rejection trigger", "The bounded test-order correction, append concurrency, disposable backup/restore proof, and independent exact-head review remain pending", "No persistent Build OS runtime exists"]
+    "verified_candidate_head": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+    "verified_candidate_tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532",
+    "limitations": ["Branch protection remains unverified", "The PASS is source/test acceptance only and does not authorize merge, deployment, Product OS, or Gate 1 exit", "No persistent Build OS runtime exists"]
   },
   "dependencies": [
     {"id": "FD-001", "required_state": "APPROVED", "observed_state": "APPROVED"},
     {"id": "FD-004", "required_state": "source-only authority", "observed_state": "APPROVED_WITH_NARROWER_SCOPE"},
-    {"id": "CS-20260901-001", "required_state": "recorded current state", "observed_state": "OBSERVED_RUN4_FAILED_BOUNDED_TEST_ORDER_CORRECTION_IN_PROGRESS_NO_PASS"},
+    {"id": "CS-20260901-001", "required_state": "recorded current state", "observed_state": "OBSERVED_CTRL001_PASS_CTRL002_AUTHORIZED_IMPLEMENTING_NOT_VERIFIED"},
     {"id": "BOOT-000", "required_state": "canonical repo and work branch established", "observed_state": "SOURCE_IDENTITY_RECORDED_NOT_INDEPENDENTLY_VERIFIED_HERE"}
   ],
   "lease": {
@@ -137,19 +138,19 @@
     "Run local validation, record limitations, and submit exact source bytes for independent review."
   ],
   "acceptance_criteria": [
-    {"criterion_id": "CTRL-001-AC-001", "condition": "Every admitted record has stable ID, version, owner, timestamps, status, supersedes, and superseded_by.", "state": "PRIOR_HEAD_REVIEW_PASSED_REVERIFY_CORRECTED_HEAD"},
-    {"criterion_id": "CTRL-001-AC-002", "condition": "Evidence and decision history cannot be silently overwritten and may change only through append or immutable supersession.", "state": "PRIOR_HEAD_REVIEW_PASSED_REVERIFY_CORRECTED_HEAD"},
+    {"criterion_id": "CTRL-001-AC-001", "condition": "Every admitted record has stable ID, version, owner, timestamps, status, supersedes, and superseded_by.", "state": "PASS"},
+    {"criterion_id": "CTRL-001-AC-002", "condition": "Evidence and decision history cannot be silently overwritten and may change only through append or immutable supersession.", "state": "PASS"},
     {
       "criterion_id": "CTRL-001-AC-003",
       "condition": "No secret value or Product tenant or customer data is admitted.",
-      "state": "PRIOR_HEAD_REVIEW_PASSED_REVERIFY_CORRECTED_HEAD",
+      "state": "PASS",
       "proof_rule": "Automated schema, key, shape, and high-confidence value checks are defense in depth, not semantic proof. PASS additionally requires an independent review of the frozen candidate and complete synthetic admitted-row set; runtime or external ingestion remains locked."
     },
-    {"criterion_id": "CTRL-001-AC-004", "condition": "A clean PostgreSQL 17 bootstrap succeeds with intended roles, ownership, grants, and denials.", "state": "RUN4_BOOTSTRAP_PHASE_PASSED_REVERIFY_FINAL_HEAD"},
-    {"criterion_id": "CTRL-001-AC-005", "condition": "Schema, unit, migration, permission, append-only, supersession-abuse, event/outbox, backup/restore, and readback tests pass against the exact candidate.", "state": "RUN4_FAILED_DEFERRED_TRIGGER_TEST_ORDER_CORRECTION_PENDING"},
-    {"criterion_id": "CTRL-001-AC-006", "condition": "Repository and documentation contain no imported old code, live secret values, or customer data.", "state": "PRIOR_HEAD_REVIEW_PASSED_REVERIFY_CORRECTED_HEAD"},
-    {"criterion_id": "CTRL-001-AC-007", "condition": "Every admitted governing version atomically creates one immutable, idempotent, integrity-chained Build OS event and one pending outbox row; authorization, ACL, rollback, concurrency, secret rejection, and Product-data rejection proofs pass.", "state": "RUN4_PARTIAL_SQL_PROOF_TEST_ORDER_CORRECTION_PENDING"},
-    {"criterion_id": "CTRL-001-AC-008", "condition": "PostgreSQL 17 creates a synthetic schema-scoped backup in temporary storage inside the runner-hosted disposable PostgreSQL service container, restores it into a fresh disposable database inside that same container with preserved ownership and ACLs, and produces an exact matching catalog/data fingerprint without upload or retained database.", "state": "NOT_REACHED_RUN4"}
+    {"criterion_id": "CTRL-001-AC-004", "condition": "A clean PostgreSQL 17 bootstrap succeeds with intended roles, ownership, grants, and denials.", "state": "PASS"},
+    {"criterion_id": "CTRL-001-AC-005", "condition": "Schema, unit, migration, permission, append-only, supersession-abuse, event/outbox, backup/restore, and readback tests pass against the exact candidate.", "state": "PASS"},
+    {"criterion_id": "CTRL-001-AC-006", "condition": "Repository and documentation contain no imported old code, live secret values, or customer data.", "state": "PASS"},
+    {"criterion_id": "CTRL-001-AC-007", "condition": "Every admitted governing version atomically creates one immutable, idempotent, integrity-chained Build OS event and one pending outbox row; authorization, ACL, rollback, concurrency, secret rejection, and Product-data rejection proofs pass.", "state": "PASS"},
+    {"criterion_id": "CTRL-001-AC-008", "condition": "PostgreSQL 17 creates a synthetic schema-scoped backup in temporary storage inside the runner-hosted disposable PostgreSQL service container, restores it into a fresh disposable database inside that same container with preserved ownership and ACLs, and produces an exact matching catalog/data fingerprint without upload or retained database.", "state": "PASS"}
   ],
   "verification": {
     "required_commands": [
@@ -181,7 +182,7 @@
       "independent verifier reads the exact candidate commit"
     ],
     "executor_may_create_pass": false,
-    "current_verification_state": "RUN4_FAILED_BOUNDED_TEST_ORDER_CORRECTION_PENDING_RERUN_AND_INDEPENDENT_REVIEW"
+    "current_verification_state": "PASS_EXACT_HEAD_WORKFLOW_AND_INDEPENDENT_VERIFIER"
   },
   "budget": {
     "currency": "USD",
@@ -200,7 +201,7 @@
     "containment": "Stop the affected source path; do not broaden authority or mutate any external system.",
     "repair": "Use forward repair on the source branch and disposable local or build-test database; preserve failed attempt evidence.",
     "rollback": "Use branch-local revert or a superseding source correction; do not rewrite or delete governance or evidence history.",
-    "escalation": "The ordinary two-strategy ceiling was reached and recorded. VXA-AUTH-G1A-2026-09-02-003 authorizes exactly this one additional events/outbox plus backup/restore correction strategy; stop at CTRL-001 PASS or its next blocking report."
+    "escalation": "Closed: VXA-AUTH-G1A-2026-09-02-003 reached CTRL-001 PASS; any successor work requires its own exact authorization."
   },
   "evidence_required": [
     "exact candidate commit and tree identity",
@@ -211,11 +212,21 @@
     "secret and customer-data scan output plus an independent exact-candidate and admitted-row review with explicit semantic limitations",
     "independent verifier decision and limitations"
   ],
+  "pass_evidence": {
+    "commit": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+    "tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532",
+    "workflow_run_id": 33583027916,
+    "workflow_job_id": 100101183541,
+    "verifier_comment_id": 5503472695,
+    "candidate_sha256": "5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff",
+    "durable_record": "docs/evidence/CTRL-001-PASS.json"
+  },
   "successor": {
     "task_id": "CTRL-002",
-    "current_state": "BLOCKED_DEPENDENCY",
-    "eligibility_condition": "CTRL-001 exact candidate independently verified and evidence recorded",
-    "automatic_activation_authorized": false
+    "current_state": "AUTHORIZED_AND_DEPENDENCY_SATISFIED",
+    "eligibility_condition": "Satisfied by exact CTRL-001 PASS evidence; disposable atomic closeout proof remains part of CTRL-002 acceptance",
+    "automatic_activation_authorized": true,
+    "authorization_id": "VXA-AUTH-G1A-2026-09-02-004"
   },
-  "pass_claim": false
+  "pass_claim": true
 }

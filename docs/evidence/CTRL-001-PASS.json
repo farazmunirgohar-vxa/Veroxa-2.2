@@ -1,0 +1,64 @@
+{
+  "record_id": "CTRL-001-PASS-EVIDENCE",
+  "record_type": "task_pass_evidence",
+  "version": "1.0.0",
+  "status": "VERIFIED_PASS_EXACT_FROZEN_HEAD",
+  "owner": "Independent CTRL-001 Verifier",
+  "created_at": "2026-09-02T03:03:02Z",
+  "updated_at": "2026-09-02T03:03:02Z",
+  "supersedes": [],
+  "superseded_by": null,
+  "task_id": "CTRL-001",
+  "governing_manual_sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c",
+  "authorization_id": "VXA-AUTH-G1A-2026-09-02-003",
+  "source": {
+    "repository": "farazmunirgohar-vxa/Veroxa-2.2",
+    "pull_request": 1,
+    "branch": "build/gate1-ctrl-001",
+    "commit": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+    "tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532",
+    "candidate_sha256": "5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff",
+    "migration_sha256": "d85c51fff246884524ab4249cecb66155b26d9731f24a140042d441c4dee9ce3"
+  },
+  "workflow": {
+    "run_id": 33583027916,
+    "job_id": 100101183541,
+    "status": "completed",
+    "conclusion": "success",
+    "postgresql_server": "17.11",
+    "event": "pull_request",
+    "head_branch": "build/gate1-ctrl-001"
+  },
+  "verifier": {
+    "decision": "PASS",
+    "pull_request_comment_id": 5503472695,
+    "criteria": [
+      "CTRL-001-AC-001",
+      "CTRL-001-AC-002",
+      "CTRL-001-AC-003",
+      "CTRL-001-AC-004",
+      "CTRL-001-AC-005",
+      "CTRL-001-AC-006",
+      "CTRL-001-AC-007",
+      "CTRL-001-AC-008"
+    ]
+  },
+  "verified_behavior": [
+    "clean PostgreSQL 17.11 bootstrap and injected-failure rollback",
+    "matching-checksum no-op rerun and one-winner concurrency",
+    "ownership, ACL, authorization, append-only, integrity, and rejection behavior",
+    "atomic immutable Build OS event and pending outbox emission",
+    "temporary PostgreSQL 17.11 backup and single-transaction fresh-database restore with exact source/restored fingerprint"
+  ],
+  "successor": {
+    "task_id": "CTRL-002",
+    "eligibility": "AUTHORIZED_AND_DEPENDENCY_SATISFIED",
+    "atomic_disposable_proof_required": true
+  },
+  "limitations": [
+    "CTRL-001 PASS is source/test acceptance only and is not Gate 1 exit, merge, release, deployment, Product OS, Supabase, Sites, production, publication, or external-delivery approval.",
+    "Runtime append and outbox delivery remain locked.",
+    "The restore proof reused cluster-global NOLOGIN roles inside one disposable service and was not independent-cluster disaster recovery.",
+    "GitHub billing balance was unavailable; the run used the authorized standard runner, 12-minute cap, and no cache, artifact, or paid feature, but literal billed spend could not be independently read back."
+  ]
+}

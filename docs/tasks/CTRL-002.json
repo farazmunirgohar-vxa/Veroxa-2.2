@@ -1,0 +1,176 @@
+{
+  "record_id": "CTRL-002",
+  "record_type": "build_task",
+  "version": "1.0.0",
+  "status": "AUTHORIZED_IMPLEMENTING_NOT_VERIFIED",
+  "owner": "Veroxa Build Operator",
+  "created_at": "2026-09-02T03:03:02Z",
+  "updated_at": "2026-09-02T03:03:02Z",
+  "supersedes": [],
+  "superseded_by": null,
+  "task_id": "CTRL-002",
+  "gate_id": "GATE-001",
+  "program_id": "PROGRAM-A",
+  "outcome": "Implement and independently verify the minimum finite Program-and-DAG control packet with an active frozen wave/control epoch, dependency integrity, deterministic eligibility and primary-next projections, immutable supersession, complete gate-exit coverage, and atomic CTRL-001 closeout that makes CTRL-002 eligible.",
+  "governing_source": {
+    "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+    "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+  },
+  "predecessor": {
+    "task_id": "CTRL-001",
+    "state": "PASSED",
+    "commit": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+    "tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532",
+    "workflow_run_id": 33583027916,
+    "workflow_job_id": 100101183541,
+    "verifier_comment_id": 5503472695,
+    "candidate_sha256": "5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff"
+  },
+  "active_wave": {
+    "wave_id": "WAVE-G1-001",
+    "control_epoch": 1,
+    "status": "ACTIVE_FROZEN_SOURCE_WAVE",
+    "deterministic_priority": 10,
+    "deterministic_order": 2
+  },
+  "dependencies": [
+    {
+      "task_id": "CTRL-001",
+      "required_state": "PASSED",
+      "observed_state": "PASSED",
+      "evidence_ref": "docs/evidence/CTRL-001-PASS.json"
+    }
+  ],
+  "authorization": {
+    "authorization_id": "VXA-AUTH-G1A-2026-09-02-004",
+    "action_classes": [
+      "A",
+      "B_LIMITED_SOURCE_ONLY",
+      "B_LIMITED_ZERO_COST_CTRL002_CI"
+    ],
+    "maximum_external_spend": 0,
+    "maximum_job_minutes_per_run": 12,
+    "repair_strategy_ceiling": 2,
+    "separate_verifier_count": 1
+  },
+  "source_binding": {
+    "repository": "farazmunirgohar-vxa/Veroxa-2.2",
+    "branch": "build/gate1-ctrl-002",
+    "stacked_base": "build/gate1-ctrl-001",
+    "stacked_pull_request": "PENDING_READBACK",
+    "pull_request_state_required": "open draft",
+    "candidate_commit": "PENDING",
+    "candidate_tree": "PENDING"
+  },
+  "mutable_surfaces": [
+    "AGENTS.md",
+    "README.md",
+    "package.json",
+    "package-lock.json",
+    "docs/ACTIVE_DOCS_INDEX.md",
+    "docs/current-state/CS-20260901-001.json",
+    "docs/governance/AUTHORIZATION_REGISTER.json",
+    "docs/governance/EVIDENCE_REGISTER.json",
+    "docs/programs/PROGRAM-A.json",
+    "docs/programs/GATE-001.json",
+    "docs/tasks/CTRL-001.json",
+    "docs/tasks/CTRL-002.json",
+    "docs/evidence/CTRL-001-PASS.json",
+    "db/migrations/002_build_control_program_dag.sql",
+    "db/bootstrap/bootstrap_ctrl002.psql",
+    "db/tests/pre_ctrl002_absent.sql",
+    "db/tests/post_ctrl002_failure_absent.sql",
+    "db/tests/ctrl002_bootstrap_readback.sql",
+    "db/tests/ctrl002_catalog_fingerprint.sql",
+    "db/tests/002_ctrl002.sql",
+    "scripts/validate-ctrl002.mjs",
+    "scripts/test-ctrl002-postgres.mjs",
+    "ci/drafts/ctrl002.github-actions.yml",
+    ".github/workflows/ctrl002.yml"
+  ],
+  "acceptance_criteria": [
+    {
+      "criterion_id": "CTRL-002-AC-001",
+      "condition": "Finite program, gate, task, active-wave, and control-epoch records are internally consistent and complete.",
+      "state": "SOURCE_IMPLEMENTING"
+    },
+    {
+      "criterion_id": "CTRL-002-AC-002",
+      "condition": "Dependency admission rejects cycles, self-edges, missing tasks, and cross-wave or cross-epoch edges.",
+      "state": "SOURCE_IMPLEMENTING"
+    },
+    {
+      "criterion_id": "CTRL-002-AC-003",
+      "condition": "One authoritative eligible set and primary-next projection are deterministic and stale waves fail closed.",
+      "state": "SOURCE_IMPLEMENTING"
+    },
+    {
+      "criterion_id": "CTRL-002-AC-004",
+      "condition": "The finite frozen wave prevents later preemption and assigns each eligible task one finite contiguous starvation rank under a total deterministic order.",
+      "state": "SOURCE_IMPLEMENTING"
+    },
+    {
+      "criterion_id": "CTRL-002-AC-005",
+      "condition": "Duplicate intent, uncovered mandatory gate exits, invalid supersession, and post-freeze graph mutation are rejected.",
+      "state": "SOURCE_IMPLEMENTING"
+    },
+    {
+      "criterion_id": "CTRL-002-AC-006",
+      "condition": "In one disposable PostgreSQL transaction, exact evidence is admitted, CTRL-001 becomes PASSED by immutable supersession, applicable locks are released, Current State is invalidated, one successor event and pending outbox row are emitted, and CTRL-002 becomes eligible; interruption rolls all effects back and identical replay is idempotent.",
+      "state": "SOURCE_IMPLEMENTING"
+    },
+    {
+      "criterion_id": "CTRL-002-AC-007",
+      "condition": "The exact inherited CTRL-001 workflow remains byte-identical and unable to run outside PR #1/branch CTRL-001, while the complete CTRL-001 PostgreSQL 17 regression suite passes before CTRL-002 tests.",
+      "state": "SOURCE_IMPLEMENTING"
+    },
+    {
+      "criterion_id": "CTRL-002-AC-008",
+      "condition": "One independent read-only verifier reviews the final exact candidate after the single bound workflow succeeds; any source change invalidates that review.",
+      "state": "PENDING_FINAL_EXACT_HEAD"
+    }
+  ],
+  "verification": {
+    "required_commands": [
+      "npm ci --ignore-scripts --offline --no-audit --no-fund",
+      "npm run test:ctrl002-static",
+      "npm run test:ctrl002-runner-guard",
+      "npm run test:postgres",
+      "npm run test:ctrl002-postgres"
+    ],
+    "required_negative_proof": [
+      "cycle",
+      "missing dependency",
+      "duplicate intent",
+      "uncovered exit",
+      "stale wave/control epoch",
+      "invalid supersession",
+      "post-freeze graph mutation",
+      "interrupted atomic closeout",
+      "unauthorized transition execution"
+    ],
+    "executor_may_create_pass": false,
+    "workflow_state": "INACTIVE_PENDING_STACKED_PR_IDENTITY",
+    "independent_verifier_state": "NOT_STARTED"
+  },
+  "explicit_exclusions": [
+    "merge, default-branch mutation, repository settings, or branch protection",
+    "production, staging, Supabase, Sites, Product OS, provider, or external delivery",
+    "customer, restaurant, tenant, Momo, media, rights, or production data",
+    "publication, outreach, paid runner, paid overage, credentials, secret values, deletion, or destructive action",
+    "manual workflow dispatch, dependency cache, artifact upload, retained database, or retained backup"
+  ],
+  "failure_and_repair": {
+    "strategy_ceiling": 2,
+    "current_material_strategies_used": 0,
+    "repair_rule": "Use forward-only in-scope corrections, preserve failed run evidence, rerun only the CTRL-002 workflow, and obtain a new exact-head verifier decision after any source change.",
+    "stop_rule": "Stop at CTRL-002 PASS or the next blocking report."
+  },
+  "successor": {
+    "task_id": "CTRL-003",
+    "state": "BLOCKED_DEPENDENCY",
+    "eligibility_condition": "CTRL-002 exact candidate independently verified and evidence atomically admitted",
+    "automatic_activation_authorized": false
+  },
+  "pass_claim": false
+}

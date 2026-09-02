@@ -1,0 +1,122 @@
+\set ON_ERROR_STOP on
+\set VERBOSITY verbose
+
+\if :{?ctrl001_migration_sha256}
+\else
+  \echo 'ERROR: ctrl001_migration_sha256 is required'
+  \quit 3
+\endif
+
+\if :{?ctrl002_migration_sha256}
+\else
+  \echo 'ERROR: ctrl002_migration_sha256 is required'
+  \quit 3
+\endif
+
+BEGIN;
+
+SELECT pg_advisory_xact_lock(hashtextextended(
+  'veroxa-2.2/build-control/CTRL-002', 0
+));
+
+DO $preconditions$
+BEGIN
+  IF to_regclass('build_control.schema_migrations') IS NULL
+    OR to_regclass('build_control.control_events') IS NULL
+    OR to_regclass('build_control.outbox_events') IS NULL
+  THEN
+    RAISE EXCEPTION 'CTRL-001 prerequisite objects are missing';
+  END IF;
+END;
+$preconditions$;
+
+SELECT count(*) FILTER (
+         WHERE migration_id = '001_build_control_ctrl001'
+           AND checksum_sha256 = :'ctrl001_migration_sha256'
+       )::integer AS matching_ctrl001,
+       count(*) FILTER (
+         WHERE migration_id = '001_build_control_ctrl001'
+           AND checksum_sha256 <> :'ctrl001_migration_sha256'
+       )::integer AS conflicting_ctrl001,
+       count(*) FILTER (
+         WHERE migration_id = '002_build_control_program_dag'
+           AND checksum_sha256 = :'ctrl002_migration_sha256'
+       )::integer AS matching_ctrl002,
+       count(*) FILTER (
+         WHERE migration_id = '002_build_control_program_dag'
+           AND checksum_sha256 <> :'ctrl002_migration_sha256'
+       )::integer AS conflicting_ctrl002
+FROM build_control.schema_migrations
+\gset
+
+\if :conflicting_ctrl001
+  \echo 'ERROR: CTRL-001 prerequisite checksum conflicts'
+  ROLLBACK;
+  \quit 4
+\endif
+
+\if :matching_ctrl001
+\else
+  \echo 'ERROR: exact CTRL-001 prerequisite migration is not admitted'
+  ROLLBACK;
+  \quit 5
+\endif
+
+\if :conflicting_ctrl002
+  \echo 'ERROR: CTRL-002 migration ID already exists with a different checksum'
+  ROLLBACK;
+  \quit 6
+\endif
+
+\if :matching_ctrl002
+  \echo 'CTRL-002 migration already applied with matching checksum; verified no-op'
+\else
+  \ir ../migrations/002_build_control_program_dag.sql
+
+  \if :{?ctrl002_test_fail_after_migration}
+    \if :ctrl002_test_fail_after_migration
+      SELECT 1 / 0 AS intentional_ctrl002_bootstrap_failure;
+    \endif
+  \endif
+
+  INSERT INTO build_control.schema_migrations (
+    migration_id,
+    checksum_sha256,
+    source_path
+  ) VALUES (
+    '002_build_control_program_dag',
+    :'ctrl002_migration_sha256',
+    'db/migrations/002_build_control_program_dag.sql'
+  );
+\endif
+
+DO $postconditions$
+BEGIN
+  IF to_regclass('build_control.program_identities') IS NULL
+    OR to_regclass('build_control.program_versions') IS NULL
+    OR to_regclass('build_control.gate_identities') IS NULL
+    OR to_regclass('build_control.gate_versions') IS NULL
+    OR to_regclass('build_control.wave_identities') IS NULL
+    OR to_regclass('build_control.wave_versions') IS NULL
+    OR to_regclass('build_control.task_identities') IS NULL
+    OR to_regclass('build_control.task_versions') IS NULL
+    OR to_regclass('build_control.task_dependencies') IS NULL
+    OR to_regclass('build_control.gate_exit_criteria') IS NULL
+    OR to_regclass('build_control.gate_exit_coverage') IS NULL
+    OR to_regclass('build_control.eligible_tasks') IS NULL
+    OR to_regclass('build_control.primary_next') IS NULL
+    OR to_regprocedure('build_control.activate_wave(text,integer,bigint)') IS NULL
+    OR to_regprocedure('build_control.project_eligible_set(text,bigint)') IS NULL
+    OR to_regprocedure(
+      'build_control.close_task_pass_atomic(text,integer,text,text,bigint,text,text,text,bigint,bigint,bigint,text,text)'
+    ) IS NULL
+  THEN
+    RAISE EXCEPTION 'CTRL-002 ledger exists but required objects are missing';
+  END IF;
+END;
+$postconditions$;
+
+\ir ../tests/ctrl002_bootstrap_readback.sql
+
+COMMIT;
+SELECT 'ctrl002-bootstrap-ok' AS ctrl002_bootstrap_result;

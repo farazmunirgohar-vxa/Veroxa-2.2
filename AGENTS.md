@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.3
-Status: current controlled candidate on `build/gate1-ctrl-001`
+Version: 1.0.4
+Status: current controlled candidate on `build/gate1-ctrl-002`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-02T01:40:10Z
-Supersedes: `REPO-POLICY-001@1.0.2`
+Updated: 2026-09-02T03:23:40Z
+Supersedes: `REPO-POLICY-001@1.0.3`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -44,40 +44,43 @@ The legacy Supabase project, legacy Sites project and domains, legacy Linear wor
 
 - Current program: Gate 1 — Minimal Auto-Build Control Plane
 - Bootstrap packet: `BOOT-000` — establish repository identity, authority, exclusions, and the initial immutable source anchor
-- First build packet after bootstrap: `CTRL-001` — governing records and immutable identities
+- Passed predecessor: `CTRL-001` — governing records and immutable identities, frozen at commit `4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f` and tree `fcb77bd2d32a22935201c9f3f27aec4017dbe532`
+- Active packet: `CTRL-002` — finite Program, Gate, Task, active wave/control epoch, dependency DAG, deterministic eligible set and primary-next projection, immutable supersession, and complete gate-exit coverage
 - Product OS feature work is prohibited until CTRL-001 through CTRL-008 pass an independent Gate 1 exit review.
 
 ## Current build authority
 
-Founder approvals recorded 2026-09-01 and 2026-09-02 UTC authorize:
+Authorization `VXA-AUTH-G1A-2026-09-02-004` is the current narrow action envelope. It authorizes:
 
 - read-only analysis;
-- the already-recorded direct empty-repository bootstrap commit;
-- subsequent source, documentation, schema, migration-file, test, branch, and pull-request work for Gate 1;
-- local and synthetic verification that uses no production or customer data;
-- safe retry and repair within the same bounded Gate 1 packet;
-- for CTRL-001 only, exactly one active workflow at `.github/workflows/ctrl001.yml` on draft PR #1 and branch `build/gate1-ctrl-001`;
-- that workflow’s safe execution and rerun only for CTRL-001 evidence, with `contents: read`, one standard Ubuntu job, a 12-minute job timeout, no artifact upload or dependency cache, and maximum paid spend of US$0;
-- one logically separate verifier agent performing an independent read-only review of the final exact head; and
-- PR #1 evidence and checkpoint comments.
+- exact read-only CTRL-001, PR #1, workflow, verifier, and branch-relationship refresh, failing closed on contradiction;
+- immutable supersession of CTRL-001 to PASS using commit `4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f`, tree `fcb77bd2d32a22935201c9f3f27aec4017dbe532`, workflow run/job `33583027916 / 100101183541`, verifier comment `5503472695`, and candidate SHA-256 `5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff`;
+- one bounded branch `build/gate1-ctrl-002` created from that exact head and one stacked draft pull request targeting `build/gate1-ctrl-001`;
+- minimum forward-only CTRL-002 source, PostgreSQL 17 migration, tests, validator, task contract, evidence, and documentation;
+- local and disposable PostgreSQL 17 verification using no production, tenant, restaurant, customer, or Momo data;
+- exactly one active CTRL-002 workflow after the actual stacked PR identity is opened and read back, with `contents: read`, one standard Ubuntu job, a 12-minute limit, pinned actions and PostgreSQL 17 identity, no manual dispatch, dependency cache, artifact upload, retained database, or retained backup;
+- safe forward repair and rerun of only the CTRL-002 workflow within an ordinary two-materially-distinct-strategy ceiling;
+- exactly one separate verifier agent performing independent read-only review of the final exact CTRL-002 head, with every candidate change invalidating the prior review; and
+- metadata and checkpoint comments on PR #1 plus source, workflow, failure, repair, verifier, and final checkpoint evidence on the stacked PR.
 
-Authorization `VXA-AUTH-G1A-2026-09-02-003` additionally permits exactly one bounded CTRL-001 correction strategy after the ordinary two-repair ceiling: the missing Build OS events/outbox implementation and tests, plus a PostgreSQL 17 schema-scoped backup and fresh-database restore proof using temporary storage inside the runner-hosted disposable PostgreSQL service container and disposable databases. It requires reuse of the same separate verifier for the corrected exact head and does not authorize a second workflow, delivery worker, provider, retained artifact, retained database, or destructive cleanup.
+PR #1 must remain open, draft, unmerged, and source-frozen. Its existing `.github/workflows/ctrl001.yml` remains byte-identical and must remain unable to execute outside PR #1 and `build/gate1-ctrl-001`.
 
 Current external spend ceiling: **US$0**.
 
 This authority does **not** permit:
 
-- merging a pull request;
-- any second active workflow, manual-dispatch route, workflow outside draft PR #1 or the existing CTRL-001 branch, paid runner, paid overage, artifact upload, or dependency cache;
+- merging any pull request or mutating the default branch;
+- repository-setting or branch-protection change;
+- any CTRL-002 workflow beyond the one exact PR-bound path, any manual-dispatch route, paid runner, paid overage, artifact upload, dependency cache, retained database, or retained backup;
 - production or staging deployment or migration;
 - creation, binding, reset, branching, or mutation of a Supabase project;
 - creation, deployment, domain change, or mutation of a Sites project;
-- provider or OpenAI key creation, activation, or paid usage;
+- Product OS, provider, external delivery, or OpenAI key creation, activation, or paid usage;
 - importing old Veroxa code, migrations, tasks, or PASS evidence;
-- access to or mutation of restaurant/customer data or media;
-- publishing, scheduling, outreach, paid advertising, deletion, credential changes, restaurant-truth changes, or any irreversible or externally consequential action.
+- access to or mutation of customer, restaurant, tenant, Momo, production, rights, or media data;
+- publishing, scheduling, outreach, paid advertising, deletion, credential or secret-value access, restaurant-truth changes, or any irreversible or externally consequential action.
 
-After the bootstrap commit, all mutations must occur on a bounded branch and be presented through a pull request. Authorization `VXA-AUTH-G1A-2026-09-01-002` opened the sole exception to the prior workflow lock and closed at the independent blocking report on the prior exact head. Authorization `VXA-AUTH-G1A-2026-09-02-003` is now the sole active wave authority: it permits the same existing CTRL-001 verification route and the one exception to the reached two-repair ceiling for the events/outbox plus disposable backup/restore correction strategy. A separate exact authorization is still required before merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
+After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorization `VXA-AUTH-G1A-2026-09-02-003` closed at exact CTRL-001 PASS. Authorization `VXA-AUTH-G1A-2026-09-02-004` authorizes only the atomic closeout and CTRL-002 packet described above. A separate exact authorization is required before CTRL-003, merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
 
 ## Execution rules
 

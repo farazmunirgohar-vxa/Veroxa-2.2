@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.10",
-  "status": "CTRL001_RUN4_DEFERRED_TRIGGER_TEST_FAILURE_AND_FORWARD_CORRECTION_CAPTURED_NO_TASK_PASS",
+  "version": "1.0.11",
+  "status": "CTRL001_PASS_BOUND_CTRL002_AUTHORIZATION_CAPTURED_CANDIDATE_NOT_PASS",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T02:20:12Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.9"],
+  "updated_at": "2026-09-02T03:23:40Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.10"],
   "superseded_by": null,
   "entries": [
     {
@@ -657,12 +657,58 @@
       ],
       "supersedes": ["EVD-CTRL001-STATIC-011@1.0.0"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-CI-005",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_POSTGRESQL17_WORKFLOW_PASSED",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T03:23:40Z",
+      "updated_at": "2026-09-02T03:23:40Z",
+      "observed_at": "2026-09-02T03:23:40Z",
+      "claim": "CTRL-001 workflow run 33583027916 and job 100101183541 succeeded on exact commit 4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f and tree fcb77bd2d32a22935201c9f3f27aec4017dbe532.",
+      "method": "authenticated GitHub pull-request, commit, tree, workflow-run, and job readback",
+      "identity": "github-actions:run/33583027916:job/100101183541@4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f:tree/fcb77bd2d32a22935201c9f3f27aec4017dbe532",
+      "limitations": ["This is CTRL-001 source/test evidence only; it is not merge, deployment, Product OS, or Gate 1 exit approval."],
+      "supersedes": ["EVD-CTRL001-CI-004@1.0.0"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-VERIFIER-002",
+      "version": "1.0.0",
+      "status": "INDEPENDENT_EXACT_HEAD_PASS",
+      "owner": "Independent CTRL-001 Verifier",
+      "created_at": "2026-09-02T03:23:40Z",
+      "updated_at": "2026-09-02T03:23:40Z",
+      "observed_at": "2026-09-02T03:23:40Z",
+      "claim": "The independent verifier issued PASS for all CTRL-001 acceptance criteria on the exact successful candidate.",
+      "method": "authenticated PR #1 comment and exact-head relationship readback",
+      "identity": "independent-verifier:ctrl001@4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f:pass:pr-comment/5503472695:candidate-sha256/5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff",
+      "limitations": ["PASS is bounded to CTRL-001 and does not authorize merge or successor execution by itself."],
+      "supersedes": ["EVD-CTRL001-VERIFIER-001@1.0.0"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-AUTH-G1A-004",
+      "version": "1.0.0",
+      "status": "FOUNDER_CTRL001_CLOSEOUT_AND_CTRL002_AUTHORIZATION_CAPTURED",
+      "owner": "Veroxa Governance",
+      "created_at": "2026-09-02T03:23:40Z",
+      "updated_at": "2026-09-02T03:23:40Z",
+      "observed_at": "2026-09-02T03:23:40Z",
+      "claim": "Faraz Gohar issued one bounded atomic CTRL-001 closeout and CTRL-002 Program-and-DAG verification authorization with exact predecessor evidence, one stacked draft PR, one CTRL-002 workflow, two-strategy repair ceiling, one verifier, zero paid spend, and the recorded exclusions.",
+      "method": "direct founder authorization capture and bounded normalization",
+      "identity": "authorization:VXA-AUTH-G1A-2026-09-02-004@1.0.0",
+      "limitations": ["Authorization expires at CTRL-002 PASS or the next blocking report and does not authorize the recommended successor prompt."],
+      "supersedes": ["EVD-AUTH-G1A-003@1.0.0 after CTRL-001 PASS"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "RUN4_EXPOSED_DEFERRED_TRIGGER_TEST_ORDERING_SOURCE_CORRECTED_RERUN_AND_INDEPENDENT_REVIEW_PENDING",
+  "integrity_status": "CTRL001_EXACT_PASS_EVIDENCE_BOUND_CTRL002_SOURCE_CANDIDATE_PENDING_HOSTED_AND_INDEPENDENT_PROOF",
   "pass_claim": false,
+  "task_pass_claims": {"CTRL-001": true, "CTRL-002": false},
   "notes": [
-    "Run 4 executed the corrected head through the SQL abuse suite and exposed a deferred-trigger test-ordering defect; a bounded forward source correction is recorded and requires a fresh exact-head run.",
-    "A captured observation is not a task, gate, release, deployment, or Product capability PASS."
+    "CTRL-001 PASS is bound to exact commit, tree, workflow, verifier comment, and candidate digest evidence.",
+    "CTRL-002 remains a source candidate until its bound workflow and independent final exact-head review pass; no Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }
