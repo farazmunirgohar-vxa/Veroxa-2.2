@@ -1,0 +1,17 @@
+{
+  "name": "veroxa-2-2-ctrl001-build-control",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Controlled PostgreSQL 17 verification candidate for Veroxa Gate 1 CTRL-001",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "test": "npm run test:static && npm run test:runner-guard",
+    "test:static": "node scripts/validate.mjs",
+    "test:runner-guard": "node scripts/test-postgres.mjs --self-test-target-safety",
+    "test:postgres": "node scripts/test-postgres.mjs",
+    "test:all": "npm test && npm run test:postgres"
+  }
+}
