@@ -72,7 +72,7 @@ WITH facts AS (
     'identity', a.attidentity,
     'generated', a.attgenerated,
     'collation', CASE WHEN a.attcollation = 0 THEN NULL
-      ELSE collation_namespace.nspname || '.' || collation.collname END,
+      ELSE collation_namespace.nspname || '.' || collation_row.collname END,
     'default', pg_get_expr(attribute_default.adbin, attribute_default.adrelid),
     'acl', COALESCE(a.attacl::text, '')
   )::text
@@ -82,9 +82,9 @@ WITH facts AS (
   LEFT JOIN pg_attrdef AS attribute_default
     ON attribute_default.adrelid = a.attrelid
    AND attribute_default.adnum = a.attnum
-  LEFT JOIN pg_collation AS collation ON collation.oid = a.attcollation
+  LEFT JOIN pg_collation AS collation_row ON collation_row.oid = a.attcollation
   LEFT JOIN pg_namespace AS collation_namespace
-    ON collation_namespace.oid = collation.collnamespace
+    ON collation_namespace.oid = collation_row.collnamespace
   WHERE n.nspname = 'build_control'
     AND a.attnum > 0
     AND NOT a.attisdropped

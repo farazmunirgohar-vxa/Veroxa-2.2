@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.6",
-  "status": "CTRL001_WORKFLOW_ACTIVATION_CANDIDATE_CAPTURED_NO_TASK_PASS",
+  "version": "1.0.7",
+  "status": "CTRL001_RUN1_FAILURE_AND_FORWARD_REPAIR_CAPTURED_NO_TASK_PASS",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T00:32:39Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.5"],
+  "updated_at": "2026-09-02T00:51:39Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.6"],
   "superseded_by": null,
   "entries": [
     {
@@ -460,6 +460,46 @@
         "The statuses remain STATIC_LINT_PASS_NOT_CTRL001_PASS and RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS; this entry creates no task or gate PASS."
       ],
       "supersedes": ["EVD-CTRL001-STATIC-007@1.0.0"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-CI-001",
+      "version": "1.0.0",
+      "status": "HOSTED_POSTGRESQL17_ATTEMPT_FAILED_NOT_CTRL001_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T00:51:39Z",
+      "updated_at": "2026-09-02T00:51:39Z",
+      "observed_at": "2026-09-02T00:50:20Z",
+      "claim": "Authorized GitHub Actions run 33576914691 checked out exact PR head 4a3b8e33ee9413637814c15341a69260eed8606b and passed exact-head, dependency, source-validation, and runner-guard steps, then failed before CTRL-001 acceptance when catalog_fingerprint.sql used the reserved SQL token collation as a table alias.",
+      "method": "authenticated GitHub Actions run, job, step, and decoded-log readback for job 100082799585",
+      "identity": "github-actions:run/33576914691:job/100082799585@4a3b8e33ee9413637814c15341a69260eed8606b",
+      "limitations": [
+        "The failed run proves no CTRL-001 acceptance criterion and creates no task or gate PASS.",
+        "The run stopped during the first catalog fingerprint, so later PostgreSQL phases did not execute.",
+        "The connected repository tools expose the standard runner, timestamps, and logs but not the account's billed-spend ledger; zero paid spend cannot be independently read back here."
+      ],
+      "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-STATIC-009",
+      "version": "1.0.0",
+      "status": "FORWARD_SQL_ALIAS_REPAIR_SOURCE_CHECK_PASSED_NOT_CTRL001_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T00:51:39Z",
+      "updated_at": "2026-09-02T00:51:39Z",
+      "observed_at": "2026-09-02T00:51:39Z",
+      "claim": "The minimal forward repair renames the reserved catalog-fingerprint alias to collation_row; the resulting 30-file candidate passes JSON/YAML parsing, dependency-free source validation, and the offline runner guard on Node 24.19.0 with zero validator warnings.",
+      "method": "GitHub failure-log diagnosis followed by a three-reference SQL alias repair and direct local execution of scripts/validate.mjs and scripts/test-postgres.mjs --self-test-target-safety",
+      "identity": "sha256:e6f895c4abc92973cb6cae6deb8cb4ea1e15132a47ac4992ffaf047a164de921",
+      "identity_scope": "sorted candidate path and UTF-8 content framing for every CTRL-001 file except the self-referential Evidence register and mutable Active Documents router",
+      "limitations": [
+        "The Evidence register and Active Documents router are excluded from the material digest; the exact Git commit and tree must identify the whole candidate.",
+        "The repair has not yet been rerun against PostgreSQL 17.",
+        "AC-003 semantic absence still requires independent exact-head and complete synthetic admitted-row review.",
+        "The local statuses remain STATIC_LINT_PASS_NOT_CTRL001_PASS and RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS; this entry creates no task or gate PASS."
+      ],
+      "supersedes": ["EVD-CTRL001-STATIC-008@1.0.0"],
       "superseded_by": null
     }
   ],
