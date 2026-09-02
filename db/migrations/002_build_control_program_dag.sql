@@ -404,7 +404,7 @@ CREATE TABLE build_control.task_transition_events (
     AND contract_version = 1
   ),
   CONSTRAINT task_transition_events_id_shape CHECK (
-    event_id = 'TASK-EVT-' || encode(sha256(convert_to(
+    event_id = 'CTRL-EVT-' || encode(sha256(convert_to(
       task_id || ':' || task_version::text || ':' || successor_task_id || ':' ||
       successor_task_version::text || ':' || evidence_id,
       'UTF8'
@@ -453,7 +453,7 @@ CREATE TABLE build_control.task_outbox_events (
     AND delivery_state = 'pending'
   ),
   CONSTRAINT task_outbox_events_identity_shape CHECK (
-    outbox_id = 'TASK-OUT-' || encode(sha256(convert_to(event_id, 'UTF8')), 'hex')
+    outbox_id = 'CTRL-OUT-' || encode(sha256(convert_to(event_id, 'UTF8')), 'hex')
     AND idempotency_key = 'task-outbox:' || event_id
   ),
   CONSTRAINT task_outbox_events_time_shape CHECK (
@@ -1165,7 +1165,7 @@ BEGIN
     'Verified task material changed Build-control eligibility', admitted_at
   );
 
-  event_id_value := 'TASK-EVT-' || encode(sha256(convert_to(
+  event_id_value := 'CTRL-EVT-' || encode(sha256(convert_to(
     p_task_id || ':' || (p_expected_task_version + 1)::text || ':' ||
     p_successor_task_id || ':' || successor_head.version::text || ':' || p_evidence_id,
     'UTF8'
@@ -1205,7 +1205,7 @@ BEGIN
     outbox_id, event_id, topic, contract_version, idempotency_key,
     event_sha256, created_at, available_at, delivery_state
   ) VALUES (
-    'TASK-OUT-' || encode(sha256(convert_to(event_id_value, 'UTF8')), 'hex'),
+    'CTRL-OUT-' || encode(sha256(convert_to(event_id_value, 'UTF8')), 'hex'),
     event_id_value, 'build_control.task.passed.successor_eligible.v1', 1,
     'task-outbox:' || event_id_value, event_sha,
     admitted_at, admitted_at, 'pending'

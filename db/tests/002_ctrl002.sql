@@ -318,7 +318,7 @@ BEGIN
       'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
       33583027916, 100101183541, 5503472695,
       '5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff',
-      'CS-20260901-001@1.0.6'
+      'CS-20260901-001@1.0.9'
     );
     PERFORM 1 / 0;
   EXCEPTION WHEN division_by_zero THEN
@@ -353,7 +353,7 @@ SELECT pg_temp.expect_failure($sql$
     'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
     33583027916, 100101183541, 5503472695,
     '5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff',
-    'CS-20260901-001@1.0.6'
+    'CS-20260901-001@1.0.9'
   )
 $sql$, 'stale or inactive wave');
 
@@ -365,7 +365,7 @@ SELECT build_control.close_task_pass_atomic(
   'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
   33583027916, 100101183541, 5503472695,
   '5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff',
-  'CS-20260901-001@1.0.6'
+  'CS-20260901-001@1.0.9'
 ) AS event_id;
 
 SET CONSTRAINTS build_control.task_transition_events_require_outbox IMMEDIATE;
@@ -387,6 +387,20 @@ SELECT pg_temp.assert_true(
        WHERE task_id = 'CTRL-001') = 1
   AND (SELECT count(*) FROM build_control.task_outbox_events) = 1,
   'evidence, lock release, invalidation, successor event, and outbox must be one-to-one'
+);
+
+SELECT pg_temp.assert_true(
+  (SELECT event_id LIKE 'CTRL-EVT-%'
+      AND NOT build_control.payload_has_forbidden_key(to_jsonb(event_row))
+      AND NOT build_control.payload_has_secret_value(to_jsonb(event_row))
+   FROM build_control.task_transition_events AS event_row
+   WHERE task_id = 'CTRL-001')
+  AND
+  (SELECT outbox_id LIKE 'CTRL-OUT-%'
+      AND NOT build_control.payload_has_forbidden_key(to_jsonb(outbox_row))
+      AND NOT build_control.payload_has_secret_value(to_jsonb(outbox_row))
+   FROM build_control.task_outbox_events AS outbox_row),
+  'system event and outbox identities must not collide with secret/Product guards'
 );
 
 SELECT pg_temp.assert_true(
@@ -419,7 +433,7 @@ SELECT pg_temp.assert_true(
     'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
     33583027916, 100101183541, 5503472695,
     '5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff',
-    'CS-20260901-001@1.0.6'
+    'CS-20260901-001@1.0.9'
   )) = (SELECT event_id FROM ctrl002_event_result),
   'identical atomic closeout replay must be idempotent'
 );
@@ -441,7 +455,7 @@ SELECT pg_temp.expect_failure($sql$
     'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
     33583027916, 100101183541, 5503472695,
     '5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff',
-    'CS-20260901-001@1.0.6'
+    'CS-20260901-001@1.0.9'
   )
 $sql$, 'contradictory evidence');
 

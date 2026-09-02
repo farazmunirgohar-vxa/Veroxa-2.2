@@ -216,6 +216,8 @@ for (const fragment of [
   'invalid task supersession',
   'task_transition_events_event_hash_unique',
   'task_transition_events_require_outbox',
+  "'CTRL-EVT-'",
+  "'CTRL-OUT-'",
   'FOR EACH ROW EXECUTE FUNCTION build_control.reject_sensitive_row()',
   'SET search_path = pg_catalog, build_control',
   'pg_advisory_xact_lock',
@@ -225,6 +227,8 @@ for (const fragment of [
 }
 pass(!/\bON\s+DELETE\s+CASCADE\b/i.test(migration), 'CTRL-002 migration must not cascade delete');
 pass(!/\bUPDATE\s+build_control\./i.test(migration), 'CTRL-002 migration must be forward-only append/supersession');
+pass(!migration.includes("'TASK-EVT-'"), 'CTRL-002 event identity must not collide with the inherited sk- secret detector');
+pass(!migration.includes("'TASK-OUT-'"), 'CTRL-002 outbox identity must not collide with the inherited sk- secret detector');
 
 const sqlTests = text('db/tests/002_ctrl002.sql');
 for (const fragment of [

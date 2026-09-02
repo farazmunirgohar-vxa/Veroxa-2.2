@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.13",
-  "status": "CTRL001_PASS_CTRL002_RUN1_FAILURE_REPAIR1_SOURCE_VALIDATED_PENDING_RERUN",
+  "version": "1.0.14",
+  "status": "CTRL001_PASS_CTRL002_RUN2_FAILURE_REPAIR2_SOURCE_VALIDATED_PENDING_FINAL_RERUN",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T03:41:25Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.12"],
+  "updated_at": "2026-09-02T03:45:41Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.13"],
   "superseded_by": null,
   "entries": [
     {
@@ -756,14 +756,54 @@
       ],
       "supersedes": [],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-CI-002",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_RUN_FAILED_DURING_ATOMIC_CLOSEOUT_BEHAVIOR",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T03:45:41Z",
+      "updated_at": "2026-09-02T03:45:41Z",
+      "observed_at": "2026-09-02T03:43:42Z",
+      "claim": "Authorized CTRL-002 workflow run 33588112124 and job 100116374507 checked out exact repaired head aa1dbdb1e62d98b395ec515fffb7552390b128c1 and passed exact-head binding, lockfile, CTRL-002 static validation, runner guard, the complete frozen CTRL-001 PostgreSQL 17 regression, CTRL-002 failure rollback, concurrent bootstrap, exact-checksum rerun, and bootstrap readback. It then failed during atomic closeout behavior because deterministic prefix TASK-EVT- contains the substring SK-EVT-, which the inherited high-confidence sk- secret detector rejected; TASK-OUT- had the same latent collision.",
+      "method": "authenticated GitHub Actions run, job, step, and decoded-log readback with failure and final-strategy checkpoint recorded in PR #2 comment 5504038927",
+      "identity": "github-actions:run/33588112124:job/100116374507@aa1dbdb1e62d98b395ec515fffb7552390b128c1:tree/ed6f3c1ba45f17651a9b9d9564c025406ecbd19a:pr-comment/5504038927",
+      "limitations": [
+        "The failed run creates no CTRL-002 or Gate 1 PASS.",
+        "The run stopped during the interrupted atomic-closeout fixture before the successful closeout, adversarial replay, deterministic eligibility, and terminal assertions completed.",
+        "The connected repository readback does not expose the account's billed-spend ledger; zero actual paid spend cannot be independently confirmed here."
+      ],
+      "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-REPAIR-002",
+      "version": "1.0.0",
+      "status": "FINAL_FORWARD_IDENTITY_PREFIX_REPAIR_SOURCE_VALIDATED_PENDING_RERUN",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T03:45:41Z",
+      "updated_at": "2026-09-02T03:45:41Z",
+      "observed_at": "2026-09-02T03:45:41Z",
+      "claim": "Repair strategy 2 replaces only the new deterministic CTRL-002 event and outbox prefixes with CTRL-EVT- and CTRL-OUT-, preserves the inherited secret/Product-data detector unchanged, asserts actual typed event/outbox rows remain accepted by that detector, and source-validates the resulting final-strategy candidate.",
+      "method": "exact failure-log diagnosis, local regex reproduction of the SK-EVT- substring collision, bounded forward migration/contract/test correction, JSON parsing, npm test, and source-bundle recomputation",
+      "identity": "sha256:59cd0a0672cab841054356113dc4e16e66935bc061976a837e5718f5d2f889b0",
+      "identity_scope": "sorted CTRL-002 candidate path and UTF-8 content framing under the validator's documented exclusion for the self-referential Evidence register",
+      "limitations": [
+        "The repair has not yet rerun against PostgreSQL 17.",
+        "Both materially distinct repair strategies are now consumed; any further material failure is a blocking report under this authorization.",
+        "Independent exact-head review must occur only after a successful final workflow run."
+      ],
+      "supersedes": [],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_RUN1_FAILURE_AND_REPAIR1_BOUND_RERUN_PENDING",
+  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_RUNS1_2_AND_BOTH_REPAIRS_BOUND_FINAL_RERUN_PENDING",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": false},
   "notes": [
     "CTRL-001 PASS is bound to exact commit, tree, workflow, verifier comment, and candidate digest evidence.",
-    "CTRL-002 run 1 failed before its behavioral tests; repair strategy 1 is source-validated and pending its exact-head PostgreSQL 17 rerun.",
+    "CTRL-002 run 1 failed before its behavioral tests; repair strategy 1 was source-validated and its exact-head PostgreSQL 17 rerun is preserved as run 2.",
+    "CTRL-002 run 2 reached atomic closeout behavior; repair strategy 2 removes the deterministic-identity collision while preserving the inherited secret guard, and is pending the final authorized rerun.",
     "CTRL-002 remains a source candidate until its bound workflow and independent final exact-head review pass; no Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }
