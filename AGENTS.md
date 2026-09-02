@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.4
+Version: 1.0.5
 Status: current controlled candidate on `build/gate1-ctrl-002`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-02T03:23:40Z
-Supersedes: `REPO-POLICY-001@1.0.3`
+Updated: 2026-09-02T03:34:37Z
+Supersedes: `REPO-POLICY-001@1.0.4`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -55,10 +55,10 @@ Authorization `VXA-AUTH-G1A-2026-09-02-004` is the current narrow action envelop
 - read-only analysis;
 - exact read-only CTRL-001, PR #1, workflow, verifier, and branch-relationship refresh, failing closed on contradiction;
 - immutable supersession of CTRL-001 to PASS using commit `4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f`, tree `fcb77bd2d32a22935201c9f3f27aec4017dbe532`, workflow run/job `33583027916 / 100101183541`, verifier comment `5503472695`, and candidate SHA-256 `5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff`;
-- one bounded branch `build/gate1-ctrl-002` created from that exact head and one stacked draft pull request targeting `build/gate1-ctrl-001`;
+- one bounded branch `build/gate1-ctrl-002` created from that exact head and stacked draft PR #2 targeting `build/gate1-ctrl-001`;
 - minimum forward-only CTRL-002 source, PostgreSQL 17 migration, tests, validator, task contract, evidence, and documentation;
 - local and disposable PostgreSQL 17 verification using no production, tenant, restaurant, customer, or Momo data;
-- exactly one active CTRL-002 workflow after the actual stacked PR identity is opened and read back, with `contents: read`, one standard Ubuntu job, a 12-minute limit, pinned actions and PostgreSQL 17 identity, no manual dispatch, dependency cache, artifact upload, retained database, or retained backup;
+- exactly one active CTRL-002 workflow bound to separately read-back PR #2, with `contents: read`, one standard Ubuntu job, a 12-minute limit, pinned actions and PostgreSQL 17 identity, no manual dispatch, dependency cache, artifact upload, retained database, or retained backup;
 - safe forward repair and rerun of only the CTRL-002 workflow within an ordinary two-materially-distinct-strategy ceiling;
 - exactly one separate verifier agent performing independent read-only review of the final exact CTRL-002 head, with every candidate change invalidating the prior review; and
 - metadata and checkpoint comments on PR #1 plus source, workflow, failure, repair, verifier, and final checkpoint evidence on the stacked PR.

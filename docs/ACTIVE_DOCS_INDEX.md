@@ -4,17 +4,18 @@
 |---|---|
 | Record ID | ACTIVE-DOCS-INDEX |
 | Record type | Active-document router |
-| Version | 1.0.11 |
+| Version | 1.0.12 |
 | Status | CURRENT_ON_BUILD_BRANCH |
 | Owner | Veroxa Architecture |
 | Created at | 2026-09-01T03:40:27Z |
-| Updated at | 2026-09-02T03:23:40Z |
-| Supersedes | ACTIVE-DOCS-INDEX@1.0.10 |
+| Updated at | 2026-09-02T03:34:37Z |
+| Supersedes | ACTIVE-DOCS-INDEX@1.0.11 |
 | Superseded by | None |
 | Repository | farazmunirgohar-vxa/Veroxa-2.2 (github_repository_id 1353041974) |
 | Default branch baseline | Veroxa at 3d1a45dc6801b4344a248e6a6f7d88692d725871 |
 | Active work branch | build/gate1-ctrl-002 |
 | Stacked base | build/gate1-ctrl-001 at verified CTRL-001 head 4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f |
+| Stacked draft PR | #2, open, draft, unmerged; read back before workflow activation |
 
 This file routes readers to the one active record for each governance question. It does not replace the records it points to and does not independently authorize work. Its status is branch-scoped until these exact bytes are committed and independently reviewed.
 
@@ -22,18 +23,18 @@ This file routes readers to the one active record for each governance question. 
 
 | Question | Active record | Stable ID | Version | Status |
 |---|---|---|---|---|
-| What repository-wide operating policy applies? | [../AGENTS.md](../AGENTS.md) | REPO-POLICY-001 | 1.0.4 | Current controlled candidate on this branch |
+| What repository-wide operating policy applies? | [../AGENTS.md](../AGENTS.md) | REPO-POLICY-001 | 1.0.5 | Current controlled candidate on this branch |
 | What governs Veroxa 2.2? | [governance/MASTER_ADOPTION.md](governance/MASTER_ADOPTION.md) | MASTER-ADOPTION-001 | 2.0.0 | Operations Manual v2.0 adopted; recorded |
 | Which source artifacts and repositories are authoritative? | [governance/SOURCE_MANIFEST.json](governance/SOURCE_MANIFEST.json) | SOURCE-MANIFEST-001 | 2.0.0 | Current |
 | How are governance records versioned and superseded? | [governance/RECORD_POLICY.md](governance/RECORD_POLICY.md) | RECORD-POLICY-001 | 1.0.1 | Current |
-| What did Gate 0/current-control refresh actually observe? | [current-state/CS-20260901-001.json](current-state/CS-20260901-001.json) | CS-20260901-001 | 1.0.6 | Exact CTRL-001 PASS and CTRL-002 authority observed; CTRL-002 not verified |
+| What did Gate 0/current-control refresh actually observe? | [current-state/CS-20260901-001.json](current-state/CS-20260901-001.json) | CS-20260901-001 | 1.0.7 | CTRL-001 PASS; PR #2 bound; CTRL-002 workflow active pending run |
 | What founder decisions currently apply? | [governance/FOUNDER_DECISIONS.json](governance/FOUNDER_DECISIONS.json) | DECISION-REGISTER-001 | 1.0.1 | Current |
-| What actions are authorized now? | [governance/AUTHORIZATION_REGISTER.json](governance/AUTHORIZATION_REGISTER.json) | AUTHORIZATION-REGISTER-001 | 1.0.4 | Bounded atomic CTRL-001 closeout and CTRL-002 verification authority active |
-| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.11 | Exact CTRL-001 PASS and CTRL-002 authority captured; CTRL-002 candidate only |
-| What finite build program and DAG apply? | [programs/PROGRAM-A.json](programs/PROGRAM-A.json) | PROGRAM-A | 1.0.0 | Finite Gate 1 wave active; CTRL-002 is primary next |
-| What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.4 | CTRL-001 PASS; CTRL-002 authorized and not verified |
+| What actions are authorized now? | [governance/AUTHORIZATION_REGISTER.json](governance/AUTHORIZATION_REGISTER.json) | AUTHORIZATION-REGISTER-001 | 1.0.5 | Bounded atomic CTRL-001 closeout and PR #2-bound CTRL-002 verification authority active |
+| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.12 | Exact CTRL-001 PASS and PR #2 identity captured; CTRL-002 run pending |
+| What finite build program and DAG apply? | [programs/PROGRAM-A.json](programs/PROGRAM-A.json) | PROGRAM-A | 1.0.1 | Finite Gate 1 wave active; PR #2 bound; CTRL-002 primary next |
+| What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.5 | CTRL-001 PASS; CTRL-002 PR #2 workflow active pending run |
 | What is the exact predecessor task state? | [tasks/CTRL-001.json](tasks/CTRL-001.json) | CTRL-001 | 1.0.9 | PASS on exact workflow and independent-verifier evidence |
-| What is the active task contract? | [tasks/CTRL-002.json](tasks/CTRL-002.json) | CTRL-002 | 1.0.0 | Authorized implementation candidate; hosted and independent proof pending |
+| What is the active task contract? | [tasks/CTRL-002.json](tasks/CTRL-002.json) | CTRL-002 | 1.0.1 | Exact PR #2-bound workflow active; hosted and independent proof pending |
 | What immutable artifact binds CTRL-001 PASS? | [evidence/CTRL-001-PASS.json](evidence/CTRL-001-PASS.json) | CTRL-001-PASS-EVIDENCE | 1.0.0 | Exact commit, tree, workflow, verifier, and candidate digest bound |
 
 ## Authority boundaries

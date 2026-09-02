@@ -117,9 +117,9 @@ supersession) live on every row in `record_versions`.
   strict idempotency, eligibility, and starvation-safe ordering.
 - `scripts/validate-ctrl002.mjs` and `scripts/test-ctrl002-postgres.mjs` —
   dependency-free source and disposable-database validation.
-- `ci/drafts/ctrl002.github-actions.yml` — inactive until the actual stacked
-  draft PR number is read back; its bound copy then becomes the single active
-  `.github/workflows/ctrl002.yml` route.
+- `ci/drafts/ctrl002.github-actions.yml` and
+  `.github/workflows/ctrl002.yml` — identical, full-SHA/digest-pinned copies
+  bound to separately read-back stacked draft PR #2.
 
 No canonical Program, Gate 0 Current State, founder authorization, Evidence,
 or Decision rows are seeded. Those records must be compiled from the adopted
@@ -204,8 +204,8 @@ It proves:
 - Overall CTRL-001 acceptance: **PASS** on the exact commit, tree, workflow,
   verifier comment, and candidate digest recorded above. This is source/test
   acceptance only and is not merge, deployment, Product OS, or Gate 1 exit.
-- Overall CTRL-002 acceptance: **CANDIDATE ONLY** until its actual stacked PR is
-  bound, the one PostgreSQL 17 workflow succeeds on the final exact head, and
+- Overall CTRL-002 acceptance: **CANDIDATE ONLY**. PR #2 is bound; the one
+  PostgreSQL 17 workflow must still succeed on the final exact head, and
   the one separate verifier independently issues PASS on that unchanged head.
 - CTRL-002 PostgreSQL behavior is unverified until `npm run test:postgres` and
   `npm run test:ctrl002-postgres` pass in the bound workflow. PostgreSQL 17 is

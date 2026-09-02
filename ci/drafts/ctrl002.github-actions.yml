@@ -1,6 +1,5 @@
-# Inactive until the stacked draft PR is opened and __STACKED_PR_NUMBER__
-# is replaced by the read-back PR number in both this file and the single
-# active .github/workflows/ctrl002.yml copy.
+# Read-back-bound source copy for stacked draft PR #2. The identical active
+# workflow is .github/workflows/ctrl002.yml.
 name: CTRL-002 PostgreSQL 17 Program-and-DAG verification
 
 on:
@@ -29,7 +28,7 @@ concurrency:
 jobs:
   ctrl002:
     if: >-
-      github.event.pull_request.number == __STACKED_PR_NUMBER__ &&
+      github.event.pull_request.number == 2 &&
       github.event.pull_request.draft == true &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.head_ref == 'build/gate1-ctrl-002' &&

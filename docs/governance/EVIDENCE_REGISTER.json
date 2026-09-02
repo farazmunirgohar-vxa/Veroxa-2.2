@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.11",
-  "status": "CTRL001_PASS_BOUND_CTRL002_AUTHORIZATION_CAPTURED_CANDIDATE_NOT_PASS",
+  "version": "1.0.12",
+  "status": "CTRL001_PASS_BOUND_CTRL002_PR2_BOUND_WORKFLOW_ACTIVE_PENDING_RUN",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T03:23:40Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.10"],
+  "updated_at": "2026-09-02T03:34:37Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.11"],
   "superseded_by": null,
   "entries": [
     {
@@ -701,6 +701,21 @@
       "identity": "authorization:VXA-AUTH-G1A-2026-09-02-004@1.0.0",
       "limitations": ["Authorization expires at CTRL-002 PASS or the next blocking report and does not authorize the recommended successor prompt."],
       "supersedes": ["EVD-AUTH-G1A-003@1.0.0 after CTRL-001 PASS"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-PR-001",
+      "version": "1.0.0",
+      "status": "STACKED_DRAFT_PR_IDENTITY_READ_BACK_WORKFLOW_ACTIVATION_ELIGIBLE",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T03:34:37Z",
+      "updated_at": "2026-09-02T03:34:37Z",
+      "observed_at": "2026-09-02T03:33:40Z",
+      "claim": "PR #2 was opened and independently read back open, draft, unmerged, from build/gate1-ctrl-002 at initial inactive commit 5dfca57bec0ba859898d07d4cb20a9b060f036e5 to stacked base build/gate1-ctrl-001 at exact verified CTRL-001 head 4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f.",
+      "method": "authenticated GitHub pull-request create response followed by separate metadata readback",
+      "identity": "github:farazmunirgohar-vxa/Veroxa-2.2:pull/2@5dfca57bec0ba859898d07d4cb20a9b060f036e5:base/4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+      "limitations": ["This readback permits only the exact PR #2-bound workflow activation; it does not prove CTRL-002 behavior or PASS."],
+      "supersedes": [],
       "superseded_by": null
     }
   ],
