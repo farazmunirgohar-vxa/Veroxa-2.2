@@ -1,17 +1,22 @@
 \set ON_ERROR_STOP on
 
+SELECT count(*) = 1 AS ctrl002_migration_exact
+FROM build_control.schema_migrations
+WHERE migration_id = '002_build_control_program_dag'
+  AND checksum_sha256 = :'ctrl002_migration_sha256'
+\gset
+
+\if :ctrl002_migration_exact
+\else
+  \echo 'ERROR: migration ledger must contain one exact CTRL-002 row'
+  \quit 9
+\endif
+
 DO $readback$
 DECLARE
   object_name text;
   exposed_role text;
 BEGIN
-  IF (SELECT count(*) FROM build_control.schema_migrations
-      WHERE migration_id = '002_build_control_program_dag'
-        AND checksum_sha256 = :'ctrl002_migration_sha256') <> 1
-  THEN
-    RAISE EXCEPTION 'migration ledger must contain one exact CTRL-002 row';
-  END IF;
-
   FOREACH object_name IN ARRAY ARRAY[
     'program_identities', 'program_versions',
     'gate_identities', 'gate_versions',

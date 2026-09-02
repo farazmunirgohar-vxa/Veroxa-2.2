@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-002",
   "record_type": "build_task",
-  "version": "1.0.1",
-  "status": "AUTHORIZED_PR2_BOUND_WORKFLOW_ACTIVE_PENDING_RUN",
+  "version": "1.0.2",
+  "status": "REPAIR_STRATEGY1_CHECKSUM_READBACK_PENDING_RERUN",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-02T03:03:02Z",
-  "updated_at": "2026-09-02T03:34:37Z",
-  "supersedes": ["CTRL-002@1.0.0"],
+  "updated_at": "2026-09-02T03:39:02Z",
+  "supersedes": ["CTRL-002@1.0.1"],
   "superseded_by": null,
   "task_id": "CTRL-002",
   "gate_id": "GATE-001",
@@ -152,7 +152,7 @@
       "unauthorized transition execution"
     ],
     "executor_may_create_pass": false,
-    "workflow_state": "ACTIVE_EXACT_PR2_BOUND_PENDING_RUN",
+    "workflow_state": "RUN1_FAILED_CHECKSUM_SUBSTITUTION_REPAIR1_PENDING_RERUN",
     "independent_verifier_state": "NOT_STARTED"
   },
   "explicit_exclusions": [
@@ -164,7 +164,18 @@
   ],
   "failure_and_repair": {
     "strategy_ceiling": 2,
-    "current_material_strategies_used": 0,
+    "current_material_strategies_used": 1,
+    "attempts": [
+      {
+        "run_id": 33587751894,
+        "job_id": 100115328060,
+        "head": "60eb24c929e8571146f4f8a1de0978b67f1f2e5d",
+        "result": "FAILED_BEFORE_CTRL002_BEHAVIORAL_TESTS",
+        "passed_before_failure": ["exact head", "lockfile", "CTRL-002 static validation", "offline target guards", "full CTRL-001 PostgreSQL 17 regression"],
+        "failure": "psql variable syntax was placed inside a dollar-quoted DO block in bootstrap readback",
+        "repair_strategy": "Move exact checksum substitution into normal psql query and conditional flow"
+      }
+    ],
     "repair_rule": "Use forward-only in-scope corrections, preserve failed run evidence, rerun only the CTRL-002 workflow, and obtain a new exact-head verifier decision after any source change.",
     "stop_rule": "Stop at CTRL-002 PASS or the next blocking report."
   },
