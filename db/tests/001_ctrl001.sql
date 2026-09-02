@@ -218,6 +218,25 @@ SELECT pg_temp.assert_true(
   'all eight governing record kinds must be represented'
 );
 
+SELECT pg_temp.assert_true(
+  (SELECT count(*) FROM build_control.control_events
+   WHERE aggregate_record_id LIKE 'TEST-%') = 8,
+  'every admitted governing version must atomically emit one Build OS event'
+);
+
+SELECT pg_temp.assert_true(
+  (SELECT count(*)
+   FROM build_control.outbox_events AS outbox
+   JOIN build_control.control_events AS event ON event.event_id = outbox.event_id
+   WHERE event.aggregate_record_id LIKE 'TEST-%') = 8,
+  'every Build OS event must atomically create one pending outbox row'
+);
+
+-- Force the deferred event-to-outbox completeness constraint to execute now,
+-- while the exact event/outbox cardinality above is still easy to diagnose.
+SET CONSTRAINTS build_control.control_events_require_outbox IMMEDIATE;
+SET CONSTRAINTS build_control.control_events_require_outbox DEFERRED;
+
 SET ROLE veroxa_build_owner;
 SELECT (build_control.append_record(
   'TEST-PROGRAM-001', 'program', 2, 'OWNER-CTRL001-TEST', 'held',
@@ -257,6 +276,19 @@ SELECT pg_temp.assert_true(
 );
 
 SELECT pg_temp.assert_true(
+  (SELECT child.causation_sequence = parent.aggregate_sequence
+      AND child.causation_event_id = parent.event_id
+      AND child.previous_event_sha256 = parent.event_sha256
+   FROM build_control.control_events AS child
+   JOIN build_control.control_events AS parent
+     ON parent.aggregate_record_id = child.aggregate_record_id
+    AND parent.aggregate_version = child.aggregate_version - 1
+   WHERE child.aggregate_record_id = 'TEST-PROGRAM-001'
+     AND child.aggregate_version = 2),
+  'event version two must bind the exact predecessor event and hash'
+);
+
+SELECT pg_temp.assert_true(
   NOT EXISTS (
     SELECT 1
     FROM build_control.record_versions AS rv
@@ -276,6 +308,120 @@ SELECT pg_temp.assert_true(
       )::text, 'UTF8')), 'hex')
   ),
   'every stored full-record digest must match an independent recomputation'
+);
+
+SELECT pg_temp.assert_true(
+  NOT EXISTS (
+    SELECT 1
+    FROM build_control.control_events AS event
+    JOIN build_control.record_versions AS record
+      ON record.record_id = event.aggregate_record_id
+     AND record.version = event.aggregate_version
+    WHERE event.aggregate_record_id LIKE 'TEST-%'
+      AND (
+        event.event_id <> 'EVT-' || encode(sha256(convert_to(
+          event.aggregate_record_id || ':' || event.aggregate_version::text || ':' || record.record_sha256,
+          'UTF8'
+        )), 'hex')
+        OR event.idempotency_key <>
+          'record-version:' || event.aggregate_record_id || ':' || event.aggregate_version::text
+        OR event.correlation_id <> 'CORR-' || encode(sha256(convert_to(
+          event.aggregate_record_id, 'UTF8'
+        )), 'hex')
+        OR event.record_sha256 <> record.record_sha256
+        OR event.occurred_at <> record.recorded_at
+        OR event.event_sha256 <> encode(sha256(convert_to(jsonb_build_object(
+          'event_id', event.event_id,
+          'event_type', event.event_type,
+          'contract_version', event.contract_version,
+          'aggregate_record_id', event.aggregate_record_id,
+          'aggregate_version', event.aggregate_version,
+          'aggregate_sequence', event.aggregate_sequence,
+          'idempotency_key', event.idempotency_key,
+          'correlation_id', event.correlation_id,
+          'causation_sequence', event.causation_sequence,
+          'causation_event_id', event.causation_event_id,
+          'occurred_at_utc', to_char(
+            event.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
+          ),
+          'record_sha256', event.record_sha256,
+          'previous_event_sha256', event.previous_event_sha256
+        )::text, 'UTF8')), 'hex')
+      )
+  ),
+  'every emitted event must match independent identity, idempotency, and hash recomputation'
+);
+
+SELECT pg_temp.assert_true(
+  NOT EXISTS (
+    SELECT 1
+    FROM build_control.outbox_events AS outbox
+    JOIN build_control.control_events AS event ON event.event_id = outbox.event_id
+    WHERE event.aggregate_record_id LIKE 'TEST-%'
+      AND (
+        outbox.outbox_id <> 'OUT-' || encode(sha256(convert_to(
+          outbox.event_id, 'UTF8'
+        )), 'hex')
+        OR outbox.idempotency_key <> 'outbox:' || outbox.event_id
+        OR outbox.correlation_id <> event.correlation_id
+        OR outbox.event_sha256 <> event.event_sha256
+        OR outbox.created_at <> event.occurred_at
+        OR outbox.available_at <> outbox.created_at
+        OR outbox.delivery_state <> 'pending'
+      )
+  ),
+  'every outbox row must bind its event with deterministic pending-only identity'
+);
+
+DO $atomic_rollback$
+BEGIN
+  BEGIN
+    PERFORM build_control.append_record(
+      'TEST-ATOMIC-ROLLBACK', 'program', 1, 'OWNER-CTRL001-TEST', 'active',
+      '2026-09-01T00:02:00Z', NULL, NULL,
+      '{"name":"x","purpose":"x","scope":["x"],"exclusions":[],"start_condition":"x","terminal_condition":"x"}'::jsonb
+    );
+    RAISE EXCEPTION 'intentional record-event-outbox rollback';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'intentional record-event-outbox rollback' THEN
+      RAISE;
+    END IF;
+  END;
+
+  IF EXISTS (SELECT 1 FROM build_control.record_identities
+      WHERE record_id = 'TEST-ATOMIC-ROLLBACK')
+    OR EXISTS (SELECT 1 FROM build_control.record_versions
+      WHERE record_id = 'TEST-ATOMIC-ROLLBACK')
+    OR EXISTS (SELECT 1 FROM build_control.control_events
+      WHERE aggregate_record_id = 'TEST-ATOMIC-ROLLBACK')
+    OR EXISTS (
+      SELECT 1 FROM build_control.outbox_events AS outbox
+      JOIN build_control.control_events AS event ON event.event_id = outbox.event_id
+      WHERE event.aggregate_record_id = 'TEST-ATOMIC-ROLLBACK'
+    )
+  THEN
+    RAISE EXCEPTION 'rolled-back append left record, event, or outbox state';
+  END IF;
+END;
+$atomic_rollback$;
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.append_record(
+    'TEST-PROGRAM-001', 'program', 2, 'OWNER-CTRL001-TEST', 'held',
+    '2026-09-01T00:01:00Z', 1, 'Synthetic terminal transition',
+    '{"name":"Synthetic finite program","purpose":"Exercise CTRL-001 foundations","scope":["build-control tests"],"exclusions":["Product OS","production","external actions"],"start_condition":"Clean bootstrap passes","terminal_condition":"Synthetic proof completes"}'::jsonb
+  )
+$sql$, 'must supersede head|must be version');
+
+SELECT pg_temp.assert_true(
+  (SELECT count(*) FROM build_control.control_events
+   WHERE aggregate_record_id = 'TEST-PROGRAM-001') = 2
+  AND
+  (SELECT count(*)
+   FROM build_control.outbox_events AS outbox
+   JOIN build_control.control_events AS event ON event.event_id = outbox.event_id
+   WHERE event.aggregate_record_id = 'TEST-PROGRAM-001') = 2,
+  'duplicate append must not duplicate the deterministic event or outbox row'
 );
 
 SELECT pg_temp.assert_true(
@@ -321,6 +467,14 @@ SELECT pg_temp.expect_failure($sql$
     '{"name":"x","purpose":"x","scope":["x"],"exclusions":[],"start_condition":"x","terminal_condition":"x"}'::jsonb
   )
 $sql$, 'must supersede head|must be version');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.append_record(
+    'TEST-PROGRAM-001', 'program', 3, 'OWNER-CTRL001-TEST', 'held',
+    clock_timestamp(), NULL, 'Null predecessor bypass attempt',
+    '{"name":"x","purpose":"x","scope":["x"],"exclusions":[],"start_condition":"x","terminal_condition":"x"}'::jsonb
+  )
+$sql$, 'must supersede head|record_versions_supersession_shape');
 
 SELECT pg_temp.expect_failure($sql$
   SELECT build_control.append_record(
@@ -377,6 +531,18 @@ SELECT pg_temp.expect_failure($sql$
     )
   )
 $sql$, 'forbidden secret-sensitive or Product data|secret value');
+
+SELECT pg_temp.assert_true(
+  NOT EXISTS (
+    SELECT 1 FROM build_control.record_identities
+    WHERE record_id IN ('TEST-SECRET-KEY', 'TEST-PRODUCT-ID', 'TEST-SECRET-VALUE', 'TEST-AWS-SECRET-VALUE')
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM build_control.control_events
+    WHERE aggregate_record_id IN ('TEST-SECRET-KEY', 'TEST-PRODUCT-ID', 'TEST-SECRET-VALUE', 'TEST-AWS-SECRET-VALUE')
+  ),
+  'secret-looking and Product-data-rejected appends must emit no record or event state'
+);
 
 SELECT pg_temp.expect_failure($sql$
   SELECT build_control.append_record(
@@ -493,9 +659,35 @@ SELECT pg_temp.expect_failure($sql$
     2, 'Direct runtime insert', '{}'::jsonb
   )
 $sql$, 'permission denied');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.control_events (event_id)
+  VALUES ('EVT-0000000000000000000000000000000000000000000000000000000000000000')
+$sql$, 'permission denied');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.outbox_events (outbox_id)
+  VALUES ('OUT-0000000000000000000000000000000000000000000000000000000000000000')
+$sql$, 'permission denied');
 RESET ROLE;
 
 SET ROLE veroxa_build_owner;
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.control_events (event_id, event_type)
+  VALUES (
+    'EVT-0000000000000000000000000000000000000000000000000000000000000000',
+    'Bearer abcdefghijklmnopqrstuvwxyz123456'
+  )
+$sql$, 'forbidden secret-sensitive or Product data');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.outbox_events (outbox_id, topic)
+  VALUES (
+    'OUT-0000000000000000000000000000000000000000000000000000000000000000',
+    'Bearer abcdefghijklmnopqrstuvwxyz123456'
+  )
+$sql$, 'forbidden secret-sensitive or Product data');
+
 SELECT pg_temp.expect_failure($sql$
   UPDATE build_control.record_versions
   SET status = 'superseded'
@@ -508,7 +700,36 @@ SELECT pg_temp.expect_failure($sql$
 $sql$, 'append-only');
 
 SELECT pg_temp.expect_failure($sql$
-  TRUNCATE build_control.record_versions
+  TRUNCATE build_control.record_versions,
+    build_control.control_events,
+    build_control.outbox_events
+$sql$, 'append-only');
+
+SELECT pg_temp.expect_failure($sql$
+  UPDATE build_control.control_events
+  SET event_type = event_type
+$sql$, 'append-only');
+
+SELECT pg_temp.expect_failure($sql$
+  DELETE FROM build_control.control_events
+$sql$, 'append-only');
+
+SELECT pg_temp.expect_failure($sql$
+  TRUNCATE build_control.control_events,
+    build_control.outbox_events
+$sql$, 'append-only');
+
+SELECT pg_temp.expect_failure($sql$
+  UPDATE build_control.outbox_events
+  SET delivery_state = 'pending'
+$sql$, 'append-only');
+
+SELECT pg_temp.expect_failure($sql$
+  DELETE FROM build_control.outbox_events
+$sql$, 'append-only');
+
+SELECT pg_temp.expect_failure($sql$
+  TRUNCATE build_control.outbox_events
 $sql$, 'append-only');
 RESET ROLE;
 
@@ -518,6 +739,24 @@ SELECT pg_temp.assert_true(
   AND NOT has_table_privilege('veroxa_build_writer', 'build_control.record_versions', 'DELETE')
   AND NOT has_table_privilege('veroxa_build_writer', 'build_control.record_versions', 'TRUNCATE'),
   'runtime writer must not have direct mutation privileges'
+);
+
+SELECT pg_temp.assert_true(
+  NOT has_table_privilege('veroxa_build_writer', 'build_control.control_events', 'INSERT')
+  AND NOT has_table_privilege('veroxa_build_writer', 'build_control.control_events', 'UPDATE')
+  AND NOT has_table_privilege('veroxa_build_writer', 'build_control.control_events', 'DELETE')
+  AND NOT has_table_privilege('veroxa_build_writer', 'build_control.control_events', 'TRUNCATE')
+  AND NOT has_table_privilege('veroxa_build_writer', 'build_control.outbox_events', 'INSERT')
+  AND NOT has_table_privilege('veroxa_build_writer', 'build_control.outbox_events', 'UPDATE')
+  AND NOT has_table_privilege('veroxa_build_writer', 'build_control.outbox_events', 'DELETE')
+  AND NOT has_table_privilege('veroxa_build_writer', 'build_control.outbox_events', 'TRUNCATE')
+  AND NOT has_table_privilege('veroxa_build_identity_admin', 'build_control.control_events', 'INSERT')
+  AND NOT has_table_privilege('veroxa_build_identity_admin', 'build_control.outbox_events', 'INSERT')
+  AND NOT has_table_privilege('veroxa_build_reader', 'build_control.control_events', 'INSERT')
+  AND NOT has_table_privilege('veroxa_build_reader', 'build_control.outbox_events', 'INSERT')
+  AND has_table_privilege('veroxa_build_reader', 'build_control.control_events', 'SELECT')
+  AND has_table_privilege('veroxa_build_reader', 'build_control.outbox_events', 'SELECT'),
+  'event/outbox ACLs must expose read-only evidence and no runtime mutation'
 );
 
 SELECT pg_temp.assert_true(
@@ -579,7 +818,7 @@ SELECT pg_temp.assert_true(
 );
 
 SELECT pg_temp.assert_true(
-  (SELECT count(*) >= 10
+  (SELECT count(*) >= 16
    FROM pg_trigger AS t
    JOIN pg_class AS c ON c.oid = t.tgrelid
    JOIN pg_namespace AS n ON n.oid = c.relnamespace

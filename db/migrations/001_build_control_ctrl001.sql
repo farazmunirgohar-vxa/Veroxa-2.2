@@ -93,6 +93,8 @@ CREATE TABLE build_control.record_versions (
   previous_record_sha256 text,
   record_sha256 text NOT NULL DEFAULT repeat('0', 64),
   PRIMARY KEY (record_id, version),
+  CONSTRAINT record_versions_event_binding_unique
+    UNIQUE (record_id, version, record_sha256, recorded_at),
   CONSTRAINT record_versions_identity_fk
     FOREIGN KEY (record_id, record_kind)
     REFERENCES build_control.record_identities (record_id, record_kind)
@@ -108,7 +110,8 @@ CREATE TABLE build_control.record_versions (
   CONSTRAINT record_versions_supersession_shape CHECK (
     (version = 1 AND supersedes_version IS NULL AND supersession_reason IS NULL)
     OR
-    (version > 1 AND supersedes_version = version - 1
+    (version > 1 AND supersedes_version IS NOT NULL
+      AND supersedes_version = version - 1
       AND supersession_reason IS NOT NULL
       AND btrim(supersession_reason) <> '')
   ),
@@ -126,6 +129,147 @@ CREATE TABLE build_control.record_versions (
 
 CREATE INDEX record_versions_kind_status_idx
   ON build_control.record_versions (record_kind, status, record_id, version DESC);
+
+CREATE TABLE build_control.control_events (
+  event_id text PRIMARY KEY,
+  event_type text NOT NULL,
+  contract_version integer NOT NULL,
+  aggregate_record_id text NOT NULL,
+  aggregate_version integer NOT NULL,
+  aggregate_sequence integer NOT NULL,
+  idempotency_key text NOT NULL UNIQUE,
+  correlation_id text NOT NULL,
+  causation_sequence integer,
+  causation_event_id text,
+  occurred_at timestamptz NOT NULL,
+  record_sha256 text NOT NULL,
+  previous_event_sha256 text,
+  event_sha256 text NOT NULL UNIQUE,
+  CONSTRAINT control_events_record_version_fk
+    FOREIGN KEY (
+      aggregate_record_id, aggregate_version, record_sha256, occurred_at
+    )
+    REFERENCES build_control.record_versions (
+      record_id, version, record_sha256, recorded_at
+    )
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CONSTRAINT control_events_aggregate_version_unique
+    UNIQUE (aggregate_record_id, aggregate_version),
+  CONSTRAINT control_events_aggregate_sequence_unique
+    UNIQUE (aggregate_record_id, aggregate_sequence),
+  CONSTRAINT control_events_causation_binding_unique
+    UNIQUE (aggregate_record_id, aggregate_sequence, event_id, event_sha256),
+  CONSTRAINT control_events_outbox_binding_unique
+    UNIQUE (event_id, event_sha256, correlation_id, occurred_at),
+  CONSTRAINT control_events_causation_fk
+    FOREIGN KEY (
+      aggregate_record_id, causation_sequence,
+      causation_event_id, previous_event_sha256
+    )
+    REFERENCES build_control.control_events (
+      aggregate_record_id, aggregate_sequence,
+      event_id, event_sha256
+    )
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CONSTRAINT control_events_type_contract CHECK (
+    event_type = 'governing_record.version_appended'
+    AND contract_version = 1
+  ),
+  CONSTRAINT control_events_sequence_shape CHECK (
+    aggregate_version > 0 AND aggregate_sequence = aggregate_version
+  ),
+  CONSTRAINT control_events_id_format CHECK (
+    event_id = 'EVT-' || encode(sha256(convert_to(
+      aggregate_record_id || ':' || aggregate_version::text || ':' || record_sha256,
+      'UTF8'
+    )), 'hex')
+    AND idempotency_key =
+      'record-version:' || aggregate_record_id || ':' || aggregate_version::text
+    AND correlation_id = 'CORR-' || encode(
+      sha256(convert_to(aggregate_record_id, 'UTF8')), 'hex'
+    )
+  ),
+  CONSTRAINT control_events_time_finite CHECK (isfinite(occurred_at)),
+  CONSTRAINT control_events_hash_format CHECK (
+    record_sha256 ~ '^[0-9a-f]{64}$'
+    AND event_sha256 ~ '^[0-9a-f]{64}$'
+    AND (previous_event_sha256 IS NULL OR previous_event_sha256 ~ '^[0-9a-f]{64}$')
+  ),
+  CONSTRAINT control_events_integrity_hash CHECK (
+    event_sha256 = encode(sha256(convert_to(jsonb_build_object(
+      'event_id', event_id,
+      'event_type', event_type,
+      'contract_version', contract_version,
+      'aggregate_record_id', aggregate_record_id,
+      'aggregate_version', aggregate_version,
+      'aggregate_sequence', aggregate_sequence,
+      'idempotency_key', idempotency_key,
+      'correlation_id', correlation_id,
+      'causation_sequence', causation_sequence,
+      'causation_event_id', causation_event_id,
+      'occurred_at_utc', to_char(
+        occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
+      ),
+      'record_sha256', record_sha256,
+      'previous_event_sha256', previous_event_sha256
+    )::text, 'UTF8')), 'hex')
+  ),
+  CONSTRAINT control_events_chain_shape CHECK (
+    (aggregate_version = 1
+      AND causation_sequence IS NULL
+      AND causation_event_id IS NULL
+      AND previous_event_sha256 IS NULL)
+    OR
+    (aggregate_version > 1
+      AND causation_sequence IS NOT NULL
+      AND causation_sequence = aggregate_version - 1
+      AND causation_event_id IS NOT NULL
+      AND previous_event_sha256 IS NOT NULL)
+  )
+);
+
+CREATE INDEX control_events_occurred_idx
+  ON build_control.control_events (occurred_at, event_id);
+
+CREATE TABLE build_control.outbox_events (
+  outbox_id text PRIMARY KEY,
+  event_id text NOT NULL UNIQUE,
+  topic text NOT NULL,
+  contract_version integer NOT NULL,
+  idempotency_key text NOT NULL UNIQUE,
+  correlation_id text NOT NULL,
+  event_sha256 text NOT NULL,
+  created_at timestamptz NOT NULL,
+  available_at timestamptz NOT NULL,
+  delivery_state text NOT NULL,
+  CONSTRAINT outbox_events_event_fk
+    FOREIGN KEY (event_id, event_sha256, correlation_id, created_at)
+    REFERENCES build_control.control_events (
+      event_id, event_sha256, correlation_id, occurred_at
+    )
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CONSTRAINT outbox_events_contract CHECK (
+    topic = 'build_control.governing_record.version_appended.v1'
+    AND contract_version = 1
+    AND delivery_state = 'pending'
+  ),
+  CONSTRAINT outbox_events_identity_shape CHECK (
+    outbox_id = 'OUT-' || encode(sha256(convert_to(event_id, 'UTF8')), 'hex')
+    AND idempotency_key = 'outbox:' || event_id
+  ),
+  CONSTRAINT outbox_events_time_shape CHECK (
+    isfinite(created_at)
+    AND isfinite(available_at)
+    AND available_at = created_at
+  ),
+  CONSTRAINT outbox_events_hash_format CHECK (
+    event_sha256 ~ '^[0-9a-f]{64}$'
+  )
+);
+
+CREATE INDEX outbox_events_pending_idx
+  ON build_control.outbox_events (available_at, outbox_id)
+  WHERE delivery_state = 'pending';
 
 CREATE VIEW build_control.record_history
 WITH (security_barrier = true)
@@ -881,7 +1025,9 @@ BEGIN
         USING ERRCODE = '23514';
     END IF;
     NEW.previous_record_sha256 := NULL;
-  ELSIF NEW.version <> head_version + 1 OR NEW.supersedes_version <> head_version THEN
+  ELSIF NEW.version <> head_version + 1
+    OR NEW.supersedes_version IS DISTINCT FROM head_version
+  THEN
     RAISE EXCEPTION 'version for % must supersede head % as version %',
       NEW.record_id, head_version, head_version + 1
       USING ERRCODE = '40001';
@@ -995,6 +1141,139 @@ BEGIN
     WHERE rv.record_id = NEW.record_id AND rv.version = 1
   ) THEN
     RAISE EXCEPTION 'record identity % has no version 1', NEW.record_id
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NULL;
+END;
+$function$;
+
+CREATE FUNCTION build_control.emit_record_version_event()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, build_control
+AS $function$
+DECLARE
+  prior_event_id text;
+  prior_event_sha256 text;
+  prior_event_sequence integer;
+  emitted_event_id text;
+  emitted_correlation_id text;
+  emitted_event_sha256 text;
+BEGIN
+  IF NEW.version > 1 THEN
+    SELECT event.event_id, event.event_sha256, event.aggregate_sequence
+    INTO prior_event_id, prior_event_sha256, prior_event_sequence
+    FROM build_control.control_events AS event
+    WHERE event.aggregate_record_id = NEW.record_id
+      AND event.aggregate_version = NEW.version - 1;
+
+    IF prior_event_id IS NULL OR prior_event_sha256 IS NULL THEN
+      RAISE EXCEPTION 'event predecessor missing for record % version %',
+        NEW.record_id, NEW.version
+        USING ERRCODE = '23503';
+    END IF;
+  END IF;
+
+  emitted_event_id := 'EVT-' || encode(sha256(convert_to(
+    NEW.record_id || ':' || NEW.version::text || ':' || NEW.record_sha256,
+    'UTF8'
+  )), 'hex');
+  emitted_correlation_id := 'CORR-' || encode(sha256(convert_to(
+    NEW.record_id, 'UTF8'
+  )), 'hex');
+  emitted_event_sha256 := encode(sha256(convert_to(jsonb_build_object(
+    'event_id', emitted_event_id,
+    'event_type', 'governing_record.version_appended',
+    'contract_version', 1,
+    'aggregate_record_id', NEW.record_id,
+    'aggregate_version', NEW.version,
+    'aggregate_sequence', NEW.version,
+    'idempotency_key', 'record-version:' || NEW.record_id || ':' || NEW.version::text,
+    'correlation_id', emitted_correlation_id,
+    'causation_sequence', prior_event_sequence,
+    'causation_event_id', prior_event_id,
+    'occurred_at_utc', to_char(
+      NEW.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
+    ),
+    'record_sha256', NEW.record_sha256,
+    'previous_event_sha256', prior_event_sha256
+  )::text, 'UTF8')), 'hex');
+
+  INSERT INTO build_control.control_events (
+    event_id,
+    event_type,
+    contract_version,
+    aggregate_record_id,
+    aggregate_version,
+    aggregate_sequence,
+    idempotency_key,
+    correlation_id,
+    causation_sequence,
+    causation_event_id,
+    occurred_at,
+    record_sha256,
+    previous_event_sha256,
+    event_sha256
+  ) VALUES (
+    emitted_event_id,
+    'governing_record.version_appended',
+    1,
+    NEW.record_id,
+    NEW.version,
+    NEW.version,
+    'record-version:' || NEW.record_id || ':' || NEW.version::text,
+    emitted_correlation_id,
+    prior_event_sequence,
+    prior_event_id,
+    NEW.recorded_at,
+    NEW.record_sha256,
+    prior_event_sha256,
+    emitted_event_sha256
+  );
+
+  INSERT INTO build_control.outbox_events (
+    outbox_id,
+    event_id,
+    topic,
+    contract_version,
+    idempotency_key,
+    correlation_id,
+    event_sha256,
+    created_at,
+    available_at,
+    delivery_state
+  ) VALUES (
+    'OUT-' || encode(sha256(convert_to(emitted_event_id, 'UTF8')), 'hex'),
+    emitted_event_id,
+    'build_control.governing_record.version_appended.v1',
+    1,
+    'outbox:' || emitted_event_id,
+    emitted_correlation_id,
+    emitted_event_sha256,
+    NEW.recorded_at,
+    NEW.recorded_at,
+    'pending'
+  );
+
+  RETURN NULL;
+END;
+$function$;
+
+CREATE FUNCTION build_control.ensure_event_has_outbox()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, build_control
+AS $function$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM build_control.outbox_events AS outbox
+    WHERE outbox.event_id = NEW.event_id
+      AND outbox.event_sha256 = NEW.event_sha256
+      AND outbox.correlation_id = NEW.correlation_id
+      AND outbox.created_at = NEW.occurred_at
+  ) THEN
+    RAISE EXCEPTION 'Build OS event % has no exact outbox row', NEW.event_id
       USING ERRCODE = '23514';
   END IF;
   RETURN NULL;
@@ -1121,6 +1400,15 @@ CREATE TRIGGER record_versions_validate_insert
 BEFORE INSERT ON build_control.record_versions
 FOR EACH ROW EXECUTE FUNCTION build_control.validate_record_version_insert();
 
+CREATE TRIGGER record_versions_emit_event
+AFTER INSERT ON build_control.record_versions
+FOR EACH ROW EXECUTE FUNCTION build_control.emit_record_version_event();
+
+CREATE CONSTRAINT TRIGGER control_events_require_outbox
+AFTER INSERT ON build_control.control_events
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION build_control.ensure_event_has_outbox();
+
 CREATE CONSTRAINT TRIGGER record_identities_require_version
 AFTER INSERT ON build_control.record_identities
 DEFERRABLE INITIALLY DEFERRED
@@ -1134,7 +1422,9 @@ BEGIN
     'schema_migrations',
     'control_owners',
     'record_identities',
-    'record_versions'
+    'record_versions',
+    'control_events',
+    'outbox_events'
   ]
   LOOP
     EXECUTE format(
@@ -1182,6 +1472,8 @@ GRANT SELECT ON build_control.schema_migrations,
   build_control.control_owners,
   build_control.record_identities,
   build_control.record_versions,
+  build_control.control_events,
+  build_control.outbox_events,
   build_control.record_history,
   build_control.record_heads
 TO veroxa_build_reader, veroxa_build_writer;
@@ -1203,6 +1495,8 @@ ALTER TABLE build_control.schema_migrations OWNER TO veroxa_build_owner;
 ALTER TABLE build_control.control_owners OWNER TO veroxa_build_owner;
 ALTER TABLE build_control.record_identities OWNER TO veroxa_build_owner;
 ALTER TABLE build_control.record_versions OWNER TO veroxa_build_owner;
+ALTER TABLE build_control.control_events OWNER TO veroxa_build_owner;
+ALTER TABLE build_control.outbox_events OWNER TO veroxa_build_owner;
 ALTER VIEW build_control.record_history OWNER TO veroxa_build_owner;
 ALTER VIEW build_control.record_heads OWNER TO veroxa_build_owner;
 
@@ -1231,6 +1525,8 @@ ALTER FUNCTION build_control.reject_mutation() OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.reject_sensitive_row() OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.validate_record_version_insert() OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.ensure_identity_has_version() OWNER TO veroxa_build_owner;
+ALTER FUNCTION build_control.emit_record_version_event() OWNER TO veroxa_build_owner;
+ALTER FUNCTION build_control.ensure_event_has_outbox() OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.register_owner(text, build_control.owner_kind, text, name) OWNER TO veroxa_build_owner;
 ALTER FUNCTION build_control.append_record(
   text, build_control.record_kind, integer, text,

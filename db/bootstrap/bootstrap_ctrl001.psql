@@ -134,9 +134,13 @@ BEGIN
   IF to_regclass('build_control.control_owners') IS NULL
     OR to_regclass('build_control.record_identities') IS NULL
     OR to_regclass('build_control.record_versions') IS NULL
+    OR to_regclass('build_control.control_events') IS NULL
+    OR to_regclass('build_control.outbox_events') IS NULL
     OR to_regclass('build_control.record_history') IS NULL
     OR to_regclass('build_control.record_heads') IS NULL
     OR to_regprocedure('build_control.append_record(text,build_control.record_kind,integer,text,build_control.record_status,timestamp with time zone,integer,text,jsonb)') IS NULL
+    OR to_regprocedure('build_control.emit_record_version_event()') IS NULL
+    OR to_regprocedure('build_control.ensure_event_has_outbox()') IS NULL
   THEN
     RAISE EXCEPTION 'CTRL-001 ledger exists but required objects are missing';
   END IF;

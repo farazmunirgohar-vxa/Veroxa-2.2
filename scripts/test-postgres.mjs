@@ -30,6 +30,9 @@ const assertSafeTarget = ({ databaseUrl, disposableFlag, isolatedFlag }) => {
   if (parsedUrl.password) {
     throw new Error('Refusing a password-bearing database URL because process arguments are observable.');
   }
+  if (parsedUrl.username !== 'postgres') {
+    throw new Error('Refusing a database URL whose explicit username is not postgres.');
+  }
   if (parsedUrl.search) {
     throw new Error('Refusing database URL query parameters because they can change connection behavior.');
   }
@@ -46,11 +49,21 @@ const assertSafeTarget = ({ databaseUrl, disposableFlag, isolatedFlag }) => {
   if (!databaseName || databaseName.includes('/') || databaseName.includes('\0')) {
     throw new Error('Refusing an empty or multi-segment database name.');
   }
+  if (!/^[a-z][a-z0-9_]{0,62}$/.test(databaseName)) {
+    throw new Error('Refusing a database name outside the bounded lowercase identifier format.');
+  }
   if (!/(^|[-_])(ctrl001|test|ci|scratch|disposable)([-_]|$)/i.test(databaseName)) {
     throw new Error('Refusing database name without a delimited disposable/test marker.');
   }
 
   return { parsedUrl, databaseName };
+};
+
+const assertSafeServiceContainerId = (containerId) => {
+  if (!/^[0-9a-f]{64}$/.test(containerId ?? '')) {
+    throw new Error('CTRL001_POSTGRES_SERVICE_CONTAINER_ID must be one exact 64-hex service container ID.');
+  }
+  return containerId;
 };
 
 const stdoutHasExactMarker = (stdout, marker) => stdout
@@ -81,7 +94,7 @@ const buildChildEnv = (environment) => {
 const runTargetSafetySelfTest = () => {
   const accepted = [
     'postgresql://postgres@127.0.0.1:5432/ctrl001_test',
-    'postgres://postgres@[::1]:5432/disposable-ctrl001'
+    'postgres://postgres@[::1]:5432/disposable_ctrl001'
   ];
   const passwordBearingUrl = new URL(accepted[0]);
   passwordBearingUrl.password = 'secret';
@@ -96,13 +109,17 @@ const runTargetSafetySelfTest = () => {
     { databaseUrl: 'https://127.0.0.1:5432/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
     { databaseUrl: 'postgresql://postgres@db.example.com:5432/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
     { databaseUrl: 'postgresql://postgres@localhost:5432/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://127.0.0.1:5432/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://operator@127.0.0.1:5432/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
     { databaseUrl: 'postgresql://postgres@127.0.0.1/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
     { databaseUrl: 'postgresql://postgres@127.0.0.1:6543/ctrl001_test', disposableFlag: 'YES', isolatedFlag: 'YES' },
     { databaseUrl: passwordBearingUrl.href, disposableFlag: 'YES', isolatedFlag: 'YES' },
     { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/ctrl001_test?sslmode=disable', disposableFlag: 'YES', isolatedFlag: 'YES' },
     { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/ctrl001_test#fragment', disposableFlag: 'YES', isolatedFlag: 'YES' },
     { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/veroxa', disposableFlag: 'YES', isolatedFlag: 'YES' },
-    { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/ctrl001_test%2Fother', disposableFlag: 'YES', isolatedFlag: 'YES' }
+    { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/ctrl001_test%2Fother', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/ctrl001_test%3Dhost%3Ddb.example.com', disposableFlag: 'YES', isolatedFlag: 'YES' },
+    { databaseUrl: 'postgresql://postgres@127.0.0.1:5432/ctrl001_test%20host%3Ddb.example.com', disposableFlag: 'YES', isolatedFlag: 'YES' }
   ];
   for (const candidate of rejected) {
     let refused = false;
@@ -112,6 +129,25 @@ const runTargetSafetySelfTest = () => {
       refused = true;
     }
     if (!refused) throw new Error(`Runner guard accepted unsafe target: ${candidate.databaseUrl ?? '(missing URL)'}`);
+  }
+  const acceptedContainerId = 'a'.repeat(64);
+  assertSafeServiceContainerId(acceptedContainerId);
+  const rejectedContainerIds = [
+    undefined,
+    '',
+    'a'.repeat(63),
+    'a'.repeat(65),
+    'g'.repeat(64),
+    `${'a'.repeat(64)} --privileged`
+  ];
+  for (const containerId of rejectedContainerIds) {
+    let refused = false;
+    try {
+      assertSafeServiceContainerId(containerId);
+    } catch {
+      refused = true;
+    }
+    if (!refused) throw new Error(`Runner guard accepted unsafe service container ID: ${containerId}`);
   }
   if (!stdoutHasExactMarker(' clean \n', 'clean')
     || stdoutHasExactMarker('not_clean\n', 'clean')
@@ -153,6 +189,8 @@ const runTargetSafetySelfTest = () => {
     status: 'RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS',
     accepted_cases: accepted.length,
     rejected_cases: rejected.length,
+    accepted_service_container_ids: 1,
+    rejected_service_container_ids: rejectedContainerIds.length,
     exact_marker_cases: 7,
     environment_sanitization_cases: 1,
     ctrl001_acceptance: 'NO-PASS: this offline guard test does not execute PostgreSQL'
@@ -168,8 +206,20 @@ if (process.argv.includes('--self-test-target-safety')) {
 }
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
-assertSafeTarget({
+const { parsedUrl, databaseName } = assertSafeTarget({
   databaseUrl,
+  disposableFlag: process.env.CTRL001_DISPOSABLE_DATABASE,
+  isolatedFlag: process.env.CTRL001_ISOLATED_CLUSTER
+});
+const serviceContainerId = assertSafeServiceContainerId(
+  process.env.CTRL001_POSTGRES_SERVICE_CONTAINER_ID
+);
+const restoreDatabaseName = 'ctrl001_ci_restore';
+const restoreUrlObject = new URL(parsedUrl.href);
+restoreUrlObject.pathname = `/${restoreDatabaseName}`;
+const restoreDatabaseUrl = restoreUrlObject.href;
+assertSafeTarget({
+  databaseUrl: restoreDatabaseUrl,
   disposableFlag: process.env.CTRL001_DISPOSABLE_DATABASE,
   isolatedFlag: process.env.CTRL001_ISOLATED_CLUSTER
 });
@@ -183,19 +233,48 @@ if (psqlVersion.error || psqlVersion.status !== 0) {
   throw new Error('psql is required for PostgreSQL integration tests.');
 }
 
+const runDockerSync = (commandArgs, { timeout = 30000 } = {}) => {
+  const result = spawnSync('docker', ['exec', serviceContainerId, ...commandArgs], {
+    cwd: root,
+    encoding: 'utf8',
+    env: childEnv,
+    timeout,
+    maxBuffer: 2 * 1024 * 1024
+  });
+  if (result.error?.code === 'ETIMEDOUT') {
+    throw new Error(`PostgreSQL 17 service command timed out: ${commandArgs[0]}`);
+  }
+  if (result.error || result.status !== 0) {
+    throw new Error(`PostgreSQL 17 service command failed: ${commandArgs[0]}; exit=${result.status}; stderr=${result.stderr?.slice(-2000)}`);
+  }
+  return result;
+};
+
+const postgres17Tools = {};
+for (const tool of ['pg_dump', 'pg_restore', 'createdb']) {
+  const versionResult = runDockerSync([tool, '--version'], { timeout: 5000 });
+  const version = versionResult.stdout.trim();
+  if (!/\(PostgreSQL\) 17\.\d+(?:\.\d+)?\b/.test(version)) {
+    throw new Error(`Exact PostgreSQL 17 ${tool} is required; observed ${version}`);
+  }
+  postgres17Tools[tool] = version;
+}
+
 const migrationPath = resolve(root, 'db/migrations/001_build_control_ctrl001.sql');
 const bootstrapPath = resolve(root, 'db/bootstrap/bootstrap_ctrl001.psql');
 const migrationSha256 = createHash('sha256').update(await readFile(migrationPath)).digest('hex');
 
-const psqlArgs = (file, variables = {}) => {
-  const args = ['-X', '--set', 'ON_ERROR_STOP=1', '--dbname', databaseUrl];
+const psqlArgs = (file, variables = {}, targetDatabaseUrl = databaseUrl) => {
+  const args = ['-X', '--set', 'ON_ERROR_STOP=1', '--dbname', targetDatabaseUrl];
   for (const [name, value] of Object.entries(variables)) args.push('--set', `${name}=${value}`);
   args.push('--file', file);
   return args;
 };
 
-const runSync = (file, { variables = {}, marker, expectFailure } = {}) => {
-  const result = spawnSync('psql', psqlArgs(file, variables), {
+const runSync = (file, {
+  variables = {}, marker, expectFailure, targetDatabaseUrl = databaseUrl
+} = {}) => {
+  const result = spawnSync('psql', psqlArgs(file, variables, targetDatabaseUrl), {
     cwd: root, encoding: 'utf8', env: childEnv, timeout: 30000
   });
   if (result.error?.code === 'ETIMEDOUT') throw new Error(`psql timed out: ${file}`);
@@ -236,9 +315,10 @@ const runAsync = (file, variables = {}) => new Promise((resolvePromise, rejectPr
   });
 });
 
-const fingerprint = (includeBuildControlData = false) => {
+const fingerprint = (includeBuildControlData = false, targetDatabaseUrl = databaseUrl) => {
   const result = runSync(resolve(root, 'db/tests/catalog_fingerprint.sql'), {
-    variables: { include_build_control_data: includeBuildControlData ? '1' : '0' }
+    variables: { include_build_control_data: includeBuildControlData ? '1' : '0' },
+    targetDatabaseUrl
   });
   return extractExactFingerprint(result.stdout);
 };
@@ -293,6 +373,74 @@ if (winners.length !== 1 || losers.length !== 1) {
 }
 runSync(resolve(root, 'db/tests/concurrency_verify.sql'), { marker: 'concurrency-one-winner-ok' });
 
+const sourceBackupFingerprint = fingerprint(true);
+const backupPath = '/tmp/ctrl001-build-control.dump';
+runDockerSync([
+  'pg_dump',
+  '--host', '127.0.0.1',
+  '--port', '5432',
+  '--username', 'postgres',
+  '--no-password',
+  '--dbname', databaseName,
+  '--format', 'custom',
+  '--schema', 'build_control',
+  '--file', backupPath
+], { timeout: 30000 });
+
+const archiveSizeResult = runDockerSync(['stat', '-c', '%s', backupPath], { timeout: 5000 });
+const archiveSizeText = archiveSizeResult.stdout.trim();
+if (!/^[1-9][0-9]*$/.test(archiveSizeText)) {
+  throw new Error(`Backup archive size output was malformed: ${archiveSizeText}`);
+}
+const archiveBytes = Number(archiveSizeText);
+if (!Number.isSafeInteger(archiveBytes) || archiveBytes < 1 || archiveBytes > 8 * 1024 * 1024) {
+  throw new Error(`Backup archive size is outside the bounded proof limit: ${archiveSizeText}`);
+}
+const archiveHashResult = runDockerSync(['sha256sum', backupPath], { timeout: 5000 });
+const archiveSha256 = archiveHashResult.stdout.trim()
+  .match(/^([0-9a-f]{64})[ \t]+\/tmp\/ctrl001-build-control\.dump$/)?.[1];
+if (!archiveSha256) throw new Error('Backup archive SHA-256 output was missing or malformed.');
+
+runDockerSync([
+  'createdb',
+  '--host', '127.0.0.1',
+  '--port', '5432',
+  '--username', 'postgres',
+  '--no-password',
+  '--maintenance-db', 'postgres',
+  '--template', 'template0',
+  restoreDatabaseName
+], { timeout: 10000 });
+runDockerSync([
+  'pg_restore',
+  '--host', '127.0.0.1',
+  '--port', '5432',
+  '--username', 'postgres',
+  '--no-password',
+  '--dbname', restoreDatabaseName,
+  '--exit-on-error',
+  '--single-transaction',
+  backupPath
+], { timeout: 30000 });
+
+runSync(resolve(root, 'db/tests/bootstrap_readback.sql'), {
+  variables: {
+    migration_sha256: migrationSha256,
+    expect_empty_event_stream: '0'
+  },
+  marker: 'bootstrap-readback-ok',
+  targetDatabaseUrl: restoreDatabaseUrl
+});
+runSync(resolve(root, 'db/tests/backup_restore_readback.sql'), {
+  variables: { migration_sha256: migrationSha256 },
+  marker: 'backup-restore-readback-ok',
+  targetDatabaseUrl: restoreDatabaseUrl
+});
+const restoredBackupFingerprint = fingerprint(true, restoreDatabaseUrl);
+if (sourceBackupFingerprint !== restoredBackupFingerprint) {
+  throw new Error('Restored Build OS catalog/data fingerprint differs from the source database.');
+}
+
 console.log(JSON.stringify({
   status: 'POSTGRES_TESTS_PASS_NOT_CTRL001_PASS',
   postgres_client: psqlVersion.stdout.trim(),
@@ -302,5 +450,12 @@ console.log(JSON.stringify({
   specified_rerun: 'test-verified',
   schema_unit_permission_abuse_readback: 'test-verified',
   concurrent_append_one_winner: 'test-verified',
+  build_event_outbox: 'test-verified',
+  synthetic_backup_restore: 'test-verified',
+  postgres17_backup_tools: postgres17Tools,
+  backup_archive_bytes: archiveBytes,
+  backup_archive_sha256: archiveSha256,
+  source_catalog_data_sha256: sourceBackupFingerprint,
+  restored_catalog_data_sha256: restoredBackupFingerprint,
   ctrl001_acceptance: 'NO-PASS: semantic no-secret/no-Product-data proof and governing Gate 0/FD-004 records remain unverified'
 }, null, 2));

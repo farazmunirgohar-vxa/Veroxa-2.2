@@ -165,6 +165,7 @@ WITH facts AS (
   JOIN pg_class AS c ON c.oid = trigger_row.tgrelid
   JOIN pg_namespace AS n ON n.oid = c.relnamespace
   WHERE n.nspname = 'build_control'
+    AND NOT trigger_row.tgisinternal
 
   UNION ALL
   SELECT 'policy:' || jsonb_build_object(
@@ -246,6 +247,12 @@ FROM facts
     UNION ALL
     SELECT 'data:record_versions:' || to_jsonb(row_data)::text
     FROM build_control.record_versions AS row_data
+    UNION ALL
+    SELECT 'data:control_events:' || to_jsonb(row_data)::text
+    FROM build_control.control_events AS row_data
+    UNION ALL
+    SELECT 'data:outbox_events:' || to_jsonb(row_data)::text
+    FROM build_control.outbox_events AS row_data
   ), combined_facts AS (
     SELECT 'catalog:' || :'ctrl001_catalog_sha256' AS fact
     UNION ALL

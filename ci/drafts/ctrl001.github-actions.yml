@@ -76,4 +76,6 @@ jobs:
         run: npm run test:runner-guard
 
       - name: Run disposable PostgreSQL 17 proof
+        env:
+          CTRL001_POSTGRES_SERVICE_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: npm run test:postgres

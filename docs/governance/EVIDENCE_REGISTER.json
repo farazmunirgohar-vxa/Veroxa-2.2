@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.8",
-  "status": "CTRL001_RUN2_FAILURE_AND_SECOND_FORWARD_REPAIR_CAPTURED_NO_TASK_PASS",
+  "version": "1.0.9",
+  "status": "CTRL001_RUN3_SUCCESS_VERIFIER_DENIAL_AND_AUTHORIZED_CANONICAL_CORRECTION_CAPTURED_NO_TASK_PASS",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T00:54:20Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.7"],
+  "updated_at": "2026-09-02T01:40:10Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.8"],
   "superseded_by": null,
   "entries": [
     {
@@ -541,12 +541,87 @@
       ],
       "supersedes": ["EVD-CTRL001-STATIC-009@1.0.0"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-CI-003",
+      "version": "1.0.0",
+      "status": "PRIOR_EXACT_HEAD_POSTGRESQL17_WORKFLOW_PASSED_CANONICAL_COMPLETENESS_NOT_PROVED",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T01:40:10Z",
+      "updated_at": "2026-09-02T01:40:10Z",
+      "observed_at": "2026-09-02T00:56:02Z",
+      "claim": "Authorized GitHub Actions run 33577305042 and job 100083989198 checked out exact PR head 4cb8595fe530455e0893ac4fe05447d8ef5e738e, tree 00cf72c0011028e72d19d02685e7e9567084a5b0, and passed every then-defined static, runner-guard, PostgreSQL 17 bootstrap, rollback, rerun, permission, abuse, readback, and concurrency step; checkpoint comment 5502715003 recorded that result at 2026-09-02T00:57:06Z.",
+      "method": "authenticated GitHub Actions exact-head, run, job, step, decoded-log, commit-tree, and PR #1 checkpoint-comment readback",
+      "identity": "github-actions:run/33577305042:job/100083989198@4cb8595fe530455e0893ac4fe05447d8ef5e738e:tree/00cf72c0011028e72d19d02685e7e9567084a5b0:pr-comment/5502715003",
+      "limitations": [
+        "The prior candidate omitted the adopted manual's Build OS events/outbox implementation and synthetic backup/restore proof, so the green workflow did not prove canonical CTRL-001 completeness.",
+        "The connected readback did not expose the account's billed-spend ledger; zero actual paid spend was not independently confirmed.",
+        "The prior-head result is preserved evidence but does not verify the corrected candidate and creates no task or gate PASS."
+      ],
+      "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-VERIFIER-001",
+      "version": "1.0.0",
+      "status": "INDEPENDENT_EXACT_HEAD_REVIEW_DENIED_CANONICAL_COMPLETENESS",
+      "owner": "Independent CTRL-001 Verifier",
+      "created_at": "2026-09-02T01:40:10Z",
+      "updated_at": "2026-09-02T01:40:10Z",
+      "observed_at": "2026-09-02T01:05:16Z",
+      "claim": "The logically separate verifier reviewed exact head 4cb8595fe530455e0893ac4fe05447d8ef5e738e read-only, accepted AC-001, AC-002, AC-003, AC-004, and AC-006, and denied CTRL-001 because AC-005 lacked the adopted manual's events/outbox and synthetic backup/restore requirements.",
+      "method": "independent read-only exact-head source, workflow-result, and admitted-fixture review with verdict recorded in PR #1 checkpoint comment 5502779364",
+      "identity": "independent-verifier:ctrl001@4cb8595fe530455e0893ac4fe05447d8ef5e738e:deny:pr-comment/5502779364",
+      "limitations": [
+        "This verdict applies only to the prior exact head and cannot verify later correction bytes.",
+        "The accepted criteria must be rechecked on the corrected exact head because the source will change.",
+        "No merge, deployment, Product, provider, or production claim was reviewed or authorized."
+      ],
+      "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-AUTH-G1A-003",
+      "version": "1.0.0",
+      "status": "FOUNDER_ADDITIONAL_CORRECTION_AUTHORIZATION_CAPTURED",
+      "owner": "Veroxa Governance",
+      "created_at": "2026-09-02T01:40:10Z",
+      "updated_at": "2026-09-02T01:40:10Z",
+      "observed_at": "2026-09-02T01:40:10Z",
+      "claim": "Faraz Gohar issued VXA-AUTH-G1A-2026-09-02-003 for exactly one additional bounded CTRL-001 events/outbox plus disposable PostgreSQL 17 backup/restore correction strategy notwithstanding the reached two-repair ceiling, while preserving the stated exclusions, 12-minute cap, contents:read permission, reused-verifier requirement, and zero-paid-spend limit.",
+      "method": "direct founder message capture and bounded normalization into AUTHORIZATION-REGISTER-001@1.0.3",
+      "identity": "authorization:VXA-AUTH-G1A-2026-09-02-003@1.0.0",
+      "limitations": ["The repository recording timestamp is used because an immutable UI message export and exact UI event timestamp were not independently available; this does not broaden authority."],
+      "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-STATIC-011",
+      "version": "1.0.0",
+      "status": "COMBINED_SOURCE_CHECK_PASSED_NOT_CTRL001_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T01:40:10Z",
+      "updated_at": "2026-09-02T01:40:10Z",
+      "observed_at": "2026-09-02T01:40:10Z",
+      "claim": "The founder-authorized canonical correction defines atomic immutable Build OS events/outbox, deterministic event and outbox identities, integrity and rejection tests, and a temporary PostgreSQL 17 schema backup/fresh-database restore proof; the corrected dependency-free source validator and offline runner guard pass on Node 24.19.0.",
+      "method": "exact prior-head reconstruction, forward-only source correction, JSON and JavaScript parsing, direct scripts/validate.mjs execution, and scripts/test-postgres.mjs --self-test-target-safety",
+      "identity": "sha256:cce56fa29593198291c122587579a58e6c1afa7afbb3d6eaf65235bec54e459d",
+      "identity_scope": "sorted candidate path and UTF-8 content framing for every CTRL-001 file except the self-referential Evidence register and mutable Active Documents router",
+      "limitations": [
+        "The Evidence register and Active Documents router are excluded from the material digest; the final Git commit and tree must identify the whole candidate.",
+        "The corrected PostgreSQL 17 event/outbox and backup/restore paths are source-defined but have not executed yet.",
+        "The synthetic schema-scoped restore reuses cluster-global NOLOGIN roles inside the same disposable service and does not prove independent cluster-role disaster recovery.",
+        "Pattern and schema checks cannot prove semantic absence of every secret or Product-data value; independent corrected-head review remains required.",
+        "This evidence creates no task or gate PASS."
+      ],
+      "supersedes": ["EVD-CTRL001-STATIC-010@1.0.0"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "SOURCE_RECORD_ONLY_NOT_YET_APPEND_ONLY_ENFORCED",
+  "integrity_status": "SOURCE_DEFINES_APPEND_ONLY_RECORD_EVENT_OUTBOX_NOT_YET_EXECUTED_OR_INDEPENDENTLY_VERIFIED",
   "pass_claim": false,
   "notes": [
-    "This initial register records evidence references and limitations; CTRL-001 must still implement and test append-only or immutable-supersession enforcement.",
+    "The corrected source defines append-only governing records, integrity-chained Build OS events, pending outbox rows, and synthetic restore proof; execution and independent exact-head verification remain pending.",
     "A captured observation is not a task, gate, release, deployment, or Product capability PASS."
   ]
 }

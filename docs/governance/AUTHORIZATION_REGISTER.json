@@ -1,12 +1,12 @@
 {
   "record_id": "AUTHORIZATION-REGISTER-001",
   "record_type": "authorization_register",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "status": "CURRENT",
   "owner": "Veroxa Governance",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T00:32:39Z",
-  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.1"],
+  "updated_at": "2026-09-02T01:40:10Z",
+  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.2"],
   "superseded_by": null,
   "authorizations": [
     {
@@ -213,6 +213,138 @@
       "supersedes": ["AUTH-GATE1-SOURCE-001 only where its CTRL-001 workflow lock and adopted-source precondition conflict with this narrower authorization"],
       "superseded_by": null,
       "pass_authority": "independent verifier decision required; executor self-approval forbidden"
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-01-002",
+      "version": "1.0.1",
+      "status": "CLOSED_AT_NEXT_BLOCKING_REPORT",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-02T00:32:39Z",
+      "updated_at": "2026-09-02T01:05:16Z",
+      "recorded_at": "2026-09-02T01:05:16Z",
+      "effective_at": "2026-09-02T00:32:39Z",
+      "expiry": "Reached at the independent CTRL-001 blocking report recorded in PR #1 comment 5502779364 at 2026-09-02T01:05:16Z",
+      "programs_and_gates": ["GATE-000 current-control refresh", "GATE-001", "CTRL-001"],
+      "action_classes": ["A", "B_LIMITED_SOURCE_ONLY", "B_LIMITED_ZERO_COST_CTRL001_CI"],
+      "systems": [
+        {
+          "system": "GitHub",
+          "resource": "farazmunirgohar-vxa/Veroxa-2.2",
+          "repository_id": "1353041974",
+          "pull_request": 1,
+          "authorized_work_branch": "build/gate1-ctrl-001",
+          "terminal_observed_head_sha": "4cb8595fe530455e0893ac4fe05447d8ef5e738e"
+        }
+      ],
+      "environments": ["local workspace", "authorized source branch", "one standard GitHub-hosted Ubuntu runner with one disposable PostgreSQL 17 service container"],
+      "allowed_actions": [
+        "historical scope preserved from VXA-AUTH-G1A-2026-09-01-002@1.0.0",
+        "no further action authorized by this closed version"
+      ],
+      "explicit_exclusions": [
+        "all exclusions in VXA-AUTH-G1A-2026-09-01-002@1.0.0 remain preserved",
+        "any action after the blocking report requires a new exact authorization"
+      ],
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_recurring_commitment": 0,
+        "active_workflow_count": 0,
+        "maximum_job_minutes_per_run": 12,
+        "artifact_uploads": 0,
+        "dependency_caches": 0
+      },
+      "conditions": ["closed authority cannot authorize a new action"],
+      "invalidation_events": ["Independent verifier blocking report at exact head 4cb8595fe530455e0893ac4fe05447d8ef5e738e"],
+      "revocation": "Not applicable; the authorization closed at its stated blocking-report expiry.",
+      "rollback": "Preserve source, runs, comments, and evidence; no destructive action.",
+      "evidence_refs": ["EVD-CTRL001-CI-003", "EVD-CTRL001-VERIFIER-001"],
+      "supersedes": ["VXA-AUTH-G1A-2026-09-01-002@1.0.0"],
+      "superseded_by": "VXA-AUTH-G1A-2026-09-02-003@1.0.0 for the one additional correction wave only",
+      "pass_authority": false
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-02-003",
+      "version": "1.0.0",
+      "status": "ACTIVE_ADDITIONAL_BOUNDED_CTRL001_CORRECTION_STRATEGY",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-02T01:40:10Z",
+      "updated_at": "2026-09-02T01:40:10Z",
+      "recorded_at": "2026-09-02T01:40:10Z",
+      "effective_at": "2026-09-02T01:40:10Z",
+      "expiry": "CTRL-001 PASS, the next blocking report, or founder revocation, whichever occurs first",
+      "programs_and_gates": ["GATE-001", "CTRL-001"],
+      "action_classes": ["A", "B_LIMITED_SOURCE_ONLY", "B_LIMITED_ZERO_COST_CTRL001_CI", "ONE_ADDITIONAL_REPAIR_STRATEGY_EXCEPTION"],
+      "governing_source": {
+        "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+        "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+      },
+      "systems": [
+        {
+          "system": "GitHub",
+          "resource": "farazmunirgohar-vxa/Veroxa-2.2",
+          "repository_id": "1353041974",
+          "pull_request": 1,
+          "pull_request_state": "open draft",
+          "default_branch": "Veroxa",
+          "authorized_work_branch": "build/gate1-ctrl-001",
+          "observed_starting_head_sha": "4cb8595fe530455e0893ac4fe05447d8ef5e738e"
+        }
+      ],
+      "environments": [
+        "local workspace and existing source branch",
+        "the existing standard GitHub-hosted Ubuntu job",
+        "temporary storage inside the runner-hosted disposable PostgreSQL 17 service container and two disposable databases inside that same container"
+      ],
+      "allowed_actions": [
+        "add the missing minimal Build OS events/outbox implementation and append-only, idempotency, integrity, authorization, ACL, secret-rejection, and Product-data-rejection tests",
+        "add one synthetic PostgreSQL 17 backup-and-restore proof using only temporary storage inside the runner-hosted disposable PostgreSQL service container and disposable databases inside that same container, with no artifact upload or retained database",
+        "update only CTRL-001 source, migration, tests, validator, task contract, evidence, Current State, and documentation needed to bind these canonical requirements",
+        "safely rerun only .github/workflows/ctrl001.yml on draft PR #1 and build/gate1-ctrl-001, with contents:read, a 12-minute limit, standard runners, and zero authorized paid spend",
+        "reuse the same separate verifier agent for an independent read-only review of the corrected exact head",
+        "record results and checkpoint evidence on PR #1"
+      ],
+      "explicit_exclusions": [
+        "merge, default-branch mutation, repository-setting change, or branch-protection change",
+        "production, deployment, staging, hosted database, Supabase, Sites, or Product OS work",
+        "external delivery, dispatcher, provider integration, provider activation, customer data, restaurant data, or publication",
+        "paid runner, paid overage, any paid spend, credential or secret access, deletion, destructive restore, artifact upload, or retained backup/database",
+        "any workflow other than the existing CTRL-001 workflow or any run outside draft PR #1 and build/gate1-ctrl-001"
+      ],
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_recurring_commitment": 0,
+        "active_workflow_count": 1,
+        "maximum_job_minutes_per_run": 12,
+        "artifact_uploads": 0,
+        "retained_backups": 0,
+        "retained_databases": 0,
+        "additional_correction_strategies": 1
+      },
+      "conditions": [
+        "this authorization is the exact exception to the previously reached two-repair escalation ceiling and does not reset or broaden that ceiling",
+        "the event/outbox is Build OS-local, pending-only, immutable, and has no external delivery or Product OS authority",
+        "backup and restore use PostgreSQL 17 tools in the existing pinned service container, a schema-scoped archive in temporary storage inside that runner-hosted disposable service, a fresh disposable database, and exact restored readback",
+        "workflow permissions remain contents:read and exact-head checkout remains enforced",
+        "executor cannot self-approve; the same separate verifier must review the corrected exact head",
+        "stop at CTRL-001 PASS or the next blocking report"
+      ],
+      "invalidation_events": [
+        "founder STOP or REVOKE",
+        "PR #1 closes, ceases to be draft, changes repository, or changes head branch",
+        "a second workflow, external provider, persistent database, artifact upload, deletion, destructive action, credential, Product/customer data, or paid-spend dependency appears",
+        "the additional correction requires a materially different strategy beyond events/outbox plus synthetic backup/restore",
+        "CTRL-001 PASS or a blocking report"
+      ],
+      "revocation": "Stop before the next affected action, preserve the exact branch, run, archive metadata, and evidence state, and record the terminal checkpoint.",
+      "rollback": "Use forward-only branch correction or a non-destructive branch-local revert commit; preserve all prior run and verifier evidence; rely on normal ephemeral service teardown for temporary databases and archives.",
+      "evidence_refs": ["EVD-CTRL001-CI-003", "EVD-CTRL001-VERIFIER-001", "EVD-AUTH-G1A-003", "CS-20260901-001"],
+      "supersedes": ["The two materially different repair attempts ceiling for exactly this one additional CTRL-001 correction strategy; all other boundaries of VXA-AUTH-G1A-2026-09-01-002 remain in force"],
+      "superseded_by": null,
+      "pass_authority": "the reused separate verifier agent must issue an independent exact-head decision; executor self-approval remains forbidden"
     }
   ],
   "reservations": [

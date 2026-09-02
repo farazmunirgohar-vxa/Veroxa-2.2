@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.2
+Version: 1.0.3
 Status: current controlled candidate on `build/gate1-ctrl-001`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-02T00:32:39Z
-Supersedes: `REPO-POLICY-001@1.0.1`
+Updated: 2026-09-02T01:40:10Z
+Supersedes: `REPO-POLICY-001@1.0.2`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -61,6 +61,8 @@ Founder approvals recorded 2026-09-01 and 2026-09-02 UTC authorize:
 - one logically separate verifier agent performing an independent read-only review of the final exact head; and
 - PR #1 evidence and checkpoint comments.
 
+Authorization `VXA-AUTH-G1A-2026-09-02-003` additionally permits exactly one bounded CTRL-001 correction strategy after the ordinary two-repair ceiling: the missing Build OS events/outbox implementation and tests, plus a PostgreSQL 17 schema-scoped backup and fresh-database restore proof using temporary storage inside the runner-hosted disposable PostgreSQL service container and disposable databases. It requires reuse of the same separate verifier for the corrected exact head and does not authorize a second workflow, delivery worker, provider, retained artifact, retained database, or destructive cleanup.
+
 Current external spend ceiling: **US$0**.
 
 This authority does **not** permit:
@@ -75,7 +77,7 @@ This authority does **not** permit:
 - access to or mutation of restaurant/customer data or media;
 - publishing, scheduling, outreach, paid advertising, deletion, credential changes, restaurant-truth changes, or any irreversible or externally consequential action.
 
-After the bootstrap commit, all mutations must occur on a bounded branch and be presented through a pull request. Authorization `VXA-AUTH-G1A-2026-09-01-002` is the sole exception to the prior workflow lock and controls only the exact CTRL-001 verification route above. A separate exact authorization is still required before merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
+After the bootstrap commit, all mutations must occur on a bounded branch and be presented through a pull request. Authorization `VXA-AUTH-G1A-2026-09-01-002` opened the sole exception to the prior workflow lock and closed at the independent blocking report on the prior exact head. Authorization `VXA-AUTH-G1A-2026-09-02-003` is now the sole active wave authority: it permits the same existing CTRL-001 verification route and the one exception to the reached two-repair ceiling for the events/outbox plus disposable backup/restore correction strategy. A separate exact authorization is still required before merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
 
 ## Execution rules
 

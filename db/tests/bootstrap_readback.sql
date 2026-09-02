@@ -48,7 +48,7 @@ BEGIN
   IF (SELECT count(*) FROM pg_trigger AS t
       JOIN pg_class AS c ON c.oid = t.tgrelid
       JOIN pg_namespace AS n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'build_control' AND NOT t.tgisinternal) < 10
+      WHERE n.nspname = 'build_control' AND NOT t.tgisinternal) < 16
     OR EXISTS (
       SELECT 1 FROM pg_trigger AS t
       JOIN pg_class AS c ON c.oid = t.tgrelid
@@ -63,6 +63,8 @@ BEGIN
 
   IF to_regprocedure('build_control.register_owner(text,build_control.owner_kind,text,name)') IS NULL
     OR to_regprocedure('build_control.append_record(text,build_control.record_kind,integer,text,build_control.record_status,timestamp with time zone,integer,text,jsonb)') IS NULL
+    OR to_regprocedure('build_control.emit_record_version_event()') IS NULL
+    OR to_regprocedure('build_control.ensure_event_has_outbox()') IS NULL
     OR (SELECT count(*) FROM pg_proc AS p
         JOIN pg_namespace AS n ON n.oid = p.pronamespace
         WHERE n.nspname = 'build_control' AND p.prosecdef) <> 2
@@ -100,6 +102,18 @@ BEGIN
     OR has_table_privilege('veroxa_build_writer', 'build_control.record_versions', 'UPDATE')
     OR has_table_privilege('veroxa_build_writer', 'build_control.record_versions', 'DELETE')
     OR has_table_privilege('veroxa_build_writer', 'build_control.record_versions', 'TRUNCATE')
+    OR has_table_privilege('veroxa_build_writer', 'build_control.control_events', 'INSERT')
+    OR has_table_privilege('veroxa_build_writer', 'build_control.control_events', 'UPDATE')
+    OR has_table_privilege('veroxa_build_writer', 'build_control.control_events', 'DELETE')
+    OR has_table_privilege('veroxa_build_writer', 'build_control.control_events', 'TRUNCATE')
+    OR has_table_privilege('veroxa_build_writer', 'build_control.outbox_events', 'INSERT')
+    OR has_table_privilege('veroxa_build_writer', 'build_control.outbox_events', 'UPDATE')
+    OR has_table_privilege('veroxa_build_writer', 'build_control.outbox_events', 'DELETE')
+    OR has_table_privilege('veroxa_build_writer', 'build_control.outbox_events', 'TRUNCATE')
+    OR has_table_privilege('veroxa_build_identity_admin', 'build_control.control_events', 'INSERT')
+    OR has_table_privilege('veroxa_build_identity_admin', 'build_control.outbox_events', 'INSERT')
+    OR has_table_privilege('veroxa_build_reader', 'build_control.control_events', 'INSERT')
+    OR has_table_privilege('veroxa_build_reader', 'build_control.outbox_events', 'INSERT')
     OR has_function_privilege(
       'veroxa_build_writer',
       'build_control.register_owner(text,build_control.owner_kind,text,name)',
@@ -112,6 +126,14 @@ BEGIN
     )
   THEN
     RAISE EXCEPTION 'runtime writer has mutation/append authority before caller binding';
+  END IF;
+
+  IF NOT has_table_privilege('veroxa_build_reader', 'build_control.control_events', 'SELECT')
+    OR NOT has_table_privilege('veroxa_build_reader', 'build_control.outbox_events', 'SELECT')
+    OR NOT has_table_privilege('veroxa_build_writer', 'build_control.control_events', 'SELECT')
+    OR NOT has_table_privilege('veroxa_build_writer', 'build_control.outbox_events', 'SELECT')
+  THEN
+    RAISE EXCEPTION 'runtime read access to events/outbox is missing';
   END IF;
 
   IF EXISTS (
@@ -180,4 +202,22 @@ BEGIN
   END IF;
 END;
 $test$;
+
+\if :{?expect_empty_event_stream}
+\else
+  \set expect_empty_event_stream 1
+\endif
+
+\if :expect_empty_event_stream
+DO $empty_event_stream$
+BEGIN
+  IF EXISTS (SELECT 1 FROM build_control.control_events)
+    OR EXISTS (SELECT 1 FROM build_control.outbox_events)
+  THEN
+    RAISE EXCEPTION 'clean bootstrap must not invent events or outbox rows';
+  END IF;
+END;
+$empty_event_stream$;
+\endif
+
 SELECT 'bootstrap-readback-ok' AS bootstrap_readback_result;

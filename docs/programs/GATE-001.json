@@ -1,12 +1,12 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.2",
-  "status": "ACTIVE_CTRL001_ZERO_COST_CI_UNVERIFIED",
+  "version": "1.0.3",
+  "status": "ACTIVE_CTRL001_AUTHORIZED_CANONICAL_CORRECTION_UNVERIFIED",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T00:32:39Z",
-  "supersedes": ["GATE-001@1.0.1"],
+  "updated_at": "2026-09-02T01:40:10Z",
+  "supersedes": ["GATE-001@1.0.2"],
   "superseded_by": null,
   "program": {
     "program_id": "PROGRAM-BUILD-OS-001",
@@ -31,8 +31,8 @@
     {"dependency": "BOOT-000", "state": "SOURCE_IDENTITY_RECORDED_NOT_INDEPENDENTLY_VERIFIED_HERE"}
   ],
   "authority": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-01-002",
-    "scope": "source-only Gate 1 work plus exactly one zero-paid-spend CTRL-001 workflow on draft PR #1; no broader hosted or external action",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-02-003",
+    "scope": "one additional bounded CTRL-001 events/outbox plus disposable PostgreSQL 17 backup/restore correction strategy on the existing branch, draft PR, workflow, standard runner, 12-minute limit, and zero-paid-spend envelope; no broader hosted or external action",
     "full_proposed_levels_a_through_c_active": false,
     "level_c_active": false,
     "level_d_active": false,
@@ -50,7 +50,7 @@
     "product_infrastructure": null
   },
   "tasks": [
-    {"task_id": "CTRL-001", "status": "IMPLEMENTING_AND_ZERO_COST_CI_AUTHORIZED", "depends_on": []},
+    {"task_id": "CTRL-001", "status": "IMPLEMENTING_AUTHORIZED_CANONICAL_CORRECTION_NOT_VERIFIED", "depends_on": []},
     {"task_id": "CTRL-002", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-001 independently verified"]},
     {"task_id": "CTRL-003", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-002 independently verified"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
@@ -75,7 +75,9 @@
     "ordinary recovery with changed strategy",
     "usage and zero-spend enforcement for current authority",
     "revocation, terminal evidence, and clean shutdown",
-    "updated Current State with limitations"
+    "updated Current State with limitations",
+    "CTRL-001 atomic immutable Build OS event and pending outbox proof with idempotency, integrity, authorization, ACL, rejection, rollback, and concurrency coverage",
+    "CTRL-001 PostgreSQL 17 synthetic schema backup and fresh-database restore with exact catalog/data, ownership, ACL, trigger, and hash readback"
   ],
   "budget": {
     "currency": "USD",
@@ -83,11 +85,14 @@
     "maximum_recurring_commitment": 0,
     "hosted_paid_runs": 0,
     "active_ctrl001_workflows": 1,
-    "maximum_job_minutes_per_run": 12
+    "maximum_job_minutes_per_run": 12,
+    "observed_standard_runner_attempts_before_correction": 3,
+    "additional_correction_strategies": 1
   },
   "material_holds": [
     "CTRL-002 cannot become eligible without independent CTRL-001 verification.",
     "Only .github/workflows/ctrl001.yml may execute, only on draft PR #1 and build/gate1-ctrl-001, with contents:read, a 12-minute limit, and zero paid spend.",
+    "The prior exact-head workflow passed but the independent verifier denied canonical completeness; only the one additional events/outbox and disposable backup/restore correction strategy authorized by VXA-AUTH-G1A-2026-09-02-003 may proceed.",
     "Any need for Level C, D, or E action requires a new exact authorization.",
     "The Build OS runtime placement remains undecided beyond source and disposable local test definition."
   ],

@@ -4,7 +4,7 @@ This packet defines the first Build OS control-store foundation for a fresh
 Veroxa 2.2 repository. It is intentionally limited to source, a disposable or
 Build-test PostgreSQL 17 database, tests, and one narrowly authorized CI workflow. It does not create
 Product OS tables, import old Veroxa code, connect providers, touch production,
-deploy, publish, spend money, or admit restaurant/tenant data.
+deploy, publish, authorize paid spend, or admit restaurant/tenant data.
 
 ## Outcome
 
@@ -17,6 +17,14 @@ database-computed SHA-256 digest over the full stored record. Version 2 and
 later also bind the predecessor's full-record digest. A separate payload digest
 supports payload-only comparison. The read-only `record_history` view derives
 the forward `superseded_by_version` edge without rewriting prior rows.
+
+Every admitted record version also creates, in the same database transaction,
+one deterministic immutable row in `control_events` and one one-to-one pending
+row in `outbox_events`. The event binds the exact record hash, aggregate
+sequence, predecessor event and hash, correlation ID, and idempotency key. The
+outbox binds that event without copying the governing payload. CTRL-001 grants
+no delivery, claim, retry, dispatcher, provider, or Product OS authority; the
+outbox is read-only evidence until a later contract explicitly authorizes more.
 
 The runtime writer has no direct table mutation privilege. The control plane
 defines two narrow `SECURITY DEFINER` functions with fixed search paths:
@@ -37,6 +45,9 @@ sequence, or function access.
 ## Important boundaries
 
 - The tables are append-only. `UPDATE`, `DELETE`, and `TRUNCATE` are rejected.
+- Event and outbox identities are database-derived and unique; a rejected,
+  duplicate, losing-concurrency, or rolled-back record append cannot leave an
+  event or outbox row.
 - A record begins at version 1. Every later version must be exactly `n + 1`
   and explicitly supersede `n` under a per-record transaction advisory lock.
 - Foreign keys use `RESTRICT`; there are no cascade deletes.
@@ -69,16 +80,20 @@ supersession) live on every row in `record_versions`.
 - `db/bootstrap/bootstrap_ctrl001.psql` — checksum-bound, advisory-locked,
   transactional first apply and same-checksum no-op rerun.
 - `db/tests/001_ctrl001.sql` — eight-kind schema/unit/permission/abuse/readback
-  tests in a rolled-back transaction, including independent full-record hash
-  recomputation and forward-supersession readback.
+  tests in a rolled-back transaction, including independent record/event/outbox
+  hash recomputation, idempotency, atomic rollback, rejection, ACL, mutation,
+  and forward-supersession readback.
 - `db/tests/concurrency_*.sql` — fixed SQL for the two-session one-winner proof.
+- `db/tests/backup_restore_readback.sql` — restored PostgreSQL 17 ownership,
+  ACL, trigger, record/event/outbox, and hash proof.
 - `scripts/validate.mjs` — Node 24, no-dependency source/supply-chain validator.
-- `scripts/test-postgres.mjs` — shell-free `psql -X` orchestration for failed
-  first apply, rollback, concurrent bootstrap, rerun, SQL tests, and concurrent
-  append.
+- `scripts/test-postgres.mjs` — shell-free argument-array orchestration for
+  failed first apply, rollback, concurrent bootstrap, rerun, SQL tests,
+  concurrent append, and an in-service PostgreSQL 17 dump/restore proof.
 - `ci/drafts/ctrl001.github-actions.yml` — preserved inactive precursor.
 - `.github/workflows/ctrl001.yml` — the sole active workflow authorized by
-  `VXA-AUTH-G1A-2026-09-01-002`, gated to draft PR #1 and
+  `VXA-AUTH-G1A-2026-09-01-002` plus the bounded correction authorization
+  `VXA-AUTH-G1A-2026-09-02-003`, gated to draft PR #1 and
   `build/gate1-ctrl-001`, with pinned actions/image, `contents: read`, no
   credential persistence, cache, or artifact upload, and a 12-minute limit.
 
@@ -98,7 +113,7 @@ npm test
 ```
 
 The validator checks required files and controls, eight-kind coverage,
-append-only and secret/Product guards, fixed function search paths, lack of
+atomic events/outbox, backup/restore guards, append-only and secret/Product guards, fixed function search paths, lack of
 cascade deletes, a dependency-free lockfile, full-SHA pinning for every GitHub
 Action, and the PostgreSQL service image digest. The offline runner-guard test
 also proves that unsafe target URLs and false-positive output markers are
@@ -121,7 +136,11 @@ The integration runner refuses to proceed unless all of these are true:
 - the URL contains no password, query parameters, or fragment;
 - the database name contains `ctrl001`, `test`, `ci`, `scratch`, or
   `disposable` as a delimited marker;
+- the decoded database name is a bounded lowercase PostgreSQL identifier
+  (`[a-z][a-z0-9_]{0,62}`), so it cannot be reinterpreted as libpq conninfo;
 - the `build_control` schema does not already exist.
+- the workflow supplies one exact 64-hex PostgreSQL service-container ID for
+  the backup tools; arbitrary container discovery is rejected.
 
 Example for a genuinely disposable, empty database:
 
@@ -129,6 +148,7 @@ Example for a genuinely disposable, empty database:
 export TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:5432/ctrl001_test'
 export CTRL001_DISPOSABLE_DATABASE='YES'
 export CTRL001_ISOLATED_CLUSTER='YES'
+export CTRL001_POSTGRES_SERVICE_CONTAINER_ID='<exact 64-hex ID of the runner-hosted disposable PostgreSQL 17 service>'
 npm run test:postgres
 ```
 
@@ -147,13 +167,24 @@ It proves:
    triggers, ownership, hash, negative exposed-role, and catalog readback
    assertions pass;
 6. two concurrent attempts to append the same next version produce exactly one
-   winner.
+   winner and exactly one committed event/outbox pair for that version;
+7. every admitted governing version has one deterministic integrity-chained
+   event and one pending outbox row, while unsafe, unauthorized, duplicate, and
+   rolled-back attempts leave none; and
+8. PostgreSQL 17 `pg_dump`, `createdb`, and `pg_restore` inside the already
+   pinned disposable service create a schema-scoped custom archive in temporary
+   storage inside that runner-hosted service, restore it into
+   `ctrl001_ci_restore` with one transaction,
+   pass restored security/integrity readback, and match the exact source
+   catalog-plus-data fingerprint.
 
 ## Evidence and limitations
 
-- Overall CTRL-001 acceptance: **NO-PASS**. Static lint is not evidence that the
-  PostgreSQL contract works or that the governing gate may advance. The active
-  workflow must pass on the exact PR head and an independent verifier must review it.
+- Overall CTRL-001 acceptance: **NO-PASS**. Prior run 33577305042 passed every
+  test then present at exact head `4cb8595fe530455e0893ac4fe05447d8ef5e738e`,
+  but the independent verifier denied canonical completeness because events/outbox
+  and synthetic backup/restore were absent. The corrected workflow must pass on
+  its new exact PR head and the same separate verifier must review it.
 - Evidence level after static validation: source checks only. Do not promote it
   to `test-verified` without the isolated database run and independent review.
 - PostgreSQL behavior is `unverified` until `npm run test:postgres` passes on an
@@ -179,13 +210,22 @@ It proves:
 - The CI PostgreSQL service is pinned to the read-back Docker Hub index digest
   for `postgres:17.11-alpine3.24`. The action SHAs are source-pinned; execution
   evidence is recorded separately from source identity.
-- Authorization `VXA-AUTH-G1A-2026-09-01-002` permits this one workflow only.
+- The schema-scoped archive deliberately reuses the already-verified global
+  NOLOGIN roles in a second database inside the same disposable cluster. It
+  proves schema/data, ownership, ACL, trigger, and hash restoration, not an
+  independent cluster-global role disaster recovery. The archive and both
+  databases remain only in the ephemeral service and are not uploaded.
+- Authorization `VXA-AUTH-G1A-2026-09-01-002` historically activated this one
+  workflow and closed at the prior blocking report. Current authorization
+  `VXA-AUTH-G1A-2026-09-02-003` permits the same workflow and one additional
+  correction strategy only.
   It does not permit manual dispatch, another branch or PR, paid overage,
   artifacts, cache storage, repository settings, merge, or deployment.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 
-Incremental spend: **US$0**.
+Authorized incremental paid spend: **US$0 maximum**. The connected readback does
+not expose the account's actual billed-spend ledger.
 
 Source-specification evidence used for this candidate:
 
