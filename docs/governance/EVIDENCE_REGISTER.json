@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.7",
-  "status": "CTRL001_RUN1_FAILURE_AND_FORWARD_REPAIR_CAPTURED_NO_TASK_PASS",
+  "version": "1.0.8",
+  "status": "CTRL001_RUN2_FAILURE_AND_SECOND_FORWARD_REPAIR_CAPTURED_NO_TASK_PASS",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T00:51:39Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.6"],
+  "updated_at": "2026-09-02T00:54:20Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.7"],
   "superseded_by": null,
   "entries": [
     {
@@ -500,6 +500,46 @@
         "The local statuses remain STATIC_LINT_PASS_NOT_CTRL001_PASS and RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS; this entry creates no task or gate PASS."
       ],
       "supersedes": ["EVD-CTRL001-STATIC-008@1.0.0"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-CI-002",
+      "version": "1.0.0",
+      "status": "HOSTED_POSTGRESQL17_ATTEMPT_FAILED_NOT_CTRL001_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T00:54:20Z",
+      "updated_at": "2026-09-02T00:54:20Z",
+      "observed_at": "2026-09-02T00:53:22Z",
+      "claim": "Authorized GitHub Actions run 33577127792 checked out exact repaired head eb1786a54d83a5a59597a9648a3f589ea6a8da46, passed the catalog fingerprint, rollback injection, and all non-database guards, then exposed an evaluation-order defect in the bootstrap privilege readback: has_sequence_privilege was invoked for a non-sequence pg_class row before the relkind filter could protect it.",
+      "method": "authenticated GitHub Actions run, job, step, and decoded-log readback for job 100083447592",
+      "identity": "github-actions:run/33577127792:job/100083447592@eb1786a54d83a5a59597a9648a3f589ea6a8da46",
+      "limitations": [
+        "The failed run proves no CTRL-001 acceptance criterion and creates no task or gate PASS.",
+        "The run stopped during concurrent bootstrap readback, so same-checksum rerun, full SQL assertions, and append concurrency did not execute.",
+        "The connected repository tools do not expose the account's billed-spend ledger; zero paid spend cannot be independently read back here."
+      ],
+      "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-STATIC-010",
+      "version": "1.0.0",
+      "status": "FORWARD_SEQUENCE_PRIVILEGE_GUARD_REPAIR_SOURCE_CHECK_PASSED_NOT_CTRL001_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T00:54:20Z",
+      "updated_at": "2026-09-02T00:54:20Z",
+      "observed_at": "2026-09-02T00:54:20Z",
+      "claim": "The second bounded forward repair places has_sequence_privilege behind a row-dependent CASE guard, so PostgreSQL cannot evaluate it for non-sequence catalog rows; the resulting 30-file candidate passes JSON/YAML parsing, dependency-free source validation, and the offline runner guard on Node 24.19.0 with zero validator warnings.",
+      "method": "GitHub failure-log diagnosis followed by a CASE-guard SQL repair and direct local execution of scripts/validate.mjs and scripts/test-postgres.mjs --self-test-target-safety",
+      "identity": "sha256:a5947b180ae3fe5e557ab1fd392d38a98f775a993cfc234f4615ed8e6080b9a8",
+      "identity_scope": "sorted candidate path and UTF-8 content framing for every CTRL-001 file except the self-referential Evidence register and mutable Active Documents router",
+      "limitations": [
+        "The Evidence register and Active Documents router are excluded from the material digest; the exact Git commit and tree must identify the whole candidate.",
+        "The second repair has not yet been rerun against PostgreSQL 17.",
+        "AC-003 semantic absence still requires independent exact-head and complete synthetic admitted-row review.",
+        "The local statuses remain STATIC_LINT_PASS_NOT_CTRL001_PASS and RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS; this entry creates no task or gate PASS."
+      ],
+      "supersedes": ["EVD-CTRL001-STATIC-009@1.0.0"],
       "superseded_by": null
     }
   ],

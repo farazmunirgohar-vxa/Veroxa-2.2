@@ -136,8 +136,10 @@ BEGIN
           SELECT 1 FROM pg_class AS c
           JOIN pg_namespace AS n ON n.oid = c.relnamespace
           WHERE n.nspname = 'build_control'
-            AND c.relkind = 'S'
-            AND has_sequence_privilege(exposed.rolname, c.oid, 'SELECT,USAGE,UPDATE')
+            AND CASE WHEN c.relkind = 'S'
+              THEN has_sequence_privilege(exposed.rolname, c.oid, 'SELECT,USAGE,UPDATE')
+              ELSE false
+            END
         )
         OR EXISTS (
           SELECT 1 FROM pg_proc AS p

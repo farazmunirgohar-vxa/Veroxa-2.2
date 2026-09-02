@@ -4,12 +4,12 @@
 |---|---|
 | Record ID | ACTIVE-DOCS-INDEX |
 | Record type | Active-document router |
-| Version | 1.0.7 |
+| Version | 1.0.8 |
 | Status | CURRENT_ON_BUILD_BRANCH |
 | Owner | Veroxa Architecture |
 | Created at | 2026-09-01T03:40:27Z |
-| Updated at | 2026-09-02T00:51:39Z |
-| Supersedes | ACTIVE-DOCS-INDEX@1.0.6 |
+| Updated at | 2026-09-02T00:54:20Z |
+| Supersedes | ACTIVE-DOCS-INDEX@1.0.7 |
 | Superseded by | None |
 | Repository | farazmunirgohar-vxa/Veroxa-2.2 (github_repository_id 1353041974) |
 | Default branch baseline | Veroxa at 3d1a45dc6801b4344a248e6a6f7d88692d725871 |
@@ -28,7 +28,7 @@ This file routes readers to the one active record for each governance question. 
 | What did Gate 0/current-control refresh actually observe? | [current-state/CS-20260901-001.json](current-state/CS-20260901-001.json) | CS-20260901-001 | 1.0.3 | Bounded GitHub refresh; no PASS claim |
 | What founder decisions currently apply? | [governance/FOUNDER_DECISIONS.json](governance/FOUNDER_DECISIONS.json) | DECISION-REGISTER-001 | 1.0.1 | Current |
 | What actions are authorized now? | [governance/AUTHORIZATION_REGISTER.json](governance/AUTHORIZATION_REGISTER.json) | AUTHORIZATION-REGISTER-001 | 1.0.2 | Narrow CTRL-001 source and zero-cost CI authority active |
-| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.7 | Run 1 failure and forward repair captured; no task PASS |
+| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.8 | Run 2 failure and second forward repair captured; no task PASS |
 | What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.2 | Active, narrow CTRL-001 CI authorized, unverified |
 | What is the exact first task? | [tasks/CTRL-001.json](tasks/CTRL-001.json) | CTRL-001 | 1.0.6 | Implementing, not verified |
 
