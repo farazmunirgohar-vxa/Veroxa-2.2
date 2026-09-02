@@ -67,6 +67,9 @@ BEGIN
   END LOOP;
 
   IF to_regprocedure('build_control.validate_wave_identity_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_task_version_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_dependency_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_coverage_insert()') IS NULL
     OR to_regprocedure('build_control.activate_wave(text,integer,bigint)') IS NULL
     OR to_regprocedure('build_control.project_eligible_set(text,bigint)') IS NULL
     OR to_regprocedure(
@@ -87,6 +90,37 @@ BEGIN
       AND trigger.tgenabled = 'O'
   ) THEN
     RAISE EXCEPTION 'wave identities lack monotonic control-epoch validation';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger AS trigger
+    JOIN pg_class AS class ON class.oid = trigger.tgrelid
+    JOIN pg_namespace AS namespace ON namespace.oid = class.relnamespace
+    WHERE namespace.nspname = 'build_control'
+      AND class.relname = 'task_versions'
+      AND trigger.tgname = 'task_versions_validate_insert'
+      AND NOT trigger.tgisinternal
+      AND trigger.tgenabled = 'O'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_trigger AS trigger
+    JOIN pg_class AS class ON class.oid = trigger.tgrelid
+    JOIN pg_namespace AS namespace ON namespace.oid = class.relnamespace
+    WHERE namespace.nspname = 'build_control'
+      AND class.relname = 'task_dependencies'
+      AND trigger.tgname = 'task_dependencies_validate_insert'
+      AND NOT trigger.tgisinternal
+      AND trigger.tgenabled = 'O'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_trigger AS trigger
+    JOIN pg_class AS class ON class.oid = trigger.tgrelid
+    JOIN pg_namespace AS namespace ON namespace.oid = class.relnamespace
+    WHERE namespace.nspname = 'build_control'
+      AND class.relname = 'gate_exit_coverage'
+      AND trigger.tgname = 'gate_exit_coverage_validate_insert'
+      AND NOT trigger.tgisinternal
+      AND trigger.tgenabled = 'O'
+  ) THEN
+    RAISE EXCEPTION 'task-version, dependency, or coverage integrity trigger is missing or disabled';
   END IF;
 
   IF NOT EXISTS (

@@ -72,7 +72,7 @@ INSERT INTO build_control.gate_identities (
 INSERT INTO build_control.gate_versions (
   gate_id, version, status, recorded_at
 ) VALUES
-  ('GATE-000', 1, 'passed', '2026-09-02T02:40:04Z'),
+  ('GATE-000', 1, 'held', '2026-09-02T02:40:04Z'),
   ('GATE-001', 1, 'active', '2026-09-02T02:40:05Z');
 
 INSERT INTO build_control.wave_identities (
@@ -101,9 +101,6 @@ INSERT INTO build_control.task_identities (
   task_id, gate_id, wave_id, control_epoch, intent_key,
   deterministic_priority, deterministic_order, eligible_after, created_at
 ) VALUES
-  ('BOOT-000', 'GATE-000', 'WAVE-G1-001', 1,
-    'repository-and-current-state-bootstrap', 0, 0,
-    '2026-09-01T00:00:00Z', '2026-09-02T02:40:10Z'),
   ('CTRL-001', 'GATE-001', 'WAVE-G1-001', 1,
     'governing-records-and-immutable-identities', 10, 1,
     '2026-09-01T00:00:00Z', '2026-09-02T02:40:11Z'),
@@ -141,8 +138,7 @@ INSERT INTO build_control.task_identities (
 INSERT INTO build_control.task_versions (
   task_id, version, status, recorded_at
 ) VALUES
-  ('BOOT-000', 1, 'passed', '2026-09-02T02:41:00Z'),
-  ('CTRL-001', 1, 'verified_candidate', '2026-09-02T02:41:01Z'),
+  ('CTRL-001', 1, 'planned', '2026-09-02T02:41:01Z'),
   ('CTRL-002', 1, 'planned', '2026-09-02T02:41:02Z'),
   ('CTRL-003', 1, 'planned', '2026-09-02T02:41:03Z'),
   ('CTRL-004', 1, 'planned', '2026-09-02T02:41:04Z'),
@@ -157,7 +153,6 @@ INSERT INTO build_control.task_versions (
 INSERT INTO build_control.task_dependencies (
   task_id, depends_on_task_id, created_at
 ) VALUES
-  ('CTRL-001', 'BOOT-000', '2026-09-02T02:42:01Z'),
   ('CTRL-002', 'CTRL-001', '2026-09-02T02:42:02Z'),
   ('CTRL-003', 'CTRL-002', '2026-09-02T02:42:03Z'),
   ('CTRL-004', 'CTRL-003', '2026-09-02T02:42:04Z'),
@@ -171,9 +166,6 @@ INSERT INTO build_control.task_dependencies (
 INSERT INTO build_control.gate_exit_criteria (
   exit_criterion_id, gate_id, ordinal, description, mandatory, created_at
 ) VALUES
-  ('EXIT-G0-CURRENT-STATE', 'GATE-000', 1,
-    'Gate 0 Current State is reproducible and bounded', true,
-    '2026-09-02T02:43:00Z'),
   ('EXIT-G1-CTRL-001', 'GATE-001', 1,
     'Governing records and immutable identities pass', true,
     '2026-09-02T02:43:01Z'),
@@ -202,7 +194,6 @@ INSERT INTO build_control.gate_exit_criteria (
 INSERT INTO build_control.gate_exit_coverage (
   exit_criterion_id, task_id, created_at
 ) VALUES
-  ('EXIT-G0-CURRENT-STATE', 'BOOT-000', '2026-09-02T02:44:00Z'),
   ('EXIT-G1-CTRL-001', 'CTRL-001', '2026-09-02T02:44:01Z'),
   ('EXIT-G1-CTRL-002', 'CTRL-002', '2026-09-02T02:44:02Z'),
   ('EXIT-G1-CTRL-003', 'CTRL-003', '2026-09-02T02:44:03Z'),
@@ -210,6 +201,153 @@ INSERT INTO build_control.gate_exit_coverage (
   ('EXIT-G1-CTRL-005', 'CTRL-005', '2026-09-02T02:44:05Z'),
   ('EXIT-G1-CTRL-006', 'CTRL-006', '2026-09-02T02:44:06Z'),
   ('EXIT-G1-CTRL-007', 'CTRL-007', '2026-09-02T02:44:07Z');
+
+-- Owner-role dependency-integrity regression. A draft graph may be assembled
+-- incrementally, but neither direct activation nor the activation API may
+-- freeze it while any task identity lacks a current immutable task version.
+INSERT INTO build_control.program_identities (
+  program_id, intent_key, finite_gate_count, created_at
+) VALUES (
+  'PROGRAM-INTEGRITY', 'headless-dependency-adversarial-proof', 1,
+  '2026-09-02T02:44:20Z'
+);
+INSERT INTO build_control.program_versions (
+  program_id, version, status, recorded_at
+) VALUES (
+  'PROGRAM-INTEGRITY', 1, 'active', '2026-09-02T02:44:21Z'
+);
+INSERT INTO build_control.gate_identities (
+  gate_id, program_id, ordinal, intent_key, created_at
+) VALUES (
+  'GATE-900', 'PROGRAM-INTEGRITY', 0,
+  'headless-dependency-adversarial-gate', '2026-09-02T02:44:22Z'
+);
+INSERT INTO build_control.gate_versions (
+  gate_id, version, status, recorded_at
+) VALUES (
+  'GATE-900', 1, 'active', '2026-09-02T02:44:23Z'
+);
+INSERT INTO build_control.wave_identities (
+  wave_id, program_id, control_epoch, created_at
+) VALUES (
+  'WAVE-INTEGRITY-001', 'PROGRAM-INTEGRITY', 1,
+  '2026-09-02T02:44:24Z'
+);
+INSERT INTO build_control.wave_versions (
+  wave_id, version, status, frozen, recorded_at
+) VALUES (
+  'WAVE-INTEGRITY-001', 1, 'draft', false,
+  '2026-09-02T02:44:25Z'
+);
+INSERT INTO build_control.task_identities (
+  task_id, gate_id, wave_id, control_epoch, intent_key,
+  deterministic_priority, deterministic_order, eligible_after, created_at
+) VALUES
+  ('CTRL-900', 'GATE-900', 'WAVE-INTEGRITY-001', 1,
+    'identity-only-predecessor-a', 10, 900,
+    '2026-09-01T00:00:00Z', '2026-09-02T02:44:26Z'),
+  ('CTRL-901', 'GATE-900', 'WAVE-INTEGRITY-001', 1,
+    'planned-dependent-b', 10, 901,
+    '2026-09-01T00:00:00Z', '2026-09-02T02:44:27Z');
+INSERT INTO build_control.task_versions (
+  task_id, version, status, recorded_at
+) VALUES (
+  'CTRL-901', 1, 'planned', '2026-09-02T02:44:28Z'
+);
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.task_dependencies (task_id, depends_on_task_id)
+  VALUES ('CTRL-901', 'CTRL-900')
+$sql$, 'dependency endpoint lacks a current task version');
+INSERT INTO build_control.gate_exit_criteria (
+  exit_criterion_id, gate_id, ordinal, description, mandatory, created_at
+) VALUES (
+  'EXIT-INTEGRITY-HEAD', 'GATE-900', 1,
+  'Every mandatory exit is covered by a task with a current head', true,
+  '2026-09-02T02:44:30Z'
+);
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.task_versions (task_id, version, status)
+  VALUES ('CTRL-900', 1, 'passed')
+$sql$, 'must begin as planned version 1');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.task_versions (task_id, version, status)
+  VALUES ('CTRL-900', 1, 'verified_candidate')
+$sql$, 'must begin as planned version 1');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.task_versions (task_id, version, status)
+  VALUES ('CTRL-900', 1, 'cancelled')
+$sql$, 'must begin as planned version 1');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.gate_exit_coverage (exit_criterion_id, task_id)
+  VALUES ('EXIT-INTEGRITY-HEAD', 'CTRL-900')
+$sql$, 'coverage task CTRL-900 lacks a current task version');
+
+INSERT INTO build_control.gate_exit_coverage (
+  exit_criterion_id, task_id, created_at
+) VALUES (
+  'EXIT-INTEGRITY-HEAD', 'CTRL-901', '2026-09-02T02:44:31Z'
+);
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.wave_versions (
+    wave_id, version, status, frozen, supersedes_version, supersession_reason
+  ) VALUES (
+    'WAVE-INTEGRITY-001', 2, 'active', true, 1,
+    'Direct owner activation of incomplete dependency graph'
+  )
+$sql$, 'task identity without a current task version');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.activate_wave('WAVE-INTEGRITY-001', 1, 1)
+$sql$, 'task identity without a current task version');
+
+-- Defense-in-depth for a pre-existing malformed graph: transaction-scoped
+-- trigger suppression simulates legacy corruption, and the eligibility
+-- projection must reject the graph rather than lose B -> A through a join.
+-- The surrounding exception subtransaction rolls back both DDL and rows.
+SELECT pg_temp.expect_failure($sql$
+  DO $legacy_headless_eligibility$
+  BEGIN
+    EXECUTE 'ALTER TABLE build_control.task_dependencies DISABLE TRIGGER task_dependencies_validate_insert';
+    INSERT INTO build_control.task_dependencies (task_id, depends_on_task_id)
+    VALUES ('CTRL-901', 'CTRL-900');
+    EXECUTE 'ALTER TABLE build_control.wave_versions DISABLE TRIGGER wave_versions_validate_insert';
+    INSERT INTO build_control.wave_versions (
+      wave_id, version, status, frozen, supersedes_version, supersession_reason
+    ) VALUES (
+      'WAVE-INTEGRITY-001', 2, 'active', true, 1,
+      'Legacy malformed graph eligibility defense-in-depth proof'
+    );
+    PERFORM 1
+    FROM build_control.project_eligible_set('WAVE-INTEGRITY-001', 1);
+  END;
+  $legacy_headless_eligibility$
+$sql$, 'active wave WAVE-INTEGRITY-001 epoch 1 has an incomplete task head');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT * FROM build_control.project_eligible_set('WAVE-INTEGRITY-001', 1)
+$sql$, 'stale or inactive wave');
+
+SELECT pg_temp.assert_true(
+  (SELECT version = 1 AND status = 'draft' AND NOT frozen
+   FROM build_control.wave_heads WHERE wave_id = 'WAVE-INTEGRITY-001')
+  AND NOT EXISTS (
+    SELECT 1 FROM build_control.eligible_tasks WHERE task_id = 'CTRL-901'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM build_control.task_dependencies
+    WHERE task_id = 'CTRL-901' AND depends_on_task_id = 'CTRL-900'
+  )
+  AND NOT EXISTS (SELECT 1 FROM build_control.primary_next)
+  AND NOT EXISTS (
+    SELECT 1 FROM build_control.task_identities WHERE task_id = 'BOOT-000'
+  ),
+  'identity-only A and B -> A must stay inactive, keep B ineligible, preserve primary-next, and require no bootstrap exception'
+);
 
 SELECT pg_temp.expect_failure($sql$
   INSERT INTO build_control.task_identities (
@@ -238,7 +376,7 @@ $sql$, 'dependency endpoints must share one wave and epoch');
 
 SELECT pg_temp.expect_failure($sql$
   INSERT INTO build_control.task_dependencies (task_id, depends_on_task_id)
-  VALUES ('BOOT-000', 'CTRL-008')
+  VALUES ('CTRL-001', 'CTRL-008')
 $sql$, 'dependency cycle rejected');
 
 SELECT pg_temp.expect_failure($sql$
@@ -265,6 +403,19 @@ SELECT pg_temp.assert_true(
   (SELECT count(*) FROM build_control.gate_exit_coverage_status
    WHERE mandatory AND covering_task_count = 0) = 0,
   'every mandatory gate exit must be covered before activation'
+);
+
+SELECT pg_temp.assert_true(
+  (SELECT task_id FROM build_control.primary_next) = 'CTRL-001',
+  'a planned CTRL-001 with no dependency must be deterministic primary-next'
+);
+
+INSERT INTO build_control.task_versions (
+  task_id, version, status, supersedes_version, supersession_reason, recorded_at
+) VALUES (
+  'CTRL-001', 2, 'verified_candidate', 1,
+  'Exact frozen CTRL-001 candidate completed independent verification',
+  '2026-09-02T02:44:09Z'
 );
 
 SELECT pg_temp.expect_failure($sql$
@@ -312,7 +463,7 @@ DO $atomic_rollback$
 BEGIN
   BEGIN
     PERFORM build_control.close_task_pass_atomic(
-      'CTRL-001', 1, 'CTRL-002', 'WAVE-G1-001', 1,
+      'CTRL-001', 2, 'CTRL-002', 'WAVE-G1-001', 1,
       'EVIDENCE-CTRL-001-ROLLBACK',
       '4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f',
       'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
@@ -344,10 +495,14 @@ SELECT pg_temp.assert_true(
   AND NOT EXISTS (SELECT 1 FROM build_control.task_outbox_events),
   'interrupted atomic PASS must roll back evidence, releases, invalidation, event, and outbox'
 );
+SELECT pg_temp.assert_true(
+  NOT EXISTS (SELECT 1 FROM build_control.primary_next),
+  'failed PASS must preserve the deterministic empty primary-next while CTRL-001 remains a verified candidate'
+);
 
 SELECT pg_temp.expect_failure($sql$
   SELECT build_control.close_task_pass_atomic(
-    'CTRL-001', 1, 'CTRL-002', 'WAVE-G1-001', 2,
+    'CTRL-001', 2, 'CTRL-002', 'WAVE-G1-001', 2,
     'EVIDENCE-CTRL-001-STALE',
     '4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f',
     'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
@@ -359,7 +514,7 @@ $sql$, 'stale or inactive wave');
 
 CREATE TEMP TABLE ctrl002_event_result AS
 SELECT build_control.close_task_pass_atomic(
-  'CTRL-001', 1, 'CTRL-002', 'WAVE-G1-001', 1,
+  'CTRL-001', 2, 'CTRL-002', 'WAVE-G1-001', 1,
   'EVIDENCE-CTRL-001-PASS',
   '4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f',
   'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
@@ -373,8 +528,8 @@ SET CONSTRAINTS build_control.task_transition_events_require_outbox DEFERRED;
 
 SELECT pg_temp.assert_true(
   (SELECT status FROM build_control.task_heads WHERE task_id = 'CTRL-001') = 'passed'
-  AND (SELECT version FROM build_control.task_heads WHERE task_id = 'CTRL-001') = 2,
-  'CTRL-001 must become PASSED only as immutable version 2'
+  AND (SELECT version FROM build_control.task_heads WHERE task_id = 'CTRL-001') = 3,
+  'CTRL-001 must become PASSED only as immutable version 3 after planned and verified-candidate states'
 );
 SELECT pg_temp.assert_true(
   (SELECT count(*) FROM build_control.task_evidence_admissions
@@ -406,6 +561,82 @@ SELECT pg_temp.assert_true(
 SELECT pg_temp.assert_true(
   (SELECT task_id FROM build_control.primary_next) = 'CTRL-002',
   'deterministic primary-next must become CTRL-002 before the owner-role bypass attempt'
+);
+
+-- The atomic closeout has its own fail-closed graph guard. Simulate the same
+-- malformed historical state inside one exception subtransaction, invoke the
+-- exact A -> B closeout path, and prove the entire attempt disappears.
+SELECT pg_temp.expect_failure($sql$
+  DO $legacy_headless_closeout$
+  BEGIN
+    EXECUTE 'ALTER TABLE build_control.task_dependencies DISABLE TRIGGER task_dependencies_validate_insert';
+    INSERT INTO build_control.task_dependencies (task_id, depends_on_task_id)
+    VALUES ('CTRL-901', 'CTRL-900');
+    EXECUTE 'ALTER TABLE build_control.wave_versions DISABLE TRIGGER wave_versions_validate_insert';
+    INSERT INTO build_control.wave_versions (
+      wave_id, version, status, frozen, supersedes_version, supersession_reason
+    ) VALUES (
+      'WAVE-INTEGRITY-001', 2, 'active', true, 1,
+      'Legacy malformed graph closeout defense-in-depth proof'
+    );
+    PERFORM build_control.close_task_pass_atomic(
+      'CTRL-900', 1, 'CTRL-901', 'WAVE-INTEGRITY-001', 1,
+      'EVIDENCE-INCOMPLETE-GRAPH',
+      '1111111111111111111111111111111111111111',
+      '2222222222222222222222222222222222222222',
+      1, 1, 1,
+      '3333333333333333333333333333333333333333333333333333333333333333',
+      'CS-INCOMPLETE-GRAPH'
+    );
+  END;
+  $legacy_headless_closeout$
+$sql$, 'active wave WAVE-INTEGRITY-001 epoch 1 has an incomplete task head');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.task_dependencies (task_id, depends_on_task_id)
+  VALUES ('CTRL-901', 'CTRL-900')
+$sql$, 'dependency endpoint lacks a current task version');
+
+SELECT pg_temp.expect_failure($sql$
+  INSERT INTO build_control.gate_exit_coverage (exit_criterion_id, task_id)
+  VALUES ('EXIT-INTEGRITY-HEAD', 'CTRL-900')
+$sql$, 'coverage task CTRL-900 lacks a current task version');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.activate_wave('WAVE-INTEGRITY-001', 1, 1)
+$sql$, 'task identity without a current task version');
+
+SELECT pg_temp.expect_failure($sql$
+  SELECT build_control.close_task_pass_atomic(
+    'CTRL-900', 1, 'CTRL-901', 'WAVE-INTEGRITY-001', 1,
+    'EVIDENCE-INCOMPLETE-GRAPH',
+    '1111111111111111111111111111111111111111',
+    '2222222222222222222222222222222222222222',
+    1, 1, 1,
+    '3333333333333333333333333333333333333333333333333333333333333333',
+    'CS-INCOMPLETE-GRAPH'
+  )
+$sql$, 'stale or inactive wave');
+
+SELECT pg_temp.assert_true(
+  (SELECT task_id FROM build_control.primary_next) = 'CTRL-002'
+  AND NOT EXISTS (
+    SELECT 1 FROM build_control.task_dependencies
+    WHERE task_id = 'CTRL-901' AND depends_on_task_id = 'CTRL-900'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM build_control.task_evidence_admissions
+    WHERE evidence_id = 'EVIDENCE-INCOMPLETE-GRAPH'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM build_control.task_transition_events
+    WHERE task_id IN ('CTRL-900', 'CTRL-901')
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM build_control.wave_versions
+    WHERE wave_id = 'WAVE-INTEGRITY-001' AND version = 2
+  ),
+  'headless dependency, coverage, activation, eligibility, and PASS attempts must roll back completely without changing primary-next'
 );
 
 SELECT pg_temp.expect_failure($sql$
@@ -478,7 +709,7 @@ SELECT pg_temp.assert_true(
 
 SELECT pg_temp.assert_true(
   (SELECT build_control.close_task_pass_atomic(
-    'CTRL-001', 1, 'CTRL-002', 'WAVE-G1-001', 1,
+    'CTRL-001', 2, 'CTRL-002', 'WAVE-G1-001', 1,
     'EVIDENCE-CTRL-001-PASS',
     '4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f',
     'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
@@ -500,7 +731,7 @@ SELECT pg_temp.assert_true(
 
 SELECT pg_temp.expect_failure($sql$
   SELECT build_control.close_task_pass_atomic(
-    'CTRL-001', 1, 'CTRL-002', 'WAVE-G1-001', 1,
+    'CTRL-001', 2, 'CTRL-002', 'WAVE-G1-001', 1,
     'EVIDENCE-CTRL-001-PASS',
     '0000000000000000000000000000000000000000',
     'fcb77bd2d32a22935201c9f3f27aec4017dbe532',

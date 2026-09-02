@@ -29,6 +29,17 @@ const blockedCtrl002 = Object.freeze({
   verifierCommentId: 5504163174
 });
 
+const dependencyBlockedCtrl002 = Object.freeze({
+  commit: 'b37e330f352c99cf0e22b4f2215bbd4407fb8de0',
+  tree: 'ab50699b3c633c8c2f143e964ae1038e1e6c963f',
+  parent: 'b0b82424c84c6c1f27a337296fcc8f2660307919',
+  workflowRunId: 33596833080,
+  workflowJobId: 100141870698,
+  sourceBundleSha256: 'b1110f541222611a001416b85b72aa5ea01e788c9fe8f79b1752a01dffc54cdf',
+  verifierCommentId: 5505664649,
+  blockingCommentId: 5505684305
+});
+
 const protectedCtrl001 = Object.freeze({
   '.github/workflows/ctrl001.yml': 'dc99786f0d157e75efa5ed674f39089281fa62e6b0b6ea8806e326f7f6aad46e',
   'db/migrations/001_build_control_ctrl001.sql': 'd85c51fff246884524ab4249cecb66155b26d9731f24a140042d441c4dee9ce3',
@@ -144,26 +155,32 @@ pass((program.dependency_dag ?? []).every((edge, index) =>
 pass((program.gate_exit_coverage ?? []).length === 8
   && new Set((program.gate_exit_coverage ?? []).flatMap((entry) => entry.covered_by)).size === 8,
   'PROGRAM-A must provide complete one-to-one Gate 1 exit coverage');
-pass(program.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-005'
+pass(program.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
   && program.irreversible_wave_freeze?.terminal_supersession_reopens_graph === false
   && JSON.stringify(program.irreversible_wave_freeze?.later_compilation_requires)
-    === JSON.stringify(['new wave identity', 'strictly newer control epoch']),
-  'PROGRAM-A must bind the authorized irreversible historical-wave freeze');
+    === JSON.stringify(['new wave identity', 'strictly newer control epoch'])
+  && program.dependency_integrity?.task_version_one_status === 'planned only'
+  && program.dependency_integrity?.dependency_admission_requires_current_heads === true
+  && program.dependency_integrity?.coverage_admission_requires_current_head === true
+  && program.dependency_integrity?.activation_requires_current_head_for_every_task === true
+  && program.dependency_integrity?.missing_predecessor_head_is_satisfied === false
+  && program.dependency_integrity?.atomic_closeout_rejects_incomplete_wave_graph === true
+  && program.dependency_integrity?.bootstrap_pass_exception === null,
+  'PROGRAM-A must bind the authorized irreversible freeze and dependency integrity');
 
 pass(ctrl002.task_id === 'CTRL-002' && ctrl002.program_id === 'PROGRAM-A'
   && ctrl002.gate_id === 'GATE-001', 'CTRL-002 task identity is inconsistent');
-pass(ctrl002.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-005'
+pass(ctrl002.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
   && ctrl002.authorization?.maximum_external_spend === 0
   && ctrl002.authorization?.maximum_job_minutes_per_run === 12
-  && ctrl002.authorization?.repair_strategy_ceiling === 2
-  && ctrl002.authorization?.ordinary_repair_strategies_used === 2
-  && ctrl002.authorization?.additional_irreversible_freeze_strategies_authorized === 1
-  && ctrl002.authorization?.additional_irreversible_freeze_strategies_used === 1
-  && ctrl002.authorization?.additional_material_strategies_remaining === 0
-  && ctrl002.authorization?.separate_verifier_count === 1
-  && ctrl002.authorization?.same_verifier_comment_to_reuse === blockedCtrl002.verifierCommentId
-  && ctrl002.authorization?.additional_verifier_count === 0,
-  'CTRL-002 must bind the exact zero-cost one-correction same-verifier authorization');
+  && ctrl002.authorization?.correction_strategy === 'dependency-integrity-and-evidence-bound-pass'
+  && ctrl002.authorization?.maximum_workflow_executions === 2
+  && ctrl002.authorization?.workflow_executions_used === 0
+  && ctrl002.authorization?.same_strategy_repair_executions_remaining === 1
+  && ctrl002.authorization?.final_independent_verifier_count === 1
+  && ctrl002.authorization?.preferred_verifier_comment_to_reuse === dependencyBlockedCtrl002.verifierCommentId
+  && ctrl002.authorization?.replacement_verifier_permitted_only_if_preferred_unavailable === true,
+  'CTRL-002 must bind the exact zero-cost dependency-integrity correction authorization');
 pass(ctrl002.predecessor?.commit === predecessor.commit
   && ctrl002.predecessor?.tree === predecessor.tree
   && ctrl002.predecessor?.workflow_run_id === predecessor.workflowRunId
@@ -181,6 +198,16 @@ pass(ctrl002.blocked_predecessor?.commit === blockedCtrl002.commit
   && ctrl002.blocked_predecessor?.independent_verifier_decision === 'DENY'
   && ctrl002.blocked_predecessor?.independent_verifier_comment_id === blockedCtrl002.verifierCommentId,
   'CTRL-002 task lacks the exact successful-but-denied predecessor binding');
+pass(ctrl002.dependency_blocked_predecessor?.commit === dependencyBlockedCtrl002.commit
+  && ctrl002.dependency_blocked_predecessor?.tree === dependencyBlockedCtrl002.tree
+  && ctrl002.dependency_blocked_predecessor?.parent === dependencyBlockedCtrl002.parent
+  && ctrl002.dependency_blocked_predecessor?.workflow_run_id === dependencyBlockedCtrl002.workflowRunId
+  && ctrl002.dependency_blocked_predecessor?.workflow_job_id === dependencyBlockedCtrl002.workflowJobId
+  && ctrl002.dependency_blocked_predecessor?.source_bundle_sha256 === dependencyBlockedCtrl002.sourceBundleSha256
+  && ctrl002.dependency_blocked_predecessor?.independent_verifier_decision === 'DENY'
+  && ctrl002.dependency_blocked_predecessor?.independent_verifier_comment_id === dependencyBlockedCtrl002.verifierCommentId
+  && ctrl002.dependency_blocked_predecessor?.terminal_blocking_comment_id === dependencyBlockedCtrl002.blockingCommentId,
+  'CTRL-002 task lacks the exact dependency-integrity DENY predecessor binding');
 pass(ctrl001Evidence.source?.commit === predecessor.commit
   && ctrl001Evidence.source?.tree === predecessor.tree
   && ctrl001Evidence.source?.candidate_sha256 === predecessor.candidateSha256
@@ -193,13 +220,39 @@ pass(ctrl001Evidence.governing_manual_sha256 === predecessor.manualSha256,
   'CTRL-001 PASS evidence must bind the governing manual');
 pass(ctrl001.status === 'PASSED' && ctrl001.pass_claim === true,
   'CTRL-001 task record must be immutably superseded to PASSED');
-pass(gate.active_task === 'CTRL-002' && /CTRL.?001.*PASS/i.test(gate.status),
+pass(gate.active_task === 'CTRL-002' && /CTRL.?001.*PASS/i.test(gate.status)
+  && gate.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007',
   'Gate 1 must show CTRL-001 PASS and CTRL-002 active');
-pass(currentState.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-005'
-  && currentState.authorization?.additional_irreversible_freeze_strategies_used === 1
-  && currentState.authorization?.additional_material_strategies_remaining === 0
-  && currentState.authorization?.same_verifier_required === true,
+pass(currentState.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
+  && currentState.authorization?.dependency_integrity_strategies_authorized === 1
+  && currentState.authorization?.dependency_integrity_strategies_used === 1
+  && currentState.authorization?.maximum_workflow_executions === 2
+  && currentState.authorization?.workflow_executions_used === 0
+  && currentState.authorization?.final_independent_verifier_count === 1
+  && currentState.authorization?.preferred_verifier_comment_to_reuse === dependencyBlockedCtrl002.verifierCommentId
+  && currentState.authorization?.replacement_verifier_only_if_preferred_unavailable === true,
   'Current State must bind the active CTRL-002 authorization');
+const githubObservation = (currentState.systems ?? []).find((entry) =>
+  entry.observation_id === 'OBS-GITHUB-REPO-001');
+const ciObservation = (currentState.systems ?? []).find((entry) =>
+  entry.observation_id === 'OBS-GITHUB-CI-001');
+pass(githubObservation?.observed_identity?.successor_pull_request?.frozen_dependency_blocked_head_sha
+    === dependencyBlockedCtrl002.commit
+  && githubObservation?.observed_identity?.successor_pull_request?.frozen_dependency_blocked_tree_sha
+    === dependencyBlockedCtrl002.tree
+  && githubObservation?.observed_identity?.successor_pull_request?.frozen_dependency_blocked_parent_sha
+    === dependencyBlockedCtrl002.parent,
+  'Current State lacks the exact frozen dependency-blocked PR #2 head');
+pass(ciObservation?.observed_identity?.ctrl002_run_4_id === String(dependencyBlockedCtrl002.workflowRunId)
+  && ciObservation?.observed_identity?.ctrl002_run_4_job_id === String(dependencyBlockedCtrl002.workflowJobId)
+  && ciObservation?.observed_identity?.ctrl002_run_4_head === dependencyBlockedCtrl002.commit
+  && ciObservation?.observed_identity?.ctrl002_run_4_tree === dependencyBlockedCtrl002.tree
+  && ciObservation?.observed_identity?.ctrl002_run_4_source_bundle_sha256 === dependencyBlockedCtrl002.sourceBundleSha256
+  && String(ciObservation?.observed_identity?.ctrl002_run_4_independent_verifier_result)
+    .includes(String(dependencyBlockedCtrl002.verifierCommentId))
+  && String(ciObservation?.observed_identity?.ctrl002_run_4_terminal_blocker)
+    .includes(String(dependencyBlockedCtrl002.blockingCommentId)),
+  'Current State lacks exact run 4, replacement-verifier DENY, or terminal blocker evidence');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-004'
     && entry.version === '1.0.1'
@@ -210,16 +263,33 @@ pass((authorizationRegister.authorizations ?? []).some((entry) =>
   'Authorization Register lacks immutable closure of authorization -004 at verifier DENY');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-005'
-    && entry.status === 'ACTIVE_ONE_ADDITIONAL_IRREVERSIBLE_FREEZE_CORRECTION'
+    && entry.version === '1.0.1'
+    && entry.status === 'CLOSED_AT_VERIFIER_CONTINUITY_BLOCKER'
+    && entry.terminal_evidence?.commit === dependencyBlockedCtrl002.commit
+    && entry.terminal_evidence?.workflow_run_id === dependencyBlockedCtrl002.workflowRunId
+    && entry.terminal_evidence?.verifier_continuity_blocker_comment_id === 5505211056),
+  'Authorization Register lacks immutable closure of authorization -005');
+pass((authorizationRegister.authorizations ?? []).some((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-006'
+    && entry.status === 'CLOSED_AT_REPLACEMENT_VERIFIER_DENY'
+    && entry.terminal_evidence?.commit === dependencyBlockedCtrl002.commit
+    && entry.terminal_evidence?.verifier_comment_id === dependencyBlockedCtrl002.verifierCommentId
+    && entry.terminal_evidence?.terminal_blocking_comment_id === dependencyBlockedCtrl002.blockingCommentId),
+  'Authorization Register lacks immutable closure of authorization -006');
+pass((authorizationRegister.authorizations ?? []).some((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
+    && entry.status === 'ACTIVE_ONE_DEPENDENCY_INTEGRITY_AND_EVIDENCE_BOUND_PASS_CORRECTION'
     && entry.budget?.maximum_paid_spend === 0
-    && entry.budget?.ordinary_repair_strategy_ceiling === 2
-    && entry.budget?.ordinary_repair_strategies_used === 2
-    && entry.budget?.additional_irreversible_freeze_strategies_authorized === 1
-    && entry.budget?.additional_irreversible_freeze_strategies_used === 1
-    && entry.budget?.additional_material_strategies_remaining === 0
-    && entry.budget?.separate_verifier_agents === 1
-    && entry.budget?.additional_verifier_agents === 0),
-  'Authorization Register lacks the active exact one-correction zero-cost envelope');
+    && entry.budget?.maximum_workflow_executions === 2
+    && entry.budget?.workflow_executions_used === 0
+    && entry.budget?.dependency_integrity_strategies_authorized === 1
+    && entry.budget?.dependency_integrity_strategies_used === 1
+    && entry.budget?.final_independent_verifier_count === 1
+    && entry.budget?.additional_simultaneous_verifier_agents === 0
+    && entry.frozen_predecessor_evidence?.commit === dependencyBlockedCtrl002.commit
+    && entry.frozen_predecessor_evidence?.replacement_verifier_deny_comment_id
+      === dependencyBlockedCtrl002.verifierCommentId),
+  'Authorization Register lacks the active exact dependency-integrity envelope');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-003'
     && /CLOSED.*CTRL.?001.*PASS/i.test(entry.status)),
@@ -252,10 +322,35 @@ pass((evidenceRegister.entries ?? []).some((entry) =>
   entry.evidence_id === 'EVD-AUTH-G1A-005'
     && String(entry.identity).includes('VXA-AUTH-G1A-2026-09-02-005')),
   'Evidence Register lacks the one-correction authorization checkpoint');
+pass((evidenceRegister.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-CTRL002-CI-004'
+    && /PASSED/.test(entry.status)
+    && String(entry.identity).includes(String(dependencyBlockedCtrl002.workflowRunId))
+    && String(entry.identity).includes(dependencyBlockedCtrl002.commit)
+    && String(entry.identity).includes(dependencyBlockedCtrl002.sourceBundleSha256)),
+  'Evidence Register lacks the exact successful CTRL-002 run 4 evidence');
+pass((evidenceRegister.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-CTRL002-VERIFIER-002'
+    && /DENY/.test(entry.status)
+    && String(entry.identity).includes(String(dependencyBlockedCtrl002.verifierCommentId))
+    && String(entry.identity).includes(dependencyBlockedCtrl002.commit)),
+  'Evidence Register lacks the exact replacement-verifier CTRL-002 DENY');
+pass((evidenceRegister.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-CTRL002-BLOCK-002'
+    && String(entry.identity).includes(String(dependencyBlockedCtrl002.blockingCommentId))),
+  'Evidence Register lacks the exact dependency-integrity blocking checkpoint');
+pass((evidenceRegister.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-AUTH-G1A-006'
+    && String(entry.identity).includes(String(dependencyBlockedCtrl002.blockingCommentId))),
+  'Evidence Register lacks authorization -006 closure evidence');
+pass((evidenceRegister.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-AUTH-G1A-007'
+    && String(entry.identity).includes('VXA-AUTH-G1A-2026-09-02-007')),
+  'Evidence Register lacks authorization -007 evidence');
 const correctionEvidence = (evidenceRegister.entries ?? []).find((entry) =>
-  entry.evidence_id === 'EVD-CTRL002-CORRECTION-001');
-pass(correctionEvidence?.status === 'IRREVERSIBLE_HISTORICAL_FREEZE_SOURCE_VALIDATED_PENDING_SOLE_RERUN',
-  'Evidence Register lacks the source-validated irreversible-freeze correction');
+  entry.evidence_id === 'EVD-CTRL002-CORRECTION-002');
+pass(correctionEvidence?.status === 'DEPENDENCY_INTEGRITY_SOURCE_VALIDATED_PENDING_CANDIDATE_RUN',
+  'Evidence Register lacks the source-validated dependency-integrity correction');
 
 const migration = text('db/migrations/002_build_control_program_dag.sql');
 for (const fragment of [
@@ -289,6 +384,14 @@ for (const fragment of [
   'other_identity.control_epoch >=',
   'wave_identities_validate_insert',
   'invalid task supersession',
+  'must begin as planned version 1',
+  'dependency endpoint lacks a current task version',
+  'coverage task % lacks a current task version',
+  'task identity without a current task version',
+  'active wave % epoch % has an incomplete task head',
+  'LEFT JOIN build_control.task_heads AS predecessor',
+  'predecessor.task_id IS NULL OR predecessor.status <> \'passed\'',
+  'task or successor lacks a current task version',
   'task_transition_events_event_hash_unique',
   'task_transition_events_require_outbox',
   "'CTRL-EVT-'",
@@ -305,6 +408,24 @@ pass(!/\bUPDATE\s+build_control\./i.test(migration), 'CTRL-002 migration must be
 pass(!migration.includes("'TASK-EVT-'"), 'CTRL-002 event identity must not collide with the inherited sk- secret detector');
 pass(!migration.includes("'TASK-OUT-'"), 'CTRL-002 outbox identity must not collide with the inherited sk- secret detector');
 
+const bootstrap = text('db/bootstrap/bootstrap_ctrl002.psql');
+const bootstrapReadback = text('db/tests/ctrl002_bootstrap_readback.sql');
+for (const fragment of [
+  'build_control.validate_task_version_insert()',
+  'build_control.validate_dependency_insert()',
+  'build_control.validate_coverage_insert()'
+]) {
+  pass(bootstrap.includes(fragment), `CTRL-002 bootstrap lacks ${fragment} postcondition`);
+  pass(bootstrapReadback.includes(fragment), `CTRL-002 bootstrap readback lacks ${fragment}`);
+}
+for (const trigger of [
+  'task_versions_validate_insert',
+  'task_dependencies_validate_insert',
+  'gate_exit_coverage_validate_insert'
+]) {
+  pass(bootstrapReadback.includes(trigger), `CTRL-002 bootstrap readback lacks ${trigger}`);
+}
+
 const sqlTests = text('db/tests/002_ctrl002.sql');
 for (const fragment of [
   'duplicate key',
@@ -318,6 +439,22 @@ for (const fragment of [
   'historically activated program',
   'Verifier bypass: reopen the active frozen wave',
   'verifier-priority-zero-injection',
+  'PROGRAM-INTEGRITY',
+  "('GATE-000', 1, 'held'",
+  'identity-only-predecessor-a',
+  "VALUES ('CTRL-901', 'CTRL-900')",
+  "VALUES ('CTRL-900', 1, 'passed')",
+  "VALUES ('CTRL-900', 1, 'verified_candidate')",
+  "VALUES ('CTRL-900', 1, 'cancelled')",
+  'coverage task CTRL-900 lacks a current task version',
+  "activate_wave('WAVE-INTEGRITY-001', 1, 1)",
+  'legacy_headless_eligibility',
+  'Legacy malformed graph eligibility defense-in-depth proof',
+  'legacy_headless_closeout',
+  'Legacy malformed graph closeout defense-in-depth proof',
+  'active wave WAVE-INTEGRITY-001 epoch 1 has an incomplete task head',
+  'headless dependency, coverage, activation, eligibility, and PASS attempts must roll back completely without changing primary-next',
+  'require no bootstrap exception',
   "'CTRL-103', 1, 'planned'",
   "activate_wave('WAVE-G1-001', 3, 1)",
   'without changing primary-next',
@@ -334,6 +471,8 @@ for (const fragment of [
 ]) {
   pass(sqlTests.includes(fragment), `CTRL-002 adversarial proof lacks ${fragment}`);
 }
+pass(!sqlTests.includes("('GATE-000', 1, 'passed'"),
+  'CTRL-002 synthetic Gate 0 fixture must not create a PASS claim');
 
 const runner = text('scripts/test-ctrl002-postgres.mjs');
 for (const fragment of [
@@ -348,7 +487,15 @@ for (const fragment of [
   'irreversible_historical_wave_freeze',
   'owner_role_priority_zero_bypass_rejection',
   'terminal_supersession_graph_non_reopening',
-  'strictly_newer_successor_wave_epoch'
+  'strictly_newer_successor_wave_epoch',
+  'headless_task_activation_rejection',
+  'headless_dependency_admission_rejection',
+  'versionless_gate_exit_coverage_rejection',
+  'version_one_nonplanned_task_rejection',
+  'missing_predecessor_head_fail_closed',
+  'incomplete_graph_closeout_rejection',
+  'deterministic_primary_next_rollback_preservation',
+  'bootstrap_pass_exception'
 ]) {
   pass(runner.includes(fragment), `CTRL-002 runner lacks ${fragment}`);
 }
@@ -422,6 +569,10 @@ pass(Object.keys(packageJson.dependencies ?? {}).length === 0
   'CTRL-002 must remain dependency-free');
 
 const activeDocs = text('docs/ACTIVE_DOCS_INDEX.md');
+pass(activeDocs.includes('| Version | 1.0.16 |')
+  && activeDocs.includes('VXA-AUTH-G1A-2026-09-02-007')
+  && activeDocs.includes('5505664649'),
+  'Active Documents Index must route the dependency-integrity correction authority');
 for (const reference of [
   'programs/PROGRAM-A.json',
   'programs/GATE-001.json',

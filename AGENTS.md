@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.6
+Version: 1.0.7
 Status: current controlled candidate on `build/gate1-ctrl-002`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-02T05:41:19Z
-Supersedes: `REPO-POLICY-001@1.0.5`
+Updated: 2026-09-02T23:31:20Z
+Supersedes: `REPO-POLICY-001@1.0.6`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -45,21 +45,21 @@ The legacy Supabase project, legacy Sites project and domains, legacy Linear wor
 - Current program: Gate 1 — Minimal Auto-Build Control Plane
 - Bootstrap packet: `BOOT-000` — establish repository identity, authority, exclusions, and the initial immutable source anchor
 - Passed predecessor: `CTRL-001` — governing records and immutable identities, frozen at commit `4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f` and tree `fcb77bd2d32a22935201c9f3f27aec4017dbe532`
-- Active packet: `CTRL-002` — finite Program, Gate, Task, active wave/control epoch, dependency DAG, deterministic eligible set and primary-next projection, immutable supersession, complete gate-exit coverage, and irreversible historical wave freeze
+- Active packet: `CTRL-002` — finite Program, Gate, Task, active wave/control epoch, dependency DAG, deterministic eligible set and primary-next projection, immutable supersession, complete gate-exit coverage, irreversible historical wave freeze, complete task-head integrity, and evidence-bound atomic PASS
 - Product OS feature work is prohibited until CTRL-001 through CTRL-008 pass an independent Gate 1 exit review.
 
 ## Current build authority
 
-Authorization `VXA-AUTH-G1A-2026-09-02-004` closed when the independent CTRL-002 verifier denied exact head `b0b82424c84c6c1f27a337296fcc8f2660307919` in PR #2 comment `5504163174`, after successful workflow run/job `33588479463 / 100117437631`. Authorization `VXA-AUTH-G1A-2026-09-02-005` is the current narrow exception envelope. It authorizes:
+Authorization `VXA-AUTH-G1A-2026-09-02-004` closed when the independent CTRL-002 verifier denied exact head `b0b82424c84c6c1f27a337296fcc8f2660307919` in PR #2 comment `5504163174`. Authorization `VXA-AUTH-G1A-2026-09-02-005` closed at verifier-continuity blocker comment `5505211056` after its correction and workflow succeeded on exact head `b37e330f352c99cf0e22b4f2215bbd4407fb8de0`. Authorization `VXA-AUTH-G1A-2026-09-02-006` closed when its replacement verifier denied that head in comment `5505664649`, bound by terminal blocking comment `5505684305`. Authorization `VXA-AUTH-G1A-2026-09-02-007` is the current narrow exception envelope. It authorizes:
 
 - read-only analysis;
-- exact read-only refresh of both pull requests, branches, the blocked CTRL-002 head/tree, run/job, verifier DENY, and frozen CTRL-001 relationship, failing closed on contradiction;
-- one additional forward-only irreversible-wave-freeze correction strategy after both ordinary repair strategies were consumed;
-- permanent history-based immutability of an activated wave's task, dependency, gate, exit-criterion, and coverage graph, including after terminal supersession;
-- rejection of any return to draft or unfrozen state, same-wave reactivation, or later compilation without a new wave identity and strictly newer control epoch;
-- one owner-role adversarial regression for the verifier's active-v2, draft/unfrozen-v3, priority-0 injection, same-epoch-reactivation bypass;
-- exactly one rerun of the existing PR #2-bound CTRL-002 workflow under its unchanged zero-cost, one-job, 12-minute, pinned PostgreSQL 17 restrictions; and
-- reuse of the same separate verifier agent that issued comment `5504163174` for one final exact-head read-only decision. No second verifier agent or further materially distinct strategy is authorized.
+- exact read-only refresh of both pull requests, branches, the blocked CTRL-002 head/tree, complete run/job logs, both verifier DENYs, the terminal blocker, and frozen CTRL-001 relationship, failing closed on contradiction;
+- one forward-only dependency-integrity and evidence-bound-PASS correction strategy on `build/gate1-ctrl-002`;
+- rejection of dependency or coverage admission, wave activation, eligibility, and atomic closeout whenever a participating task identity lacks its required current version/head;
+- planned-only task version 1, with no ordinary-task or reusable bootstrap path to PASSED, terminal, or evidence-bypassing state;
+- exact owner-role adversarial regressions for headless dependencies, versionless coverage, version-1 terminal states, complete rollback, deterministic primary-next preservation, and all earlier irreversible-freeze and CTRL-001 proofs;
+- at most two automatic executions of the existing unchanged PR #2-bound CTRL-002 workflow under its zero-cost, one-job, 12-minute, pinned PostgreSQL 17 restrictions, with a second execution allowed only for an incidental same-strategy implementation or fixture defect; and
+- exactly one final GPT-5.6-sol Ultra independent verifier, preferring reactivation of the verifier that issued comment `5505664649` and permitting one replacement only if that identity is unavailable. The verifier may use no subagents and may mutate repository state only through its single verdict comment on PR #2.
 
 PR #1 must remain open, draft, unmerged, and source-frozen. Its existing `.github/workflows/ctrl001.yml` remains byte-identical and must remain unable to execute outside PR #1 and `build/gate1-ctrl-001`.
 
@@ -69,7 +69,7 @@ This authority does **not** permit:
 
 - merging any pull request or mutating the default branch;
 - repository-setting or branch-protection change;
-- any CTRL-002 workflow beyond the one exact PR-bound path, any manual-dispatch route, paid runner, paid overage, artifact upload, dependency cache, retained database, or retained backup;
+- workflow modification, any CTRL-002 workflow beyond the exact PR-bound path and two-execution ceiling, any manual-dispatch route, paid runner, paid overage, artifact upload, dependency cache, retained database, or retained backup;
 - production or staging deployment or migration;
 - creation, binding, reset, branching, or mutation of a Supabase project;
 - creation, deployment, domain change, or mutation of a Sites project;
@@ -78,7 +78,7 @@ This authority does **not** permit:
 - access to or mutation of customer, restaurant, tenant, Momo, production, rights, or media data;
 - publishing, scheduling, outreach, paid advertising, deletion, credential or secret-value access, restaurant-truth changes, or any irreversible or externally consequential action.
 
-After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorization `VXA-AUTH-G1A-2026-09-02-003` closed at exact CTRL-001 PASS. Authorization `VXA-AUTH-G1A-2026-09-02-004` closed at the CTRL-002 independent-verifier DENY. Authorization `VXA-AUTH-G1A-2026-09-02-005` authorizes only the one correction, rerun, reused-verifier review, and checkpoint described above. A separate exact authorization is required before CTRL-003, merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
+After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `-006` are closed at their recorded terminal conditions. Authorization `VXA-AUTH-G1A-2026-09-02-007` authorizes only the correction, bounded automatic workflow executions, one final verifier, and checkpointing described above. A separate exact authorization is required before CTRL-003, merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
 
 ## Execution rules
 

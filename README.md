@@ -54,8 +54,11 @@ sequence, or function access.
 - Event and outbox identities are database-derived and unique; a rejected,
   duplicate, losing-concurrency, or rolled-back record append cannot leave an
   event or outbox row.
-- A record begins at version 1. Every later version must be exactly `n + 1`
-  and explicitly supersede `n` under a per-record transaction advisory lock.
+- A governing CTRL-001 record begins at version 1. Every CTRL-002 task begins
+  at version 1 in `planned` state only; PASSED, other terminal, or
+  evidence-admission states require an authorized later atomic transition.
+  Every later version must be exactly `n + 1` and explicitly supersede `n`
+  under a per-record transaction advisory lock.
 - Foreign keys use `RESTRICT`; there are no cascade deletes.
 - Payload keys are allowlisted by record kind. Nested permissions are
   non-empty string maps; Current State observed identities and authorization
@@ -81,11 +84,15 @@ version is a permanent freeze fact: the same wave can never return to draft or
 unfrozen state, and its task, dependency, gate, exit-criterion, and coverage
 graph cannot reopen after terminal supersession. Later compilation requires a
 new wave identity and strictly newer control epoch. One deterministic total
-order projects the eligible set and primary next task. The atomic closeout function admits exact evidence,
-supersedes CTRL-001 to PASSED, releases its locks, records Current State
-invalidation, emits one successor event/outbox pair, and proves CTRL-002
-eligibility in one transaction. Identical replay is idempotent; contradictory
-replay and stale epochs fail closed.
+order projects the eligible set and primary next task. Dependency and coverage
+admission, wave activation, eligibility, and closeout all require complete
+current task-version heads; a missing predecessor is unsatisfied rather than
+silently removed by a join. There is no bootstrap PASS exception. The atomic
+closeout function admits exact evidence, supersedes CTRL-001 to PASSED,
+releases its locks, records Current State invalidation, emits one successor
+event/outbox pair, and proves CTRL-002 eligibility in one transaction.
+Incomplete graphs, contradictory replay, and stale epochs fail closed;
+identical replay is idempotent.
 
 `record_identities` are immutable logical handles, not mutable governing
 versions. The acceptance fields (version, owner, timestamps, status, and
@@ -118,8 +125,10 @@ supersession) live on every row in `record_versions`.
   proof for cycles, missing dependencies, duplicate intent, uncovered exits,
   stale waves, invalid supersession, historical frozen-graph mutation, the
   verifier's owner-role draft/unfreeze and priority-0 injection bypass,
-  terminal non-reopening, monotonic successor epochs, atomic rollback, strict
-  idempotency, eligibility, and starvation-safe ordering.
+  headless dependency and wave activation, versionless gate-exit coverage,
+  forbidden version-1 terminal states, terminal non-reopening, monotonic
+  successor epochs, complete atomic rollback, strict idempotency, eligibility,
+  deterministic primary-next preservation, and starvation-safe ordering.
 - `scripts/validate-ctrl002.mjs` and `scripts/test-ctrl002-postgres.mjs` —
   dependency-free source and disposable-database validation.
 - `ci/drafts/ctrl002.github-actions.yml` and
@@ -210,14 +219,17 @@ It proves:
   verifier comment, and candidate digest recorded above. This is source/test
   acceptance only and is not merge, deployment, Product OS, or Gate 1 exit.
 - Overall CTRL-002 acceptance: **CANDIDATE ONLY**. Workflow run/job
-  `33588479463 / 100117437631` succeeded on blocked head
-  `b0b82424c84c6c1f27a337296fcc8f2660307919`, but independent verifier comment
-  `5504163174` issued DENY for an irreversible-wave-freeze bypass. The corrected
-  exact head requires its sole authorized rerun and a new decision by that same
-  verifier agent.
-- The earlier CTRL-002 PostgreSQL 17 suite passed, but that does not validate
-  the corrected source. PostgreSQL behavior remains candidate-only until the
-  one PR #2-bound rerun passes `npm run test:postgres` and
+  `33596833080 / 100141870698` succeeded on frozen predecessor head
+  `b37e330f352c99cf0e22b4f2215bbd4407fb8de0`, tree
+  `ab50699b3c633c8c2f143e964ae1038e1e6c963f`, and source bundle
+  `b1110f541222611a001416b85b72aa5ea01e788c9fe8f79b1752a01dffc54cdf`.
+  Replacement-verifier comment `5505664649` nevertheless issued DENY for
+  dependency/head integrity and evidence-bound PASS gaps; terminal blocker
+  comment `5505684305` closed that attempt. The authorization `-007` correction
+  requires a new exact-head workflow success and one final Ultra verifier.
+- The earlier CTRL-002 PostgreSQL 17 suites passed, but they do not validate
+  this corrected source. PostgreSQL behavior remains candidate-only until the
+  unchanged PR #2-bound workflow passes `npm run test:postgres` and
   `npm run test:ctrl002-postgres` on the corrected exact head.
 - Trigger/privilege controls are not superuser-proof and are not claimed to be;
   a database superuser or object owner can disable triggers or alter DDL.
@@ -237,13 +249,15 @@ It proves:
   proves schema/data, ownership, ACL, trigger, and hash restoration, not an
   independent cluster-global role disaster recovery. The archive and both
   databases remain only in the ephemeral service and are not uploaded.
-- Authorization `VXA-AUTH-G1A-2026-09-02-003` closed at CTRL-001 PASS, and
-  `VXA-AUTH-G1A-2026-09-02-004` closed at the independent CTRL-002 DENY after
-  both ordinary repair strategies were consumed. Current authorization
-  `VXA-AUTH-G1A-2026-09-02-005` permits exactly one additional irreversible
-  freeze correction, one rerun of the existing PR #2 workflow, and reuse of
-  the same verifier. It permits no further material strategy, second verifier,
-  manual dispatch, paid overage, artifacts, cache storage, repository settings,
+- Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `-006` closed at their
+  recorded PASS or blocking conditions. Current authorization
+  `VXA-AUTH-G1A-2026-09-02-007` permits one dependency-integrity and
+  evidence-bound-PASS correction, at most two automatic executions of the
+  unchanged PR #2 workflow (the second only for an incidental same-strategy
+  defect), and exactly one final GPT-5.6-sol Ultra verifier, preferring reuse
+  of the verifier that issued comment `5505664649`. It permits no other
+  material strategy, multiple final verifiers, workflow change or manual
+  dispatch, paid overage, artifacts, cache storage, repository settings,
   merge, deployment, production, or external delivery.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.

@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.15",
-  "status": "CTRL001_PASS_CTRL002_RUN3_SUCCESS_VERIFIER_DENY_FREEZE_CORRECTION_SOURCE_VALIDATED_PENDING_SOLE_RERUN",
+  "version": "1.0.16",
+  "status": "CTRL001_PASS_CTRL002_RUN4_SUCCESS_REPLACEMENT_VERIFIER_DENY_DEPENDENCY_INTEGRITY_CORRECTION_SOURCE_VALIDATED_PENDING_RUN",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T05:41:19Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.14"],
+  "updated_at": "2026-09-02T23:21:32Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.15"],
   "superseded_by": null,
   "entries": [
     {
@@ -867,9 +867,110 @@
       ],
       "supersedes": ["EVD-CTRL002-REPAIR-002@1.0.0 as the latest source candidate; historical run and failure evidence remain preserved"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-CI-004",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_POSTGRESQL17_WORKFLOW_PASSED_NOT_TASK_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T23:21:32Z",
+      "updated_at": "2026-09-02T23:21:32Z",
+      "observed_at": "2026-09-02T23:21:32Z",
+      "claim": "CTRL-002 workflow run 33596833080 and job 100141870698 completed successfully on exact head b37e330f352c99cf0e22b4f2215bbd4407fb8de0, tree ab50699b3c633c8c2f143e964ae1038e1e6c963f, parent b0b82424c84c6c1f27a337296fcc8f2660307919, and source bundle b1110f541222611a001416b85b72aa5ea01e788c9fe8f79b1752a01dffc54cdf.",
+      "method": "authenticated exact run/job/step/complete-log readback plus byte-identical reconstruction of all 45 remote blobs",
+      "identity": "github-actions:run/33596833080:job/100141870698@b37e330f352c99cf0e22b4f2215bbd4407fb8de0:tree/ab50699b3c633c8c2f143e964ae1038e1e6c963f:source-bundle/b1110f541222611a001416b85b72aa5ea01e788c9fe8f79b1752a01dffc54cdf",
+      "limitations": [
+        "Workflow success is candidate evidence only; replacement-verifier comment 5505664649 subsequently denied this exact head.",
+        "Account billed-spend ledger data remains unavailable; zero paid spend is an authorization ceiling, not an independently confirmed billing fact."
+      ],
+      "supersedes": ["EVD-CTRL002-CORRECTION-001@1.0.0 for execution state only"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-VERIFIER-002",
+      "version": "1.0.0",
+      "status": "REPLACEMENT_INDEPENDENT_EXACT_HEAD_DENY_BLOCKED",
+      "owner": "Replacement Independent CTRL-002 Verifier",
+      "created_at": "2026-09-02T23:21:32Z",
+      "updated_at": "2026-09-02T23:21:32Z",
+      "observed_at": "2026-09-02T23:21:32Z",
+      "claim": "The authorization -006 replacement verifier denied exact head b37e330f352c99cf0e22b4f2215bbd4407fb8de0 because headless task identities could satisfy dependency and coverage paths by absence and an ordinary task could begin at version 1 as passed without evidence-bound atomic closeout.",
+      "method": "replacement GPT-5.6-sol Ultra read-only exact-head review and authenticated PR #2 comment readback",
+      "identity": "replacement-independent-verifier:ctrl002@b37e330f352c99cf0e22b4f2215bbd4407fb8de0:deny:pr-comment/5505664649",
+      "limitations": [
+        "The DENY is bounded to the reviewed frozen predecessor and creates no merge, deployment, Product OS, or successor authority.",
+        "Any corrected source head invalidates this verdict and requires exactly one final verifier under authorization -007."
+      ],
+      "supersedes": ["EVD-CTRL002-VERIFIER-001@1.0.0 only as the latest verdict; the prior DENY remains preserved"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-BLOCK-002",
+      "version": "1.0.0",
+      "status": "TERMINAL_BLOCKING_CHECKPOINT_RECORDED",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T23:21:32Z",
+      "updated_at": "2026-09-02T23:21:32Z",
+      "observed_at": "2026-09-02T23:21:32Z",
+      "claim": "PR #2 comment 5505684305 bound the replacement-verifier DENY, preserved both open draft unmerged PRs and the exact frozen predecessor, and stopped authorization -006 without PASS or further mutation.",
+      "method": "authenticated PR #2 terminal-checkpoint comment readback",
+      "identity": "github:farazmunirgohar-vxa/Veroxa-2.2:pull/2:comment/5505684305",
+      "limitations": ["This checkpoint creates no task, gate, merge, release, deployment, or successor PASS."],
+      "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-AUTH-G1A-006",
+      "version": "1.0.0",
+      "status": "FOUNDER_REPLACEMENT_VERIFIER_EXCEPTION_CAPTURED_AND_CLOSED_AT_DENY",
+      "owner": "Veroxa Governance",
+      "created_at": "2026-09-02T23:21:32Z",
+      "updated_at": "2026-09-02T23:21:32Z",
+      "observed_at": "2026-09-02T23:21:32Z",
+      "claim": "Faraz Gohar authorized one bounded replacement independent verifier because the original verifier was unavailable; that verifier posted DENY comment 5505664649 and the exception closed at blocking checkpoint 5505684305.",
+      "method": "direct founder authorization capture plus authenticated PR #2 verdict and checkpoint readback",
+      "identity": "authorization:VXA-AUTH-G1A-2026-09-02-006@1.0.0:closed/comment-5505684305",
+      "limitations": ["Authorization -006 permitted no source mutation, workflow execution, merge, deployment, Product OS action, or successor work."],
+      "supersedes": ["EVD-AUTH-G1A-005@1.0.0 only for verifier continuity"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-AUTH-G1A-007",
+      "version": "1.0.0",
+      "status": "FOUNDER_DEPENDENCY_INTEGRITY_AND_EVIDENCE_BOUND_PASS_CORRECTION_AUTHORIZATION_CAPTURED",
+      "owner": "Veroxa Governance",
+      "created_at": "2026-09-02T23:21:32Z",
+      "updated_at": "2026-09-02T23:21:32Z",
+      "observed_at": "2026-09-02T23:21:32Z",
+      "claim": "Faraz Gohar authorized one dependency-integrity and evidence-bound-PASS correction strategy, at most two automatic executions of the unchanged PR #2 workflow, and exactly one final GPT-5.6-sol Ultra independent verifier, with the recorded exclusions and zero paid spend.",
+      "method": "direct founder authorization capture and bounded normalization",
+      "identity": "authorization:VXA-AUTH-G1A-2026-09-02-007@1.0.0",
+      "limitations": ["Authorization stops at CTRL-002 PASS or the next blocker and does not authorize the recommended successor prompt."],
+      "supersedes": ["EVD-AUTH-G1A-006@1.0.0 after replacement-verifier DENY"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-CORRECTION-002",
+      "version": "1.0.0",
+      "status": "DEPENDENCY_INTEGRITY_SOURCE_VALIDATED_PENDING_CANDIDATE_RUN",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T23:21:32Z",
+      "updated_at": "2026-09-02T23:21:32Z",
+      "observed_at": "2026-09-02T23:21:32Z",
+      "claim": "The authorization -007 correction requires planned-only first task versions, exact task heads for dependency and coverage admission and activation, missing-predecessor fail-closed eligibility, incomplete-graph atomic-closeout rejection, no bootstrap PASS exception, and exact owner-role rollback regressions while preserving all prior freeze, ordering, atomic, and CTRL-001 proofs.",
+      "method": "forward-only migration, owner-role adversarial PostgreSQL test, bootstrap/readback checks, task/governance records, static validator, JSON parsing, frozen CTRL-001 hashing, unchanged workflow hashing, and offline runner-guard validation",
+      "identity": "sha256:35cd4ccdecb93491e6376aae1ddb10c6a0ecc1f1ed727b8b949852175cc9348d",
+      "identity_scope": "sorted CTRL-002 candidate path and content framing under the validator's documented exclusion for the self-referential Evidence register",
+      "limitations": [
+        "Local source validation is candidate evidence only; PostgreSQL 17 behavior requires the bound workflow.",
+        "At most two workflow executions are permitted, with the second limited to an incidental same-strategy implementation or fixture defect.",
+        "Exactly one final Ultra verifier must review the unchanged successful final head."
+      ],
+      "supersedes": ["EVD-CTRL002-VERIFIER-002@1.0.0 only as the latest source-correction state; all DENY and run evidence remains preserved"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_RUN3_SUCCESS_AND_VERIFIER_DENY_BOUND_ONE_FREEZE_CORRECTION_PENDING_SOLE_RERUN",
+  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_RUN4_SUCCESS_REPLACEMENT_VERIFIER_DENY_BOUND_DEPENDENCY_INTEGRITY_CORRECTION_PENDING_RUN",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": false},
   "notes": [
@@ -878,6 +979,8 @@
     "CTRL-002 run 2 reached atomic closeout behavior; repair strategy 2 removed the deterministic-identity collision while preserving the inherited secret guard.",
     "CTRL-002 run 3 passed its full candidate suite, but the independent verifier denied its latest-head-only wave freeze in comment 5504163174.",
     "Authorization -005 supplies exactly one historical-freeze correction, one existing-workflow rerun, and same-verifier review; no further material strategy or second verifier is authorized.",
-    "CTRL-002 remains a source candidate until its corrected bound workflow and reused-verifier final exact-head review pass; no Gate 1, merge, release, deployment, or Product capability PASS is claimed."
+    "CTRL-002 run 4 passed its then-defined suite, but replacement-verifier comment 5505664649 denied headless dependency/coverage and version-one PASS integrity; terminal blocker 5505684305 closed authorization -006.",
+    "Authorization -007 supplies exactly one dependency-integrity strategy, at most two unchanged-workflow executions, and exactly one final Ultra verifier, preferring the replacement-verifier identity from comment 5505664649.",
+    "CTRL-002 remains a source candidate until its corrected bound workflow and single-verifier final exact-head review pass; no Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }

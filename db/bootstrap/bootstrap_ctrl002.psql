@@ -106,6 +106,9 @@ BEGIN
     OR to_regclass('build_control.eligible_tasks') IS NULL
     OR to_regclass('build_control.primary_next') IS NULL
     OR to_regprocedure('build_control.validate_wave_identity_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_task_version_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_dependency_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_coverage_insert()') IS NULL
     OR to_regprocedure('build_control.activate_wave(text,integer,bigint)') IS NULL
     OR to_regprocedure('build_control.project_eligible_set(text,bigint)') IS NULL
     OR to_regprocedure(

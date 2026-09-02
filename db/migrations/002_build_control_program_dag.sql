@@ -503,12 +503,14 @@ SELECT
   criterion.exit_criterion_id,
   criterion.ordinal,
   criterion.mandatory,
-  count(coverage.task_id)::integer AS covering_task_count,
+  count(head.task_id)::integer AS covering_task_count,
   coalesce(array_agg(coverage.task_id ORDER BY coverage.task_id)
-    FILTER (WHERE coverage.task_id IS NOT NULL), ARRAY[]::text[]) AS covering_tasks
+    FILTER (WHERE head.task_id IS NOT NULL), ARRAY[]::text[]) AS covering_tasks
 FROM build_control.gate_exit_criteria AS criterion
 LEFT JOIN build_control.gate_exit_coverage AS coverage
   ON coverage.exit_criterion_id = criterion.exit_criterion_id
+LEFT JOIN build_control.task_heads AS head
+  ON head.task_id = coverage.task_id
 GROUP BY criterion.gate_id, criterion.exit_criterion_id,
   criterion.ordinal, criterion.mandatory;
 
@@ -722,6 +724,18 @@ BEGIN
           USING ERRCODE = '23514';
       END IF;
       IF EXISTS (
+        SELECT 1
+        FROM build_control.task_identities AS identity
+        LEFT JOIN build_control.task_heads AS head
+          ON head.task_id = identity.task_id
+        WHERE identity.wave_id = NEW.wave_id
+          AND identity.control_epoch = wave_epoch
+          AND head.task_id IS NULL
+      ) THEN
+        RAISE EXCEPTION 'wave % has a task identity without a current task version',
+          NEW.wave_id USING ERRCODE = '23514';
+      END IF;
+      IF EXISTS (
         SELECT 1 FROM build_control.gate_exit_criteria AS criterion
         LEFT JOIN build_control.gate_exit_coverage AS coverage
           ON coverage.exit_criterion_id = criterion.exit_criterion_id
@@ -729,12 +743,14 @@ BEGIN
           ON covering_task.task_id = coverage.task_id
           AND covering_task.wave_id = NEW.wave_id
           AND covering_task.control_epoch = wave_epoch
+        LEFT JOIN build_control.task_heads AS covering_head
+          ON covering_head.task_id = covering_task.task_id
         JOIN build_control.gate_identities AS gate
           ON gate.gate_id = criterion.gate_id
         WHERE gate.program_id = wave_program
           AND criterion.mandatory
         GROUP BY criterion.exit_criterion_id
-        HAVING count(covering_task.task_id) = 0
+        HAVING count(covering_head.task_id) = 0
       ) THEN
         RAISE EXCEPTION 'wave % has uncovered mandatory gate exits', NEW.wave_id
           USING ERRCODE = '23514';
@@ -829,8 +845,9 @@ BEGIN
   SELECT * INTO prior FROM build_control.task_versions
   WHERE task_id = NEW.task_id ORDER BY version DESC LIMIT 1;
   IF NEW.version = 1 THEN
-    IF FOUND THEN
-      RAISE EXCEPTION 'task % already has a version', NEW.task_id USING ERRCODE = '23505';
+    IF FOUND OR NEW.status <> 'planned' THEN
+      RAISE EXCEPTION 'task % must begin as planned version 1', NEW.task_id
+        USING ERRCODE = '23514';
     END IF;
   ELSE
     IF NOT FOUND OR prior.version <> NEW.version - 1
@@ -888,6 +905,16 @@ BEGIN
   FROM build_control.wave_identities
   WHERE wave_id = task_wave AND control_epoch = task_epoch;
   PERFORM pg_advisory_xact_lock(hashtextextended(task_program, 0));
+  IF NOT EXISTS (
+    SELECT 1 FROM build_control.task_heads AS head
+    WHERE head.task_id = NEW.task_id
+  ) OR NOT EXISTS (
+    SELECT 1 FROM build_control.task_heads AS head
+    WHERE head.task_id = NEW.depends_on_task_id
+  ) THEN
+    RAISE EXCEPTION 'dependency endpoint lacks a current task version for % -> %',
+      NEW.task_id, NEW.depends_on_task_id USING ERRCODE = '23514';
+  END IF;
   IF EXISTS (
     WITH RECURSIVE predecessors(task_id) AS (
       SELECT NEW.depends_on_task_id
@@ -974,6 +1001,13 @@ BEGIN
   WHERE task_id = NEW.task_id;
   IF exit_gate IS NULL OR task_gate IS NULL OR exit_gate <> task_gate THEN
     RAISE EXCEPTION 'gate exit % cannot be covered by task % from another gate',
+      NEW.exit_criterion_id, NEW.task_id USING ERRCODE = '23514';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM build_control.task_heads AS head
+    WHERE head.task_id = NEW.task_id
+  ) THEN
+    RAISE EXCEPTION 'gate exit % coverage task % lacks a current task version',
       NEW.exit_criterion_id, NEW.task_id USING ERRCODE = '23514';
   END IF;
   SELECT program_id INTO task_program
@@ -1073,7 +1107,8 @@ BEGIN
       USING ERRCODE = '55000';
   END IF;
   SELECT * INTO wave_head FROM build_control.wave_heads WHERE wave_id = p_wave_id;
-  IF wave_head.version <> p_expected_version OR wave_head.status <> 'draft'
+  IF wave_head.wave_id IS NULL
+    OR wave_head.version <> p_expected_version OR wave_head.status <> 'draft'
     OR wave_head.frozen
   THEN
     RAISE EXCEPTION 'wave % is not the expected unfrozen draft version', p_wave_id
@@ -1081,7 +1116,7 @@ BEGIN
   END IF;
   SELECT * INTO program_head FROM build_control.program_heads
   WHERE program_id = wave_identity.program_id;
-  IF program_head.status <> 'active' THEN
+  IF program_head.program_id IS NULL OR program_head.status <> 'active' THEN
     RAISE EXCEPTION 'program % is not active', wave_identity.program_id
       USING ERRCODE = '55000';
   END IF;
@@ -1094,9 +1129,22 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
   IF NOT EXISTS (
-    SELECT 1 FROM build_control.task_identities WHERE wave_id = p_wave_id
+    SELECT 1 FROM build_control.task_identities
+    WHERE wave_id = p_wave_id AND control_epoch = p_control_epoch
   ) THEN
     RAISE EXCEPTION 'wave % has no finite task set', p_wave_id USING ERRCODE = '23514';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM build_control.task_identities AS identity
+    LEFT JOIN build_control.task_heads AS head
+      ON head.task_id = identity.task_id
+    WHERE identity.wave_id = p_wave_id
+      AND identity.control_epoch = p_control_epoch
+      AND head.task_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'wave % has a task identity without a current task version',
+      p_wave_id USING ERRCODE = '23514';
   END IF;
   IF EXISTS (
     SELECT 1 FROM build_control.gate_exit_criteria AS criterion
@@ -1106,11 +1154,13 @@ BEGIN
       ON covering_task.task_id = coverage.task_id
       AND covering_task.wave_id = p_wave_id
       AND covering_task.control_epoch = p_control_epoch
+    LEFT JOIN build_control.task_heads AS covering_head
+      ON covering_head.task_id = covering_task.task_id
     JOIN build_control.gate_identities AS gate ON gate.gate_id = criterion.gate_id
     WHERE gate.program_id = wave_identity.program_id
       AND criterion.mandatory
     GROUP BY criterion.exit_criterion_id
-    HAVING count(covering_task.task_id) = 0
+    HAVING count(covering_head.task_id) = 0
   ) THEN
     RAISE EXCEPTION 'wave % has uncovered mandatory gate exits', p_wave_id
       USING ERRCODE = '23514';
@@ -1167,6 +1217,18 @@ BEGIN
     RAISE EXCEPTION 'stale or inactive wave % epoch %', p_wave_id, p_control_epoch
       USING ERRCODE = '55000';
   END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM build_control.task_identities AS identity
+    LEFT JOIN build_control.task_heads AS head
+      ON head.task_id = identity.task_id
+    WHERE identity.wave_id = p_wave_id
+      AND identity.control_epoch = p_control_epoch
+      AND head.task_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'active wave % epoch % has an incomplete task head',
+      p_wave_id, p_control_epoch USING ERRCODE = '23514';
+  END IF;
   RETURN QUERY
   SELECT
     row_number() OVER (
@@ -1189,10 +1251,10 @@ BEGIN
     AND NOT EXISTS (
       SELECT 1
       FROM build_control.task_dependencies AS dependency
-      JOIN build_control.task_heads AS predecessor
+      LEFT JOIN build_control.task_heads AS predecessor
         ON predecessor.task_id = dependency.depends_on_task_id
       WHERE dependency.task_id = identity.task_id
-        AND predecessor.status <> 'passed'
+        AND (predecessor.task_id IS NULL OR predecessor.status <> 'passed')
     )
   ORDER BY identity.deterministic_priority,
     identity.eligible_after,
@@ -1240,6 +1302,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog, build_control
 AS $function$
 DECLARE
+  wave_identity build_control.wave_identities;
   task_identity build_control.task_identities;
   task_head build_control.task_versions;
   successor_identity build_control.task_identities;
@@ -1252,6 +1315,14 @@ DECLARE
   existing_evidence build_control.task_evidence_admissions;
   existing_invalidation build_control.current_state_invalidations;
 BEGIN
+  SELECT * INTO wave_identity
+  FROM build_control.wave_identities
+  WHERE wave_id = p_wave_id AND control_epoch = p_control_epoch;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'stale or missing wave % epoch %', p_wave_id, p_control_epoch
+      USING ERRCODE = '55000';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(wave_identity.program_id, 0));
   PERFORM pg_advisory_xact_lock(hashtextextended(p_task_id, 0));
   IF NOT EXISTS (
     SELECT 1 FROM build_control.wave_identities AS identity
@@ -1262,6 +1333,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'stale or inactive wave % epoch %', p_wave_id, p_control_epoch
       USING ERRCODE = '55000';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM build_control.task_identities AS identity
+    LEFT JOIN build_control.task_heads AS head
+      ON head.task_id = identity.task_id
+    WHERE identity.wave_id = p_wave_id
+      AND identity.control_epoch = p_control_epoch
+      AND head.task_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'active wave % epoch % has an incomplete task head',
+      p_wave_id, p_control_epoch USING ERRCODE = '23514';
   END IF;
 
   SELECT * INTO task_identity FROM build_control.task_identities
@@ -1285,6 +1368,11 @@ BEGIN
   SELECT * INTO task_head FROM build_control.task_heads WHERE task_id = p_task_id;
   SELECT * INTO successor_head FROM build_control.task_heads
   WHERE task_id = p_successor_task_id;
+
+  IF task_head.task_id IS NULL OR successor_head.task_id IS NULL THEN
+    RAISE EXCEPTION 'task or successor lacks a current task version'
+      USING ERRCODE = '23514';
+  END IF;
 
   IF task_head.status = 'passed' THEN
     SELECT * INTO existing_event FROM build_control.task_transition_events

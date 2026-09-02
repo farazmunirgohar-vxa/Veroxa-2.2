@@ -1,21 +1,21 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.8",
-  "status": "ACTIVE_CTRL001_PASS_CTRL002_RUN3_SUCCESS_VERIFIER_DENY_FREEZE_CORRECTION_PENDING_ONE_RERUN",
+  "version": "1.0.9",
+  "status": "ACTIVE_CTRL001_PASS_CTRL002_RUN4_SUCCESS_REPLACEMENT_VERIFIER_DENY_DEPENDENCY_INTEGRITY_CORRECTION_PENDING_RUN",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T05:41:19Z",
-  "supersedes": ["GATE-001@1.0.7"],
+  "updated_at": "2026-09-02T23:21:32Z",
+  "supersedes": ["GATE-001@1.0.8"],
   "superseded_by": null,
   "program": {
     "program_id": "PROGRAM-A",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "name": "Minimal Auto-Build Control Plane",
-    "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_IRREVERSIBLE_FREEZE_CORRECTION_PENDING_RERUN",
+    "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_DEPENDENCY_INTEGRITY_CORRECTION_PENDING_CANDIDATE_RUN",
     "owner": "Veroxa Build Program",
     "created_at": "2026-09-01T03:40:27Z",
-    "updated_at": "2026-09-02T05:41:19Z",
+    "updated_at": "2026-09-02T23:21:32Z",
     "start_condition": "Adopted Operations Manual v2.0, recorded Gate 0 Current State and placement, and FD-004 authority",
     "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
     "supersedes": [],
@@ -31,8 +31,8 @@
     {"dependency": "BOOT-000", "state": "SOURCE_IDENTITY_RECORDED_NOT_INDEPENDENTLY_VERIFIED_HERE"}
   ],
   "authority": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-02-005",
-    "scope": "one additional irreversible-wave-freeze correction after the ordinary two-strategy ceiling, one existing PR #2-bound PostgreSQL 17 workflow rerun, reuse of the same verifier, a 12-minute limit, and zero paid spend",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-02-007",
+    "scope": "one dependency-integrity and evidence-bound-PASS correction strategy, at most two automatic executions of the unchanged PR #2-bound PostgreSQL 17 workflow, and exactly one final GPT-5.6-sol Ultra verifier with replacement-verifier reactivation preferred, under zero paid spend",
     "full_proposed_levels_a_through_c_active": false,
     "level_c_active": false,
     "level_d_active": false,
@@ -53,7 +53,7 @@
   },
   "tasks": [
     {"task_id": "CTRL-001", "status": "PASSED", "depends_on": []},
-    {"task_id": "CTRL-002", "status": "RUN3_SUCCEEDED_VERIFIER_DENIED_FREEZE_CORRECTION_SOURCE_CANDIDATE", "depends_on": ["CTRL-001 PASSED"]},
+    {"task_id": "CTRL-002", "status": "RUN4_SUCCEEDED_REPLACEMENT_VERIFIER_DENIED_DEPENDENCY_INTEGRITY_CORRECTION_SOURCE_CANDIDATE", "depends_on": ["CTRL-001 PASSED"]},
     {"task_id": "CTRL-003", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-002 independently verified"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
     {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
@@ -83,7 +83,8 @@
     ,"CTRL-002 finite Program, Gate, Task, active wave/control epoch, dependency DAG, deterministic eligible set, primary-next, immutable supersession, and complete gate-exit coverage proof",
     "historical activation permanently prevents draft/unfrozen rollback and freezes task, dependency, gate, exit-criterion, and coverage structure after terminal supersession",
     "later compilation uses a new wave identity and a strictly newer control epoch",
-    "owner-role verifier-bypass regression proves priority-0 injection and same-epoch reactivation cannot change primary-next"
+    "owner-role verifier-bypass regression proves priority-0 injection and same-epoch reactivation cannot change primary-next",
+    "owner-role headless predecessor, versionless mandatory coverage, version-one terminal, incomplete activation, incomplete closeout, and rollback regressions fail closed without changing deterministic primary-next"
   ],
   "budget": {
     "currency": "USD",
@@ -101,12 +102,17 @@
     "additional_material_strategies_remaining": 0,
     "separate_ctrl002_verifier_agents": 1,
     "additional_verifier_agents_authorized": 0
+    ,"observed_ctrl002_workflow_executions_before_this_authorization": 4
+    ,"maximum_ctrl002_workflow_executions_this_authorization": 2
+    ,"ctrl002_workflow_executions_used_this_authorization": 0
+    ,"final_independent_verifier_count": 1
+    ,"preferred_verifier_prior_comment_id": 5505664649
   },
   "material_holds": [
     "CTRL-001 is exact-head PASS; PR #1 must remain open, draft, unmerged, and source-frozen.",
     "The CTRL-001 workflow remains byte-identical and PR #1-bound; exactly one separate CTRL-002 workflow may execute only on the new stacked draft PR and build/gate1-ctrl-002.",
-    "CTRL-002 run 33588479463 succeeded, but the same independent verifier denied exact head b0b82424c84c6c1f27a337296fcc8f2660307919 in PR #2 comment 5504163174.",
-    "CTRL-002 cannot pass without the sole authorized rerun succeeding on the corrected exact head and the same verifier agent issuing PASS; no additional material strategy or second verifier is authorized.",
+    "CTRL-002 run 33596833080 succeeded on exact head b37e330f352c99cf0e22b4f2215bbd4407fb8de0, but replacement-verifier comment 5505664649 denied dependency integrity and evidence-bound version-one PASS.",
+    "CTRL-002 cannot pass without an authorized unchanged-workflow execution succeeding on the corrected exact head and exactly one GPT-5.6-sol Ultra verifier issuing PASS; at most one incidental same-strategy repair and second automatic execution are permitted.",
     "Any need for Level C, D, or E action requires a new exact authorization.",
     "The Build OS runtime placement remains undecided beyond source and disposable local test definition."
   ],

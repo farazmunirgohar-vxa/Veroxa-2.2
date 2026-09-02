@@ -1,12 +1,12 @@
 {
   "record_id": "AUTHORIZATION-REGISTER-001",
   "record_type": "authorization_register",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "status": "CURRENT",
   "owner": "Veroxa Governance",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T05:41:19Z",
-  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.5"],
+  "updated_at": "2026-09-02T23:21:32Z",
+  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.6"],
   "superseded_by": null,
   "authorizations": [
     {
@@ -618,6 +618,147 @@
       "supersedes": ["VXA-AUTH-G1A-2026-09-02-004@1.0.1 only after its verifier-DENY terminal condition"],
       "superseded_by": null,
       "pass_authority": "the same separate verifier agent that issued PR #2 comment 5504163174 must issue PASS on the final unchanged exact head; executor self-approval and a second verifier are forbidden"
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-02-005",
+      "version": "1.0.1",
+      "status": "CLOSED_AT_VERIFIER_CONTINUITY_BLOCKER",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-02T23:21:32Z",
+      "updated_at": "2026-09-02T23:21:32Z",
+      "recorded_at": "2026-09-02T23:21:32Z",
+      "terminal_evidence": {
+        "commit": "b37e330f352c99cf0e22b4f2215bbd4407fb8de0",
+        "tree": "ab50699b3c633c8c2f143e964ae1038e1e6c963f",
+        "parent": "b0b82424c84c6c1f27a337296fcc8f2660307919",
+        "workflow_run_id": 33596833080,
+        "workflow_job_id": 100141870698,
+        "workflow_result": "SUCCESS",
+        "source_bundle_sha256": "b1110f541222611a001416b85b72aa5ea01e788c9fe8f79b1752a01dffc54cdf",
+        "verifier_continuity_blocker_comment_id": 5505211056
+      },
+      "supersedes": ["VXA-AUTH-G1A-2026-09-02-005@1.0.0"],
+      "superseded_by": null,
+      "completion_claim": "The correction and bound workflow succeeded, but the required original verifier identity was unavailable; no CTRL-002 PASS was created."
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-02-006",
+      "version": "1.0.0",
+      "status": "CLOSED_AT_REPLACEMENT_VERIFIER_DENY",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-02T23:21:32Z",
+      "updated_at": "2026-09-02T23:21:32Z",
+      "recorded_at": "2026-09-02T23:21:32Z",
+      "programs_and_gates": ["PROGRAM-A", "GATE-001", "CTRL-002 verifier-continuity exception"],
+      "action_classes": ["A", "B_LIMITED_PR_COMMENT_ONLY"],
+      "governing_source": {
+        "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+        "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+      },
+      "terminal_evidence": {
+        "commit": "b37e330f352c99cf0e22b4f2215bbd4407fb8de0",
+        "tree": "ab50699b3c633c8c2f143e964ae1038e1e6c963f",
+        "parent": "b0b82424c84c6c1f27a337296fcc8f2660307919",
+        "workflow_run_id": 33596833080,
+        "workflow_job_id": 100141870698,
+        "source_bundle_sha256": "b1110f541222611a001416b85b72aa5ea01e788c9fe8f79b1752a01dffc54cdf",
+        "verifier_decision": "DENY",
+        "verifier_comment_id": 5505664649,
+        "terminal_blocking_comment_id": 5505684305
+      },
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "replacement_verifier_agents_authorized": 1,
+        "replacement_verifier_agents_used": 1,
+        "workflow_executions_authorized": 0,
+        "source_mutations_authorized": 0
+      },
+      "supersedes": ["VXA-AUTH-G1A-2026-09-02-005@1.0.1 only for verifier continuity"],
+      "superseded_by": null,
+      "completion_claim": "One replacement verifier completed and denied dependency/evidence integrity; no CTRL-002 PASS was created."
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-02-007",
+      "version": "1.0.0",
+      "status": "ACTIVE_ONE_DEPENDENCY_INTEGRITY_AND_EVIDENCE_BOUND_PASS_CORRECTION",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-02T23:21:32Z",
+      "updated_at": "2026-09-02T23:21:32Z",
+      "recorded_at": "2026-09-02T23:21:32Z",
+      "effective_at": "2026-09-02T23:21:32Z",
+      "expiry": "CTRL-002 PASS, the next blocking report, supersession, or founder revocation, whichever occurs first",
+      "programs_and_gates": ["PROGRAM-A", "GATE-001", "CTRL-002 dependency-integrity correction"],
+      "action_classes": ["A", "B_LIMITED_SOURCE_ONLY", "B_LIMITED_ZERO_COST_CTRL002_CI", "B_LIMITED_PR_COMMENT_ONLY"],
+      "governing_source": {
+        "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+        "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+      },
+      "frozen_predecessor_evidence": {
+        "commit": "b37e330f352c99cf0e22b4f2215bbd4407fb8de0",
+        "tree": "ab50699b3c633c8c2f143e964ae1038e1e6c963f",
+        "parent": "b0b82424c84c6c1f27a337296fcc8f2660307919",
+        "workflow_run_id": 33596833080,
+        "workflow_job_id": 100141870698,
+        "source_bundle_sha256": "b1110f541222611a001416b85b72aa5ea01e788c9fe8f79b1752a01dffc54cdf",
+        "replacement_verifier_deny_comment_id": 5505664649,
+        "terminal_blocking_comment_id": 5505684305,
+        "frozen_ctrl001_head": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+        "frozen_ctrl001_tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532"
+      },
+      "allowed_actions": [
+        "refresh exact repository, PR, branch, commit, tree, workflow, logs, and evidence read-only and fail closed on contradiction",
+        "apply one forward-only dependency-integrity and evidence-bound-PASS correction on build/gate1-ctrl-002",
+        "add exact owner-role headless-dependency, versionless-coverage, version-one-terminal, rollback, and preserved-regression proofs",
+        "allow at most two automatic executions of only the unchanged PR #2-bound CTRL-002 workflow, with the second limited to an incidental same-strategy defect",
+        "use exactly one final GPT-5.6-sol Ultra independent verifier, preferring reactivation of the verifier that issued comment 5505664649 and permitting one replacement only if unavailable",
+        "record correction, workflow, verifier, and terminal checkpoint evidence on PR #2"
+      ],
+      "explicit_exclusions": [
+        "merge, default-branch mutation, repository settings, or branch protection",
+        "workflow modification, manual dispatch, new workflow, paid runner, paid overage, cache, artifact upload, retained database, or retained backup",
+        "production, staging, Supabase, Sites, Product OS, provider, or external delivery",
+        "customer, restaurant, tenant, Momo, media, rights, secret, or production data",
+        "publication, outreach, spending, deletion, or destructive action"
+      ],
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_recurring_commitment": 0,
+        "active_ctrl002_workflow_count": 1,
+        "maximum_job_minutes_per_run": 12,
+        "maximum_workflow_executions": 2,
+        "workflow_executions_used": 0,
+        "dependency_integrity_strategies_authorized": 1,
+        "dependency_integrity_strategies_used": 1,
+        "final_independent_verifier_count": 1,
+        "additional_simultaneous_verifier_agents": 0,
+        "artifact_uploads": 0,
+        "dependency_caches": 0
+      },
+      "conditions": [
+        "PR #1 and PR #2 remain open, draft, unmerged, correctly stacked, and PR #1 plus all CTRL-001 protected files remain byte-identical",
+        "the active and inactive CTRL-002 workflow sources remain byte-identical",
+        "every task begins planned and PASS remains evidence-bound and atomic",
+        "the final verifier uses no subagents and may mutate only one PR #2 verdict comment",
+        "stop on contradiction, unavailable same-strategy repair, verifier DENY, CTRL-002 PASS, or the next blocking report"
+      ],
+      "invalidation_events": [
+        "founder STOP or REVOKE",
+        "any exact predecessor, PR, branch, workflow, log, or evidence contradiction",
+        "any third workflow execution or need for another material strategy",
+        "any need for more than one final verifier",
+        "CTRL-002 PASS or a blocking report"
+      ],
+      "revocation": "Stop before the next affected action, preserve the exact source and evidence, and record the terminal checkpoint.",
+      "rollback": "Forward-only branch correction only; preserve all earlier runs and verifier decisions. No destructive rollback is authorized.",
+      "evidence_refs": ["EVD-CTRL002-CI-004", "EVD-CTRL002-VERIFIER-002", "EVD-CTRL002-BLOCK-002", "EVD-AUTH-G1A-007", "EVD-CTRL002-CORRECTION-002"],
+      "supersedes": ["VXA-AUTH-G1A-2026-09-02-006@1.0.0 after its replacement-verifier DENY"],
+      "superseded_by": null,
+      "pass_authority": "exactly one final GPT-5.6-sol Ultra verifier must issue PASS on the unchanged final exact head; executor self-approval and multiple final verifiers are forbidden"
     }
   ],
   "reservations": [

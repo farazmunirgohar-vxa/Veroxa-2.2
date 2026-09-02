@@ -1,12 +1,12 @@
 {
   "record_id": "PROGRAM-A",
   "record_type": "build_program",
-  "version": "1.0.2",
-  "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_IRREVERSIBLE_FREEZE_CORRECTION_PENDING_RERUN",
+  "version": "1.0.3",
+  "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_DEPENDENCY_INTEGRITY_CORRECTION_PENDING_CANDIDATE_RUN",
   "owner": "Veroxa Architecture",
   "created_at": "2026-09-02T03:03:02Z",
-  "updated_at": "2026-09-02T05:41:19Z",
-  "supersedes": ["PROGRAM-A@1.0.1"],
+  "updated_at": "2026-09-02T23:21:32Z",
+  "supersedes": ["PROGRAM-A@1.0.2"],
   "superseded_by": null,
   "name": "Program A - Controlled Foundation",
   "finite": true,
@@ -72,6 +72,15 @@
     "later_compilation_requires": ["new wave identity", "strictly newer control epoch"],
     "serialized_by": "one program-scoped advisory transaction lock shared by activation and graph admission"
   },
+  "dependency_integrity": {
+    "task_version_one_status": "planned only",
+    "dependency_admission_requires_current_heads": true,
+    "coverage_admission_requires_current_head": true,
+    "activation_requires_current_head_for_every_task": true,
+    "missing_predecessor_head_is_satisfied": false,
+    "atomic_closeout_rejects_incomplete_wave_graph": true,
+    "bootstrap_pass_exception": null
+  },
   "gate_exit_coverage": [
     { "exit_id": "EXIT-G1-CTRL-001", "covered_by": ["CTRL-001"] },
     { "exit_id": "EXIT-G1-CTRL-002", "covered_by": ["CTRL-002"] },
@@ -83,14 +92,15 @@
     { "exit_id": "EXIT-G1-CTRL-008", "covered_by": ["CTRL-008"] }
   ],
   "authority": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-02-005",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-02-007",
     "maximum_external_spend_usd": 0,
     "merge_authorized": false,
     "production_authorized": false
   },
   "pass_claim": false,
   "limitations": [
-    "Only CTRL-001 is independently passed; CTRL-002 run 33588479463 succeeded but its exact-head verifier denied the predecessor candidate, so one authorized freeze correction awaits its sole rerun and reused-verifier decision.",
+    "Only CTRL-001 is independently passed; CTRL-002 run 33596833080 succeeded on frozen head b37e330f352c99cf0e22b4f2215bbd4407fb8de0, but replacement-verifier comment 5505664649 denied dependency and evidence integrity.",
+    "Authorization VXA-AUTH-G1A-2026-09-02-007 permits one dependency-integrity correction strategy, at most two existing-workflow executions, and exactly one final verifier, preferring reactivation of the replacement verifier that issued comment 5505664649.",
     "CTRL-003 through CTRL-008 remain dependency-blocked.",
     "No persistent coordinator, production Build-control database, Product OS, Supabase, Sites, provider, or external delivery is activated."
   ]
