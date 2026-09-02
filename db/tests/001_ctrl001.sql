@@ -688,6 +688,12 @@ SELECT pg_temp.expect_failure($sql$
   )
 $sql$, 'forbidden secret-sensitive or Product data');
 
+-- Flush valid deferred event-to-outbox completeness checks before exercising
+-- TRUNCATE rejection. PostgreSQL otherwise rejects TRUNCATE for pending trigger
+-- events before the append-only trigger can supply the intended proof.
+SET CONSTRAINTS build_control.control_events_require_outbox IMMEDIATE;
+SET CONSTRAINTS build_control.control_events_require_outbox DEFERRED;
+
 SELECT pg_temp.expect_failure($sql$
   UPDATE build_control.record_versions
   SET status = 'superseded'

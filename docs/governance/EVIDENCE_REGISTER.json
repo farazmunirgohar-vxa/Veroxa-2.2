@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.9",
-  "status": "CTRL001_RUN3_SUCCESS_VERIFIER_DENIAL_AND_AUTHORIZED_CANONICAL_CORRECTION_CAPTURED_NO_TASK_PASS",
+  "version": "1.0.10",
+  "status": "CTRL001_RUN4_DEFERRED_TRIGGER_TEST_FAILURE_AND_FORWARD_CORRECTION_CAPTURED_NO_TASK_PASS",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T01:40:10Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.8"],
+  "updated_at": "2026-09-02T02:20:12Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.9"],
   "superseded_by": null,
   "entries": [
     {
@@ -616,12 +616,53 @@
       ],
       "supersedes": ["EVD-CTRL001-STATIC-010@1.0.0"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-CI-004",
+      "version": "1.0.0",
+      "status": "CORRECTED_EXACT_HEAD_POSTGRESQL17_ATTEMPT_FAILED_NOT_CTRL001_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T02:17:04Z",
+      "updated_at": "2026-09-02T02:17:04Z",
+      "observed_at": "2026-09-02T02:15:24Z",
+      "claim": "Authorized GitHub Actions run 33582488922 and job 100099513599 checked out exact PR head bafaf0cbe3deb0bc7f568dad7189fc1f7dfc0f65, tree d40db7655764a2ba4e67af68389af4418a8f6cac, and passed checkout, lockfile, source validation, runner guards, failure rollback, concurrent bootstrap, same-checksum rerun, and bootstrap readback. During the full SQL abuse tests, PostgreSQL rejected TRUNCATE because control_events still had valid pending deferred completeness-trigger events, before the intended append-only trigger could run; checkpoint comment 5503339587 records the exact failure and bounded diagnosis.",
+      "method": "authenticated GitHub Actions exact-head run, job, step, decoded-log, commit-tree, and PR #1 checkpoint-comment readback",
+      "identity": "github-actions:run/33582488922:job/100099513599@bafaf0cbe3deb0bc7f568dad7189fc1f7dfc0f65:tree/d40db7655764a2ba4e67af68389af4418a8f6cac:pr-comment/5503339587",
+      "limitations": [
+        "The failed run proves no CTRL-001 acceptance criterion and creates no task or gate PASS.",
+        "The run stopped in the append-only TRUNCATE abuse block, so later ACL assertions, append concurrency, backup, restore, and restored-fingerprint checks did not execute.",
+        "The connected readback does not expose the account's billed-spend ledger; zero actual paid spend was not independently confirmed."
+      ],
+      "supersedes": [],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL001-STATIC-012",
+      "version": "1.0.0",
+      "status": "COMBINED_SOURCE_CHECK_PASSED_NOT_CTRL001_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-02T02:20:12Z",
+      "updated_at": "2026-09-02T02:20:12Z",
+      "observed_at": "2026-09-02T02:20:12Z",
+      "claim": "The bounded forward correction flushes valid deferred event-to-outbox completeness checks immediately before the TRUNCATE mutation-abuse block, then restores deferred mode so PostgreSQL can reach the intended append-only triggers; the resulting source validator and offline runner guard pass on Node 24.19.0.",
+      "method": "exact run-log diagnosis, forward-only test-order correction, JSON and JavaScript parsing, direct scripts/validate.mjs execution, and scripts/test-postgres.mjs --self-test-target-safety",
+      "identity": "sha256:5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff",
+      "identity_scope": "sorted candidate path and UTF-8 content framing for every CTRL-001 file except the self-referential Evidence register and mutable Active Documents router",
+      "limitations": [
+        "The Evidence register and Active Documents router are excluded from the material digest; the final Git commit and tree must identify the whole candidate.",
+        "The forward correction has not yet rerun against PostgreSQL 17.",
+        "The synthetic backup/restore path was not reached in run 4.",
+        "Independent corrected-head semantic and canonical-completeness review remains required.",
+        "This evidence creates no task or gate PASS."
+      ],
+      "supersedes": ["EVD-CTRL001-STATIC-011@1.0.0"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "SOURCE_DEFINES_APPEND_ONLY_RECORD_EVENT_OUTBOX_NOT_YET_EXECUTED_OR_INDEPENDENTLY_VERIFIED",
+  "integrity_status": "RUN4_EXPOSED_DEFERRED_TRIGGER_TEST_ORDERING_SOURCE_CORRECTED_RERUN_AND_INDEPENDENT_REVIEW_PENDING",
   "pass_claim": false,
   "notes": [
-    "The corrected source defines append-only governing records, integrity-chained Build OS events, pending outbox rows, and synthetic restore proof; execution and independent exact-head verification remain pending.",
+    "Run 4 executed the corrected head through the SQL abuse suite and exposed a deferred-trigger test-ordering defect; a bounded forward source correction is recorded and requires a fresh exact-head run.",
     "A captured observation is not a task, gate, release, deployment, or Product capability PASS."
   ]
 }

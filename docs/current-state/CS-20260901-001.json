@@ -2,42 +2,42 @@
   "snapshot_id": "CS-20260901-001",
   "record_id": "CS-20260901-001",
   "record_type": "gate_0_current_state",
-  "version": "1.0.4",
-  "status": "OBSERVED_RUN3_GREEN_VERIFIER_DENIED_ADDITIONAL_CORRECTION_AUTHORIZED_NO_PASS",
+  "version": "1.0.5",
+  "status": "OBSERVED_RUN4_FAILED_BOUNDED_TEST_ORDER_CORRECTION_IN_PROGRESS_NO_PASS",
   "owner": "Veroxa Architecture",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T01:40:10Z",
-  "supersedes": ["CS-20260901-001@1.0.3"],
+  "updated_at": "2026-09-02T02:17:04Z",
+  "supersedes": ["CS-20260901-001@1.0.4"],
   "superseded_by": null,
-  "observed_at": "2026-09-02T01:40:10Z",
+  "observed_at": "2026-09-02T02:17:04Z",
   "user_facing_timezone": "America/Chicago",
-  "user_facing_observed_at": "2026-09-01T20:40:10-05:00",
-  "refresh_scope": "CTRL-001 exact-head run 3, independent-verifier denial, and founder-authorized canonical correction state only; unrelated platform observations are carried forward without fresh readback.",
+  "user_facing_observed_at": "2026-09-01T21:17:04-05:00",
+  "refresh_scope": "CTRL-001 corrected exact-head run 4 failure and bounded in-strategy test-order correction state only; unrelated platform observations are carried forward without fresh readback.",
   "observer": {
     "identity": "ChatGPT Work Mode readback operators",
     "methods": [
       "connected-system metadata readback",
       "exact PR #1 metadata, file, tree, review, comment, workflow-run, and status readback",
       "local SHA-256 verification of supplied DOCX artifacts",
-      "separate-agent independent read-only review of exact head 4cb8595fe530455e0893ac4fe05447d8ef5e738e"
+      "separate-agent read-only source audit of exact correction bytes and run-4 failure diagnosis"
     ],
     "limitations": [
       "Connector responses were observed during this session but raw response payloads were not committed as immutable evidence artifacts.",
       "No secret values or customer rows were read or copied into this snapshot.",
       "Supabase, Sites, Linear, automations, OpenAI, and design/collaboration observations were not refreshed and remain carried forward with their prior timestamps and limitations.",
-      "Run 33577305042 passed every proof defined at prior head 4cb8595fe530455e0893ac4fe05447d8ef5e738e, but the independent verifier denied canonical completeness because events/outbox and synthetic backup/restore were missing.",
-      "The corrected source is not yet a GitHub exact head and has not executed or received independent review."
+      "Run 33582488922 checked out corrected head bafaf0cbe3deb0bc7f568dad7189fc1f7dfc0f65 and reached the SQL abuse suite, then failed because pending deferred completeness-trigger events preempted the intended TRUNCATE append-only proof.",
+      "The bounded test-order correction is not yet a GitHub exact head and has not rerun or received the reused independent-verifier decision."
     ]
   },
   "systems": [
     {
       "observation_id": "OBS-GITHUB-REPO-001",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "status": "RECORDED",
       "owner": "Veroxa Architecture",
       "created_at": "2026-09-01T03:40:27Z",
-      "updated_at": "2026-09-02T01:40:10Z",
-      "supersedes": ["OBS-GITHUB-REPO-001@1.1.0"],
+      "updated_at": "2026-09-02T02:17:04Z",
+      "supersedes": ["OBS-GITHUB-REPO-001@1.2.0"],
       "superseded_by": null,
       "system": "github",
       "resource": "farazmunirgohar-vxa/Veroxa-2.2",
@@ -58,26 +58,26 @@
           "default_branch_head_sha": "3d1a45dc6801b4344a248e6a6f7d88692d725871",
           "active_work_branch": "build/gate1-ctrl-001",
           "work_branch_baseline_sha": "3d1a45dc6801b4344a248e6a6f7d88692d725871",
-          "observed_work_branch_head_sha": "4cb8595fe530455e0893ac4fe05447d8ef5e738e"
+          "observed_work_branch_head_sha": "bafaf0cbe3deb0bc7f568dad7189fc1f7dfc0f65"
         },
         "pull_request": {
           "number": 1,
           "state": "open",
           "draft": true,
           "head_branch": "build/gate1-ctrl-001",
-          "head_sha": "4cb8595fe530455e0893ac4fe05447d8ef5e738e",
+          "head_sha": "bafaf0cbe3deb0bc7f568dad7189fc1f7dfc0f65",
           "base_branch": "Veroxa",
           "base_sha": "3d1a45dc6801b4344a248e6a6f7d88692d725871",
-          "changed_file_count": 30,
+          "changed_file_count": 31,
           "review_count": 0,
           "review_thread_count": 0
         }
       },
-      "evidence_refs": ["EVD-G0-GITHUB-001", "EVD-BOOT-000-001", "EVD-G0-GITHUB-REFRESH-002", "EVD-CTRL001-CI-003", "EVD-CTRL001-VERIFIER-001"],
+      "evidence_refs": ["EVD-G0-GITHUB-001", "EVD-BOOT-000-001", "EVD-G0-GITHUB-REFRESH-002", "EVD-CTRL001-CI-003", "EVD-CTRL001-VERIFIER-001", "EVD-CTRL001-CI-004"],
       "confidence": "verified",
       "limitations": [
-        "The observed exact head reproduces byte-for-byte locally and its then-defined PostgreSQL 17 workflow passed, but the independent verifier denied canonical CTRL-001 completeness.",
-        "The authorized correction will supersede this head and requires a new exact-head run and review.",
+        "The corrected exact head and tree were read back, but run 4 failed in the append-only TRUNCATE abuse block before concurrency and backup/restore proof.",
+        "The bounded test-order correction will supersede this head and requires a new exact-head run and reused-verifier review.",
         "The repository readback does not prove branch protection or required-review configuration."
       ],
       "conflicts": [],
@@ -120,24 +120,25 @@
     },
     {
       "observation_id": "OBS-GITHUB-CI-001",
-      "version": "1.2.0",
-      "status": "RECORDED_RUN3_GREEN_VERIFIER_DENIED_CORRECTION_AUTHORIZED",
+      "version": "1.3.0",
+      "status": "RECORDED_RUN4_FAILED_BOUNDED_TEST_ORDER_CORRECTION_IN_PROGRESS",
       "owner": "Veroxa Architecture",
       "created_at": "2026-09-01T03:40:27Z",
-      "updated_at": "2026-09-02T01:40:10Z",
-      "supersedes": ["OBS-GITHUB-CI-001@1.1.0"],
+      "updated_at": "2026-09-02T02:17:04Z",
+      "supersedes": ["OBS-GITHUB-CI-001@1.2.0"],
       "superseded_by": null,
       "system": "github",
       "resource": "farazmunirgohar-vxa/Veroxa-2.2 CI",
       "environment": "continuous-integration",
       "observed_identity": {
         "workflow_state_at_observed_head": "active_exactly_one",
-        "observed_workflow_runs": 3,
-        "latest_run_id": "33577305042",
-        "latest_job_id": "100083989198",
-        "latest_run_head_sha": "4cb8595fe530455e0893ac4fe05447d8ef5e738e",
-        "latest_run_result": "success_for_then-defined-tests",
-        "independent_verifier_result": "denied_canonical_completeness_missing_events_outbox_and_backup_restore",
+        "observed_workflow_runs": 4,
+        "latest_run_id": "33582488922",
+        "latest_job_id": "100099513599",
+        "latest_run_head_sha": "bafaf0cbe3deb0bc7f568dad7189fc1f7dfc0f65",
+        "latest_run_result": "failed_pending_deferred_trigger_events_preempted_truncate_abuse_proof",
+        "prior_independent_verifier_result": "denied_canonical_completeness_missing_events_outbox_and_backup_restore",
+        "corrected_head_independent_verifier_result": "pending_after_final_green_rerun",
         "authorized_path": ".github/workflows/ctrl001.yml",
         "authorized_pull_request": 1,
         "authorized_head_branch": "build/gate1-ctrl-001",
@@ -145,16 +146,16 @@
         "maximum_job_minutes": 12,
         "maximum_paid_spend_usd": 0
       },
-      "evidence_refs": ["EVD-G0-GITHUB-REFRESH-002", "EVD-AUTH-G1A-002", "EVD-CTRL001-CI-003", "EVD-CTRL001-VERIFIER-001", "EVD-AUTH-G1A-003"],
+      "evidence_refs": ["EVD-G0-GITHUB-REFRESH-002", "EVD-AUTH-G1A-002", "EVD-CTRL001-CI-003", "EVD-CTRL001-VERIFIER-001", "EVD-AUTH-G1A-003", "EVD-CTRL001-CI-004"],
       "confidence": "partial",
-      "limitations": ["The green run applies only to the prior exact head and did not contain the missing canonical proofs; the correction requires a fresh run.", "Account billed-spend and remaining included-minute balances remain unavailable; no paid spend is authorized.", "No required-check or repository-setting change is authorized."],
+      "limitations": ["Run 4 stopped before append concurrency and the synthetic backup/restore proof; the bounded test-order correction requires a fresh exact-head run.", "Account billed-spend and remaining included-minute balances remain unavailable; no paid spend is authorized.", "No required-check or repository-setting change is authorized."],
       "conflicts": [],
       "classification": "Repair",
       "requirement_refs": ["BUILD-007", "BUILD-013", "SEC-009"],
       "contract_refs": ["BUILD-EVIDENCE@1.0", "BUILD-RELEASE@1.0"],
       "invalidation_events": ["workflow or repository settings change", "corrected exact-head workflow result", "corrected exact-head verifier decision"],
       "active_authority": "VXA-AUTH-G1A-2026-09-02-003",
-      "notes": "Exactly one additional events/outbox plus PostgreSQL 17 backup/restore correction strategy is authorized on the existing workflow and branch; CTRL-001 remains NO-PASS."
+      "notes": "Run 4 remains inside the one additional events/outbox plus PostgreSQL 17 backup/restore strategy; a bounded deferred-trigger test-order correction is in progress and CTRL-001 remains NO-PASS."
     },
     {
       "observation_id": "OBS-SUPABASE-ORG-001",
@@ -492,7 +493,7 @@
     ],
     "Unknown": [
       "Default-branch protection and required checks",
-      "Corrected CTRL-001 workflow result, reused-verifier decision, and actual billable-spend readback",
+      "Final corrected CTRL-001 workflow result, reused-verifier decision, and actual billable-spend readback",
       "Linear team reuse decision",
       "Veroxa 2.2 Supabase placement",
       "Veroxa 2.2 Sites placement and domain binding",
@@ -502,7 +503,7 @@
   },
   "material_risks": [
     "Legacy resources can be mistaken for Veroxa 2.2 authority unless their historical/unbound classification remains explicit.",
-    "Default-branch protection remains unverified; prior-head runtime evidence is green but canonically incomplete, and the corrected candidate remains unexecuted.",
+    "Default-branch protection remains unverified; run 4 failed before concurrency and backup/restore, and the bounded test-order correction remains unexecuted.",
     "The configured default branch name is Veroxa; branch-name suitability has not been decided and no rename is authorized.",
     "No clean Veroxa 2.2 database, deployment, OpenAI project, Linear project, automation, or design binding is verified.",
     "The legacy database has tenant-coupled migration metadata and a failed preview migration state; it must not be reused silently.",
@@ -520,7 +521,7 @@
   "active_execution_authority": "VXA-AUTH-G1A-2026-09-02-003",
   "unresolved_unknowns": [
     "Exact default-branch protection state",
-    "Corrected CTRL-001 workflow result, reused-verifier exact-head decision, included-minute availability, and actual paid-spend readback",
+    "Final corrected CTRL-001 workflow result, reused-verifier exact-head decision, included-minute availability, and actual paid-spend readback",
     "Durable runtime placement for Build OS after source proof",
     "Whether a clean Supabase project will be created or another isolated target chosen",
     "Whether a new Sites project/domain binding is required and when",
@@ -532,5 +533,5 @@
   "proposed_first_task": "CTRL-001",
   "gate_completion_claim": false,
   "task_pass_claim": false,
-  "notes": "This version preserves the prior green workflow and independent denial, records the one additional bounded correction authority, and carries unrelated platform observations forward. It is not a claim that Gate 0, Gate 1, or CTRL-001 passed."
+  "notes": "This version preserves the prior green workflow and independent denial, records run 4's deferred-trigger test-order failure and bounded forward correction, and carries unrelated platform observations forward. It is not a claim that Gate 0, Gate 1, or CTRL-001 passed."
 }
