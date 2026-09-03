@@ -15,6 +15,7 @@ WHERE migration_id = '002_build_control_program_dag'
 DO $readback$
 DECLARE
   object_name text;
+  lock_column text;
   function_signature text;
   exposed_role text;
   closeout_signature text :=
@@ -176,6 +177,9 @@ BEGIN
       OR has_table_privilege(
         'veroxa_build_owner', 'build_control.' || object_name, 'UPDATE'
       )
+      OR has_any_column_privilege(
+        'veroxa_build_owner', 'build_control.' || object_name, 'UPDATE'
+      )
       OR has_table_privilege(
         'veroxa_build_owner', 'build_control.' || object_name, 'DELETE'
       )
@@ -211,6 +215,9 @@ BEGIN
       OR has_table_privilege(
         'veroxa_build_owner', 'build_control.' || object_name, 'UPDATE'
       )
+      OR has_any_column_privilege(
+        'veroxa_build_owner', 'build_control.' || object_name, 'UPDATE'
+      )
       OR has_table_privilege(
         'veroxa_build_owner', 'build_control.' || object_name, 'DELETE'
       )
@@ -225,6 +232,46 @@ BEGIN
       )
     THEN
       RAISE EXCEPTION 'owner-read-only CTRL-002 relation % has unsafe ACLs', object_name;
+    END IF;
+  END LOOP;
+
+  FOR object_name, lock_column IN
+    SELECT expected.relation_name, expected.column_name
+    FROM (VALUES
+      ('control_owners', 'created_at'),
+      ('record_identities', 'created_at'),
+      ('record_versions', 'effective_at'),
+      ('control_events', 'event_type')
+    ) AS expected(relation_name, column_name)
+  LOOP
+    IF has_table_privilege(
+        'veroxa_pass_guardian', 'build_control.' || object_name, 'UPDATE'
+      )
+      OR NOT has_column_privilege(
+        'veroxa_pass_guardian', 'build_control.' || object_name,
+        lock_column, 'UPDATE'
+      )
+      OR (
+        SELECT pg_catalog.array_agg(attribute.attname::text ORDER BY attribute.attname)
+        FROM pg_catalog.pg_attribute AS attribute
+        JOIN pg_catalog.pg_class AS class ON class.oid = attribute.attrelid
+        JOIN pg_catalog.pg_namespace AS namespace
+          ON namespace.oid = class.relnamespace
+        WHERE namespace.nspname = 'build_control'
+          AND class.relname = object_name
+          AND attribute.attnum > 0
+          AND NOT attribute.attisdropped
+          AND has_column_privilege(
+            'veroxa_pass_guardian', class.oid, attribute.attnum, 'UPDATE'
+          )
+      ) IS DISTINCT FROM ARRAY[lock_column]
+      OR has_any_column_privilege(
+        'veroxa_build_owner', 'build_control.' || object_name, 'UPDATE'
+      )
+    THEN
+      RAISE EXCEPTION
+        'guardian foreign-key lock ACL for %.% is not exact or leaked to owner',
+        object_name, lock_column;
     END IF;
   END LOOP;
 

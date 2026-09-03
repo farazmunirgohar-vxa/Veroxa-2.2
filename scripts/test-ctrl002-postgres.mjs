@@ -269,6 +269,7 @@ console.log(JSON.stringify({
   strictly_newer_successor_wave_epoch: 'test-verified',
   deterministic_starvation_safe_ordering: 'test-verified',
   guardian_atomic_pass_boundary: 'test-verified',
+  owner_role_postgresql17_fk_key_share_path: 'test-verified',
   owner_direct_evidence_pass_rejection: 'test-verified',
   owner_support_row_forgery_rejection: 'test-verified',
   owner_record_ledger_monotonicity_rejection: 'test-verified',

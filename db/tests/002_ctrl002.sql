@@ -124,6 +124,46 @@ SELECT pg_temp.assert_true(
   'CTRL-001 and CTRL-002 migrations must both be admitted'
 );
 
+SELECT pg_temp.assert_true(
+  NOT has_table_privilege(
+    'veroxa_pass_guardian', 'build_control.control_owners', 'UPDATE'
+  )
+  AND NOT has_table_privilege(
+    'veroxa_pass_guardian', 'build_control.record_identities', 'UPDATE'
+  )
+  AND NOT has_table_privilege(
+    'veroxa_pass_guardian', 'build_control.record_versions', 'UPDATE'
+  )
+  AND NOT has_table_privilege(
+    'veroxa_pass_guardian', 'build_control.control_events', 'UPDATE'
+  )
+  AND has_column_privilege(
+    'veroxa_pass_guardian', 'build_control.control_owners', 'created_at', 'UPDATE'
+  )
+  AND has_column_privilege(
+    'veroxa_pass_guardian', 'build_control.record_identities', 'created_at', 'UPDATE'
+  )
+  AND has_column_privilege(
+    'veroxa_pass_guardian', 'build_control.record_versions', 'effective_at', 'UPDATE'
+  )
+  AND has_column_privilege(
+    'veroxa_pass_guardian', 'build_control.control_events', 'event_type', 'UPDATE'
+  )
+  AND NOT has_any_column_privilege(
+    'veroxa_build_owner', 'build_control.control_owners', 'UPDATE'
+  )
+  AND NOT has_any_column_privilege(
+    'veroxa_build_owner', 'build_control.record_identities', 'UPDATE'
+  )
+  AND NOT has_any_column_privilege(
+    'veroxa_build_owner', 'build_control.record_versions', 'UPDATE'
+  )
+  AND NOT has_any_column_privilege(
+    'veroxa_build_owner', 'build_control.control_events', 'UPDATE'
+  ),
+  'guardian PostgreSQL 17 foreign-key lock columns must be exact and must not leak UPDATE to the ordinary owner'
+);
+
 SET ROLE veroxa_build_owner;
 
 INSERT INTO build_control.control_owners (
@@ -178,6 +218,32 @@ INSERT INTO build_control.record_versions (
     'unresolved_unknowns', '[]'::jsonb,
     'limitations', jsonb_build_array('Synthetic disposable test state only.')
   )
+);
+
+SELECT pg_temp.assert_true(
+  (SELECT count(*) FROM build_control.record_identities
+   WHERE record_id IN (
+     'VXA-AUTH-G1A-2026-09-03-008', 'CS-20260901-001'
+   )) = 2
+  AND (SELECT count(*) FROM build_control.record_versions
+       WHERE record_id IN (
+         'VXA-AUTH-G1A-2026-09-03-008', 'CS-20260901-001'
+       ) AND version = 1) = 2
+  AND (SELECT count(*) FROM build_control.control_events
+       WHERE aggregate_record_id IN (
+         'VXA-AUTH-G1A-2026-09-03-008', 'CS-20260901-001'
+       )) = 2
+  AND (SELECT count(*)
+       FROM build_control.control_events AS event
+       JOIN build_control.outbox_events AS outbox
+         ON outbox.event_id = event.event_id
+        AND outbox.event_sha256 = event.event_sha256
+        AND outbox.correlation_id = event.correlation_id
+        AND outbox.created_at = event.occurred_at
+       WHERE event.aggregate_record_id IN (
+         'VXA-AUTH-G1A-2026-09-03-008', 'CS-20260901-001'
+       )) = 2,
+  'owner-role PostgreSQL 17 foreign-key FOR KEY SHARE path must append the complete inherited ledger chain'
 );
 
 SELECT record_sha256 AS ctrl002_auth_record_sha256
@@ -1041,6 +1107,9 @@ SELECT pg_temp.assert_true(
         'veroxa_build_owner', 'build_control.' || protected.name, 'INSERT'
       )
       AND NOT has_table_privilege(
+        'veroxa_build_owner', 'build_control.' || protected.name, 'UPDATE'
+      )
+      AND NOT has_any_column_privilege(
         'veroxa_build_owner', 'build_control.' || protected.name, 'UPDATE'
       )
       AND NOT has_table_privilege(

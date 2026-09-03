@@ -3508,6 +3508,21 @@ BEGIN
 END;
 $pass_guardian_ownership$;
 
+-- PostgreSQL RI checks acquire FOR KEY SHARE as the referenced relation owner.
+-- CTRL-001 deliberately reduced the ordinary owner ACL before these inherited
+-- relations moved to the NOLOGIN guardian, so preserve only the four exact
+-- column privileges the guardian needs to lock referenced rows.  No capability
+-- is granted to veroxa_build_owner, and every relation remains protected by its
+-- guardian-owned append-only statement trigger.
+GRANT UPDATE (created_at) ON build_control.control_owners
+TO veroxa_pass_guardian;
+GRANT UPDATE (created_at) ON build_control.record_identities
+TO veroxa_pass_guardian;
+GRANT UPDATE (effective_at) ON build_control.record_versions
+TO veroxa_pass_guardian;
+GRANT UPDATE (event_type) ON build_control.control_events
+TO veroxa_pass_guardian;
+
 ALTER FUNCTION build_control.validate_program_version_insert() OWNER TO veroxa_pass_guardian;
 ALTER FUNCTION build_control.jsonb_has_only_keys(jsonb, text[]) OWNER TO veroxa_pass_guardian;
 ALTER FUNCTION build_control.jsonb_has_required_keys(jsonb, text[]) OWNER TO veroxa_pass_guardian;

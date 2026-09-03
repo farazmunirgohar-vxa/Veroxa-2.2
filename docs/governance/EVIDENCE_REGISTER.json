@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.19",
-  "status": "CTRL001_PASS_CTRL002_AUTH008_FINAL_SAME_STRATEGY_REPAIR_PENDING_WORKFLOW",
+  "version": "1.0.20",
+  "status": "CTRL001_PASS_CTRL002_AUTH009_FK_ACL_REPAIR_SOURCE_VALIDATED_PENDING_WORKFLOW",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T03:05:32Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.18"],
+  "updated_at": "2026-09-03T04:10:41Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.19"],
   "superseded_by": null,
   "entries": [
     {
@@ -1145,9 +1145,86 @@
       ],
       "supersedes": ["EVD-CTRL002-CI-007@1.0.0 only as the latest source-repair state; the failed run remains preserved"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-CI-008",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_WORKFLOW_FAILED_OWNER_FK_KEY_SHARE_SQLSTATE_42501_NO_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T04:10:41Z",
+      "updated_at": "2026-09-03T04:10:41Z",
+      "observed_at": "2026-09-03T04:10:41Z",
+      "claim": "Authorization -008 execution 2, automatic workflow run 33711255320 and job 100511023348, checked out exact head 0504919d967472ec52fb43dffe42ab4e2d375e4f, tree 7952c72360994a6b44b8fc5c4ac7181bcce67493, parent 5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b, and source bundle c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0. Earlier stages and bootstrap readback passed. Under veroxa_build_owner, db/tests/002_ctrl002.sql line 142 failed with SQLSTATE 42501 because PostgreSQL foreign-key validation attempted FOR KEY SHARE on guardian-owned control_owners whose inherited reduced owner ACL lacked UPDATE. No artifact was uploaded and no PASS was created.",
+      "method": "authenticated exact repository, PR, run/job/step/complete-log, comment, zero-artifact, commit/tree/parent, and source-bundle readback",
+      "identity": "github-actions:run/33711255320:job/100511023348@0504919d967472ec52fb43dffe42ab4e2d375e4f:tree/7952c72360994a6b44b8fc5c4ac7181bcce67493:parent/5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b:source-bundle/c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0:sqlstate/42501",
+      "failure_fingerprint": "Run CTRL-002 disposable PostgreSQL 17 proof / SQLSTATE 42501 / referenced-table guardian owner lacked FOR KEY SHARE UPDATE privilege after inherited relation ownership transfer",
+      "source_checkpoint_comment_id": 5519866878,
+      "terminal_blocking_comment_id": 5519890361,
+      "artifact_count": 0,
+      "limitations": [
+        "This failed execution creates no CTRL-002, Gate 1, merge, release, deployment, or Product capability PASS.",
+        "The complete log was read once and the failure was classified as an ordinary in-scope PostgreSQL ACL execution-path defect.",
+        "Zero paid spend is an authorization ceiling, not an independently confirmed billing fact."
+      ],
+      "supersedes": ["EVD-CTRL002-REPAIR-004@1.0.0 for execution state only"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-BLOCK-004",
+      "version": "1.0.0",
+      "status": "AUTHORIZATION_008_TERMINAL_BLOCKING_CHECKPOINT_RECORDED",
+      "owner": "Veroxa Governance",
+      "created_at": "2026-09-03T04:10:41Z",
+      "updated_at": "2026-09-03T04:10:41Z",
+      "observed_at": "2026-09-03T04:10:41Z",
+      "claim": "PR #2 comment 5519890361 recorded authorization -008's terminal blocker after final workflow failure 33711255320; source checkpoint 5519866878 binds the exact failed candidate and no PASS claim.",
+      "method": "authenticated PR comment and exact-head readback",
+      "identity": "github:pull-request/2:terminal-blocker/comment-5519890361@0504919d967472ec52fb43dffe42ab4e2d375e4f",
+      "limitations": ["The checkpoint closes authorization -008 only and does not itself authorize recovery or PASS."],
+      "supersedes": ["EVD-CTRL002-CI-008@1.0.0 for authorization -008 terminal state only"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-AUTH-G1A-009",
+      "version": "1.0.0",
+      "status": "FOUNDER_BOUNDED_CTRL002_RECOVERY_AUTHORIZATION_CAPTURED",
+      "owner": "Veroxa Governance",
+      "created_at": "2026-09-03T04:10:41Z",
+      "updated_at": "2026-09-03T04:10:41Z",
+      "observed_at": "2026-09-03T04:10:41Z",
+      "claim": "Faraz Gohar authorized one continuous bounded CTRL-002 recovery envelope preserving the guardian-owned atomic-PASS architecture, at most six additional automatic executions of the unchanged PR #2 workflow under anti-loop controls, and exactly one final GPT-5.6-sol Ultra independent verifier with no subagents.",
+      "method": "direct founder authorization VXA-AUTH-G1A-2026-09-03-009 version 1.0.0 and exact starting-evidence reconciliation",
+      "identity": "authorization:VXA-AUTH-G1A-2026-09-03-009@1.0.0",
+      "limitations": [
+        "The authorization stops at verified CTRL-002 PASS or its first enumerated terminal condition.",
+        "It permits no merge, workflow change, paid use, production, Product OS, external delivery, deletion, or destructive action.",
+        "Any recommended next authorization remains advisory until the founder sends it."
+      ],
+      "supersedes": ["EVD-CTRL002-BLOCK-004@1.0.0 only as the active authority state; all blocked evidence remains immutable"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-REPAIR-005",
+      "version": "1.0.0",
+      "status": "AUTH009_FK_ACL_REPAIR_SOURCE_VALIDATED_PENDING_EXECUTION",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T04:10:41Z",
+      "updated_at": "2026-09-03T04:10:41Z",
+      "observed_at": "2026-09-03T04:10:41Z",
+      "claim": "The consolidated authorization -009 repair grants only the NOLOGIN NOINHERIT guardian one exact non-key column UPDATE privilege on each inherited referenced relation required by PostgreSQL 17 foreign-key FOR KEY SHARE: control_owners.created_at, record_identities.created_at, record_versions.effective_at, and control_events.event_type. It grants no UPDATE capability to veroxa_build_owner, preserves guardian ownership and every append-only trigger, fingerprints column ACLs, verifies the exact ACL after bootstrap, and reproduces the complete owner-role inherited-ledger FK path.",
+      "method": "root-cause SQL and ACL audit, exact forward-only migration repair, PostgreSQL 17 owner-role regression, bootstrap catalog readback, column-ACL fingerprint, static validator, JSON parsing, frozen CTRL-001 hashing, unchanged workflow hashing, and offline runner guard",
+      "identity": "sha256:1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2",
+      "identity_scope": "sorted authorization -009 CTRL-002 candidate path and UTF-8 content framing under the validator's documented exclusion for the self-referential Evidence register",
+      "limitations": [
+        "Local and static validation is candidate evidence only; the unchanged PR #2-bound PostgreSQL 17 workflow is still required.",
+        "Zero of at most six additional automatic workflow executions were used at authorization issuance.",
+        "Exactly one final GPT-5.6-sol Ultra verifier remains required after a successful frozen exact-head workflow."
+      ],
+      "supersedes": ["EVD-AUTH-G1A-009@1.0.0 only as the latest source-repair state; all prior failures, blockers, and verifier decisions remain preserved"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_AUTH008_FINAL_SAME_STRATEGY_REPAIR_PENDING_WORKFLOW",
+  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": false},
   "notes": [
@@ -1160,7 +1237,8 @@
     "Authorization -007 execution 1 failed only at its stale-wave negative fixture; its one same-strategy fixture correction then produced successful run/job 33697035388 / 100468032950 on exact head 577e7cdb5adc05321e7f37ec15b259265563a05f and source bundle 74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208.",
     "Independent-verifier comment 5518235862 denied that exact successful candidate for atomic-PASS integrity, and terminal PR #2 comment 5518241743 closed authorization -007 without PASS.",
     "Authorization -008 execution 1, run/job 33709834323 / 100506751513 on exact head 5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b and source bundle 096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1, failed before CTRL-002 migration or tests with SQLSTATE 42601 after all frozen CTRL-001 proofs passed; checkpoints 5519683950 and 5519698337 bind the no-PASS result with zero artifacts.",
-    "The sole same-strategy repair renames the reserved variable and SQL alias, renames test fixture aliases, and restores intended owner EXECUTE grants after ownership transfer without changing any invariant or design. One final automatic execution remains; no third run or further repair is authorized.",
+    "Authorization -008 execution 2, run/job 33711255320 / 100511023348 on exact head 0504919d967472ec52fb43dffe42ab4e2d375e4f and source bundle c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0, failed in the owner-role PostgreSQL 17 FK-lock path with SQLSTATE 42501; checkpoints 5519866878 and 5519890361 bind the no-PASS result with zero artifacts.",
+    "Authorization -009 preserves the guardian-owned complete atomic-PASS architecture and repairs only four exact guardian column privileges required for FK FOR KEY SHARE while granting no UPDATE authority to the ordinary owner. Zero of at most six additional executions were used at issuance.",
     "The one GPT-5.6-sol Ultra verifier remains unused and may act only after final workflow success, preferring the verifier from comment 5518235862 and otherwise exactly one replacement with no subagents. No CTRL-002, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }

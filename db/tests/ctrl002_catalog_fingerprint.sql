@@ -43,6 +43,7 @@ WITH ctrl002_relations AS (
     'not_null', attribute.attnotnull,
     'identity', attribute.attidentity,
     'generated', attribute.attgenerated,
+    'acl', coalesce(attribute.attacl::text, ''),
     'default', pg_get_expr(default_value.adbin, default_value.adrelid)
   ) AS object_value
   FROM ctrl002_relations AS relation

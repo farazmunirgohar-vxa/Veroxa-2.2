@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.10
+Version: 1.0.11
 Status: current controlled candidate on `build/gate1-ctrl-002`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-03T03:05:32Z
-Supersedes: `REPO-POLICY-001@1.0.9`
+Updated: 2026-09-03T04:10:41Z
+Supersedes: `REPO-POLICY-001@1.0.10`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -50,18 +50,18 @@ The legacy Supabase project, legacy Sites project and domains, legacy Linear wor
 
 ## Current build authority
 
-Authorization `VXA-AUTH-G1A-2026-09-02-007` closed after its final exact-head workflow succeeded but the independent verifier denied commit `577e7cdb5adc05321e7f37ec15b259265563a05f`, tree `368cb562c15baa99a0eb8454ccb56f23933072d2`, in PR #2 comment `5518235862`; terminal blocker comment `5518241743` binds that result. Authorization `VXA-AUTH-G1A-2026-09-03-008` is the current narrow exception envelope. It authorizes:
+Authorization `VXA-AUTH-G1A-2026-09-03-008` closed after its final workflow reached the owner-role regression and failed on PostgreSQL 17 foreign-key row locking. Authorization `VXA-AUTH-G1A-2026-09-03-009@1.0.0` is the current bounded recovery envelope. It authorizes:
 
 - read-only analysis;
-- exact read-only refresh of both pull requests, branches, the blocked CTRL-002 head/tree, complete run/job logs, both verifier DENYs, the terminal blocker, and frozen CTRL-001 relationship, failing closed on contradiction;
-- one forward-only atomic-PASS-integrity correction strategy on `build/gate1-ctrl-002`;
+- exact read-only refresh of both pull requests, branches, the blocked CTRL-002 head/tree, complete run/job logs, comments, workflow state, and frozen CTRL-001 relationship, failing closed on contradiction;
+- forward-only correction of ordinary in-scope implementation defects within the existing guardian-owned canonical atomic-PASS architecture on `build/gate1-ctrl-002`;
 - a guardian-owned database capability boundary, including the inherited owner/identity/version/event/outbox ledger, enum semantics, validators, and trusted projections, identity-admin admission of one exact authorization/evidence permit, mutual PASS/closeout constraints, and deferred whole-bundle invariants binding immutable task and successor versions, evidence, authorization, locks and releases, Current State invalidation, a neutral transition event/outbox, and the exact successor-eligibility-at-closeout result (including false fan-in or future-time results preserved on replay);
 - eligibility and dependency satisfaction only from a complete canonical PASS bundle, with malformed, legacy, incomplete, headless, owner-forged, direct-write, and reusable `BOOT-*` routes failing closed;
 - exact owner-role adversarial regressions for direct self-hashed evidence and PASS, supporting-row construction, malformed predecessor PASS, every required-component omission, rollback, deterministic primary-next preservation, idempotent replay, and all earlier dependency, freeze, ordering, coverage, terminal, newer-epoch, and CTRL-001 proofs;
-- at most two automatic executions of the existing unchanged PR #2-bound CTRL-002 workflow under its zero-cost, one-job, 12-minute, pinned PostgreSQL 17 restrictions, with a second execution allowed only for an incidental same-strategy implementation or fixture defect; and
+- at most six additional automatic executions of the existing unchanged PR #2-bound CTRL-002 workflow under its zero-cost, one-job, 12-minute, pinned PostgreSQL 17 restrictions and the authorization's failure-fingerprint, regression-before-run, one-batch/one-update, and measurable-progress controls; and
 - exactly one final GPT-5.6-sol Ultra independent verifier, preferring reactivation of the verifier that issued comment `5518235862` and permitting one replacement only if that identity is unavailable. The verifier may use no subagents and may mutate repository state only through its single verdict comment on PR #2.
 
-The frozen denied predecessor is commit `577e7cdb5adc05321e7f37ec15b259265563a05f`, tree `368cb562c15baa99a0eb8454ccb56f23933072d2`, parent `be8a36a4f0278890d246c3372269f5c049ddd6ca`, source bundle `74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208`, and successful run/job `33697035388 / 100468032950`, with workflow checkpoint `5518167795`, verifier DENY `5518235862`, and terminal blocker `5518241743`. Authorization `-008` execution 1 is preserved at commit `5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b`, tree `2966890e631c0f5caeb8d29b05e3a2f07296d31a`, parent `577e7cdb5adc05321e7f37ec15b259265563a05f`, source bundle `096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1`, and automatic run/job `33709834323 / 100506751513`. Exact-head, static, guard, and the frozen CTRL-001 suite passed; CTRL-002 then stopped before migration or behavioral tests with SQLSTATE `42601` because `authorization` was used as a reserved PL/pgSQL composite variable name. Source checkpoint `5519683950` and failure checkpoint `5519698337` bind that no-PASS result. The sole incidental same-strategy implementation repair renames the reserved internal variable and SQL relation alias to `authorization_row`, renames the test fixture aliases to `authorization_fixture`, and restores the intended owner EXECUTE grants after guardian ownership transfer; it changes no invariant or design. One final automatic execution remains; no third execution or further correction is authorized, and the final verifier remains unused pending workflow success.
+The current blocked CTRL-002 head is commit `0504919d967472ec52fb43dffe42ab4e2d375e4f`, tree `7952c72360994a6b44b8fc5c4ac7181bcce67493`, parent `5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b`, and source bundle `c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0`. Run/job `33711255320 / 100511023348` passed exact-head, static, target guards, frozen CTRL-001, rollback, bootstrap, checksum replay, and bootstrap readback, then failed at `db/tests/002_ctrl002.sql` line 142 with SQLSTATE `42501`: PostgreSQL foreign-key validation executed `FOR KEY SHARE` as referenced-table owner `veroxa_pass_guardian`, whose transferred ACL on inherited `control_owners` lacked the required UPDATE privilege. Source checkpoint `5519866878` and terminal checkpoint `5519890361` preserve that no-PASS, zero-artifact result. The authorization -009 repair grants only the unassumable guardian one exact column privilege on each of the four inherited referenced relations needed by the complete owner append path; it grants no UPDATE authority to `veroxa_build_owner`, preserves every append-only trigger and protected invariant, and adds exact ACL, fingerprint, and owner-role regressions. Zero of the six additional executions were used at authorization issuance.
 
 PR #1 must remain open, draft, unmerged, and source-frozen. Its existing `.github/workflows/ctrl001.yml` remains byte-identical and must remain unable to execute outside PR #1 and `build/gate1-ctrl-001`.
 
@@ -71,7 +71,7 @@ This authority does **not** permit:
 
 - merging any pull request or mutating the default branch;
 - repository-setting or branch-protection change;
-- workflow modification, any CTRL-002 workflow beyond the exact PR-bound path and two-execution ceiling, any manual-dispatch route, paid runner, paid overage, artifact upload, dependency cache, retained database, or retained backup;
+- workflow modification, any CTRL-002 workflow beyond the exact PR-bound path and six-additional-execution ceiling, any manual-dispatch route, paid runner, paid overage, artifact upload, dependency cache, retained database, or retained backup;
 - production or staging deployment or migration;
 - creation, binding, reset, branching, or mutation of a Supabase project;
 - creation, deployment, domain change, or mutation of a Sites project;
@@ -80,7 +80,7 @@ This authority does **not** permit:
 - access to or mutation of customer, restaurant, tenant, Momo, production, rights, or media data;
 - publishing, scheduling, outreach, paid advertising, deletion, credential or secret-value access, restaurant-truth changes, or any irreversible or externally consequential action.
 
-After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `-007` are closed at their recorded terminal conditions. Authorization `VXA-AUTH-G1A-2026-09-03-008` authorizes only the correction, bounded automatic workflow executions, one final verifier, and checkpointing described above. A separate exact authorization is required before CTRL-003, merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
+After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `VXA-AUTH-G1A-2026-09-03-008` are closed at their recorded terminal conditions. Authorization `VXA-AUTH-G1A-2026-09-03-009` authorizes only the bounded CTRL-002 recovery, automatic workflow executions, one final verifier, and checkpointing described above. A separate exact authorization is required before CTRL-003, merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
 
 ## Execution rules
 

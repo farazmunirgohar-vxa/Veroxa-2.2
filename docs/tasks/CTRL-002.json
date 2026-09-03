@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-002",
   "record_type": "build_task",
-  "version": "1.0.8",
-  "status": "AUTH008_FINAL_SAME_STRATEGY_IMPLEMENTATION_REPAIR_PENDING_WORKFLOW",
+  "version": "1.0.9",
+  "status": "AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-02T03:03:02Z",
-  "updated_at": "2026-09-03T03:05:32Z",
-  "supersedes": ["CTRL-002@1.0.7"],
+  "updated_at": "2026-09-03T04:10:41Z",
+  "supersedes": ["CTRL-002@1.0.8"],
   "superseded_by": null,
   "task_id": "CTRL-002",
   "gate_id": "GATE-001",
@@ -78,6 +78,21 @@
     "classification": "INCIDENTAL_SAME_STRATEGY_IMPLEMENTATION_DEFECT",
     "repair": "Rename the reserved internal authorization variable and SQL relation alias to authorization_row, rename the test fixture aliases to authorization_fixture, and restore the intended owner EXECUTE grants after guardian ownership transfer; no invariant or design change."
   },
+  "authorization_008_execution_2_failure": {
+    "commit": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+    "tree": "7952c72360994a6b44b8fc5c4ac7181bcce67493",
+    "parent": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
+    "source_bundle_sha256": "c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0",
+    "workflow_run_id": 33711255320,
+    "workflow_job_id": 100511023348,
+    "workflow_result": "FAILURE_SQLSTATE_42501_OWNER_FK_FOR_KEY_SHARE",
+    "source_checkpoint_comment_id": 5519866878,
+    "terminal_blocking_comment_id": 5519890361,
+    "artifact_count": 0,
+    "classification": "ORDINARY_IN_SCOPE_POSTGRESQL_FOREIGN_KEY_ACL_DEFECT",
+    "failure_fingerprint": "Run CTRL-002 disposable PostgreSQL 17 proof / SQLSTATE 42501 / referenced-table owner lacked FOR KEY SHARE UPDATE privilege after ACL-reduced inherited relation ownership transfer",
+    "repair": "Grant only veroxa_pass_guardian UPDATE on control_owners.created_at, record_identities.created_at, record_versions.effective_at, and control_events.event_type; prove no table-level guardian UPDATE and no table- or column-level ordinary-owner UPDATE."
+  },
   "active_wave": {
     "wave_id": "WAVE-G1-001",
     "control_epoch": 1,
@@ -94,8 +109,8 @@
     }
   ],
   "authorization": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-03-008",
-    "authorization_version": "1.0.1",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-03-009",
+    "authorization_version": "1.0.0",
     "action_classes": [
       "A",
       "B_LIMITED_SOURCE_ONLY",
@@ -105,11 +120,11 @@
     "maximum_external_spend": 0,
     "maximum_job_minutes_per_run": 12,
     "correction_strategy": "guardian-owned-canonical-atomic-pass-integrity",
-    "maximum_workflow_executions": 2,
-    "workflow_executions_used": 1,
-    "same_strategy_repairs_authorized": 1,
-    "same_strategy_repairs_used": 1,
-    "same_strategy_repair_executions_remaining": 0,
+    "maximum_workflow_executions": 6,
+    "workflow_executions_used": 0,
+    "normal_workflow_executions": 3,
+    "audited_workflow_executions": 2,
+    "reserved_final_workflow_executions": 1,
     "final_independent_verifier_count": 1,
     "preferred_verifier_model": "GPT-5.6-sol",
     "preferred_verifier_reasoning": "Ultra",
@@ -129,8 +144,12 @@
     "execution_1_tree": "2966890e631c0f5caeb8d29b05e3a2f07296d31a",
     "execution_1_parent": "577e7cdb5adc05321e7f37ec15b259265563a05f",
     "execution_1_source_bundle_sha256": "096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1",
-    "candidate_commit": "PENDING_FINAL_REPAIRED_EXACT_HEAD",
-    "candidate_tree": "PENDING_FINAL_REPAIRED_EXACT_TREE"
+    "execution_2_commit": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+    "execution_2_tree": "7952c72360994a6b44b8fc5c4ac7181bcce67493",
+    "execution_2_parent": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
+    "execution_2_source_bundle_sha256": "c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0",
+    "candidate_commit": "PENDING_AUTH009_REPAIRED_EXACT_HEAD",
+    "candidate_tree": "PENDING_AUTH009_REPAIRED_EXACT_TREE"
   },
   "evidence_refs": [
     "EVD-CTRL002-CI-006",
@@ -139,7 +158,11 @@
     "EVD-AUTH-G1A-008",
     "EVD-CTRL002-CORRECTION-003",
     "EVD-CTRL002-CI-007",
-    "EVD-CTRL002-REPAIR-004"
+    "EVD-CTRL002-REPAIR-004",
+    "EVD-CTRL002-CI-008",
+    "EVD-CTRL002-BLOCK-004",
+    "EVD-AUTH-G1A-009",
+    "EVD-CTRL002-REPAIR-005"
   ],
   "mutable_surfaces": [
     "AGENTS.md",
@@ -200,7 +223,7 @@
     {
       "criterion_id": "CTRL-002-AC-003",
       "condition": "One authoritative eligible set and primary-next projection are deterministic and require every passed predecessor to have one complete canonical evidence-bound atomic-PASS bundle; incomplete, malformed, legacy, headless, or status-text-only PASS records fail closed and cannot make a successor eligible or alter deterministic primary-next.",
-      "state": "ATOMIC_PASS_INTEGRITY_FINAL_SAME_STRATEGY_REPAIR_PENDING_WORKFLOW"
+      "state": "AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW"
     },
     {
       "criterion_id": "CTRL-002-AC-004",
@@ -215,12 +238,12 @@
     {
       "criterion_id": "CTRL-002-AC-006",
       "condition": "A guardian-owned canonical closeout structurally binds the exact admitted authorization identity and version, Current State identity, version, and hash, immutable evidence and candidate digest, task and successor heads, lock release, Current State invalidation, neutral transition event and pending outbox row, and the immutable exact successor-eligibility-at-closeout boolean in one transaction; false fan-in and future eligible-after results are valid closeout projections and remain historical on identical replay while live eligibility continues to require every complete dependency bundle; the guardian also owns the inherited owner, identity, record-version, event, outbox, enum, validator, and trusted-projection chain so a later authorization revocation or Current State cannot be blocked, erased, or hidden to revive an admitted binding; PASSED is otherwise unrepresentable, every omitted or contradictory component rolls back completely, and identical replay is idempotent.",
-      "state": "ATOMIC_PASS_INTEGRITY_FINAL_SAME_STRATEGY_REPAIR_PENDING_WORKFLOW"
+      "state": "AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW"
     },
     {
       "criterion_id": "CTRL-002-AC-007",
       "condition": "Owner-role direct evidence insertion, direct PASSED-version insertion, partial or complete supporting-row forgery, and ordinary-task or reusable BOOT-* routes cannot manufacture or support PASS; all dependency-integrity, irreversible-freeze, priority-0, terminal non-reopening, newer-epoch, ordering, coverage, rollback, atomic-replay, and frozen CTRL-001 regressions remain passing with protected CTRL-001 surfaces byte-identical.",
-      "state": "ATOMIC_PASS_INTEGRITY_FINAL_SAME_STRATEGY_REPAIR_PENDING_WORKFLOW"
+      "state": "AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW"
     },
     {
       "criterion_id": "CTRL-002-AC-008",
@@ -270,6 +293,7 @@
       "atomic closeout omission of successor projection",
       "ordinary-task or reusable BOOT-* atomic-PASS bypass"
       ,"owner-role deletion or RLS hiding of a later authorization revocation or Current State version"
+      ,"ordinary-owner UPDATE privilege introduced by the PostgreSQL 17 foreign-key lock repair"
     ],
     "required_positive_proof": [
       "guardian-owned canonical complete atomic-PASS bundle",
@@ -277,11 +301,12 @@
       "exact Current State identity, version, and hash binding",
       "exact immutable evidence, candidate digest, task head, successor head, lock release, invalidation, event, outbox, and successor projection binding",
       "authorized atomic closeout success with no partial residue",
+      "owner-role PostgreSQL 17 foreign-key FOR KEY SHARE path across the inherited guardian-owned ledger",
       "identical closeout replay idempotency",
       "all existing dependency-integrity, irreversible-freeze, priority-0, terminal non-reopening, newer-epoch, ordering, coverage, rollback, atomic-replay, and CTRL-001 regressions"
     ],
     "executor_may_create_pass": false,
-    "workflow_state": "AUTHORIZATION_008_EXECUTION1_INCIDENTAL_IMPLEMENTATION_FAILURE_FINAL_SAME_STRATEGY_EXECUTION_PENDING",
+    "workflow_state": "AUTHORIZATION_009_FK_ACL_REPAIR_PENDING_FIRST_ADDITIONAL_EXECUTION",
     "independent_verifier_state": "DENY_COMMENT_5518235862_FROZEN_PENDING_ONE_FINAL_ULTRA_VERIFIER_AFTER_WORKFLOW_SUCCESS"
   },
   "explicit_exclusions": [
@@ -301,11 +326,11 @@
     "dependency_integrity_strategies_used": 1,
     "atomic_pass_integrity_strategies_authorized": 1,
     "atomic_pass_integrity_strategies_used": 1,
-    "maximum_workflow_executions_this_authorization": 2,
-    "workflow_executions_used_this_authorization": 1,
-    "same_strategy_repairs_authorized_this_authorization": 1,
-    "same_strategy_repairs_used_this_authorization": 1,
-    "same_strategy_repair_executions_remaining": 0,
+    "maximum_workflow_executions_this_authorization": 6,
+    "workflow_executions_used_this_authorization": 0,
+    "normal_workflow_executions": 3,
+    "audited_workflow_executions": 2,
+    "reserved_final_workflow_executions": 1,
     "attempts": [
       {
         "run_id": 33587751894,
@@ -394,10 +419,25 @@
         "source_checkpoint_comment_id": 5519683950,
         "failure_checkpoint_comment_id": 5519698337,
         "artifact_count": 0
+      },
+      {
+        "run_id": 33711255320,
+        "job_id": 100511023348,
+        "head": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+        "tree": "7952c72360994a6b44b8fc5c4ac7181bcce67493",
+        "parent": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
+        "source_bundle_sha256": "c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0",
+        "result": "FAILED_OWNER_ROLE_POSTGRESQL17_FK_FOR_KEY_SHARE_SQLSTATE_42501",
+        "passed_before_failure": ["exact head", "dependency-free lockfile", "CTRL-002 static validation", "offline target guards", "full frozen CTRL-001 PostgreSQL 17 regression", "CTRL-002 failure rollback", "concurrent bootstrap", "matching-checksum no-op rerun", "bootstrap readback"],
+        "failure": "Under veroxa_build_owner, record_identities insertion invoked PostgreSQL FK validation as referenced-table owner veroxa_pass_guardian; FOR KEY SHARE on control_owners failed with SQLSTATE 42501 because the inherited relation's reduced owner ACL lacked UPDATE privilege.",
+        "repair": "Grant the unassumable guardian only one non-key column UPDATE privilege on each of the four inherited referenced relations needed by the complete owner append path; grant no UPDATE to the ordinary owner, preserve guardian ownership and append-only triggers, and add exact ACL, fingerprint, and owner-role regressions.",
+        "source_checkpoint_comment_id": 5519866878,
+        "terminal_blocking_comment_id": 5519890361,
+        "artifact_count": 0
       }
     ],
-    "repair_rule": "Authorization VXA-AUTH-G1A-2026-09-03-008 permits one guardian-owned canonical atomic-PASS-integrity strategy and at most two automatic executions of the unchanged PR #2-bound workflow. Execution 1 failed with the incidental SQLSTATE 42601 parser defect before CTRL-002 migration or tests. Its sole same-strategy repair renames the reserved internal variable and SQL alias, renames the test fixture aliases, and restores intended owner EXECUTE grants after guardian ownership transfer, without changing any invariant or design. Exactly one final automatic execution remains; no third run, further repair, or manual dispatch is permitted. After a successful final exact-head workflow, use exactly one GPT-5.6-sol Ultra verifier, preferring reactivation of the verifier that issued comment 5518235862 and creating exactly one replacement only if that identity is unavailable.",
-    "stop_rule": "Stop at CTRL-002 PASS or the next blocking report."
+    "repair_rule": "Authorization VXA-AUTH-G1A-2026-09-03-009 permits bounded recovery through ordinary in-scope defects with at most six additional automatic executions of the unchanged PR #2-bound workflow. Every run must target one named fingerprint with a concrete correction and regression; recurring fingerprints and no-progress cycles follow the authorization's anti-loop stop rules.",
+    "stop_rule": "Stop only at verified CTRL-002 PASS or a terminal condition in authorization -009."
   },
   "successor": {
     "task_id": "CTRL-003",

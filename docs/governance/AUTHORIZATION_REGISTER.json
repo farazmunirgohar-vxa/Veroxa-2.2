@@ -1,12 +1,12 @@
 {
   "record_id": "AUTHORIZATION-REGISTER-001",
   "record_type": "authorization_register",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "status": "CURRENT",
   "owner": "Veroxa Governance",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T03:05:32Z",
-  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.9"],
+  "updated_at": "2026-09-03T04:10:41Z",
+  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.10"],
   "superseded_by": null,
   "authorizations": [
     {
@@ -1119,6 +1119,162 @@
       "supersedes": ["VXA-AUTH-G1A-2026-09-03-008@1.0.0 after execution 1 incidental same-strategy implementation failure"],
       "superseded_by": null,
       "pass_authority": "exactly one GPT-5.6-sol Ultra independent verifier must issue PASS on the unchanged final exact head; executor self-approval, verifier subagents, and multiple verifier identities are forbidden"
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-03-008",
+      "version": "1.0.2",
+      "status": "CLOSED_AT_FINAL_WORKFLOW_OWNER_FK_PERMISSION_FAILURE",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-03T01:27:04Z",
+      "updated_at": "2026-09-03T04:10:41Z",
+      "recorded_at": "2026-09-03T04:10:41Z",
+      "effective_at": "2026-09-03T01:27:04Z",
+      "expiry": "Reached at final automatic workflow failure 33711255320 and terminal checkpoint 5519890361",
+      "programs_and_gates": ["PROGRAM-A", "GATE-001", "CTRL-002 atomic-PASS-integrity correction"],
+      "terminal_evidence": {
+        "commit": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+        "tree": "7952c72360994a6b44b8fc5c4ac7181bcce67493",
+        "parent": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
+        "source_bundle_sha256": "c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0",
+        "workflow_run_id": 33711255320,
+        "workflow_job_id": 100511023348,
+        "workflow_result": "FAILURE_SQLSTATE_42501_OWNER_FK_FOR_KEY_SHARE",
+        "source_checkpoint_comment_id": 5519866878,
+        "terminal_blocking_comment_id": 5519890361,
+        "artifact_count": 0,
+        "frozen_ctrl001_head": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+        "frozen_ctrl001_tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532"
+      },
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_workflow_executions": 2,
+        "workflow_executions_used": 2,
+        "final_independent_verifier_count": 1,
+        "final_independent_verifiers_used": 0,
+        "artifact_uploads": 0,
+        "dependency_caches": 0
+      },
+      "conditions": ["closed authority cannot authorize another source mutation, workflow execution, verifier, or PASS claim"],
+      "revocation": "Not applicable; the authorization closed at its final-workflow-failure terminal condition.",
+      "rollback": "Preserve the exact source, complete log, comments, and evidence; no destructive action.",
+      "evidence_refs": ["EVD-CTRL002-CI-008", "EVD-CTRL002-BLOCK-004"],
+      "supersedes": ["VXA-AUTH-G1A-2026-09-03-008@1.0.1"],
+      "superseded_by": "VXA-AUTH-G1A-2026-09-03-009@1.0.0 only for the separately authorized bounded CTRL-002 recovery envelope",
+      "pass_authority": false,
+      "completion_claim": "The final -008 workflow failed before completion of the CTRL-002 suite; no CTRL-002 PASS was created."
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-03-009",
+      "version": "1.0.0",
+      "status": "ACTIVE_BOUNDED_CTRL002_RECOVERY_FK_ACL_REPAIR_PENDING_WORKFLOW",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-03T04:10:41Z",
+      "updated_at": "2026-09-03T04:10:41Z",
+      "recorded_at": "2026-09-03T04:10:41Z",
+      "effective_at": "2026-09-03T00:00:00Z",
+      "expiry": "Verified CTRL-002 PASS or the first terminal condition enumerated by authorization -009",
+      "programs_and_gates": ["PROGRAM-A", "GATE-001", "existing CTRL-002 task only"],
+      "action_classes": ["A", "B_LIMITED_SOURCE_ONLY", "B_LIMITED_ZERO_COST_CTRL002_CI", "B_LIMITED_PR_COMMENT_ONLY"],
+      "governing_source": {
+        "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+        "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+      },
+      "starting_evidence": {
+        "commit": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+        "tree": "7952c72360994a6b44b8fc5c4ac7181bcce67493",
+        "parent": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
+        "source_bundle_sha256": "c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0",
+        "workflow_run_id": 33711255320,
+        "workflow_job_id": 100511023348,
+        "workflow_result": "FAILURE_SQLSTATE_42501_OWNER_FK_FOR_KEY_SHARE",
+        "source_checkpoint_comment_id": 5519866878,
+        "terminal_blocking_comment_id": 5519890361,
+        "artifact_count": 0,
+        "failure_sqlstate": "42501",
+        "failure_fingerprint": "Run CTRL-002 disposable PostgreSQL 17 proof / SQLSTATE 42501 / referenced-table guardian owner lacked FOR KEY SHARE UPDATE privilege after inherited relation ownership transfer",
+        "frozen_ctrl001_head": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+        "frozen_ctrl001_tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532"
+      },
+      "systems": [{
+        "system": "GitHub",
+        "resource": "farazmunirgohar-vxa/Veroxa-2.2",
+        "preserved_pull_request": 1,
+        "authorized_pull_request": 2,
+        "authorized_work_branch": "build/gate1-ctrl-002",
+        "stacked_base": "build/gate1-ctrl-001",
+        "pull_request_state": "open draft unmerged"
+      }],
+      "allowed_actions": [
+        "preserve PR #1 and PR #2 open, draft, unmerged, correctly stacked, and preserve frozen CTRL-001 and workflow bytes",
+        "repair the owner-role PostgreSQL 17 foreign-key execution path within the existing guardian-owned canonical atomic-PASS architecture",
+        "continue through later ordinary in-scope implementation defects under the failure-fingerprint and measurable-progress controls",
+        "make at most one compare-and-swap branch update per locally validated consolidated repair batch",
+        "permit at most six additional automatic executions of only the existing PR #2-bound CTRL-002 workflow",
+        "after one successful exact-head workflow and complete-log review, use exactly one GPT-5.6-sol Ultra verifier with no subagents and one PR #2 verdict comment"
+      ],
+      "explicit_exclusions": [
+        "merge, default-branch mutation, repository settings, branch protection, force-push, or history rewrite",
+        "workflow modification, manual dispatch, new workflow, seventh additional execution, paid runner, paid overage, cache, artifact upload, retained database, or retained backup",
+        "unsafe UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, schema creation, function replacement, ownership, destructive, or structural-bypass authority for the ordinary owner",
+        "production, staging, Supabase, Sites, Product OS, provider, external delivery, customer, restaurant, tenant, Momo, media, rights, secret, credential-value, or production data",
+        "publication, scheduling, outreach, spending, deletion, destructive action, or any Level D or Level E consequence"
+      ],
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_recurring_commitment": 0,
+        "active_ctrl002_workflow_count": 1,
+        "maximum_job_minutes_per_run": 12,
+        "maximum_workflow_executions": 6,
+        "workflow_executions_used": 0,
+        "normal_workflow_executions": 3,
+        "audited_workflow_executions": 2,
+        "reserved_final_workflow_executions": 1,
+        "final_independent_verifier_count": 1,
+        "final_independent_verifiers_used": 0,
+        "additional_simultaneous_verifier_agents": 0,
+        "artifact_uploads": 0,
+        "dependency_caches": 0
+      },
+      "anti_loop_controls": {
+        "same_fingerprint_ordinary_repairs_before_deep_diagnosis": 1,
+        "same_fingerprint_materially_different_repairs_before_stop": 1,
+        "consecutive_no_progress_cycles_before_stop": 2,
+        "complete_log_fetches_per_run": 1,
+        "branch_updates_per_repair_batch": 1
+      },
+      "final_verifier": {
+        "model": "GPT-5.6-sol",
+        "reasoning": "Ultra",
+        "preferred_verifier_comment_to_reuse": 5518235862,
+        "replacement_permitted_only_if_preferred_unavailable": true,
+        "maximum_verifier_identities": 1,
+        "subagents_permitted": 0,
+        "permitted_repository_mutation": "one verdict comment on PR #2 only"
+      },
+      "conditions": [
+        "every hosted execution targets one named unresolved failure with a concrete correction and regression",
+        "authoritative PASS remains structurally possible only through one complete close_task_pass_atomic transaction",
+        "ordinary owner direct writes, supporting-row forgery, malformed PASS, partial bundles, and reusable BOOT routes fail closed",
+        "identical valid replay remains idempotent and contradictory or interrupted attempts roll back completely",
+        "after successful workflow evidence the source head freezes and later evidence binds only through PR comments"
+      ],
+      "invalidation_events": [
+        "verified terminal CTRL-002 PASS",
+        "six additional workflow executions consumed",
+        "same deterministic fingerprint recurs after its materially different second repair",
+        "two consecutive repair cycles make no measurable hosted progress",
+        "required invariant weakening, acceptance change, scope expansion, architecture change, contradiction, unavailable permission, verifier DENY or INCONCLUSIVE, founder STOP, or founder REVOKE"
+      ],
+      "revocation": "Stop before the next affected action, preserve exact evidence, and record the terminal checkpoint.",
+      "rollback": "Forward-only branch corrections only; preserve all prior commits, runs, logs, comments, verifier decisions, and evidence. No destructive rollback is authorized.",
+      "evidence_refs": ["EVD-CTRL002-CI-008", "EVD-CTRL002-BLOCK-004", "EVD-AUTH-G1A-009", "EVD-CTRL002-REPAIR-005"],
+      "supersedes": ["VXA-AUTH-G1A-2026-09-03-008@1.0.2 after its final-workflow-failure terminal condition"],
+      "superseded_by": null,
+      "pass_authority": "exactly one GPT-5.6-sol Ultra independent verifier must issue PASS on the unchanged successful exact head; executor self-approval, verifier subagents, and multiple verifier identities are forbidden"
     }
   ],
   "reservations": [

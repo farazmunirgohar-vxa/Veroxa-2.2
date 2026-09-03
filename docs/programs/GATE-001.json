@@ -1,21 +1,21 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.12",
-  "status": "ACTIVE_CTRL001_PASS_CTRL002_AUTH008_FINAL_SAME_STRATEGY_REPAIR_PENDING_WORKFLOW",
+  "version": "1.0.13",
+  "status": "ACTIVE_CTRL001_PASS_CTRL002_AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T03:05:32Z",
-  "supersedes": ["GATE-001@1.0.11"],
+  "updated_at": "2026-09-03T04:10:41Z",
+  "supersedes": ["GATE-001@1.0.12"],
   "superseded_by": null,
   "program": {
     "program_id": "PROGRAM-A",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "name": "Minimal Auto-Build Control Plane",
-    "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_AUTH008_FINAL_SAME_STRATEGY_REPAIR_PENDING_WORKFLOW",
+    "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW",
     "owner": "Veroxa Build Program",
     "created_at": "2026-09-01T03:40:27Z",
-    "updated_at": "2026-09-03T03:05:32Z",
+    "updated_at": "2026-09-03T04:10:41Z",
     "start_condition": "Adopted Operations Manual v2.0, recorded Gate 0 Current State and placement, and FD-004 authority",
     "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
     "supersedes": [],
@@ -31,16 +31,17 @@
     {"dependency": "BOOT-000", "state": "SOURCE_IDENTITY_RECORDED_NOT_INDEPENDENTLY_VERIFIED_HERE"}
   ],
   "authority": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-03-008",
-    "scope": "one forward-only guardian-owned canonical atomic-PASS-integrity correction strategy, at most two automatic executions of the unchanged PR #2-bound PostgreSQL 17 workflow with the second only for an incidental same-strategy implementation or fixture defect, and exactly one final GPT-5.6-sol Ultra verifier preferring the verifier that issued comment 5518235862 and otherwise one replacement only if that identity is unavailable, under zero paid spend",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-03-009",
+    "authorization_version": "1.0.0",
+    "scope": "one bounded CTRL-002 recovery envelope, at most six additional automatic executions of only the unchanged PR #2-bound PostgreSQL 17 workflow under anti-loop controls, and exactly one final GPT-5.6-sol Ultra verifier preferring the verifier that issued comment 5518235862 and otherwise one replacement only if unavailable, under zero paid spend",
     "correction_strategy": "guardian-owned-canonical-atomic-pass-integrity",
     "correction_strategies_authorized": 1,
     "correction_strategies_used": 1,
-    "maximum_workflow_executions": 2,
-    "workflow_executions_used": 1,
-    "same_strategy_repairs_authorized": 1,
-    "same_strategy_repairs_used": 1,
-    "same_strategy_repair_executions_remaining": 0,
+    "maximum_workflow_executions": 6,
+    "workflow_executions_used": 0,
+    "normal_workflow_executions": 3,
+    "audited_workflow_executions": 2,
+    "reserved_final_workflow_executions": 1,
     "final_independent_verifier_count": 1,
     "preferred_verifier_model": "GPT-5.6-sol",
     "preferred_verifier_reasoning": "Ultra",
@@ -78,6 +79,19 @@
     "artifact_count": 0,
     "classification": "INCIDENTAL_SAME_STRATEGY_IMPLEMENTATION_DEFECT"
   },
+  "authorization_008_execution_2_failure": {
+    "commit": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+    "tree": "7952c72360994a6b44b8fc5c4ac7181bcce67493",
+    "parent": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
+    "source_bundle_sha256": "c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0",
+    "workflow_run_id": 33711255320,
+    "workflow_job_id": 100511023348,
+    "workflow_result": "FAILURE_SQLSTATE_42501_OWNER_FK_FOR_KEY_SHARE",
+    "source_checkpoint_comment_id": 5519866878,
+    "terminal_blocking_comment_id": 5519890361,
+    "artifact_count": 0,
+    "classification": "ORDINARY_IN_SCOPE_POSTGRESQL_FOREIGN_KEY_ACL_DEFECT"
+  },
   "physical_architecture": {
     "canonical_repository": "farazmunirgohar-vxa/Veroxa-2.2",
     "repository_id": "1353041974",
@@ -93,7 +107,7 @@
   },
   "tasks": [
     {"task_id": "CTRL-001", "status": "PASSED", "depends_on": []},
-    {"task_id": "CTRL-002", "status": "AUTH008_FINAL_SAME_STRATEGY_INTERNAL_VARIABLE_REPAIR_PENDING_WORKFLOW", "depends_on": ["CTRL-001 PASSED"]},
+    {"task_id": "CTRL-002", "status": "AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW", "depends_on": ["CTRL-001 PASSED"]},
     {"task_id": "CTRL-003", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-002 independently verified"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
     {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
@@ -148,14 +162,14 @@
     "additional_material_strategies_remaining": 0,
     "historical_separate_ctrl002_verifier_agents_before_this_authorization": 1,
     "additional_historical_verifier_agents_authorized_before_this_authorization": 0
-    ,"observed_ctrl002_workflow_executions_before_this_authorization": 6
+    ,"observed_ctrl002_workflow_executions_before_this_authorization": 8
     ,"atomic_pass_integrity_correction_strategies_authorized": 1
     ,"atomic_pass_integrity_correction_strategies_used": 1
-    ,"maximum_ctrl002_workflow_executions_this_authorization": 2
-    ,"ctrl002_workflow_executions_used_this_authorization": 1
-    ,"same_strategy_repairs_authorized_this_authorization": 1
-    ,"same_strategy_repairs_used_this_authorization": 1
-    ,"same_strategy_repair_executions_remaining": 0
+    ,"maximum_ctrl002_workflow_executions_this_authorization": 6
+    ,"ctrl002_workflow_executions_used_this_authorization": 0
+    ,"normal_workflow_executions": 3
+    ,"audited_workflow_executions": 2
+    ,"reserved_final_workflow_executions": 1
     ,"final_independent_verifier_count": 1
     ,"final_independent_verifier_model": "GPT-5.6-sol"
     ,"final_independent_verifier_reasoning": "Ultra"
@@ -167,7 +181,7 @@
     "The CTRL-001 workflow remains byte-identical and PR #1-bound; exactly one separate CTRL-002 workflow may execute only on the new stacked draft PR and build/gate1-ctrl-002.",
     "CTRL-002 execution 1 under authorization -007, run/job 33696236524 / 100465590531 on exact head be8a36a4f0278890d246c3372269f5c049ddd6ca, passed exact-head, static, guard, and full frozen CTRL-001 proofs but failed only because a stale-epoch negative fixture expected the prior error wording.",
     "The authorization -007 final workflow run/job 33697035388 / 100468032950 succeeded at exact head 577e7cdb5adc05321e7f37ec15b259265563a05f, tree 368cb562c15baa99a0eb8454ccb56f23933072d2, parent be8a36a4f0278890d246c3372269f5c049ddd6ca, and source bundle 74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208, but verifier DENY comment 5518235862 and terminal blocker 5518241743 froze it without PASS.",
-    "Authorization VXA-AUTH-G1A-2026-09-03-008 execution 1, run/job 33709834323 / 100506751513 at exact head 5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b, failed before CTRL-002 migration or tests with SQLSTATE 42601 after the frozen CTRL-001 suite passed. One of two automatic executions is used; the sole same-strategy implementation repair renames the reserved variable and SQL alias to authorization_row, renames test fixture aliases to authorization_fixture, and restores intended owner EXECUTE grants after ownership transfer without changing any invariant or design. Exactly one final execution remains, and no third run or further correction is permitted.",
+    "Authorization -008 execution 2, run/job 33711255320 / 100511023348 at exact head 0504919d967472ec52fb43dffe42ab4e2d375e4f, reached the owner-role CTRL-002 regression and failed with SQLSTATE 42501 when foreign-key validation attempted FOR KEY SHARE on guardian-owned control_owners. Authorization -009 permits the exact guardian FK-lock ACL repair and up to six additional automatic executions under anti-loop controls; zero were used at issuance.",
     "After a successful final exact-head workflow, exactly one GPT-5.6-sol Ultra verifier may act, preferring reactivation of the verifier that issued comment 5518235862 and permitting exactly one replacement only if that identity is unavailable.",
     "CTRL-003 through CTRL-008 remain dependency-blocked and cannot be advanced under this authority.",
     "Any need for Level C, D, or E action requires a new exact authorization.",

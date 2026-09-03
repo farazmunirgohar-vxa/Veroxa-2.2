@@ -242,25 +242,25 @@ It proves:
   `74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208`.
   Workflow checkpoint `5518167795`, independent-verifier DENY comment
   `5518235862`, and terminal blocker `5518241743` preserve that result.
-  Authorization `VXA-AUTH-G1A-2026-09-03-008` permits this one atomic-PASS-
-  integrity correction, at most two new automatic executions, and one final
-  exact-head Ultra verifier. Execution 1, run/job
-  `33709834323 / 100506751513`, used exact head
-  `5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b`, tree
-  `2966890e631c0f5caeb8d29b05e3a2f07296d31a`, parent
-  `577e7cdb5adc05321e7f37ec15b259265563a05f`, and source bundle
-  `096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1`.
-  It passed exact-head, static, target-guard, and frozen CTRL-001 proofs, then
-  stopped before CTRL-002 migration or behavioral tests with SQLSTATE `42601`
-  because the reserved PL/pgSQL composite variable name `authorization` could
-  not be declared. Source checkpoint `5519683950` and failure checkpoint
-  `5519698337` bind the failure with zero artifacts and no PASS. The sole
-  same-strategy implementation repair renames that reserved internal variable
-  and SQL alias to `authorization_row`, renames test fixture aliases to
-  `authorization_fixture`, and restores intended owner EXECUTE grants after
-  guardian ownership transfer, with no invariant or design change. One
-  final automatic execution remains, the
-  verifier remains unused, and no third run or further correction is authorized.
+  Authorization `VXA-AUTH-G1A-2026-09-03-008` execution 2, run/job
+  `33711255320 / 100511023348`, used exact head
+  `0504919d967472ec52fb43dffe42ab4e2d375e4f`, tree
+  `7952c72360994a6b44b8fc5c4ac7181bcce67493`, parent
+  `5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b`, and source bundle
+  `c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0`.
+  It passed every earlier stage and bootstrap readback, then failed at the
+  owner-role PostgreSQL 17 regression with SQLSTATE `42501`: foreign-key
+  validation executed `FOR KEY SHARE` as referenced-table owner
+  `veroxa_pass_guardian`, whose transferred ACL on inherited `control_owners`
+  lacked the required UPDATE privilege. Source checkpoint `5519866878` and
+  terminal checkpoint `5519890361` bind the zero-artifact, no-PASS result.
+  Authorization `VXA-AUTH-G1A-2026-09-03-009@1.0.0` continues the same
+  architecture. Its consolidated repair grants only the unassumable guardian
+  one exact column privilege on each of four inherited referenced relations,
+  grants no UPDATE to `veroxa_build_owner`, preserves append-only triggers,
+  fingerprints column ACLs, and adds the exact owner-role regression. Zero of
+  at most six additional executions were used at issuance; the final verifier
+  remains unused.
 - The earlier CTRL-002 PostgreSQL 17 suites passed, but they do not validate
   this corrected source. PostgreSQL behavior remains candidate-only until the
   unchanged PR #2-bound workflow passes `npm run test:postgres` and
@@ -284,17 +284,15 @@ It proves:
   proves schema/data, ownership, ACL, trigger, and hash restoration, not an
   independent cluster-global role disaster recovery. The archive and both
   databases remain only in the ephemeral service and are not uploaded.
-- Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `-007` closed at their
+- Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `-008` closed at their
   recorded PASS or blocking conditions. Current authorization
-  `VXA-AUTH-G1A-2026-09-03-008` permits one atomic-PASS-integrity correction,
-  at most two automatic executions of the unchanged PR #2 workflow. Its first
-  execution exposed the incidental reserved-variable parser defect and engaged
-  the sole same-strategy repair; exactly one final execution remains. On
-  success, exactly one final
-  GPT-5.6-sol Ultra verifier, preferring reactivation of the verifier that
-  issued comment `5518235862` and otherwise one replacement. It permits no other
-  material strategy, multiple final verifiers, workflow change or manual
-  dispatch, paid overage, artifacts, cache storage, repository settings,
+  `VXA-AUTH-G1A-2026-09-03-009` permits bounded ordinary-defect recovery and at
+  most six additional executions of only the unchanged PR #2 workflow under
+  failure-fingerprint and measurable-progress controls. On successful frozen
+  exact-head proof, exactly one GPT-5.6-sol Ultra verifier is permitted,
+  preferring the verifier behind comment `5518235862` and otherwise exactly one
+  replacement. It permits no multiple final verifiers, workflow change or
+  manual dispatch, paid use, artifacts, cache storage, repository settings,
   merge, deployment, production, or external delivery.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
