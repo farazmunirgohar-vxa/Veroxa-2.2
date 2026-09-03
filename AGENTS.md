@@ -4,7 +4,7 @@ Record ID: `REPO-POLICY-001`
 Version: 1.0.14
 Status: current controlled CTRL-003 candidate on `build/gate1-ctrl-003`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-03T06:46:13Z
+Updated: 2026-09-03T09:28:12Z
 Supersedes: `REPO-POLICY-001@1.0.13`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
@@ -70,7 +70,7 @@ Current external spend ceiling: **US$0**. Branch protection and the billing ledg
 
 The following section is retained as forward-only history. Its execution capacity expired at terminal CTRL-002 PASS and is not current or transferable.
 
-Authorization `VXA-AUTH-G1A-2026-09-03-008` closed after its final workflow reached the owner-role regression and failed on PostgreSQL 17 foreign-key row locking. Authorization `VXA-AUTH-G1A-2026-09-03-009@1.0.0` is the current bounded recovery envelope. It authorizes:
+Authorization `VXA-AUTH-G1A-2026-09-03-008` closed after its final workflow reached the owner-role regression and failed on PostgreSQL 17 foreign-key row locking. Authorization `VXA-AUTH-G1A-2026-09-03-009@1.0.0` was the bounded recovery envelope at this historical point. It authorized:
 
 - read-only analysis;
 - exact read-only refresh of both pull requests, branches, the blocked CTRL-002 head/tree, complete run/job logs, comments, workflow state, and frozen CTRL-001 relationship, failing closed on contradiction;

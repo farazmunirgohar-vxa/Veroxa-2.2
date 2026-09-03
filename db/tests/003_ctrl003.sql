@@ -1128,6 +1128,63 @@ BEGIN
       RAISE EXCEPTION 'role % received coordinator mutation authority', exposed_role;
     END IF;
   END LOOP;
+  IF EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_type AS type_record
+      JOIN pg_catalog.pg_namespace AS namespace
+        ON namespace.oid = type_record.typnamespace
+      JOIN pg_catalog.pg_roles AS owner ON owner.oid = type_record.typowner
+      WHERE namespace.nspname = 'build_control'
+        AND type_record.typname IN (
+          'coordinator_event_kind', 'coordinator_pause_mode'
+        )
+        AND (owner.rolname <> 'veroxa_coordinator_guardian' OR EXISTS (
+          SELECT 1
+          FROM pg_catalog.aclexplode(coalesce(
+            type_record.typacl,
+            pg_catalog.acldefault('T', type_record.typowner)
+          )) AS acl
+          WHERE acl.grantee = 0
+        ))
+    )
+  THEN
+    RAISE EXCEPTION 'coordinator types are not guardian-owned and PUBLIC-denied';
+  END IF;
+  IF (
+      SELECT count(*)
+      FROM pg_catalog.pg_default_acl AS default_acl
+      JOIN pg_catalog.pg_roles AS owner
+        ON owner.oid = default_acl.defaclrole
+      WHERE owner.rolname = 'veroxa_coordinator_guardian'
+    ) <> 2
+    OR (
+      SELECT count(*)
+      FROM pg_catalog.pg_default_acl AS default_acl
+      JOIN pg_catalog.pg_roles AS owner
+        ON owner.oid = default_acl.defaclrole
+      CROSS JOIN LATERAL pg_catalog.aclexplode(default_acl.defaclacl) AS acl
+      WHERE owner.rolname = 'veroxa_coordinator_guardian'
+    ) <> 2
+    OR EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_default_acl AS default_acl
+      JOIN pg_catalog.pg_roles AS owner
+        ON owner.oid = default_acl.defaclrole
+      CROSS JOIN LATERAL pg_catalog.aclexplode(default_acl.defaclacl) AS acl
+      WHERE owner.rolname = 'veroxa_coordinator_guardian'
+        AND (default_acl.defaclnamespace <> 0
+          OR default_acl.defaclobjtype NOT IN ('f', 'T')
+          OR acl.grantor <> default_acl.defaclrole
+          OR acl.grantee <> default_acl.defaclrole
+          OR acl.privilege_type <> CASE default_acl.defaclobjtype
+            WHEN 'f' THEN 'EXECUTE'
+            WHEN 'T' THEN 'USAGE'
+          END
+          OR acl.is_grantable)
+    )
+  THEN
+    RAISE EXCEPTION 'coordinator global default ACL is not exact default-deny';
+  END IF;
   FOREACH coordinator_relation IN ARRAY ARRAY[
     'coordinator_wave_policies', 'coordinator_authority_admissions',
     'coordinator_authority_revocations', 'coordinator_leases',

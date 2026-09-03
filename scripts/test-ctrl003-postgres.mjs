@@ -59,6 +59,30 @@ const extractFingerprint = (stdout, prefix) => {
   return matches[0].slice(prefix.length);
 };
 
+const expectedCatalogSections = Object.freeze([
+  'columns', 'constraints', 'data_state', 'default_acls', 'functions',
+  'relations', 'roles', 'triggers', 'types'
+]);
+
+const extractSectionFingerprints = (stdout) => {
+  const observed = stdout.split(/\r?\n/).map((line) => line.trim())
+    .map((line) => line.match(
+      /^ctrl003-catalog-section:([a-z_]+):([0-9a-f]{64})$/
+    ))
+    .filter(Boolean)
+    .map((match) => [match[1], match[2]]);
+  const sections = new Map(observed);
+  if (observed.length !== expectedCatalogSections.length
+    || sections.size !== expectedCatalogSections.length
+    || JSON.stringify([...sections.keys()].sort())
+      !== JSON.stringify(expectedCatalogSections)) {
+    throw new Error(`Expected one exact hash for each CTRL-003 catalog section; observed ${observed.map(([section]) => section).join(',') || '(none)'}.`);
+  }
+  return Object.fromEntries(expectedCatalogSections.map((section) => [
+    section, sections.get(section)
+  ]));
+};
+
 const buildChildEnv = (environment) => {
   const sanitized = Object.fromEntries(
     Object.entries(environment).filter(([name]) => !name.startsWith('PG'))
@@ -120,9 +144,16 @@ const runGuardSelfTest = () => {
     throw new Error('Exact CTRL-003 marker guard failed.');
   }
   const fp = 'a'.repeat(64);
-  if (extractFingerprint(`ctrl003-catalog-fingerprint:${fp}\n`,
+  const sectionOutput = expectedCatalogSections.map((section) =>
+    `ctrl003-catalog-section:${section}:${fp}`).join('\n');
+  if (extractFingerprint(`${sectionOutput}\nctrl003-catalog-fingerprint:${fp}\n`,
     'ctrl003-catalog-fingerprint:') !== fp) {
     throw new Error('CTRL-003 fingerprint parser failed.');
+  }
+  const parsedSections = extractSectionFingerprints(sectionOutput);
+  if (Object.keys(parsedSections).length !== expectedCatalogSections.length
+    || Object.values(parsedSections).some((value) => value !== fp)) {
+    throw new Error('CTRL-003 section-fingerprint parser failed.');
   }
   const sanitized = buildChildEnv({ PATH: '/test/bin', PGPASSWORD: 'not-admitted' });
   if (sanitized.PGPASSWORD || sanitized.PSQLRC !== '/dev/null'
@@ -277,10 +308,16 @@ const ctrl002Fingerprint = () => extractFingerprint(
   runSync(resolve(root, 'db/tests/ctrl002_catalog_fingerprint.sql')).stdout,
   'ctrl002-catalog-fingerprint:'
 );
-const ctrl003Fingerprint = (targetUrl = databaseUrl) => extractFingerprint(
-  runSync(resolve(root, 'db/tests/ctrl003_catalog_fingerprint.sql'), { targetUrl }).stdout,
-  'ctrl003-catalog-fingerprint:'
-);
+const ctrl003FingerprintDetails = (targetUrl = databaseUrl) => {
+  const stdout = runSync(resolve(root,
+    'db/tests/ctrl003_catalog_fingerprint.sql'), { targetUrl }).stdout;
+  return {
+    fingerprint: extractFingerprint(stdout, 'ctrl003-catalog-fingerprint:'),
+    sections: extractSectionFingerprints(stdout)
+  };
+};
+const ctrl003Fingerprint = (targetUrl = databaseUrl) =>
+  ctrl003FingerprintDetails(targetUrl).fingerprint;
 
 runSync(resolve(root, 'db/tests/pre_ctrl003_absent.sql'), { marker: 'ctrl003-clean' });
 const beforeFailure = ctrl002Fingerprint();
@@ -399,12 +436,12 @@ runSync(resolve(root, 'db/tests/ctrl003_race_verify.sql'), {
   marker: 'ctrl003-race-verify-ok'
 });
 
-const sourceFingerprint = ctrl003Fingerprint();
+const sourceFingerprintDetails = ctrl003FingerprintDetails();
 const backupPath = '/tmp/ctrl003-build-control.dump';
 dockerExec([
   'pg_dump', '--host', '127.0.0.1', '--port', '5432',
   '--username', 'postgres', '--no-password', '--dbname', databaseName,
-  '--format', 'custom', '--schema', 'build_control', '--file', backupPath
+  '--format', 'custom', '--file', backupPath
 ]);
 const archiveSizeText = dockerExec(['stat', '-c', '%s', backupPath], 5000).stdout.trim();
 if (!/^[1-9][0-9]*$/.test(archiveSizeText)
@@ -429,9 +466,12 @@ runSync(resolve(root, 'db/tests/ctrl003_bootstrap_readback.sql'), {
   marker: 'ctrl003-bootstrap-readback-ok',
   targetUrl: restoreUrl.href
 });
-const restoredFingerprint = ctrl003Fingerprint(restoreUrl.href);
-if (sourceFingerprint !== restoredFingerprint) {
-  throw new Error('CTRL-003 restored exact catalog/data fingerprint differs.');
+const restoredFingerprintDetails = ctrl003FingerprintDetails(restoreUrl.href);
+if (sourceFingerprintDetails.fingerprint !== restoredFingerprintDetails.fingerprint) {
+  const differingSections = expectedCatalogSections.filter((section) =>
+    sourceFingerprintDetails.sections[section]
+      !== restoredFingerprintDetails.sections[section]);
+  throw new Error(`CTRL-003 restored exact catalog/data fingerprint differs; sections: ${differingSections.join(',') || '(aggregate only)'}.`);
 }
 dockerExec(['rm', '-f', backupPath], 5000);
 
@@ -459,7 +499,9 @@ console.log(JSON.stringify({
   backup_archive_bytes: Number(archiveSizeText),
   backup_archive_sha256: archiveHash,
   retained_backup: false,
-  source_catalog_data_sha256: sourceFingerprint,
-  restored_catalog_data_sha256: restoredFingerprint,
+  source_catalog_data_sha256: sourceFingerprintDetails.fingerprint,
+  restored_catalog_data_sha256: restoredFingerprintDetails.fingerprint,
+  source_catalog_section_sha256: sourceFingerprintDetails.sections,
+  restored_catalog_section_sha256: restoredFingerprintDetails.sections,
   ctrl003_acceptance: 'CANDIDATE ONLY: independent exact-head verification remains required'
 }, null, 2));

@@ -1,12 +1,36 @@
 \set ON_ERROR_STOP on
 
-WITH namespace_objects AS (
+WITH namespace_state AS (
+  SELECT jsonb_build_object(
+    'kind', 'schema',
+    'name', namespace.nspname,
+    'owner', owner.rolname,
+    'acl', canonical_acl.value
+  ) AS value
+  FROM pg_catalog.pg_namespace AS namespace
+  JOIN pg_catalog.pg_roles AS owner ON owner.oid = namespace.nspowner
+  LEFT JOIN LATERAL (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'grantor', pg_catalog.pg_get_userbyid(acl.grantor),
+      'grantee', CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      'privilege_type', acl.privilege_type,
+      'is_grantable', acl.is_grantable
+    ) ORDER BY pg_catalog.pg_get_userbyid(acl.grantor),
+      CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      acl.privilege_type, acl.is_grantable), '[]'::jsonb) AS value
+    FROM pg_catalog.aclexplode(coalesce(namespace.nspacl,
+      pg_catalog.acldefault('n', namespace.nspowner))) AS acl
+  ) AS canonical_acl ON true
+  WHERE namespace.nspname = 'build_control'
+), namespace_objects AS (
   SELECT jsonb_build_object(
     'kind', 'relation',
     'name', class.oid::regclass::text,
     'relkind', class.relkind,
     'owner', owner.rolname,
-    'acl', coalesce(class.relacl::text, ''),
+    'acl', canonical_acl.value,
     'definition', CASE
       WHEN class.relkind IN ('v', 'm') THEN pg_get_viewdef(class.oid, true)
       WHEN class.relkind = 'i' THEN pg_get_indexdef(class.oid)
@@ -15,6 +39,23 @@ WITH namespace_objects AS (
   FROM pg_catalog.pg_class AS class
   JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = class.relnamespace
   JOIN pg_catalog.pg_roles AS owner ON owner.oid = class.relowner
+  LEFT JOIN LATERAL (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'grantor', pg_catalog.pg_get_userbyid(acl.grantor),
+      'grantee', CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      'privilege_type', acl.privilege_type,
+      'is_grantable', acl.is_grantable
+    ) ORDER BY pg_catalog.pg_get_userbyid(acl.grantor),
+      CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      acl.privilege_type, acl.is_grantable), '[]'::jsonb) AS value
+    FROM pg_catalog.aclexplode(coalesce(class.relacl, CASE
+      WHEN class.relkind = 'S' THEN pg_catalog.acldefault('s', class.relowner)
+      WHEN class.relkind IN ('r', 'p', 'v', 'm', 'f')
+        THEN pg_catalog.acldefault('r', class.relowner)
+      ELSE '{}'::pg_catalog.aclitem[] END)) AS acl
+  ) AS canonical_acl ON true
   WHERE namespace.nspname = 'build_control'
 ), columns AS (
   SELECT jsonb_build_object(
@@ -26,7 +67,7 @@ WITH namespace_objects AS (
     'not_null', attribute.attnotnull,
     'identity', attribute.attidentity,
     'generated', attribute.attgenerated,
-    'acl', coalesce(attribute.attacl::text, ''),
+    'acl', canonical_acl.value,
     'default', pg_get_expr(default_value.adbin, default_value.adrelid)
   ) AS value
   FROM pg_catalog.pg_class AS class
@@ -34,6 +75,20 @@ WITH namespace_objects AS (
   JOIN pg_catalog.pg_attribute AS attribute ON attribute.attrelid = class.oid
   LEFT JOIN pg_catalog.pg_attrdef AS default_value
     ON default_value.adrelid = class.oid AND default_value.adnum = attribute.attnum
+  LEFT JOIN LATERAL (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'grantor', pg_catalog.pg_get_userbyid(acl.grantor),
+      'grantee', CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      'privilege_type', acl.privilege_type,
+      'is_grantable', acl.is_grantable
+    ) ORDER BY pg_catalog.pg_get_userbyid(acl.grantor),
+      CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      acl.privilege_type, acl.is_grantable), '[]'::jsonb) AS value
+    FROM pg_catalog.aclexplode(coalesce(attribute.attacl,
+      pg_catalog.acldefault('c', class.relowner))) AS acl
+  ) AS canonical_acl ON true
   WHERE namespace.nspname = 'build_control'
     AND class.relkind IN ('r', 'p', 'v', 'm', 'S')
     AND attribute.attnum > 0 AND NOT attribute.attisdropped
@@ -72,22 +127,39 @@ WITH namespace_objects AS (
     'kind', 'function',
     'name', function_record.oid::regprocedure::text,
     'owner', owner.rolname,
-    'acl', coalesce(function_record.proacl::text, ''),
+    'acl', canonical_acl.value,
     'security_definer', function_record.prosecdef,
-    'config', function_record.proconfig,
+    'config', coalesce((
+      SELECT jsonb_agg(config.setting ORDER BY config.setting)
+      FROM pg_catalog.unnest(function_record.proconfig) AS config(setting)
+    ), '[]'::jsonb),
     'definition', pg_get_functiondef(function_record.oid)
   ) AS value
   FROM pg_catalog.pg_proc AS function_record
   JOIN pg_catalog.pg_namespace AS namespace
     ON namespace.oid = function_record.pronamespace
   JOIN pg_catalog.pg_roles AS owner ON owner.oid = function_record.proowner
+  LEFT JOIN LATERAL (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'grantor', pg_catalog.pg_get_userbyid(acl.grantor),
+      'grantee', CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      'privilege_type', acl.privilege_type,
+      'is_grantable', acl.is_grantable
+    ) ORDER BY pg_catalog.pg_get_userbyid(acl.grantor),
+      CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      acl.privilege_type, acl.is_grantable), '[]'::jsonb) AS value
+    FROM pg_catalog.aclexplode(coalesce(function_record.proacl,
+      pg_catalog.acldefault('f', function_record.proowner))) AS acl
+  ) AS canonical_acl ON true
   WHERE namespace.nspname = 'build_control'
 ), types AS (
   SELECT jsonb_build_object(
     'kind', 'type',
     'name', 'build_control.' || type_record.typname,
     'owner', owner.rolname,
-    'acl', coalesce(type_record.typacl::text, ''),
+    'acl', canonical_acl.value,
     'labels', coalesce((
       SELECT jsonb_agg(enum.enumlabel ORDER BY enum.enumsortorder)
       FROM pg_catalog.pg_enum AS enum WHERE enum.enumtypid = type_record.oid
@@ -97,6 +169,20 @@ WITH namespace_objects AS (
   JOIN pg_catalog.pg_namespace AS namespace
     ON namespace.oid = type_record.typnamespace
   JOIN pg_catalog.pg_roles AS owner ON owner.oid = type_record.typowner
+  LEFT JOIN LATERAL (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'grantor', pg_catalog.pg_get_userbyid(acl.grantor),
+      'grantee', CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      'privilege_type', acl.privilege_type,
+      'is_grantable', acl.is_grantable
+    ) ORDER BY pg_catalog.pg_get_userbyid(acl.grantor),
+      CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      acl.privilege_type, acl.is_grantable), '[]'::jsonb) AS value
+    FROM pg_catalog.aclexplode(coalesce(type_record.typacl,
+      pg_catalog.acldefault('T', type_record.typowner))) AS acl
+  ) AS canonical_acl ON true
   WHERE namespace.nspname = 'build_control'
 ), roles AS (
   SELECT jsonb_build_object(
@@ -108,11 +194,17 @@ WITH namespace_objects AS (
     'memberships', coalesce((
       SELECT jsonb_agg(jsonb_build_object(
         'granted_role', granted.rolname, 'member', member.rolname,
-        'admin_option', membership.admin_option
-      ) ORDER BY granted.rolname, member.rolname)
+        'grantor', grantor.rolname,
+        'admin_option', membership.admin_option,
+        'inherit_option', membership.inherit_option,
+        'set_option', membership.set_option
+      ) ORDER BY granted.rolname, member.rolname, grantor.rolname,
+        membership.admin_option, membership.inherit_option,
+        membership.set_option)
       FROM pg_catalog.pg_auth_members AS membership
       JOIN pg_catalog.pg_roles AS granted ON granted.oid = membership.roleid
       JOIN pg_catalog.pg_roles AS member ON member.oid = membership.member
+      JOIN pg_catalog.pg_roles AS grantor ON grantor.oid = membership.grantor
       WHERE membership.roleid = role.oid OR membership.member = role.oid
     ), '[]'::jsonb)
   ) AS value
@@ -128,12 +220,25 @@ WITH namespace_objects AS (
     'owner', owner.rolname,
     'namespace', coalesce(namespace.nspname, ''),
     'object_type', default_acl.defaclobjtype,
-    'acl', coalesce(default_acl.defaclacl::text, '')
+    'acl', canonical_acl.value
   ) AS value
   FROM pg_catalog.pg_default_acl AS default_acl
   JOIN pg_catalog.pg_roles AS owner ON owner.oid = default_acl.defaclrole
   LEFT JOIN pg_catalog.pg_namespace AS namespace
     ON namespace.oid = default_acl.defaclnamespace
+  LEFT JOIN LATERAL (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'grantor', pg_catalog.pg_get_userbyid(acl.grantor),
+      'grantee', CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      'privilege_type', acl.privilege_type,
+      'is_grantable', acl.is_grantable
+    ) ORDER BY pg_catalog.pg_get_userbyid(acl.grantor),
+      CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+      acl.privilege_type, acl.is_grantable), '[]'::jsonb) AS value
+    FROM pg_catalog.aclexplode(default_acl.defaclacl) AS acl
+  ) AS canonical_acl ON true
   WHERE owner.rolname IN ('veroxa_pass_guardian', 'veroxa_coordinator_guardian')
 ), data_state AS (
   SELECT jsonb_build_object(
@@ -144,7 +249,8 @@ WITH namespace_objects AS (
     'policies', CASE WHEN to_regclass('build_control.coordinator_wave_policies')
       IS NULL THEN '[]'::jsonb ELSE (
         SELECT coalesce(jsonb_agg(to_jsonb(policy)
-          ORDER BY policy.program_id, policy.wave_id), '[]'::jsonb)
+          ORDER BY policy.program_id, policy.wave_id, policy.control_epoch),
+          '[]'::jsonb)
         FROM build_control.coordinator_wave_policies AS policy) END,
     'admissions', CASE WHEN to_regclass(
       'build_control.coordinator_authority_admissions') IS NULL
@@ -173,21 +279,75 @@ WITH namespace_objects AS (
       IS NULL THEN '[]'::jsonb ELSE (
         SELECT coalesce(jsonb_agg(to_jsonb(event)
           ORDER BY event.lease_id, event.sequence), '[]'::jsonb)
-        FROM build_control.coordinator_lease_events AS event) END
+        FROM build_control.coordinator_lease_events AS event) END,
+    'fence_sequence', CASE WHEN to_regclass(
+        'build_control.coordinator_fence_tokens') IS NULL
+      THEN '{}'::jsonb ELSE (
+        SELECT jsonb_build_object(
+          'last_value', sequence_state.last_value,
+          'is_called', sequence_state.is_called,
+          'data_type', pg_catalog.format_type(sequence_catalog.seqtypid, NULL),
+          'start_value', sequence_catalog.seqstart,
+          'increment_by', sequence_catalog.seqincrement,
+          'minimum_value', sequence_catalog.seqmin,
+          'maximum_value', sequence_catalog.seqmax,
+          'cache_size', sequence_catalog.seqcache,
+          'cycles', sequence_catalog.seqcycle
+        )
+        FROM build_control.coordinator_fence_tokens AS sequence_state
+        JOIN pg_catalog.pg_sequence AS sequence_catalog
+          ON sequence_catalog.seqrelid =
+            'build_control.coordinator_fence_tokens'::regclass
+      ) END
   ) AS value
 ), combined AS (
-  SELECT value FROM namespace_objects
-  UNION ALL SELECT value FROM columns
-  UNION ALL SELECT value FROM constraints
-  UNION ALL SELECT value FROM triggers
-  UNION ALL SELECT value FROM functions
-  UNION ALL SELECT value FROM types
-  UNION ALL SELECT value FROM roles
-  UNION ALL SELECT value FROM defaults
-  UNION ALL SELECT value FROM data_state
+  SELECT 'relations'::text AS section, value FROM namespace_state
+  UNION ALL SELECT 'relations', value FROM namespace_objects
+  UNION ALL SELECT 'columns', value FROM columns
+  UNION ALL SELECT 'constraints', value FROM constraints
+  UNION ALL SELECT 'triggers', value FROM triggers
+  UNION ALL SELECT 'functions', value FROM functions
+  UNION ALL SELECT 'types', value FROM types
+  UNION ALL SELECT 'roles', value FROM roles
+  UNION ALL SELECT 'default_acls', value FROM defaults
+  UNION ALL SELECT 'data_state', value FROM data_state
+), expected_sections(section) AS (
+  VALUES
+    ('relations'::text),
+    ('columns'),
+    ('constraints'),
+    ('triggers'),
+    ('functions'),
+    ('types'),
+    ('roles'),
+    ('default_acls'),
+    ('data_state')
+), section_fingerprints AS (
+  SELECT expected_sections.section, encode(sha256(convert_to(
+    coalesce(
+      jsonb_agg(combined.value ORDER BY combined.value::text)
+        FILTER (WHERE combined.value IS NOT NULL),
+      '[]'::jsonb
+    )::text,
+    'UTF8'
+  )), 'hex') AS fingerprint
+  FROM expected_sections
+  LEFT JOIN combined ON combined.section = expected_sections.section
+  GROUP BY expected_sections.section
+), total_fingerprint AS (
+  SELECT encode(sha256(convert_to(
+    coalesce(jsonb_agg(value ORDER BY value::text), '[]'::jsonb)::text,
+    'UTF8'
+  )), 'hex') AS fingerprint
+  FROM combined
+), output_rows AS (
+  SELECT 0 AS output_order, section,
+    'ctrl003-catalog-section:' || section || ':' || fingerprint AS value
+  FROM section_fingerprints
+  UNION ALL
+  SELECT 1, '', 'ctrl003-catalog-fingerprint:' || fingerprint
+  FROM total_fingerprint
 )
-SELECT 'ctrl003-catalog-fingerprint:' || encode(sha256(convert_to(
-  coalesce(jsonb_agg(value ORDER BY value::text), '[]'::jsonb)::text,
-  'UTF8'
-)), 'hex') AS ctrl003_catalog_fingerprint
-FROM combined;
+SELECT value AS ctrl003_catalog_fingerprint
+FROM output_rows
+ORDER BY output_order, section;

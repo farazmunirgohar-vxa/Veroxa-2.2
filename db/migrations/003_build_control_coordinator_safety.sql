@@ -1958,6 +1958,10 @@ $append_only$;
 REVOKE ALL ON ALL TABLES IN SCHEMA build_control FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA build_control FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA build_control FROM PUBLIC;
+REVOKE ALL ON TYPE
+  build_control.coordinator_event_kind,
+  build_control.coordinator_pause_mode
+FROM PUBLIC;
 
 REVOKE ALL ON
   build_control.coordinator_wave_policies,
@@ -2237,9 +2241,10 @@ ALTER FUNCTION build_control.resume_coordinator(
   text, text, bigint, text[], integer, text, boolean, text, text
 ) OWNER TO veroxa_coordinator_guardian;
 
+-- Per-schema defaults cannot remove PostgreSQL's built-in PUBLIC grants.
+-- Global defaults make future guardian-owned functions and types default-deny;
+-- tables and sequences already have no built-in PUBLIC privileges.
 ALTER DEFAULT PRIVILEGES FOR ROLE veroxa_coordinator_guardian
-IN SCHEMA build_control REVOKE ALL ON TABLES FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES FOR ROLE veroxa_coordinator_guardian
-IN SCHEMA build_control REVOKE ALL ON SEQUENCES FROM PUBLIC;
-ALTER DEFAULT PRIVILEGES FOR ROLE veroxa_coordinator_guardian
-IN SCHEMA build_control REVOKE ALL ON FUNCTIONS FROM PUBLIC;
+REVOKE USAGE ON TYPES FROM PUBLIC;
