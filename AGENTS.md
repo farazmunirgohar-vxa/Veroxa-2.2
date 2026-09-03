@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.9
+Version: 1.0.10
 Status: current controlled candidate on `build/gate1-ctrl-002`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-03T01:27:04Z
-Supersedes: `REPO-POLICY-001@1.0.8`
+Updated: 2026-09-03T03:05:32Z
+Supersedes: `REPO-POLICY-001@1.0.9`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -61,7 +61,7 @@ Authorization `VXA-AUTH-G1A-2026-09-02-007` closed after its final exact-head wo
 - at most two automatic executions of the existing unchanged PR #2-bound CTRL-002 workflow under its zero-cost, one-job, 12-minute, pinned PostgreSQL 17 restrictions, with a second execution allowed only for an incidental same-strategy implementation or fixture defect; and
 - exactly one final GPT-5.6-sol Ultra independent verifier, preferring reactivation of the verifier that issued comment `5518235862` and permitting one replacement only if that identity is unavailable. The verifier may use no subagents and may mutate repository state only through its single verdict comment on PR #2.
 
-The frozen denied predecessor is commit `577e7cdb5adc05321e7f37ec15b259265563a05f`, tree `368cb562c15baa99a0eb8454ccb56f23933072d2`, parent `be8a36a4f0278890d246c3372269f5c049ddd6ca`, source bundle `74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208`, and successful run/job `33697035388 / 100468032950`, with workflow checkpoint `5518167795`, verifier DENY `5518235862`, and terminal blocker `5518241743`. Authorization `-008` permits at most two new automatic executions; the second is available only for one incidental same-strategy implementation or fixture defect. No third execution or materially different correction is authorized.
+The frozen denied predecessor is commit `577e7cdb5adc05321e7f37ec15b259265563a05f`, tree `368cb562c15baa99a0eb8454ccb56f23933072d2`, parent `be8a36a4f0278890d246c3372269f5c049ddd6ca`, source bundle `74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208`, and successful run/job `33697035388 / 100468032950`, with workflow checkpoint `5518167795`, verifier DENY `5518235862`, and terminal blocker `5518241743`. Authorization `-008` execution 1 is preserved at commit `5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b`, tree `2966890e631c0f5caeb8d29b05e3a2f07296d31a`, parent `577e7cdb5adc05321e7f37ec15b259265563a05f`, source bundle `096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1`, and automatic run/job `33709834323 / 100506751513`. Exact-head, static, guard, and the frozen CTRL-001 suite passed; CTRL-002 then stopped before migration or behavioral tests with SQLSTATE `42601` because `authorization` was used as a reserved PL/pgSQL composite variable name. Source checkpoint `5519683950` and failure checkpoint `5519698337` bind that no-PASS result. The sole incidental same-strategy implementation repair renames the reserved internal variable and SQL relation alias to `authorization_row`, renames the test fixture aliases to `authorization_fixture`, and restores the intended owner EXECUTE grants after guardian ownership transfer; it changes no invariant or design. One final automatic execution remains; no third execution or further correction is authorized, and the final verifier remains unused pending workflow success.
 
 PR #1 must remain open, draft, unmerged, and source-frozen. Its existing `.github/workflows/ctrl001.yml` remains byte-identical and must remain unable to execute outside PR #1 and `build/gate1-ctrl-001`.
 

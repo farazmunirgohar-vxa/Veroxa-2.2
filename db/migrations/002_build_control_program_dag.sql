@@ -1026,7 +1026,7 @@ SET search_path = pg_catalog, build_control
 SET row_security = off
 AS $function$
 DECLARE
-  authorization build_control.record_versions;
+  authorization_row build_control.record_versions;
   wave_program_id text;
   lock_identity text;
   admitted_at_value timestamptz;
@@ -1061,35 +1061,35 @@ BEGIN
   LOOP
     PERFORM pg_advisory_xact_lock(hashtextextended(lock_identity, 0));
   END LOOP;
-  SELECT * INTO authorization
+  SELECT * INTO authorization_row
   FROM build_control.record_versions
   WHERE record_id = p_authorization_record_id
     AND version = p_authorization_version;
 
   calculated_payload_sha256 := encode(sha256(convert_to(
-    authorization.payload::text, 'UTF8'
+    authorization_row.payload::text, 'UTF8'
   )), 'hex');
   calculated_record_sha256 := encode(sha256(convert_to(jsonb_build_object(
-    'record_id', authorization.record_id,
-    'version', authorization.version,
-    'record_kind', authorization.record_kind::text,
-    'owner_id', authorization.owner_id,
-    'status', authorization.status::text,
+    'record_id', authorization_row.record_id,
+    'version', authorization_row.version,
+    'record_kind', authorization_row.record_kind::text,
+    'owner_id', authorization_row.owner_id,
+    'status', authorization_row.status::text,
     'recorded_at_utc', to_char(
-      authorization.recorded_at AT TIME ZONE 'UTC',
+      authorization_row.recorded_at AT TIME ZONE 'UTC',
       'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
     ),
     'effective_at_utc', to_char(
-      authorization.effective_at AT TIME ZONE 'UTC',
+      authorization_row.effective_at AT TIME ZONE 'UTC',
       'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
     ),
-    'supersedes_version', authorization.supersedes_version,
-    'supersession_reason', authorization.supersession_reason,
-    'payload_sha256', authorization.payload_sha256,
-    'previous_record_sha256', authorization.previous_record_sha256
+    'supersedes_version', authorization_row.supersedes_version,
+    'supersession_reason', authorization_row.supersession_reason,
+    'payload_sha256', authorization_row.payload_sha256,
+    'previous_record_sha256', authorization_row.previous_record_sha256
   )::text, 'UTF8')), 'hex');
 
-  IF authorization.record_id IS NULL
+  IF authorization_row.record_id IS NULL
     OR p_authorization_semantic_version
       !~ '^[0-9]+\.[0-9]+\.[0-9]+$'
     OR p_expected_authorization_record_sha256 !~ '^[0-9a-f]{64}$'
@@ -1108,39 +1108,39 @@ BEGIN
     OR p_current_state_semantic_version
       !~ '^[0-9]+\.[0-9]+\.[0-9]+$'
     OR p_current_state_record_sha256 !~ '^[0-9a-f]{64}$'
-    OR authorization.record_sha256
+    OR authorization_row.record_sha256
       <> p_expected_authorization_record_sha256
-    OR authorization.payload_sha256 <> calculated_payload_sha256
-    OR authorization.record_sha256 <> calculated_record_sha256
-    OR authorization.record_kind <> 'authorization'
-    OR authorization.status <> 'active'
+    OR authorization_row.payload_sha256 <> calculated_payload_sha256
+    OR authorization_row.record_sha256 <> calculated_record_sha256
+    OR authorization_row.record_kind <> 'authorization'
+    OR authorization_row.status <> 'active'
     OR EXISTS (
       SELECT 1 FROM build_control.record_versions AS later
-      WHERE later.record_id = authorization.record_id
-        AND later.version > authorization.version
+      WHERE later.record_id = authorization_row.record_id
+        AND later.version > authorization_row.version
     )
-    OR authorization.payload -> 'allowed_actions'
+    OR authorization_row.payload -> 'allowed_actions'
       @> '["close_task_pass_atomic"]'::jsonb IS NOT TRUE
-    OR authorization.payload -> 'conditions' ->> 'task_id'
+    OR authorization_row.payload -> 'conditions' ->> 'task_id'
       IS DISTINCT FROM p_task_id
-    OR authorization.payload -> 'conditions' ->> 'successor_task_id'
+    OR authorization_row.payload -> 'conditions' ->> 'successor_task_id'
       IS DISTINCT FROM p_successor_task_id
-    OR authorization.payload -> 'conditions' ->> 'wave_id'
+    OR authorization_row.payload -> 'conditions' ->> 'wave_id'
       IS DISTINCT FROM p_wave_id
-    OR authorization.payload -> 'conditions' ->> 'control_epoch'
+    OR authorization_row.payload -> 'conditions' ->> 'control_epoch'
       IS DISTINCT FROM p_control_epoch::text
-    OR authorization.payload -> 'limits' ->> 'atomic_closeouts'
+    OR authorization_row.payload -> 'limits' ->> 'atomic_closeouts'
       !~ '^[1-9][0-9]*$'
-    OR authorization.payload ->> 'valid_from'
+    OR authorization_row.payload ->> 'valid_from'
       !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$'
     OR (
-      authorization.payload ? 'expires_at'
-      AND authorization.payload -> 'expires_at' <> 'null'::jsonb
-      AND authorization.payload ->> 'expires_at'
+      authorization_row.payload ? 'expires_at'
+      AND authorization_row.payload -> 'expires_at' <> 'null'::jsonb
+      AND authorization_row.payload ->> 'expires_at'
         !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$'
     )
-    OR (authorization.payload ? 'revoked_at'
-      AND authorization.payload -> 'revoked_at' <> 'null'::jsonb)
+    OR (authorization_row.payload ? 'revoked_at'
+      AND authorization_row.payload -> 'revoked_at' <> 'null'::jsonb)
     OR NOT EXISTS (
       SELECT 1
       FROM build_control.task_identities AS task
@@ -1180,21 +1180,21 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  valid_from_value := (authorization.payload ->> 'valid_from')::timestamptz;
-  IF authorization.payload ? 'expires_at'
-    AND authorization.payload -> 'expires_at' <> 'null'::jsonb
+  valid_from_value := (authorization_row.payload ->> 'valid_from')::timestamptz;
+  IF authorization_row.payload ? 'expires_at'
+    AND authorization_row.payload -> 'expires_at' <> 'null'::jsonb
   THEN
-    expires_at_value := (authorization.payload ->> 'expires_at')::timestamptz;
+    expires_at_value := (authorization_row.payload ->> 'expires_at')::timestamptz;
   END IF;
   maximum_closeouts_value := (
-    authorization.payload -> 'limits' ->> 'atomic_closeouts'
+    authorization_row.payload -> 'limits' ->> 'atomic_closeouts'
   )::integer;
   IF maximum_closeouts_value <> 1 THEN
     RAISE EXCEPTION 'task PASS authorization must admit exactly one closeout'
       USING ERRCODE = '42501';
   END IF;
   admitted_at_value := clock_timestamp();
-  IF authorization.effective_at > admitted_at_value
+  IF authorization_row.effective_at > admitted_at_value
     OR valid_from_value > admitted_at_value
     OR (expires_at_value IS NOT NULL AND expires_at_value <= admitted_at_value)
   THEN
@@ -1205,8 +1205,8 @@ BEGIN
     'authorization_record_id', p_authorization_record_id,
     'authorization_version', p_authorization_version,
     'authorization_semantic_version', p_authorization_semantic_version,
-    'authorization_record_sha256', authorization.record_sha256,
-    'authorization_payload_sha256', authorization.payload_sha256,
+    'authorization_record_sha256', authorization_row.record_sha256,
+    'authorization_payload_sha256', authorization_row.payload_sha256,
     'task_id', p_task_id,
     'candidate_task_version', p_candidate_task_version,
     'successor_task_id', p_successor_task_id,
@@ -1251,8 +1251,8 @@ BEGIN
     maximum_closeouts, admitted_at, binding_sha256
   ) VALUES (
     p_authorization_record_id, p_authorization_version,
-    p_authorization_semantic_version, authorization.record_sha256,
-    authorization.payload_sha256, p_task_id, p_candidate_task_version,
+    p_authorization_semantic_version, authorization_row.record_sha256,
+    authorization_row.payload_sha256, p_task_id, p_candidate_task_version,
     p_successor_task_id, p_successor_task_version, p_wave_id,
     p_control_epoch, p_evidence_id, p_source_commit, p_source_tree,
     p_workflow_run_id, p_workflow_job_id, p_verifier_identity,
@@ -1288,10 +1288,10 @@ AS $function$
   SELECT EXISTS (
     SELECT 1
     FROM build_control.task_pass_authorization_bindings AS binding
-    JOIN build_control.record_versions AS authorization
-      ON authorization.record_id = binding.authorization_record_id
-      AND authorization.version = binding.authorization_version
-      AND authorization.record_sha256 = binding.authorization_record_sha256
+    JOIN build_control.record_versions AS authorization_row
+      ON authorization_row.record_id = binding.authorization_record_id
+      AND authorization_row.version = binding.authorization_version
+      AND authorization_row.record_sha256 = binding.authorization_record_sha256
     WHERE binding.authorization_record_id = p_authorization_record_id
       AND binding.authorization_version = p_authorization_version
       AND binding.authorization_semantic_version
@@ -1303,41 +1303,41 @@ AS $function$
       AND binding.control_epoch = p_control_epoch
       AND binding.valid_from <= p_action_at
       AND (binding.expires_at IS NULL OR binding.expires_at > p_action_at)
-      AND authorization.record_kind = 'authorization'
-      AND authorization.status = 'active'
-      AND authorization.effective_at <= p_action_at
-      AND authorization.payload_sha256 = binding.authorization_payload_sha256
-      AND authorization.payload_sha256 = encode(sha256(convert_to(
-        authorization.payload::text, 'UTF8'
+      AND authorization_row.record_kind = 'authorization'
+      AND authorization_row.status = 'active'
+      AND authorization_row.effective_at <= p_action_at
+      AND authorization_row.payload_sha256 = binding.authorization_payload_sha256
+      AND authorization_row.payload_sha256 = encode(sha256(convert_to(
+        authorization_row.payload::text, 'UTF8'
       )), 'hex')
-      AND authorization.record_sha256 = encode(sha256(convert_to(
+      AND authorization_row.record_sha256 = encode(sha256(convert_to(
         jsonb_build_object(
-          'record_id', authorization.record_id,
-          'version', authorization.version,
-          'record_kind', authorization.record_kind::text,
-          'owner_id', authorization.owner_id,
-          'status', authorization.status::text,
+          'record_id', authorization_row.record_id,
+          'version', authorization_row.version,
+          'record_kind', authorization_row.record_kind::text,
+          'owner_id', authorization_row.owner_id,
+          'status', authorization_row.status::text,
           'recorded_at_utc', to_char(
-            authorization.recorded_at AT TIME ZONE 'UTC',
+            authorization_row.recorded_at AT TIME ZONE 'UTC',
             'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
           ),
           'effective_at_utc', to_char(
-            authorization.effective_at AT TIME ZONE 'UTC',
+            authorization_row.effective_at AT TIME ZONE 'UTC',
             'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
           ),
-          'supersedes_version', authorization.supersedes_version,
-          'supersession_reason', authorization.supersession_reason,
-          'payload_sha256', authorization.payload_sha256,
-          'previous_record_sha256', authorization.previous_record_sha256
+          'supersedes_version', authorization_row.supersedes_version,
+          'supersession_reason', authorization_row.supersession_reason,
+          'payload_sha256', authorization_row.payload_sha256,
+          'previous_record_sha256', authorization_row.previous_record_sha256
         )::text, 'UTF8'
       )), 'hex')
-      AND authorization.payload -> 'allowed_actions'
+      AND authorization_row.payload -> 'allowed_actions'
         @> '["close_task_pass_atomic"]'::jsonb
-      AND authorization.payload -> 'conditions' ->> 'task_id' = p_task_id
-      AND authorization.payload -> 'conditions' ->> 'successor_task_id'
+      AND authorization_row.payload -> 'conditions' ->> 'task_id' = p_task_id
+      AND authorization_row.payload -> 'conditions' ->> 'successor_task_id'
         = p_successor_task_id
-      AND authorization.payload -> 'conditions' ->> 'wave_id' = p_wave_id
-      AND authorization.payload -> 'conditions' ->> 'control_epoch'
+      AND authorization_row.payload -> 'conditions' ->> 'wave_id' = p_wave_id
+      AND authorization_row.payload -> 'conditions' ->> 'control_epoch'
         = p_control_epoch::text
       AND (
         SELECT count(*)
@@ -1350,8 +1350,8 @@ AS $function$
         OR (
           NOT EXISTS (
             SELECT 1 FROM build_control.record_versions AS later
-            WHERE later.record_id = authorization.record_id
-              AND later.version > authorization.version
+            WHERE later.record_id = authorization_row.record_id
+              AND later.version > authorization_row.version
           )
           AND (
             SELECT count(*)
@@ -3673,4 +3673,14 @@ GRANT INSERT ON
   build_control.task_locks
 TO veroxa_build_owner;
 GRANT EXECUTE ON FUNCTION build_control.activate_wave(text, integer, bigint)
+TO veroxa_build_owner;
+GRANT EXECUTE ON FUNCTION build_control.project_eligible_set(text, bigint),
+  build_control.task_pass_bundle_is_complete(text, integer)
+TO veroxa_build_owner;
+GRANT EXECUTE ON FUNCTION build_control.close_task_pass_atomic(
+  text, integer, text, integer, text, bigint,
+  text, integer, text, text,
+  text, text, text, bigint, bigint, text, bigint, text,
+  text, integer, text, text
+)
 TO veroxa_build_owner;

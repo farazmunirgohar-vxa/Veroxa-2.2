@@ -244,7 +244,23 @@ It proves:
   `5518235862`, and terminal blocker `5518241743` preserve that result.
   Authorization `VXA-AUTH-G1A-2026-09-03-008` permits this one atomic-PASS-
   integrity correction, at most two new automatic executions, and one final
-  exact-head Ultra verifier; it does not create a PASS claim.
+  exact-head Ultra verifier. Execution 1, run/job
+  `33709834323 / 100506751513`, used exact head
+  `5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b`, tree
+  `2966890e631c0f5caeb8d29b05e3a2f07296d31a`, parent
+  `577e7cdb5adc05321e7f37ec15b259265563a05f`, and source bundle
+  `096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1`.
+  It passed exact-head, static, target-guard, and frozen CTRL-001 proofs, then
+  stopped before CTRL-002 migration or behavioral tests with SQLSTATE `42601`
+  because the reserved PL/pgSQL composite variable name `authorization` could
+  not be declared. Source checkpoint `5519683950` and failure checkpoint
+  `5519698337` bind the failure with zero artifacts and no PASS. The sole
+  same-strategy implementation repair renames that reserved internal variable
+  and SQL alias to `authorization_row`, renames test fixture aliases to
+  `authorization_fixture`, and restores intended owner EXECUTE grants after
+  guardian ownership transfer, with no invariant or design change. One
+  final automatic execution remains, the
+  verifier remains unused, and no third run or further correction is authorized.
 - The earlier CTRL-002 PostgreSQL 17 suites passed, but they do not validate
   this corrected source. PostgreSQL behavior remains candidate-only until the
   unchanged PR #2-bound workflow passes `npm run test:postgres` and
@@ -271,8 +287,10 @@ It proves:
 - Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `-007` closed at their
   recorded PASS or blocking conditions. Current authorization
   `VXA-AUTH-G1A-2026-09-03-008` permits one atomic-PASS-integrity correction,
-  at most two automatic executions of the unchanged PR #2 workflow (the
-  second only for an incidental same-strategy defect), and exactly one final
+  at most two automatic executions of the unchanged PR #2 workflow. Its first
+  execution exposed the incidental reserved-variable parser defect and engaged
+  the sole same-strategy repair; exactly one final execution remains. On
+  success, exactly one final
   GPT-5.6-sol Ultra verifier, preferring reactivation of the verifier that
   issued comment `5518235862` and otherwise one replacement. It permits no other
   material strategy, multiple final verifiers, workflow change or manual

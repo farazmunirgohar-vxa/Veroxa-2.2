@@ -63,6 +63,20 @@ const atomicPassDeniedCtrl002 = Object.freeze({
   blockingCommentId: 5518241743
 });
 
+const authorization008Execution1 = Object.freeze({
+  commit: '5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b',
+  tree: '2966890e631c0f5caeb8d29b05e3a2f07296d31a',
+  parent: '577e7cdb5adc05321e7f37ec15b259265563a05f',
+  sourceBundleSha256: '096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1',
+  workflowRunId: 33709834323,
+  workflowJobId: 100506751513,
+  workflowResult: 'FAILURE_SQLSTATE_42601_BEFORE_CTRL002_MIGRATION_OR_TESTS',
+  sourceCheckpointCommentId: 5519683950,
+  failureCheckpointCommentId: 5519698337,
+  artifactCount: 0,
+  sqlstate: '42601'
+});
+
 const frozenCtrl002WorkflowSha256 =
   '5c5fdf40758b7f7efe4c9b9a88638073a57b799eea9b00141a0a984b063a7657';
 
@@ -147,6 +161,17 @@ const authorizationRegister = parseJson('docs/governance/AUTHORIZATION_REGISTER.
 const evidenceRegister = parseJson('docs/governance/EVIDENCE_REGISTER.json');
 const packageJson = parseJson('package.json');
 const packageLock = parseJson('package-lock.json');
+const matchesAuthorization008Execution1 = (record) =>
+  record?.commit === authorization008Execution1.commit
+  && record?.tree === authorization008Execution1.tree
+  && record?.parent === authorization008Execution1.parent
+  && record?.source_bundle_sha256 === authorization008Execution1.sourceBundleSha256
+  && record?.workflow_run_id === authorization008Execution1.workflowRunId
+  && record?.workflow_job_id === authorization008Execution1.workflowJobId
+  && record?.workflow_result === authorization008Execution1.workflowResult
+  && record?.source_checkpoint_comment_id === authorization008Execution1.sourceCheckpointCommentId
+  && record?.failure_checkpoint_comment_id === authorization008Execution1.failureCheckpointCommentId
+  && record?.artifact_count === authorization008Execution1.artifactCount;
 
 for (const [relativePath, record] of [
   ['docs/programs/PROGRAM-A.json', program],
@@ -165,6 +190,17 @@ for (const [relativePath, record] of [
 
 pass(program.record_id === 'PROGRAM-A' && program.finite === true,
   'PROGRAM-A must be a finite controlled program');
+pass(program.version === '1.0.6'
+  && program.status
+    === 'ACTIVE_FINITE_GATE1_WAVE_CTRL002_AUTH008_FINAL_SAME_STRATEGY_REPAIR_PENDING_WORKFLOW'
+  && JSON.stringify(program.supersedes) === JSON.stringify(['PROGRAM-A@1.0.5'])
+  && program.superseded_by === null,
+  'PROGRAM-A must be the append-only authorization -008 execution-1 repair successor');
+pass(matchesAuthorization008Execution1(program.authorization_008_execution_1_failure)
+  && program.authorization_008_execution_1_failure?.classification
+    === 'INCIDENTAL_SAME_STRATEGY_IMPLEMENTATION_DEFECT'
+  && String(program.authorization_008_execution_1_failure?.repair).includes('authorization_row'),
+  'PROGRAM-A must bind the exact authorization -008 execution-1 failure and bounded repair');
 pass(program.active_wave?.wave_id === 'WAVE-G1-001'
   && program.active_wave?.control_epoch === 1
   && program.active_wave?.branch === 'build/gate1-ctrl-002'
@@ -186,7 +222,10 @@ pass(program.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
   && program.authority?.correction_strategies_authorized === 1
   && program.authority?.correction_strategies_used === 1
   && program.authority?.maximum_workflow_executions === 2
-  && program.authority?.workflow_executions_used === 0
+  && program.authority?.workflow_executions_used === 1
+  && program.authority?.same_strategy_repairs_authorized === 1
+  && program.authority?.same_strategy_repairs_used === 1
+  && program.authority?.same_strategy_repair_executions_remaining === 0
   && program.authority?.final_independent_verifier_count === 1
   && program.authority?.preferred_verifier_comment_to_reuse
     === atomicPassDeniedCtrl002.verifierCommentId
@@ -208,14 +247,32 @@ pass(program.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
 
 pass(ctrl002.task_id === 'CTRL-002' && ctrl002.program_id === 'PROGRAM-A'
   && ctrl002.gate_id === 'GATE-001', 'CTRL-002 task identity is inconsistent');
+pass(ctrl002.version === '1.0.8'
+  && ctrl002.status === 'AUTH008_FINAL_SAME_STRATEGY_IMPLEMENTATION_REPAIR_PENDING_WORKFLOW'
+  && JSON.stringify(ctrl002.supersedes) === JSON.stringify(['CTRL-002@1.0.7'])
+  && ctrl002.superseded_by === null
+  && ctrl002.pass_claim === false,
+  'CTRL-002 must be the append-only authorization -008 execution-1 repair successor without PASS');
+pass(matchesAuthorization008Execution1(ctrl002.authorization_008_execution_1_failure)
+  && ctrl002.authorization_008_execution_1_failure?.classification
+    === 'INCIDENTAL_SAME_STRATEGY_IMPLEMENTATION_DEFECT'
+  && String(ctrl002.authorization_008_execution_1_failure?.repair).includes('authorization_row')
+  && ctrl002.source_binding?.execution_1_commit === authorization008Execution1.commit
+  && ctrl002.source_binding?.execution_1_tree === authorization008Execution1.tree
+  && ctrl002.source_binding?.execution_1_parent === authorization008Execution1.parent
+  && ctrl002.source_binding?.execution_1_source_bundle_sha256
+    === authorization008Execution1.sourceBundleSha256,
+  'CTRL-002 must bind the exact authorization -008 execution-1 failure and bounded repair');
 pass(ctrl002.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
-  && ctrl002.authorization?.authorization_version === '1.0.0'
+  && ctrl002.authorization?.authorization_version === '1.0.1'
   && ctrl002.authorization?.maximum_external_spend === 0
   && ctrl002.authorization?.maximum_job_minutes_per_run === 12
   && ctrl002.authorization?.correction_strategy === 'guardian-owned-canonical-atomic-pass-integrity'
   && ctrl002.authorization?.maximum_workflow_executions === 2
-  && ctrl002.authorization?.workflow_executions_used === 0
-  && ctrl002.authorization?.same_strategy_repair_executions_remaining === 1
+  && ctrl002.authorization?.workflow_executions_used === 1
+  && ctrl002.authorization?.same_strategy_repairs_authorized === 1
+  && ctrl002.authorization?.same_strategy_repairs_used === 1
+  && ctrl002.authorization?.same_strategy_repair_executions_remaining === 0
   && ctrl002.authorization?.final_independent_verifier_count === 1
   && ctrl002.authorization?.preferred_verifier_model === 'GPT-5.6-sol'
   && ctrl002.authorization?.preferred_verifier_reasoning === 'Ultra'
@@ -280,20 +337,46 @@ pass(ctrl001Evidence.governing_manual_sha256 === predecessor.manualSha256,
   'CTRL-001 PASS evidence must bind the governing manual');
 pass(ctrl001.status === 'PASSED' && ctrl001.pass_claim === true,
   'CTRL-001 task record must be immutably superseded to PASSED');
+pass(gate.version === '1.0.12'
+  && gate.status
+    === 'ACTIVE_CTRL001_PASS_CTRL002_AUTH008_FINAL_SAME_STRATEGY_REPAIR_PENDING_WORKFLOW'
+  && JSON.stringify(gate.supersedes) === JSON.stringify(['GATE-001@1.0.11'])
+  && gate.superseded_by === null
+  && matchesAuthorization008Execution1(gate.authorization_008_execution_1_failure)
+  && gate.authorization_008_execution_1_failure?.classification
+    === 'INCIDENTAL_SAME_STRATEGY_IMPLEMENTATION_DEFECT',
+  'GATE-001 must be the append-only successor binding authorization -008 execution 1');
 pass(gate.active_task === 'CTRL-002' && /CTRL.?001.*PASS/i.test(gate.status)
   && gate.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
   && gate.authority?.correction_strategy === 'guardian-owned-canonical-atomic-pass-integrity'
   && gate.authority?.maximum_workflow_executions === 2
-  && gate.authority?.workflow_executions_used === 0
+  && gate.authority?.workflow_executions_used === 1
+  && gate.authority?.same_strategy_repairs_authorized === 1
+  && gate.authority?.same_strategy_repairs_used === 1
+  && gate.authority?.same_strategy_repair_executions_remaining === 0
   && gate.authority?.final_independent_verifier_count === 1
   && gate.authority?.preferred_verifier_comment_to_reuse
-    === atomicPassDeniedCtrl002.verifierCommentId,
+    === atomicPassDeniedCtrl002.verifierCommentId
+  && gate.budget?.maximum_ctrl002_workflow_executions_this_authorization === 2
+  && gate.budget?.ctrl002_workflow_executions_used_this_authorization === 1
+  && gate.budget?.same_strategy_repairs_authorized_this_authorization === 1
+  && gate.budget?.same_strategy_repairs_used_this_authorization === 1
+  && gate.budget?.same_strategy_repair_executions_remaining === 0,
   'Gate 1 must show CTRL-001 PASS and CTRL-002 active');
+pass(currentState.version === '1.0.14'
+  && currentState.status
+    === 'OBSERVED_CTRL001_PASS_CTRL002_AUTH008_EXECUTION1_INCIDENTAL_SQL_PARSE_FAILURE_FINAL_REPAIR_PENDING_WORKFLOW'
+  && JSON.stringify(currentState.supersedes) === JSON.stringify(['CS-20260901-001@1.0.13'])
+  && currentState.superseded_by === null,
+  'Current State must be the append-only authorization -008 execution-1 repair successor');
 pass(currentState.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
   && currentState.authorization?.atomic_pass_integrity_strategies_authorized === 1
   && currentState.authorization?.atomic_pass_integrity_strategies_used === 1
   && currentState.authorization?.maximum_workflow_executions === 2
-  && currentState.authorization?.workflow_executions_used === 0
+  && currentState.authorization?.workflow_executions_used === 1
+  && currentState.authorization?.same_strategy_repairs_authorized === 1
+  && currentState.authorization?.same_strategy_repairs_used === 1
+  && currentState.authorization?.same_strategy_repair_executions_remaining === 0
   && currentState.authorization?.final_independent_verifier_count === 1
   && currentState.authorization?.final_independent_verifier_model === 'GPT-5.6-sol'
   && currentState.authorization?.final_independent_verifier_reasoning === 'Ultra'
@@ -351,6 +434,28 @@ pass(githubObservation?.observed_identity?.successor_pull_request?.frozen_atomic
   && githubObservation?.observed_identity?.successor_pull_request?.frozen_atomic_pass_successful_workflow_job_id
     === String(atomicPassDeniedCtrl002.workflowJobId),
   'Current State lacks the exact frozen atomic-PASS-integrity denied PR #2 head');
+pass(githubObservation?.observed_identity?.successor_pull_request?.authorization_008_execution_1_head_sha
+    === authorization008Execution1.commit
+  && githubObservation?.observed_identity?.successor_pull_request?.authorization_008_execution_1_tree_sha
+    === authorization008Execution1.tree
+  && githubObservation?.observed_identity?.successor_pull_request?.authorization_008_execution_1_parent_sha
+    === authorization008Execution1.parent
+  && githubObservation?.observed_identity?.successor_pull_request
+    ?.authorization_008_execution_1_source_bundle_sha256
+    === authorization008Execution1.sourceBundleSha256
+  && githubObservation?.observed_identity?.successor_pull_request
+    ?.authorization_008_execution_1_workflow_run_id
+    === String(authorization008Execution1.workflowRunId)
+  && githubObservation?.observed_identity?.successor_pull_request
+    ?.authorization_008_execution_1_workflow_job_id
+    === String(authorization008Execution1.workflowJobId)
+  && githubObservation?.observed_identity?.successor_pull_request
+    ?.authorization_008_execution_1_source_checkpoint_comment_id
+    === String(authorization008Execution1.sourceCheckpointCommentId)
+  && githubObservation?.observed_identity?.successor_pull_request
+    ?.authorization_008_execution_1_failure_checkpoint_comment_id
+    === String(authorization008Execution1.failureCheckpointCommentId),
+  'Current State lacks the exact authorization -008 execution-1 PR #2 evidence');
 pass(ciObservation?.observed_identity?.ctrl002_run_6_id === String(atomicPassDeniedCtrl002.workflowRunId)
   && ciObservation?.observed_identity?.ctrl002_run_6_job_id === String(atomicPassDeniedCtrl002.workflowJobId)
   && ciObservation?.observed_identity?.ctrl002_run_6_head === atomicPassDeniedCtrl002.commit
@@ -365,8 +470,29 @@ pass(ciObservation?.observed_identity?.ctrl002_run_6_id === String(atomicPassDen
   && String(ciObservation?.observed_identity?.ctrl002_run_6_terminal_blocker)
     .includes(String(atomicPassDeniedCtrl002.blockingCommentId))
   && ciObservation?.observed_identity?.authorization_007_workflow_executions_used === 2
-  && ciObservation?.observed_identity?.authorization_008_workflow_executions_used === 0,
-  'Current State lacks exact run 6, atomic-PASS DENY, blocker, closed -007 budget, or -008 budget evidence');
+  && ciObservation?.observed_identity?.authorization_008_workflow_executions_used === 1
+  && ciObservation?.observed_identity?.authorization_008_same_strategy_repairs_authorized === 1
+  && ciObservation?.observed_identity?.authorization_008_same_strategy_repairs_used === 1
+  && ciObservation?.observed_identity?.authorization_008_same_strategy_repair_executions_remaining === 0,
+  'Current State lacks exact run 6, atomic-PASS DENY, blocker, closed -007 budget, or -008 repair budget evidence');
+pass(ciObservation?.observed_identity?.ctrl002_run_7_id
+    === String(authorization008Execution1.workflowRunId)
+  && ciObservation?.observed_identity?.ctrl002_run_7_job_id
+    === String(authorization008Execution1.workflowJobId)
+  && ciObservation?.observed_identity?.ctrl002_run_7_head === authorization008Execution1.commit
+  && ciObservation?.observed_identity?.ctrl002_run_7_tree === authorization008Execution1.tree
+  && ciObservation?.observed_identity?.ctrl002_run_7_parent === authorization008Execution1.parent
+  && ciObservation?.observed_identity?.ctrl002_run_7_source_bundle_sha256
+    === authorization008Execution1.sourceBundleSha256
+  && String(ciObservation?.observed_identity?.ctrl002_run_7_result)
+    .includes(authorization008Execution1.sqlstate)
+  && String(ciObservation?.observed_identity?.ctrl002_run_7_source_checkpoint)
+    .includes(String(authorization008Execution1.sourceCheckpointCommentId))
+  && String(ciObservation?.observed_identity?.ctrl002_run_7_failure_checkpoint)
+    .includes(String(authorization008Execution1.failureCheckpointCommentId))
+  && ciObservation?.observed_identity?.ctrl002_run_7_artifact_count
+    === authorization008Execution1.artifactCount,
+  'Current State lacks exact authorization -008 execution-1 workflow failure evidence');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-004'
     && entry.version === '1.0.1'
@@ -403,33 +529,72 @@ pass((authorizationRegister.authorizations ?? []).some((entry) =>
     && entry.terminal_evidence?.independent_verifier_comment_id === atomicPassDeniedCtrl002.verifierCommentId
     && entry.terminal_evidence?.terminal_blocking_comment_id === atomicPassDeniedCtrl002.blockingCommentId),
   'Authorization Register lacks immutable closure of authorization -007 at final verifier DENY');
-pass((authorizationRegister.authorizations ?? []).some((entry) =>
-  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
-    && entry.version === '1.0.0'
-    && entry.status === 'ACTIVE_ONE_ATOMIC_PASS_INTEGRITY_CORRECTION'
-    && entry.budget?.maximum_paid_spend === 0
-    && entry.budget?.maximum_workflow_executions === 2
-    && entry.budget?.workflow_executions_used === 0
-    && entry.budget?.atomic_pass_integrity_strategies_authorized === 1
-    && entry.budget?.atomic_pass_integrity_strategies_used === 1
-    && entry.budget?.same_strategy_repair_executions_remaining === 1
-    && entry.budget?.final_independent_verifier_count === 1
-    && entry.budget?.final_independent_verifiers_used === 0
-    && entry.budget?.additional_simultaneous_verifier_agents === 0
-    && entry.final_verifier?.model === 'GPT-5.6-sol'
-    && entry.final_verifier?.reasoning === 'Ultra'
-    && entry.final_verifier?.preferred_verifier_comment_to_reuse
-      === atomicPassDeniedCtrl002.verifierCommentId
-    && entry.final_verifier?.replacement_permitted_only_if_preferred_unavailable === true
-    && entry.final_verifier?.subagents_permitted === 0
-    && entry.frozen_predecessor_evidence?.commit === atomicPassDeniedCtrl002.commit
-    && entry.frozen_predecessor_evidence?.tree === atomicPassDeniedCtrl002.tree
-    && entry.frozen_predecessor_evidence?.workflow_run_id === atomicPassDeniedCtrl002.workflowRunId),
-  'Authorization Register lacks the active exact atomic-PASS-integrity envelope');
+const authorization008Entries = (authorizationRegister.authorizations ?? []).filter((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008');
+const authorization008V100 = authorization008Entries.find((entry) => entry.version === '1.0.0');
+const authorization008V101 = authorization008Entries.find((entry) => entry.version === '1.0.1');
+pass(authorizationRegister.version === '1.0.10'
+  && JSON.stringify(authorizationRegister.supersedes)
+    === JSON.stringify(['AUTHORIZATION-REGISTER-001@1.0.9'])
+  && authorizationRegister.superseded_by === null
+  && JSON.stringify(authorization008Entries.map((entry) => entry.version))
+    === JSON.stringify(['1.0.0', '1.0.1']),
+  'Authorization Register must append exactly the -008 v1.0.1 repair successor and preserve v1.0.0');
+pass(authorization008V100?.status === 'ACTIVE_ONE_ATOMIC_PASS_INTEGRITY_CORRECTION'
+  && authorization008V100?.budget?.maximum_paid_spend === 0
+  && authorization008V100?.budget?.maximum_workflow_executions === 2
+  && authorization008V100?.budget?.workflow_executions_used === 0
+  && authorization008V100?.budget?.atomic_pass_integrity_strategies_authorized === 1
+  && authorization008V100?.budget?.atomic_pass_integrity_strategies_used === 1
+  && authorization008V100?.budget?.same_strategy_repair_executions_remaining === 1
+  && authorization008V100?.budget?.final_independent_verifier_count === 1
+  && authorization008V100?.budget?.final_independent_verifiers_used === 0
+  && authorization008V100?.final_verifier?.preferred_verifier_comment_to_reuse
+    === atomicPassDeniedCtrl002.verifierCommentId
+  && authorization008V100?.frozen_predecessor_evidence?.commit === atomicPassDeniedCtrl002.commit
+  && authorization008V100?.frozen_predecessor_evidence?.tree === atomicPassDeniedCtrl002.tree
+  && authorization008V100?.frozen_predecessor_evidence?.workflow_run_id
+    === atomicPassDeniedCtrl002.workflowRunId,
+  'Authorization Register must preserve the exact original -008 v1.0.0 envelope');
+pass(authorization008V101?.status
+    === 'ACTIVE_FINAL_SAME_STRATEGY_IMPLEMENTATION_REPAIR_EXECUTION_PENDING'
+  && matchesAuthorization008Execution1(authorization008V101?.frozen_execution_1_evidence)
+  && authorization008V101?.budget?.maximum_paid_spend === 0
+  && authorization008V101?.budget?.maximum_workflow_executions === 2
+  && authorization008V101?.budget?.workflow_executions_used === 1
+  && authorization008V101?.budget?.atomic_pass_integrity_strategies_authorized === 1
+  && authorization008V101?.budget?.atomic_pass_integrity_strategies_used === 1
+  && authorization008V101?.budget?.same_strategy_repairs_authorized === 1
+  && authorization008V101?.budget?.same_strategy_repairs_used === 1
+  && authorization008V101?.budget?.same_strategy_repair_executions_remaining === 0
+  && authorization008V101?.budget?.final_independent_verifier_count === 1
+  && authorization008V101?.budget?.final_independent_verifiers_used === 0
+  && authorization008V101?.budget?.additional_simultaneous_verifier_agents === 0
+  && authorization008V101?.final_verifier?.model === 'GPT-5.6-sol'
+  && authorization008V101?.final_verifier?.reasoning === 'Ultra'
+  && authorization008V101?.final_verifier?.preferred_verifier_comment_to_reuse
+    === atomicPassDeniedCtrl002.verifierCommentId
+  && authorization008V101?.final_verifier?.replacement_permitted_only_if_preferred_unavailable === true
+  && authorization008V101?.final_verifier?.subagents_permitted === 0
+  && JSON.stringify(authorization008V101?.evidence_refs)
+    === JSON.stringify(['EVD-CTRL002-CI-007', 'EVD-CTRL002-REPAIR-004'])
+  && JSON.stringify(authorization008V101?.supersedes)
+    === JSON.stringify([
+      'VXA-AUTH-G1A-2026-09-03-008@1.0.0 after execution 1 incidental same-strategy implementation failure'
+    ])
+  && authorization008V101?.superseded_by === null,
+  'Authorization Register lacks the exact active -008 v1.0.1 final-repair envelope');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-003'
     && /CLOSED.*CTRL.?001.*PASS/i.test(entry.status)),
   'prior CTRL-001 authorization must be superseded closed at PASS');
+pass(evidenceRegister.version === '1.0.19'
+  && evidenceRegister.status
+    === 'CTRL001_PASS_CTRL002_AUTH008_FINAL_SAME_STRATEGY_REPAIR_PENDING_WORKFLOW'
+  && JSON.stringify(evidenceRegister.supersedes)
+    === JSON.stringify(['EVIDENCE-REGISTER-001@1.0.18'])
+  && evidenceRegister.superseded_by === null,
+  'Evidence Register must be the append-only authorization -008 execution-1 repair successor');
 pass((evidenceRegister.entries ?? []).some((entry) =>
   entry.evidence_id === 'EVD-CTRL001-CI-005'
     && String(entry.identity).includes(String(predecessor.workflowRunId))),
@@ -515,12 +680,50 @@ pass((evidenceRegister.entries ?? []).some((entry) =>
   'Evidence Register lacks the exact atomic-PASS terminal blocking checkpoint');
 pass((evidenceRegister.entries ?? []).some((entry) =>
   entry.evidence_id === 'EVD-AUTH-G1A-008'
-    && String(entry.identity).includes('VXA-AUTH-G1A-2026-09-03-008')),
-  'Evidence Register lacks authorization -008 evidence');
+    && entry.version === '1.0.0'
+    && entry.status === 'FOUNDER_ATOMIC_PASS_INTEGRITY_CORRECTION_AUTHORIZATION_CAPTURED'
+    && entry.identity === 'authorization:VXA-AUTH-G1A-2026-09-03-008@1.0.0'),
+  'Evidence Register must preserve the original authorization -008 evidence');
 const correctionEvidence = (evidenceRegister.entries ?? []).find((entry) =>
   entry.evidence_id === 'EVD-CTRL002-CORRECTION-003');
-pass(correctionEvidence?.status === 'ATOMIC_PASS_INTEGRITY_SOURCE_VALIDATED_PENDING_CANDIDATE_RUN',
-  'Evidence Register lacks the source-validated atomic-PASS-integrity correction');
+pass(correctionEvidence?.version === '1.0.0'
+  && correctionEvidence?.status === 'ATOMIC_PASS_INTEGRITY_SOURCE_VALIDATED_PENDING_CANDIDATE_RUN'
+  && correctionEvidence?.identity === `sha256:${authorization008Execution1.sourceBundleSha256}`,
+  'Evidence Register must preserve the execution-1 source identity');
+const execution1Evidence = (evidenceRegister.entries ?? []).find((entry) =>
+  entry.evidence_id === 'EVD-CTRL002-CI-007');
+const execution1Identity = [
+  `github-actions:run/${authorization008Execution1.workflowRunId}`,
+  `job/${authorization008Execution1.workflowJobId}@${authorization008Execution1.commit}`,
+  `tree/${authorization008Execution1.tree}`,
+  `parent/${authorization008Execution1.parent}`,
+  `source-bundle/${authorization008Execution1.sourceBundleSha256}`,
+  `sqlstate/${authorization008Execution1.sqlstate}`
+].join(':');
+pass(execution1Evidence?.version === '1.0.0'
+  && execution1Evidence?.status
+    === 'EXACT_HEAD_WORKFLOW_FAILED_INCIDENTAL_SQL_PARSE_BEFORE_CTRL002_MIGRATION_NO_PASS'
+  && execution1Evidence?.identity === execution1Identity
+  && execution1Evidence?.source_checkpoint_comment_id
+    === authorization008Execution1.sourceCheckpointCommentId
+  && execution1Evidence?.failure_checkpoint_comment_id
+    === authorization008Execution1.failureCheckpointCommentId
+  && execution1Evidence?.artifact_count === authorization008Execution1.artifactCount,
+  'Evidence Register lacks exact EVD-CTRL002-CI-007 execution-1 bindings');
+const repairEvidence = (evidenceRegister.entries ?? []).find((entry) =>
+  entry.evidence_id === 'EVD-CTRL002-REPAIR-004');
+const currentSourceEvidence = (evidenceRegister.entries ?? []).filter((entry) =>
+  entry.status === 'FINAL_SAME_STRATEGY_IMPLEMENTATION_REPAIR_SOURCE_VALIDATED_PENDING_EXECUTION');
+pass(repairEvidence?.version === '1.0.0'
+  && currentSourceEvidence.length === 1
+  && currentSourceEvidence[0] === repairEvidence
+  && String(repairEvidence?.claim).includes('authorization_row')
+  && JSON.stringify(repairEvidence?.supersedes)
+    === JSON.stringify([
+      'EVD-CTRL002-CI-007@1.0.0 only as the latest source-repair state; the failed run remains preserved'
+    ])
+  && repairEvidence?.superseded_by === null,
+  'Evidence Register must make EVD-CTRL002-REPAIR-004 the sole current repair source identity');
 
 const migration = text('db/migrations/002_build_control_program_dag.sql');
 for (const fragment of [
@@ -546,6 +749,8 @@ for (const fragment of [
   'CREATE FUNCTION build_control.activate_wave',
   'CREATE FUNCTION build_control.project_eligible_set',
   'CREATE FUNCTION build_control.admit_task_pass_authorization',
+  'authorization_row build_control.record_versions;',
+  'JOIN build_control.record_versions AS authorization_row',
   'CREATE FUNCTION build_control.authorization_allows_task_pass',
   'CREATE FUNCTION build_control.current_state_record_is_exact',
   'CREATE FUNCTION build_control.task_pass_bundle_is_complete',
@@ -680,8 +885,23 @@ for (const functionName of [
   pass(guardianFunctionOwners.has(functionName),
     `CTRL-002 guardian function ownership lacks ${functionName}`);
 }
+const finalGuardianOwnerTransfer = migration.lastIndexOf(
+  'OWNER TO veroxa_pass_guardian'
+);
+for (const fragment of [
+  'GRANT EXECUTE ON FUNCTION build_control.activate_wave(text, integer, bigint)',
+  'GRANT EXECUTE ON FUNCTION build_control.project_eligible_set(text, bigint)',
+  'build_control.task_pass_bundle_is_complete(text, integer)',
+  'GRANT EXECUTE ON FUNCTION build_control.close_task_pass_atomic('
+]) {
+  pass(migration.lastIndexOf(fragment) > finalGuardianOwnerTransfer,
+    `CTRL-002 owner EXECUTE grant must follow guardian ownership transfer: ${fragment}`);
+}
 pass(!migration.includes('OWNER TO veroxa_build_owner'),
   'ordinary build owner must not own any CTRL-002 structural object');
+pass(!/\bauthorization\s+build_control\.record_versions\b/.test(migration)
+  && !/\bAS\s+authorization(?=[\s,;)])/i.test(migration),
+  'CTRL-002 migration must not reuse reserved authorization as a variable or relation alias');
 pass(!migration.includes("'build.task.passed.successor_eligible'"),
   'task PASS event must report a neutral successor projection');
 pass(!migration.includes("'build_control.task.passed.successor_eligible.v1'"),
@@ -912,10 +1132,14 @@ for (const fragment of [
   'first fan-in replay after the second PASS must remain idempotent and historically false',
   'future eligible_after must preserve predecessor PASS with a false projection',
   'fan-in and future closeouts must emit neutral projection events and outbox rows',
+  'AS authorization_fixture(auth_id);',
+  'AS authorization_fixture(auth_id, task_id, successor_task_id);',
   'role % received atomic PASS authority'
 ]) {
   pass(sqlTests.includes(fragment), `CTRL-002 adversarial proof lacks ${fragment}`);
 }
+pass(!/\bAS\s+authorization(?=\s*\()/i.test(sqlTests),
+  'CTRL-002 adversarial fixtures must not reuse reserved authorization as an alias');
 pass(!sqlTests.includes("('GATE-000', 1, 'passed'"),
   'CTRL-002 synthetic Gate 0 fixture must not create a PASS claim');
 
@@ -1045,10 +1269,10 @@ pass(Object.keys(packageJson.dependencies ?? {}).length === 0
   'CTRL-002 must remain dependency-free');
 
 const activeDocs = text('docs/ACTIVE_DOCS_INDEX.md');
-pass(activeDocs.includes('| Version | 1.0.18 |')
+pass(activeDocs.includes('| Version | 1.0.19 |')
   && activeDocs.includes('VXA-AUTH-G1A-2026-09-03-008')
   && activeDocs.includes(String(atomicPassDeniedCtrl002.verifierCommentId)),
-  'Active Documents Index must route the atomic-PASS-integrity correction authority');
+  'Active Documents Index must route the execution-1 failure and final repair authority');
 for (const reference of [
   'programs/PROGRAM-A.json',
   'programs/GATE-001.json',
@@ -1067,8 +1291,8 @@ const bundleRows = [...files.entries()]
   .map(([relativePath, contents]) => `${relativePath}\0${sha256(contents)}`)
   .sort();
 const sourceBundleSha256 = sha256(bundleRows.join('\n'));
-pass(correctionEvidence?.identity === `sha256:${sourceBundleSha256}`,
-  'Correction evidence does not bind the exact recomputed CTRL-002 source bundle');
+pass(repairEvidence?.identity === `sha256:${sourceBundleSha256}`,
+  'Final repair evidence does not bind the exact recomputed CTRL-002 source bundle');
 
 if (failures.length > 0) {
   console.error(JSON.stringify({

@@ -2,17 +2,17 @@
   "snapshot_id": "CS-20260901-001",
   "record_id": "CS-20260901-001",
   "record_type": "gate_0_current_state",
-  "version": "1.0.13",
-  "status": "OBSERVED_CTRL001_PASS_CTRL002_ATOMIC_PASS_DENIED_CORRECTION_SOURCE_PENDING_WORKFLOW",
+  "version": "1.0.14",
+  "status": "OBSERVED_CTRL001_PASS_CTRL002_AUTH008_EXECUTION1_INCIDENTAL_SQL_PARSE_FAILURE_FINAL_REPAIR_PENDING_WORKFLOW",
   "owner": "Veroxa Architecture",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T01:27:04Z",
-  "supersedes": ["CS-20260901-001@1.0.12"],
+  "updated_at": "2026-09-03T03:05:32Z",
+  "supersedes": ["CS-20260901-001@1.0.13"],
   "superseded_by": null,
-  "observed_at": "2026-09-03T01:27:04Z",
+  "observed_at": "2026-09-03T03:05:32Z",
   "user_facing_timezone": "America/Chicago",
-  "user_facing_observed_at": "2026-09-02T20:27:04-05:00",
-  "refresh_scope": "Exact CTRL-001 PASS and both open draft unmerged PR relationships remain unchanged. The frozen CTRL-002 predecessor at head 577e7cdb5adc05321e7f37ec15b259265563a05f, tree 368cb562c15baa99a0eb8454ccb56f23933072d2, and parent be8a36a4f0278890d246c3372269f5c049ddd6ca produced successful workflow run/job 33697035388 / 100468032950 and checkpoint comment 5518167795, then received independent-verifier DENY comment 5518235862 and terminal blocking comment 5518241743. Authorization VXA-AUTH-G1A-2026-09-03-008 now governs one atomic-PASS-integrity correction source candidate pending workflow, with at most two workflow executions, zero used, and one final Ultra verifier; unrelated platform observations remain carried forward without refresh.",
+  "user_facing_observed_at": "2026-09-02T22:05:32-05:00",
+  "refresh_scope": "Exact CTRL-001 PASS and both open draft unmerged PR relationships remain unchanged. Authorization -008 execution 1 used exact head 5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b, tree 2966890e631c0f5caeb8d29b05e3a2f07296d31a, parent 577e7cdb5adc05321e7f37ec15b259265563a05f, source bundle 096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1, and automatic workflow run/job 33709834323 / 100506751513. It passed exact-head, static, target-guard, and frozen CTRL-001 proofs, then failed before CTRL-002 migration or behavioral tests with SQLSTATE 42601 because authorization was a reserved PL/pgSQL composite variable name. Source checkpoint 5519683950 and failure checkpoint 5519698337 bind the no-PASS result with zero artifacts. The sole same-strategy repair renames the reserved variable and SQL relation alias to authorization_row, renames test fixture aliases to authorization_fixture, and restores intended owner EXECUTE grants after guardian ownership transfer; one final automatic execution and the one still-unused Ultra verifier remain pending. Unrelated platform observations remain carried forward without refresh.",
   "observer": {
     "identity": "ChatGPT Work Mode readback operators",
     "methods": [
@@ -21,26 +21,28 @@
       "local SHA-256 verification of supplied DOCX artifacts",
       "exact successful CTRL-001 workflow and independent-verifier PASS readback",
       "read-only source-document hash verification and exact successor-branch relationship readback",
-      "exact PR #2 frozen-head/tree/parent, successful workflow run/job and complete logs, workflow checkpoint, independent-verifier DENY, terminal-blocker comment, and authorization -008 readback"
+      "exact PR #2 frozen-head/tree/parent, successful workflow run/job and complete logs, workflow checkpoint, independent-verifier DENY, terminal-blocker comment, and authorization -008 readback",
+      "exact authorization -008 execution-1 head/tree/parent, source bundle, automatic workflow run/job and complete logs, source and failure checkpoints, zero-artifact result, and same-strategy defect classification readback"
     ],
     "limitations": [
       "Connector responses were observed during this session but raw response payloads were not committed as immutable evidence artifacts.",
       "No secret values or customer rows were read or copied into this snapshot.",
       "Supabase, Sites, Linear, automations, OpenAI, and design/collaboration observations were not refreshed and remain carried forward with their prior timestamps and limitations.",
       "Frozen CTRL-002 head 577e7cdb5adc05321e7f37ec15b259265563a05f completed workflow run 33697035388 successfully but was denied by the independent verifier for atomic-PASS integrity and is not a PASS candidate.",
-      "The authorization -008 atomic-PASS correction is source-only and pending workflow. Its two-run maximum has zero executions used; one final GPT-5.6-sol Ultra verifier must reuse the commenter that issued comment 5518235862 if available, otherwise exactly one replacement may be created.",
+      "Authorization -008 execution 1 failed before CTRL-002 migration or behavioral tests because of an incidental reserved PL/pgSQL composite variable name. One of two executions is used; the sole same-strategy identifier and grant-order repair is engaged, one final execution remains, and no third run or further repair is authorized.",
+      "The final GPT-5.6-sol Ultra verifier remains unused and may act only after a successful final exact-head workflow; it must reuse the commenter that issued comment 5518235862 if available, otherwise exactly one replacement may be created.",
       "Branch protection, account billed-spend ledger, and unrelated external systems were not refreshed or changed."
     ]
   },
   "systems": [
     {
       "observation_id": "OBS-GITHUB-REPO-001",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "status": "RECORDED",
       "owner": "Veroxa Architecture",
       "created_at": "2026-09-01T03:40:27Z",
-      "updated_at": "2026-09-03T01:27:04Z",
-      "supersedes": ["OBS-GITHUB-REPO-001@1.8.0"],
+      "updated_at": "2026-09-03T03:05:32Z",
+      "supersedes": ["OBS-GITHUB-REPO-001@1.9.0"],
       "superseded_by": null,
       "system": "github",
       "resource": "farazmunirgohar-vxa/Veroxa-2.2",
@@ -104,16 +106,24 @@
           "frozen_atomic_pass_workflow_checkpoint_comment_id": "5518167795",
           "frozen_atomic_pass_verifier_deny_comment_id": "5518235862",
           "frozen_atomic_pass_terminal_blocker_comment_id": "5518241743",
-          "atomic_pass_correction_source_state": "candidate_pending_workflow_no_commit_tree_or_run_claimed",
+          "authorization_008_execution_1_head_sha": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
+          "authorization_008_execution_1_tree_sha": "2966890e631c0f5caeb8d29b05e3a2f07296d31a",
+          "authorization_008_execution_1_parent_sha": "577e7cdb5adc05321e7f37ec15b259265563a05f",
+          "authorization_008_execution_1_source_bundle_sha256": "096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1",
+          "authorization_008_execution_1_workflow_run_id": "33709834323",
+          "authorization_008_execution_1_workflow_job_id": "100506751513",
+          "authorization_008_execution_1_source_checkpoint_comment_id": "5519683950",
+          "authorization_008_execution_1_failure_checkpoint_comment_id": "5519698337",
+          "atomic_pass_correction_source_state": "execution_1_failed_incidental_sqlstate_42601_final_identifier_and_post_ownership_grant_repair_pending_workflow",
           "base_branch": "build/gate1-ctrl-001",
           "base_sha": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f"
         }
       },
-      "evidence_refs": ["EVD-G0-GITHUB-001", "EVD-BOOT-000-001", "EVD-G0-GITHUB-REFRESH-002", "EVD-CTRL001-CI-005", "EVD-CTRL001-VERIFIER-002", "EVD-CTRL002-CI-004", "EVD-CTRL002-VERIFIER-002", "EVD-CTRL002-BLOCK-002", "EVD-AUTH-G1A-007", "EVD-CTRL002-CI-005", "EVD-CTRL002-REPAIR-003", "EVD-CTRL002-CI-006", "EVD-CTRL002-VERIFIER-003", "EVD-CTRL002-BLOCK-003", "EVD-AUTH-G1A-008", "EVD-CTRL002-CORRECTION-003"],
+      "evidence_refs": ["EVD-G0-GITHUB-001", "EVD-BOOT-000-001", "EVD-G0-GITHUB-REFRESH-002", "EVD-CTRL001-CI-005", "EVD-CTRL001-VERIFIER-002", "EVD-CTRL002-CI-004", "EVD-CTRL002-VERIFIER-002", "EVD-CTRL002-BLOCK-002", "EVD-AUTH-G1A-007", "EVD-CTRL002-CI-005", "EVD-CTRL002-REPAIR-003", "EVD-CTRL002-CI-006", "EVD-CTRL002-VERIFIER-003", "EVD-CTRL002-BLOCK-003", "EVD-AUTH-G1A-008", "EVD-CTRL002-CORRECTION-003", "EVD-CTRL002-CI-007", "EVD-CTRL002-REPAIR-004"],
       "confidence": "verified",
       "limitations": [
         "PR #1 was read back open, draft, unmerged, on build/gate1-ctrl-001 at the exact verified CTRL-001 head and tree.",
-        "PR #2 was read back open, draft, unmerged, at frozen denied head 577e7cdb5adc05321e7f37ec15b259265563a05f and exact stacked base build/gate1-ctrl-001; the authorization -008 correction source candidate remains pending workflow and has no claimed future commit or tree.",
+        "PR #2 was read back open, draft, unmerged, at authorization -008 execution-1 failed head 5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b and exact stacked base build/gate1-ctrl-001; the sole same-strategy identifier and post-ownership grant repair has no claimed future commit, tree, or run.",
         "The repository readback does not prove branch protection or required-review configuration."
       ],
       "conflicts": [],
@@ -128,7 +138,7 @@
         "permission or installation scope changes"
       ],
       "active_authority": "VXA-AUTH-G1A-2026-09-03-008",
-      "notes": "This is the sole new Veroxa 2.2 implementation repository. The old repository is historical and unbound. The frozen predecessor is verifier-denied; the atomic-PASS correction source candidate is pending workflow."
+      "notes": "This is the sole new Veroxa 2.2 implementation repository. The old repository is historical and unbound. Authorization -008 execution 1 is an exact no-PASS parser failure; the sole same-strategy identifier and post-ownership grant repair is pending its final workflow."
     },
     {
       "observation_id": "OBS-GITHUB-PROTECTION-001",
@@ -156,12 +166,12 @@
     },
     {
       "observation_id": "OBS-GITHUB-CI-001",
-      "version": "1.11.0",
-      "status": "RECORDED_CTRL001_PASS_CTRL002_ATOMIC_PASS_DENIED_CORRECTION_SOURCE_PENDING_WORKFLOW",
+      "version": "1.12.0",
+      "status": "RECORDED_CTRL001_PASS_CTRL002_AUTH008_EXECUTION1_INCIDENTAL_SQL_PARSE_FAILURE_FINAL_REPAIR_PENDING_WORKFLOW",
       "owner": "Veroxa Architecture",
       "created_at": "2026-09-01T03:40:27Z",
-      "updated_at": "2026-09-03T01:27:04Z",
-      "supersedes": ["OBS-GITHUB-CI-001@1.10.0"],
+      "updated_at": "2026-09-03T03:05:32Z",
+      "supersedes": ["OBS-GITHUB-CI-001@1.11.0"],
       "superseded_by": null,
       "system": "github",
       "resource": "farazmunirgohar-vxa/Veroxa-2.2 CI",
@@ -176,7 +186,7 @@
         "observed_ctrl001_independent_verifier_result": "pass_comment_5503472695",
         "preserved_ctrl001_path": ".github/workflows/ctrl001.yml",
         "pending_ctrl002_path": ".github/workflows/ctrl002.yml",
-        "ctrl002_workflow_state": "frozen_predecessor_successful_workflow_verifier_denied_atomic_pass_correction_source_pending_workflow",
+        "ctrl002_workflow_state": "authorization_008_execution_1_incidental_sql_parse_failure_final_same_strategy_repair_pending_workflow",
         "authorized_ctrl002_pull_request": 2,
         "ctrl002_run_1_id": "33587751894",
         "ctrl002_run_1_job_id": "100115328060",
@@ -225,29 +235,42 @@
         "ctrl002_run_6_independent_verifier_result": "deny_comment_5518235862_atomic_pass_integrity",
         "ctrl002_run_6_terminal_blocker": "comment_5518241743",
         "authorization_008_maximum_workflow_executions": 2,
-        "authorization_008_workflow_executions_used": 0,
+        "authorization_008_workflow_executions_used": 1,
+        "authorization_008_same_strategy_repairs_authorized": 1,
+        "authorization_008_same_strategy_repairs_used": 1,
+        "authorization_008_same_strategy_repair_executions_remaining": 0,
         "authorization_008_final_verifier_count": 1,
         "authorization_008_final_verifier_model": "GPT-5.6-sol",
         "authorization_008_final_verifier_reasoning": "Ultra",
         "authorization_008_preferred_verifier_comment_to_reuse": 5518235862,
         "authorization_008_replacement_verifier_only_if_preferred_unavailable": true,
-        "authorization_008_correction_source_state": "atomic_pass_integrity_candidate_pending_workflow_no_future_head_tree_or_run_claimed",
+        "ctrl002_run_7_id": "33709834323",
+        "ctrl002_run_7_job_id": "100506751513",
+        "ctrl002_run_7_head": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
+        "ctrl002_run_7_tree": "2966890e631c0f5caeb8d29b05e3a2f07296d31a",
+        "ctrl002_run_7_parent": "577e7cdb5adc05321e7f37ec15b259265563a05f",
+        "ctrl002_run_7_source_bundle_sha256": "096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1",
+        "ctrl002_run_7_result": "failed_sqlstate_42601_reserved_plpgsql_composite_variable_before_ctrl002_migration_or_tests",
+        "ctrl002_run_7_source_checkpoint": "comment_5519683950",
+        "ctrl002_run_7_failure_checkpoint": "comment_5519698337",
+        "ctrl002_run_7_artifact_count": 0,
+        "authorization_008_correction_source_state": "sole_same_strategy_identifier_and_post_ownership_grant_repair_pending_final_execution",
         "authorized_ctrl002_head_branch": "build/gate1-ctrl-002",
         "authorized_ctrl002_stacked_base": "build/gate1-ctrl-001",
         "permissions": "contents:read",
         "maximum_job_minutes": 12,
         "maximum_paid_spend_usd": 0
       },
-      "evidence_refs": ["EVD-CTRL001-CI-005", "EVD-CTRL001-VERIFIER-002", "EVD-CTRL002-CI-001", "EVD-CTRL002-CI-002", "EVD-CTRL002-CI-003", "EVD-CTRL002-VERIFIER-001", "EVD-CTRL002-CI-004", "EVD-CTRL002-VERIFIER-002", "EVD-CTRL002-BLOCK-002", "EVD-AUTH-G1A-007", "EVD-CTRL002-CI-005", "EVD-CTRL002-REPAIR-003", "EVD-CTRL002-CI-006", "EVD-CTRL002-VERIFIER-003", "EVD-CTRL002-BLOCK-003", "EVD-AUTH-G1A-008", "EVD-CTRL002-CORRECTION-003"],
-      "confidence": "verified_ctrl001_and_frozen_ctrl002_workflow_success_verifier_deny",
-      "limitations": ["Frozen CTRL-002 run 33697035388 succeeded, but independent-verifier DENY comment 5518235862 and terminal blocker comment 5518241743 prevent PASS.", "Authorization -008 permits at most two automatic workflow executions and zero have been used; the correction source candidate remains pending workflow and no third run is permitted.", "Exactly one final GPT-5.6-sol Ultra verifier is permitted after a successful final exact-head workflow; prefer reactivating the verifier behind comment 5518235862, otherwise create exactly one replacement, never both.", "Account billed-spend and remaining included-minute balances remain unavailable; no paid spend is authorized.", "No required-check or repository-setting change is authorized."],
+      "evidence_refs": ["EVD-CTRL001-CI-005", "EVD-CTRL001-VERIFIER-002", "EVD-CTRL002-CI-001", "EVD-CTRL002-CI-002", "EVD-CTRL002-CI-003", "EVD-CTRL002-VERIFIER-001", "EVD-CTRL002-CI-004", "EVD-CTRL002-VERIFIER-002", "EVD-CTRL002-BLOCK-002", "EVD-AUTH-G1A-007", "EVD-CTRL002-CI-005", "EVD-CTRL002-REPAIR-003", "EVD-CTRL002-CI-006", "EVD-CTRL002-VERIFIER-003", "EVD-CTRL002-BLOCK-003", "EVD-AUTH-G1A-008", "EVD-CTRL002-CORRECTION-003", "EVD-CTRL002-CI-007", "EVD-CTRL002-REPAIR-004"],
+      "confidence": "verified_ctrl001_and_exact_authorization_008_execution_1_failure",
+      "limitations": ["Frozen CTRL-002 run 33697035388 succeeded, but independent-verifier DENY comment 5518235862 and terminal blocker comment 5518241743 prevent PASS.", "Authorization -008 execution 1, run/job 33709834323 / 100506751513, failed before CTRL-002 migration or tests with SQLSTATE 42601; one of two automatic executions is used, the sole same-strategy repair is engaged, exactly one final run remains, and no third run or further correction is permitted.", "Exactly one final GPT-5.6-sol Ultra verifier remains unused and is permitted only after a successful final exact-head workflow; prefer reactivating the verifier behind comment 5518235862, otherwise create exactly one replacement, never both.", "Account billed-spend and remaining included-minute balances remain unavailable; no paid spend is authorized.", "No required-check or repository-setting change is authorized."],
       "conflicts": [],
       "classification": "Keep_CTRL001_Implement_CTRL002",
       "requirement_refs": ["BUILD-007", "BUILD-013", "SEC-009"],
       "contract_refs": ["BUILD-EVIDENCE@1.0", "BUILD-RELEASE@1.0"],
       "invalidation_events": ["CTRL-001 workflow bytes or PR #1 relationship change", "CTRL-002 stacked PR identity readback", "CTRL-002 exact-head workflow or verifier result"],
       "active_authority": "VXA-AUTH-G1A-2026-09-03-008",
-      "notes": "CTRL-001 remains frozen PASS. The exact frozen CTRL-002 predecessor completed its workflow but was verifier-denied for atomic-PASS integrity. The authorization -008 correction is a source candidate pending workflow; it claims no future candidate identity, workflow result, verifier verdict, or CTRL-002 PASS."
+      "notes": "CTRL-001 remains frozen PASS. Authorization -008 execution 1 is preserved as an exact incidental SQL parser failure with zero artifacts and no PASS. The identifier and post-ownership grant correction is the sole same-strategy repair and claims no future candidate identity, workflow result, verifier verdict, or CTRL-002 PASS."
     },
     {
       "observation_id": "OBS-SUPABASE-ORG-001",
@@ -573,7 +596,7 @@
     ],
     "Repair": [
       "Verify and then establish appropriate default-branch protection",
-      "Complete the one atomic-PASS-integrity correction, at most two automatic PR #2-bound CTRL-002 workflow executions, and exactly one final GPT-5.6-sol Ultra verifier under VXA-AUTH-G1A-2026-09-03-008 while preserving CTRL-001 bytes and evidence"
+      "Complete the sole same-strategy identifier and post-ownership grant repair, the one remaining automatic PR #2-bound CTRL-002 workflow execution, and exactly one final GPT-5.6-sol Ultra verifier on success under VXA-AUTH-G1A-2026-09-03-008 while preserving CTRL-001 bytes and evidence"
     ],
     "Replace": [
       "Legacy Supabase project as a Veroxa 2.2 execution target",
@@ -599,7 +622,7 @@
     "The configured default branch name is Veroxa; branch-name suitability has not been decided and no rename is authorized.",
     "No clean Veroxa 2.2 database, deployment, OpenAI project, Linear project, automation, or design binding is verified.",
     "The legacy database has tenant-coupled migration metadata and a failed preview migration state; it must not be reused silently.",
-    "CTRL-001 is frozen PASS; the frozen CTRL-002 predecessor is verifier-denied, and only the bounded authorization -008 atomic-PASS correction source plus at most two exact stacked-PR workflow executions and one final verifier are authorized. Merge, any other hosted change, paid overage, infrastructure mutation, production, and external consequences remain locked.",
+    "CTRL-001 is frozen PASS; the frozen CTRL-002 predecessor is verifier-denied, and authorization -008 execution 1 failed incidentally before CTRL-002 migration or tests. Only the engaged identifier and post-ownership grant repair, one final exact stacked-PR workflow execution, and one final verifier after success remain authorized. Merge, any other hosted change, paid overage, infrastructure mutation, production, and external consequences remain locked.",
     "Raw connector response artifacts are not durably included, so volatile identities require fresh readback before reliance."
   ],
   "physical_placement_decision": {
@@ -620,7 +643,10 @@
     "atomic_pass_integrity_strategies_authorized": 1,
     "atomic_pass_integrity_strategies_used": 1,
     "maximum_workflow_executions": 2,
-    "workflow_executions_used": 0,
+    "workflow_executions_used": 1,
+    "same_strategy_repairs_authorized": 1,
+    "same_strategy_repairs_used": 1,
+    "same_strategy_repair_executions_remaining": 0,
     "final_independent_verifier_count": 1,
     "final_independent_verifier_model": "GPT-5.6-sol",
     "final_independent_verifier_reasoning": "Ultra",
@@ -642,6 +668,6 @@
   "gate_completion_claim": false,
   "task_pass_claim": true,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": false},
-  "current_state_invalidation_required": "Any authorized CTRL-002 atomic PASS closeout must append invalidation of CS-20260901-001@1.0.13 in the same transaction before successor projection. No such invalidation or PASS is claimed here.",
-  "notes": "This immutable successor records exact CTRL-001 PASS, the frozen CTRL-002 predecessor head/tree/parent and successful workflow, its independent-verifier DENY and terminal blocker, and authorization -008 for one bounded atomic-PASS-integrity correction. The current correction is a source candidate pending workflow with two permitted executions used zero and one final GPT-5.6-sol Ultra verifier. It does not claim a future candidate commit, tree, run, verifier verdict, CTRL-002 PASS, Gate 1 PASS, merge, release, deployment, or Product capability PASS."
+  "current_state_invalidation_required": "Any authorized CTRL-002 atomic PASS closeout must append invalidation of CS-20260901-001@1.0.14 in the same transaction before successor projection. No such invalidation or PASS is claimed here.",
+  "notes": "This immutable successor records exact CTRL-001 PASS, the frozen verifier-denied CTRL-002 predecessor, and authorization -008 execution 1 at exact head 5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b with run/job 33709834323 / 100506751513, SQLSTATE 42601, checkpoints 5519683950 and 5519698337, and zero artifacts. The sole same-strategy identifier and post-ownership grant repair is pending its one final automatic workflow execution; the one final GPT-5.6-sol Ultra verifier remains unused. No future candidate commit, tree, run, verifier verdict, CTRL-002 PASS, Gate 1 PASS, merge, release, deployment, or Product capability PASS is claimed."
 }

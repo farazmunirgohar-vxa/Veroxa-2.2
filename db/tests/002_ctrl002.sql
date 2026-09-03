@@ -1950,7 +1950,7 @@ FROM (VALUES
   ('TEST-AUTH-PROJECTION-A'),
   ('TEST-AUTH-PROJECTION-B'),
   ('TEST-AUTH-PROJECTION-FUTURE')
-) AS authorization(auth_id);
+) AS authorization_fixture(auth_id);
 INSERT INTO build_control.record_identities (
   record_id, record_kind, created_by_owner_id, created_at
 )
@@ -1991,7 +1991,7 @@ FROM (VALUES
   ('TEST-AUTH-PROJECTION-A', 'CTRL-301', 'CTRL-303'),
   ('TEST-AUTH-PROJECTION-B', 'CTRL-302', 'CTRL-303'),
   ('TEST-AUTH-PROJECTION-FUTURE', 'CTRL-304', 'CTRL-305')
-) AS authorization(auth_id, task_id, successor_task_id);
+) AS authorization_fixture(auth_id, task_id, successor_task_id);
 
 INSERT INTO build_control.record_versions (
   record_id, version, record_kind, owner_id, status,
