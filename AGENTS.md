@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.13
-Status: current controlled candidate on `build/gate1-ctrl-002`
+Version: 1.0.14
+Status: current controlled CTRL-003 candidate on `build/gate1-ctrl-003`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-03T04:55:00Z
-Supersedes: `REPO-POLICY-001@1.0.12`
+Updated: 2026-09-03T06:46:13Z
+Supersedes: `REPO-POLICY-001@1.0.13`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -45,10 +45,30 @@ The legacy Supabase project, legacy Sites project and domains, legacy Linear wor
 - Current program: Gate 1 — Minimal Auto-Build Control Plane
 - Bootstrap packet: `BOOT-000` — establish repository identity, authority, exclusions, and the initial immutable source anchor
 - Passed predecessor: `CTRL-001` — governing records and immutable identities, frozen at commit `4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f` and tree `fcb77bd2d32a22935201c9f3f27aec4017dbe532`
-- Active packet: `CTRL-002` — finite Program, Gate, Task, active wave/control epoch, dependency DAG, deterministic eligible set and primary-next projection, immutable supersession, complete gate-exit coverage, irreversible historical wave freeze, complete task-head integrity, and evidence-bound atomic PASS
+- Passed predecessor: `CTRL-002` — frozen verified PASS at commit `20a8647a942d6a02aa2b99e506374f27da1b6d37`, tree `ff485db6272507fba89ab452bde9102d23fa0b4d`, parent `d14c55b5709827d812ca8c05f6ff41d7fdf1c455`, source bundle `dc262db6d69b47f54c74e1be71586081d5b8b95053caf183119053aa3e6307ae`, run/job `33717824464 / 100530612835`, verifier comment `5520921387`, and terminal comment `5520931677`
+- Active packet: `CTRL-003` — authoritative coordinator safety, canonical failure-domain lock sets, database-time leases, runtime generations, monotonic fences, heartbeats, checkpoints, DRAIN/FENCE pause and fresh-authority resume, and bounded concurrency on Build-control source and disposable synthetic PostgreSQL proof only
 - Product OS feature work is prohibited until CTRL-001 through CTRL-008 pass an independent Gate 1 exit review.
 
-## Current build authority
+## Current CTRL-003 build authority
+
+Authorization `VXA-AUTH-G1A-2026-09-03-010@1.0.0` is the sole current execution envelope. It closed authorization -009 through a forward-only successor after terminal CTRL-002 PASS, preserves `WAVE-G1-001` and `control_epoch` 1 unchanged, and authorizes only:
+
+- exact read-only refresh and contradiction checks;
+- one stacked child branch `build/gate1-ctrl-003` from the frozen CTRL-002 PASS head and exactly one open draft PR based on `build/gate1-ctrl-002`;
+- one substantive inactive-workflow source batch, one paired PR-bound activation batch, and later consolidated forward-only repairs only when a named proof gap and regression justify them;
+- the Gate 1 CTRL-003 Coordinator Safety SQL, tests, validation, governance, and evidence files in the authorization's exact mutable-path manifest;
+- at most six automatic executions of only the new PR-bound workflow, each on the included standard runner for at most twelve minutes, with no paid overage, cache, upload, or retained artifact; and
+- exactly one independent GPT-5.6-sol Ultra final verifier after a successful exact-head run is frozen. The prior CTRL-002 verifier was not addressable in the initial agent registry, so only one replacement may be selected and it remains unused until that freeze.
+
+Default concurrency remains one. Parallel proof is confined to a synthetic isolated wave with an explicit budget and disjoint canonical lock sets. Database time governs expiry, equality is expired, every successful acquisition mints a strictly newer fence, every mutation binds the exact task, attempt, lease, runtime generation, fence, admitted authorization, idempotency identity, and lock set, and old or contradictory workers fail closed. DRAIN and FENCE persist safe checkpoints; RESUME requires fresh evidence and a new generation, lease, and fence. No direct owner write may manufacture coordinator authority or PASS.
+
+This packet may extend guardian-owned Build-control objects only. It must not implement CTRL-004 through CTRL-008, change the frozen wave or epoch, create Product OS schema, activate a persistent coordinator or worker, merge, deploy, modify settings, spend money, retain a database or backup, upload an artifact, access production/tenant/restaurant data, or create any external consequence.
+
+Current external spend ceiling: **US$0**. Branch protection and the billing ledger remain unverified; uncertainty does not authorize paid execution or a settings change.
+
+## Preserved prior CTRL-002 authority history
+
+The following section is retained as forward-only history. Its execution capacity expired at terminal CTRL-002 PASS and is not current or transferable.
 
 Authorization `VXA-AUTH-G1A-2026-09-03-008` closed after its final workflow reached the owner-role regression and failed on PostgreSQL 17 foreign-key row locking. Authorization `VXA-AUTH-G1A-2026-09-03-009@1.0.0` is the current bounded recovery envelope. It authorizes:
 
@@ -61,7 +81,7 @@ Authorization `VXA-AUTH-G1A-2026-09-03-008` closed after its final workflow reac
 - at most six additional automatic executions of the existing unchanged PR #2-bound CTRL-002 workflow under its zero-cost, one-job, 12-minute, pinned PostgreSQL 17 restrictions and the authorization's failure-fingerprint, regression-before-run, one-batch/one-update, and measurable-progress controls; and
 - exactly one final GPT-5.6-sol Ultra independent verifier, preferring reactivation of the verifier that issued comment `5518235862` and permitting one replacement only if that identity is unavailable. The verifier may use no subagents and may mutate repository state only through its single verdict comment on PR #2.
 
-Authorization -009 execution 2 used commit `d14c55b5709827d812ca8c05f6ff41d7fdf1c455`, tree `47548266dafb3573451ade34489bae5764b99421`, parent `ce347134440690a1c036c0c5d458ac1fcf8c7b0d`, and source bundle `a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4`. Run/job `33716507923 / 100526708378` proved the prior invalid-enum fingerprint absent and completed the valid-enum owner-mutation defense. It then reached `db/tests/002_ctrl002.sql` line 1408, where `ALTER TABLE task_versions` was rejected because valid earlier deferred constraint-trigger events remained pending before the legacy malformed-PASS fixture. Source checkpoint `5520595048` and failure checkpoint `5520609999` preserve that no-PASS, zero-artifact result; the complete log exposed no SQLSTATE, so none is asserted. The consolidated next repair drains the valid deferred events with `SET CONSTRAINTS ALL IMMEDIATE`, restores `ALL DEFERRED`, and only then enters the malformed-PASS rollback savepoint, with the exact order statically bound. It changes no migration, bootstrap, workflow, runner, ACL, guardian ownership, or protected atomic-PASS invariant. Two of six additional executions are used, four remain, measurable progress is recorded, and consecutive no-progress cycles remain zero.
+Authorization -009 execution 2 used commit `d14c55b5709827d812ca8c05f6ff41d7fdf1c455`, tree `47548266dafb3573451ade34489bae5764b99421`, parent `ce347134440690a1c036c0c5d458ac1fcf8c7b0d`, and source bundle `a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4`. Run/job `33716507923 / 100526708378` proved the prior invalid-enum fingerprint absent and completed the valid-enum owner-mutation defense. It then reached `db/tests/002_ctrl002.sql` line 1408, where `ALTER TABLE task_versions` was rejected because valid earlier deferred constraint-trigger events remained pending before the legacy malformed-PASS fixture. Source checkpoint `5520595048` and failure checkpoint `5520609999` preserve that no-PASS, zero-artifact result. Execution 3 implemented the recorded fixture repair and completed successfully at the frozen CTRL-002 PASS identity listed above. Three executions were consumed; the other three expired at PASS.
 
 PR #1 must remain open, draft, unmerged, and source-frozen. Its existing `.github/workflows/ctrl001.yml` remains byte-identical and must remain unable to execute outside PR #1 and `build/gate1-ctrl-001`.
 
@@ -80,7 +100,7 @@ This authority does **not** permit:
 - access to or mutation of customer, restaurant, tenant, Momo, production, rights, or media data;
 - publishing, scheduling, outreach, paid advertising, deletion, credential or secret-value access, restaurant-truth changes, or any irreversible or externally consequential action.
 
-After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `VXA-AUTH-G1A-2026-09-03-008` are closed at their recorded terminal conditions. Authorization `VXA-AUTH-G1A-2026-09-03-009` authorizes only the bounded CTRL-002 recovery, automatic workflow executions, one final verifier, and checkpointing described above. A separate exact authorization is required before CTRL-003, merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
+After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `VXA-AUTH-G1A-2026-09-03-009` are closed at their recorded terminal conditions. Authorization `VXA-AUTH-G1A-2026-09-03-010` authorizes only the bounded CTRL-003 construction, automatic workflow executions, one final verifier, and checkpointing described above. A separate exact authorization is required before CTRL-004, merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
 
 ## Execution rules
 

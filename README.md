@@ -1,9 +1,10 @@
-# Veroxa 2.2 Gate 1 — CTRL-001 PASS / CTRL-002 controlled candidate
+# Veroxa 2.2 Gate 1 — CTRL-001 and CTRL-002 PASS / CTRL-003 candidate
 
 This stacked packet preserves the exact independently verified CTRL-001
-control-store foundation and adds the minimum CTRL-002 finite Program-and-DAG
-control plane. It is intentionally limited to source, disposable PostgreSQL 17
-databases, tests, and one new narrowly authorized PR-bound CI workflow. It does not create
+control-store foundation and CTRL-002 finite Program-and-DAG control plane,
+then adds the bounded CTRL-003 Coordinator Safety packet. It is intentionally
+limited to Build-control source, disposable PostgreSQL 17.11 databases, tests,
+and one new narrowly authorized PR-bound CI workflow. It does not create
 Product OS tables, import old Veroxa code, connect providers, touch production,
 deploy, publish, authorize paid spend, or admit restaurant/tenant data.
 
@@ -11,6 +12,40 @@ CTRL-001 is frozen PASS at commit `4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f`
 and tree `fcb77bd2d32a22935201c9f3f27aec4017dbe532`, with successful workflow
 run/job `33583027916 / 100101183541` and independent PASS comment `5503472695`.
 PR #1 remains open, draft, unmerged, and source-unchanged.
+
+CTRL-002 is frozen verified PASS at commit
+`20a8647a942d6a02aa2b99e506374f27da1b6d37`, tree
+`ff485db6272507fba89ab452bde9102d23fa0b4d`, and parent
+`d14c55b5709827d812ca8c05f6ff41d7fdf1c455`, with source bundle
+`dc262db6d69b47f54c74e1be71586081d5b8b95053caf183119053aa3e6307ae`,
+successful run/job `33717824464 / 100530612835`, independent-verifier PASS
+comment `5520921387`, and terminal checkpoint `5520931677`. PR #2 remains
+open, draft, unmerged, and source-frozen.
+
+## CTRL-003 outcome
+
+Migration 003 adds guardian-owned coordinator admissions, runtime generations,
+database-time leases, canonical lock claims, monotonic fencing tokens,
+heartbeats, durable checkpoints, and DRAIN/FENCE pause state. Acquisition and
+every later mutation bind the exact Program, frozen wave, task head, attempt,
+dependency state, admitted authorization version, lock-set digest, runtime
+generation, lease, fence, idempotency identity, and database time. Equality at
+expiry is expired, and late or contradictory mutations fail closed.
+
+Default concurrency remains one. Concurrency above one requires an explicit
+frozen-wave budget and pairwise-disjoint canonical locks; the real
+`WAVE-G1-001` budget is unchanged, so the parallel regression uses a separate
+synthetic wave. Shared migrations, release paths, external idempotency domains,
+overlapping mutable files, and Build OS self-change remain serialized.
+
+DRAIN stops new claims and permits only the already-running safe step to reach
+a durable checkpoint. FENCE blocks before the next mutation or external side
+effect and preserves the last safe checkpoint. RESUME is a new acquisition,
+not in-memory continuation: it requires reconciled effects and fresh baseline,
+authorization, revocation, dependency, compatibility, task-head, and budget
+checks, then mints a newer runtime generation, lease, and fence. Crash/orphan
+handling is limited to these coordinator primitives; generalized recovery and
+external-effect reconciliation remain CTRL-006 scope.
 
 ## Outcome
 
@@ -150,6 +185,20 @@ supersession) live on every row in `record_versions`.
 - `ci/drafts/ctrl002.github-actions.yml` and
   `.github/workflows/ctrl002.yml` — identical, full-SHA/digest-pinned copies
   bound to separately read-back stacked draft PR #2.
+- `db/migrations/003_build_control_coordinator_safety.sql` and
+  `db/bootstrap/bootstrap_ctrl003.psql` — guardian-owned coordinator safety and
+  checksum-bound transactional migration 003.
+- `db/tests/003_ctrl003.sql` plus `db/tests/ctrl003_*.sql` — functional,
+  privilege, failure-injection, equality-at-expiry, replay, pause/resume,
+  two-runner race, stale-fence, overlap, disjoint-lock, crash/orphan, and
+  backup/restore proof.
+- `scripts/validate-ctrl003.mjs` and `scripts/test-ctrl003-postgres.mjs` — the
+  dependency-free mutable-manifest/frozen-surface validator and guarded
+  disposable PostgreSQL 17.11 orchestrator.
+- `ci/drafts/ctrl003.github-actions.yml` — inactive workflow source. Its active
+  `.github/workflows/ctrl003.yml` copy is intentionally absent until the exact
+  new draft PR number is read back; activation must create a byte-identical,
+  PR-bound pair in one later commit.
 
 No canonical Program, Gate 0 Current State, founder authorization, Evidence,
 or Decision rows are seeded. Those records must be compiled from the adopted
@@ -164,14 +213,16 @@ Use the workspace-provided Node 24 runtime:
 ```bash
 npm ci --ignore-scripts
 npm test
+npm run test:ctrl003-static
 ```
 
-The CTRL-002 validator rehashes every frozen CTRL-001 runtime file, checks the
-exact predecessor evidence and current governance records, validates finite
-DAG/coverage definitions, scans high-confidence secret patterns, and enforces
-the inactive-before-PR and exact-PR-bound workflow states. The offline runner
-guard rejects unsafe targets before database contact. Successful local status
-is `CTRL002_STATIC_VALIDATION_PASS_CANDIDATE_ONLY`, not task or gate acceptance.
+The CTRL-003 validator rehashes every frozen CTRL-001 and CTRL-002 surface,
+enforces the exact mutable manifest, checks predecessor evidence and current
+governance records, scans high-confidence secret patterns, validates the
+coordinator contract and proof matrix, and enforces inactive-before-PR or
+byte-identical exact-PR-bound workflow states. The offline runner guard rejects
+unsafe targets before database contact. Successful local status is
+`CTRL003_STATIC_VALIDATION_PASS_CANDIDATE_ONLY`, not task or gate acceptance.
 
 ## Disposable PostgreSQL verification
 
@@ -234,8 +285,15 @@ It proves:
 - Overall CTRL-001 acceptance: **PASS** on the exact commit, tree, workflow,
   verifier comment, and candidate digest recorded above. This is source/test
   acceptance only and is not merge, deployment, Product OS, or Gate 1 exit.
-- Overall CTRL-002 acceptance: **CANDIDATE ONLY**. The frozen predecessor
-  workflow run/job `33697035388 / 100468032950` succeeded on exact denied head
+- Overall CTRL-002 acceptance: **VERIFIED PASS** only at exact head
+  `20a8647a942d6a02aa2b99e506374f27da1b6d37`, tree
+  `ff485db6272507fba89ab452bde9102d23fa0b4d`, parent
+  `d14c55b5709827d812ca8c05f6ff41d7fdf1c455`, source bundle
+  `dc262db6d69b47f54c74e1be71586081d5b8b95053caf183119053aa3e6307ae`,
+  run/job `33717824464 / 100530612835`, verifier comment `5520921387`, and
+  terminal checkpoint `5520931677`. The following earlier candidates remain
+  preserved as failure and DENY history: workflow run/job
+  `33697035388 / 100468032950` succeeded on exact denied head
   `577e7cdb5adc05321e7f37ec15b259265563a05f`, tree
   `368cb562c15baa99a0eb8454ccb56f23933072d2`, parent
   `be8a36a4f0278890d246c3372269f5c049ddd6ca`, and source bundle
@@ -301,17 +359,16 @@ It proves:
   proves schema/data, ownership, ACL, trigger, and hash restoration, not an
   independent cluster-global role disaster recovery. The archive and both
   databases remain only in the ephemeral service and are not uploaded.
-- Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `-008` closed at their
-  recorded PASS or blocking conditions. Current authorization
-  `VXA-AUTH-G1A-2026-09-03-009` permits bounded ordinary-defect recovery and at
-  most six additional executions of only the unchanged PR #2 workflow under
-  failure-fingerprint and measurable-progress controls. Two executions are used
-  and four remain. On successful frozen
-  exact-head proof, exactly one GPT-5.6-sol Ultra verifier is permitted,
-  preferring the verifier behind comment `5518235862` and otherwise exactly one
-  replacement. It permits no multiple final verifiers, workflow change or
+- Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `VXA-AUTH-G1A-2026-09-03-009`
+  closed at their recorded PASS or blocking conditions. Current authorization
+  `VXA-AUTH-G1A-2026-09-03-010` permits only the bounded CTRL-003 branch, draft
+  PR, exact mutable-path manifest, six-or-fewer PR-bound zero-cost executions,
+  bounded checkpoint comments, and one replacement GPT-5.6-sol Ultra verifier
+  after a successful head is frozen. It permits no multiple final verifiers,
   manual dispatch, paid use, artifacts, cache storage, repository settings,
-  merge, deployment, production, or external delivery.
+  merge, deployment, persistent runtime, production, or external delivery.
+- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. No hosted run or verifier
+  result is claimed by the substantive pre-activation source batch.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 

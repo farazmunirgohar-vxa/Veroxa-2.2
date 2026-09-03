@@ -1,0 +1,616 @@
+import { createHash } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { dirname, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const failures = [];
+const pass = (condition, message) => {
+  if (!condition) failures.push(message);
+};
+const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+
+const governing = Object.freeze({
+  manualSha256: '09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c',
+  authorizationId: 'VXA-AUTH-G1A-2026-09-03-010',
+  authorizationVersion: '1.0.0',
+  commandId: 'CMD-G1A-CTRL003-2026-09-03-010',
+  repositoryId: 1353041974,
+  defaultHead: '3d1a45dc6801b4344a248e6a6f7d88692d725871',
+  ctrl001Commit: '4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f',
+  ctrl001Tree: 'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
+  ctrl002Commit: '20a8647a942d6a02aa2b99e506374f27da1b6d37',
+  ctrl002Tree: 'ff485db6272507fba89ab452bde9102d23fa0b4d',
+  ctrl002Parent: 'd14c55b5709827d812ca8c05f6ff41d7fdf1c455',
+  ctrl002Bundle: 'dc262db6d69b47f54c74e1be71586081d5b8b95053caf183119053aa3e6307ae',
+  ctrl002Run: 33717824464,
+  ctrl002Job: 100530612835,
+  ctrl002SourceComment: 5520824629,
+  ctrl002SuccessComment: 5520840508,
+  ctrl002VerifierComment: 5520921387,
+  ctrl002TerminalComment: 5520931677
+});
+
+// Authorization -010 section 12, frozen before the first source update.
+const mutableManifest = Object.freeze([
+  'AGENTS.md',
+  'README.md',
+  'package.json',
+  'package-lock.json',
+  'docs/ACTIVE_DOCS_INDEX.md',
+  'docs/current-state/CS-20260901-001.json',
+  'docs/governance/AUTHORIZATION_REGISTER.json',
+  'docs/governance/EVIDENCE_REGISTER.json',
+  'docs/programs/PROGRAM-A.json',
+  'docs/programs/GATE-001.json',
+  'docs/tasks/CTRL-002.json',
+  'docs/tasks/CTRL-003.json',
+  'docs/evidence/CTRL-002-PASS.json',
+  'db/migrations/003_build_control_coordinator_safety.sql',
+  'db/bootstrap/bootstrap_ctrl003.psql',
+  'db/tests/pre_ctrl003_absent.sql',
+  'db/tests/post_ctrl003_failure_absent.sql',
+  'db/tests/ctrl003_bootstrap_readback.sql',
+  'db/tests/ctrl003_catalog_fingerprint.sql',
+  'db/tests/003_ctrl003.sql',
+  'db/tests/ctrl003_race_setup.sql',
+  'db/tests/ctrl003_leader_contender_a.sql',
+  'db/tests/ctrl003_leader_contender_b.sql',
+  'db/tests/ctrl003_overlap_contender.sql',
+  'db/tests/ctrl003_disjoint_contender_a.sql',
+  'db/tests/ctrl003_disjoint_contender_b.sql',
+  'db/tests/ctrl003_stale_fence_contender.sql',
+  'db/tests/ctrl003_pause_contender.sql',
+  'db/tests/ctrl003_race_verify.sql',
+  'scripts/validate-ctrl003.mjs',
+  'scripts/test-ctrl003-postgres.mjs',
+  'ci/drafts/ctrl003.github-actions.yml',
+  '.github/workflows/ctrl003.yml'
+]);
+
+// Every parent-tree path outside the mutable manifest is byte-frozen.
+const frozenParentFiles = Object.freeze({
+  '.github/workflows/ctrl001.yml': 'dc99786f0d157e75efa5ed674f39089281fa62e6b0b6ea8806e326f7f6aad46e',
+  '.github/workflows/ctrl002.yml': '5c5fdf40758b7f7efe4c9b9a88638073a57b799eea9b00141a0a984b063a7657',
+  'ci/drafts/ctrl001.github-actions.yml': 'e34b1cd07b8fc39efdb8c4489b842af94972ef20696fbfbca35559f938da8dfd',
+  'ci/drafts/ctrl002.github-actions.yml': '5c5fdf40758b7f7efe4c9b9a88638073a57b799eea9b00141a0a984b063a7657',
+  'db/bootstrap/bootstrap_ctrl001.psql': '4e5a2f7ff9e3ab2e54b9e896c787c49ea35a78a99d56740ea4e3f5616aea015b',
+  'db/bootstrap/bootstrap_ctrl002.psql': 'cbac71c170226dd54a19e2e46b94d37a54af5a23a5f2cf3aa1f4aa71eb69e4f5',
+  'db/migrations/001_build_control_ctrl001.sql': 'd85c51fff246884524ab4249cecb66155b26d9731f24a140042d441c4dee9ce3',
+  'db/migrations/002_build_control_program_dag.sql': '41097dff6ada0866c91f3fe81f46b02bb7d5865e8a9cc65d535cb46e715cc3e4',
+  'db/tests/001_ctrl001.sql': '3145e23f3633fe9f40348f137f7c58f0a0fa7fa1431d36cf17f043f05e86faac',
+  'db/tests/002_ctrl002.sql': '910a768a96f1fd0c1ada4e0fa2284b2614fbe3c8a1825100d179395a9553615e',
+  'db/tests/backup_restore_readback.sql': 'f038b334fff3e877ac1b297b00ba9eb576b767b9dd76738a21f43ac8c7226263',
+  'db/tests/bootstrap_readback.sql': 'f01437929d2c5d5574b6546ab7693c90cf9e1727252d4bbc02f14e0214b24322',
+  'db/tests/catalog_fingerprint.sql': '859dc0ee333b7dfb52c90e8e6132b44eebb6edf191480e9bc503b57a84824a4e',
+  'db/tests/concurrency_contender.sql': 'd370206692d0f4289b9901b2bccec6cb73afca2fb04c7b83ff6f4e8b212eefac',
+  'db/tests/concurrency_contender_a.sql': '87efca2bbb4c3e4bde7f4365d3fcf8a439934550cd7a1248bc4805d78932e319',
+  'db/tests/concurrency_contender_b.sql': 'd0ddb7ae6d9207e5c33b761e79a5acae755638c368c9149dd0e762ffa06d2e7b',
+  'db/tests/concurrency_setup.sql': '1fce18cfc1e99b52390cf5bf58fb90500aa0179f5754902a78bae203332d6c92',
+  'db/tests/concurrency_verify.sql': 'b67094936a6789ba9d8c30805411d836f7dab080b8709d3813a26cdbe72f63be',
+  'db/tests/ctrl002_bootstrap_readback.sql': '6dd26bfc6d15bf16580eea129ee6ed244b594924b8882cde05ed6fc807619bd4',
+  'db/tests/ctrl002_catalog_fingerprint.sql': '52008343e133845fcbb1b641e93ae04d0cd8d6b3780bd3f133b54ae0d0a66367',
+  'db/tests/post_ctrl002_failure_absent.sql': '580ff62d2602efc7eda86457c86bb2286aa65cd52d46b729f694276c74b5bb75',
+  'db/tests/post_failure_absent.sql': '196f5cf4516cd95ff7ed336f37f7f0f12e45ca89db3a78c970fe2329deba3bc5',
+  'db/tests/pre_bootstrap_absent.sql': '711ad4202674afbf024e61620874c4d78b308ad06718d15e7d0e7c6295475ef6',
+  'db/tests/pre_ctrl002_absent.sql': '545cc9ce090591e4c5128321ec3cbcb18013ab1a727afb4eaa71844a8de4ec6e',
+  'docs/evidence/CTRL-001-PASS.json': 'e9b4ff383c0ca97f1e52bc32bc220bf8bbd04d0ff0dbb3eb6387a24becc9186c',
+  'docs/governance/FOUNDER_DECISIONS.json': '6ea94a6729a242f701a9d330a26e8b19e8150d613b72faf43bbf52b9930a6af0',
+  'docs/governance/MASTER_ADOPTION.md': 'cfcd213b9d85f65bda62a1dda364c1fc542c26227cccd0a31209d782e516e1c5',
+  'docs/governance/RECORD_POLICY.md': '8e53bc7337bfaddbeb1946b92fc58d1f3e8e5670b5a6e122766c18a55a3d1a39',
+  'docs/governance/SOURCE_MANIFEST.json': '63c8a0606552e6a31930860913eaa9614b5c39d256800c8d60d6301728e7845a',
+  'docs/tasks/CTRL-001.json': 'f8177cd32b73eaa3e7c35d3d4ab2f8089b784f1ab88dc2c0df6019572dca48e9',
+  'scripts/test-ctrl002-postgres.mjs': '42c8fb4a2fa0a1e3cdfa8285a8e22e8dcbdad84bee2a3213d0514da5d16b0abd',
+  'scripts/test-postgres.mjs': 'd4df5d42d23ea9d323e2373b25b18dba19ede426d98662548d4a13ce4c46b471',
+  'scripts/validate-ctrl002.mjs': '293084822f833cf1f56c513b96fc558799321b9ef353664c5865428d8eb2e88b',
+  'scripts/validate.mjs': '5cf859a4c657c2a04a3cd05e00ba0e94614f88a864a4b09110f1ff4d99ce643a'
+});
+
+const inheritedValidatorPaths = Object.freeze([
+  ...Object.keys(frozenParentFiles).filter((path) =>
+    !path.startsWith('docs/governance/') || path === 'docs/governance/EVIDENCE_REGISTER.json'),
+  'AGENTS.md',
+  'README.md',
+  'package.json',
+  'package-lock.json',
+  'docs/ACTIVE_DOCS_INDEX.md',
+  'docs/current-state/CS-20260901-001.json',
+  'docs/governance/AUTHORIZATION_REGISTER.json',
+  'docs/governance/EVIDENCE_REGISTER.json',
+  'docs/programs/PROGRAM-A.json',
+  'docs/programs/GATE-001.json',
+  'docs/tasks/CTRL-002.json'
+]);
+
+const sourceBundlePaths = Object.freeze([...new Set([
+  ...mutableManifest,
+  ...inheritedValidatorPaths
+])].sort());
+
+const walk = async (directory) => {
+  const paths = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (entry.name === '.git') continue;
+    const absolute = resolve(directory, entry.name);
+    if (entry.isDirectory()) paths.push(...await walk(absolute));
+    else if (entry.isFile()) paths.push(relative(root, absolute).replaceAll('\\', '/'));
+    else failures.push(`unexpected non-file source entry: ${relative(root, absolute)}`);
+  }
+  return paths;
+};
+
+const observedPaths = (await walk(root)).sort();
+const allowedPaths = new Set([...Object.keys(frozenParentFiles), ...mutableManifest]);
+for (const path of observedPaths) pass(allowedPaths.has(path), `path outside mutable manifest: ${path}`);
+for (const path of Object.keys(frozenParentFiles)) {
+  pass(observedPaths.includes(path), `frozen parent path is missing: ${path}`);
+}
+for (const path of mutableManifest) {
+  if (path !== '.github/workflows/ctrl003.yml') {
+    pass(observedPaths.includes(path), `required substantive mutable path is missing: ${path}`);
+  }
+}
+
+const files = new Map();
+for (const path of observedPaths) {
+  try {
+    files.set(path, await readFile(resolve(root, path)));
+  } catch (error) {
+    failures.push(`unreadable ${path}: ${error.message}`);
+  }
+}
+const text = (path) => files.get(path)?.toString('utf8') ?? '';
+const parseJson = (path) => {
+  try {
+    return JSON.parse(text(path));
+  } catch (error) {
+    failures.push(`invalid JSON in ${path}: ${error.message}`);
+    return {};
+  }
+};
+
+pass(Number.parseInt(process.versions.node.split('.')[0], 10) === 24,
+  `Node 24 is required; observed ${process.versions.node}`);
+pass(mutableManifest.length === 33 && new Set(mutableManifest).size === 33,
+  'CTRL-003 mutable manifest must contain exactly 33 unique authorized paths');
+for (const [path, expected] of Object.entries(frozenParentFiles)) {
+  pass(sha256(files.get(path) ?? '') === expected, `frozen parent path changed: ${path}`);
+}
+pass(sha256(files.get('.github/workflows/ctrl001.yml') ?? '')
+  === 'dc99786f0d157e75efa5ed674f39089281fa62e6b0b6ea8806e326f7f6aad46e',
+  'frozen CTRL-001 workflow hash changed');
+pass(sha256(files.get('.github/workflows/ctrl002.yml') ?? '')
+  === '5c5fdf40758b7f7efe4c9b9a88638073a57b799eea9b00141a0a984b063a7657'
+  && sha256(files.get('ci/drafts/ctrl002.github-actions.yml') ?? '')
+  === '5c5fdf40758b7f7efe4c9b9a88638073a57b799eea9b00141a0a984b063a7657',
+  'frozen CTRL-002 active/inactive workflow hashes changed');
+
+const ctrl002 = parseJson('docs/tasks/CTRL-002.json');
+const ctrl003 = parseJson('docs/tasks/CTRL-003.json');
+const ctrl002Evidence = parseJson('docs/evidence/CTRL-002-PASS.json');
+const program = parseJson('docs/programs/PROGRAM-A.json');
+const gate = parseJson('docs/programs/GATE-001.json');
+const currentState = parseJson('docs/current-state/CS-20260901-001.json');
+const authorizationRegister = parseJson('docs/governance/AUTHORIZATION_REGISTER.json');
+const evidenceRegister = parseJson('docs/governance/EVIDENCE_REGISTER.json');
+const packageJson = parseJson('package.json');
+const packageLock = parseJson('package-lock.json');
+
+for (const [path, record] of [
+  ['docs/tasks/CTRL-002.json', ctrl002],
+  ['docs/tasks/CTRL-003.json', ctrl003],
+  ['docs/evidence/CTRL-002-PASS.json', ctrl002Evidence],
+  ['docs/programs/PROGRAM-A.json', program],
+  ['docs/programs/GATE-001.json', gate],
+  ['docs/current-state/CS-20260901-001.json', currentState],
+  ['docs/governance/AUTHORIZATION_REGISTER.json', authorizationRegister],
+  ['docs/governance/EVIDENCE_REGISTER.json', evidenceRegister]
+]) {
+  for (const field of [
+    'record_id', 'record_type', 'version', 'status', 'owner', 'created_at',
+    'updated_at', 'supersedes', 'superseded_by'
+  ]) pass(Object.hasOwn(record, field), `${path} lacks ${field}`);
+}
+
+pass(ctrl002.version === '1.0.12' && ctrl002.status === 'VERIFIED_PASS_FROZEN'
+  && ctrl002.pass_claim === true
+  && JSON.stringify(ctrl002.supersedes) === JSON.stringify(['CTRL-002@1.0.11'])
+  && ctrl002.source_binding?.candidate_commit === governing.ctrl002Commit
+  && ctrl002.source_binding?.candidate_tree === governing.ctrl002Tree
+  && ctrl002.source_binding?.candidate_parent === governing.ctrl002Parent
+  && ctrl002.source_binding?.candidate_source_bundle_sha256 === governing.ctrl002Bundle
+  && ctrl002.verification?.workflow_state
+    === `SUCCESS_RUN_${governing.ctrl002Run}_JOB_${governing.ctrl002Job}_ATTEMPT_1`
+  && String(ctrl002.verification?.independent_verifier_state)
+    .includes(String(governing.ctrl002VerifierComment))
+  && String(ctrl002.verification?.independent_verifier_state)
+    .includes(String(governing.ctrl002TerminalComment)),
+  'CTRL-002 successor must bind the exact terminal verified PASS without relabeling history');
+
+pass(ctrl002Evidence.record_id === 'CTRL-002-PASS-EVIDENCE'
+  && ctrl002Evidence.version === '1.0.0'
+  && ctrl002Evidence.status === 'VERIFIED_PASS'
+  && ctrl002Evidence.source?.commit === governing.ctrl002Commit
+  && ctrl002Evidence.source?.tree === governing.ctrl002Tree
+  && ctrl002Evidence.source?.parent === governing.ctrl002Parent
+  && ctrl002Evidence.source?.source_bundle_sha256 === governing.ctrl002Bundle
+  && ctrl002Evidence.execution?.workflow_run_id === governing.ctrl002Run
+  && ctrl002Evidence.execution?.workflow_job_id === governing.ctrl002Job
+  && ctrl002Evidence.execution?.workflow_attempt === 1
+  && ctrl002Evidence.execution?.artifact_count === 0
+  && ctrl002Evidence.execution?.source_checkpoint_comment_id === governing.ctrl002SourceComment
+  && ctrl002Evidence.execution?.successful_workflow_checkpoint_comment_id
+    === governing.ctrl002SuccessComment
+  && ctrl002Evidence.independent_verification?.verifier_comment_id
+    === governing.ctrl002VerifierComment
+  && ctrl002Evidence.independent_verification?.terminal_verified_pass_comment_id
+    === governing.ctrl002TerminalComment
+  && ctrl002Evidence.governing_source?.sha256 === governing.manualSha256,
+  'CTRL-002 PASS artifact lacks an exact terminal source/run/verifier/manual binding');
+
+pass(ctrl003.record_id === 'CTRL-003' && ctrl003.task_id === 'CTRL-003'
+  && ctrl003.program_id === 'PROGRAM-A' && ctrl003.gate_id === 'GATE-001'
+  && ctrl003.version === '1.0.0' && ctrl003.pass_claim === false
+  && ctrl003.gate_completion_claim === false
+  && ctrl003.authorization?.authorization_id === governing.authorizationId
+  && ctrl003.authorization?.authorization_version === governing.authorizationVersion
+  && ctrl003.authorization?.command_id === governing.commandId
+  && ctrl003.authorization?.maximum_external_spend_usd === 0
+  && ctrl003.authorization?.maximum_workflow_executions === 6
+  && ctrl003.authorization?.maximum_job_minutes_per_execution === 12
+  && ctrl003.authorization?.maximum_hosted_job_minutes === 72
+  && ctrl003.authorization?.audit_agent_identities_used === 2
+  && ctrl003.authorization?.final_verifier_count === 1
+  && ctrl003.authorization?.final_verifier_model === 'GPT-5.6-sol'
+  && ctrl003.authorization?.final_verifier_reasoning === 'Ultra'
+  && ctrl003.authorization?.final_verifier_subagents === 0,
+  'CTRL-003 task identity, no-PASS posture, or authorization budget is inconsistent');
+pass(ctrl003.predecessor?.commit === governing.ctrl002Commit
+  && ctrl003.predecessor?.tree === governing.ctrl002Tree
+  && ctrl003.predecessor?.parent === governing.ctrl002Parent
+  && ctrl003.predecessor?.source_bundle_sha256 === governing.ctrl002Bundle
+  && ctrl003.predecessor?.workflow_run_id === governing.ctrl002Run
+  && ctrl003.predecessor?.workflow_job_id === governing.ctrl002Job
+  && ctrl003.predecessor?.verifier_comment_id === governing.ctrl002VerifierComment
+  && ctrl003.predecessor?.terminal_comment_id === governing.ctrl002TerminalComment,
+  'CTRL-003 predecessor binding differs from terminal CTRL-002 evidence');
+pass(ctrl003.immutable_compilation_identity?.wave_id === 'WAVE-G1-001'
+  && ctrl003.immutable_compilation_identity?.control_epoch === 1
+  && ctrl003.immutable_compilation_identity?.must_not_increment_reopen_reactivate_or_modify === true
+  && ctrl003.immutable_compilation_identity?.real_wave_concurrency_budget_raised === false
+  && ctrl003.immutable_compilation_identity?.runtime_generation_is_separate_and_monotonic === true,
+  'CTRL-003 must preserve the frozen wave/epoch and separate runtime generation');
+pass(ctrl003.coordinator_contract?.database_time_is_authoritative === true
+  && ctrl003.coordinator_contract?.expiry_rule === 'database_now >= expires_at'
+  && ctrl003.coordinator_contract?.default_concurrency === 1
+  && ctrl003.coordinator_contract?.parallel_proof_wave === 'isolated synthetic only'
+  && ctrl003.coordinator_contract?.pause?.revocation_reversible === false
+  && String(ctrl003.coordinator_contract?.crash_orphan_scope).includes('CTRL-006'),
+  'CTRL-003 coordinator contract lacks database-time, concurrency, pause, or scope controls');
+pass(ctrl003.proof_matrix?.length >= 17 && ctrl003.acceptance_criteria?.length >= 9,
+  'CTRL-003 proof matrix or acceptance criteria is incomplete');
+pass(JSON.stringify(ctrl003.mutable_surfaces) === JSON.stringify(mutableManifest),
+  'CTRL-003 task mutable-surfaces list must equal the exact frozen manifest');
+pass(ctrl003.explicit_exclusions?.some((value) => String(value).includes('CTRL-004'))
+  && ctrl003.explicit_exclusions?.some((value) => String(value).includes('persistent coordinator'))
+  && ctrl003.explicit_exclusions?.some((value) => String(value).includes('Product OS')),
+  'CTRL-003 exclusions must retain successor, persistent-runtime, and Product OS boundaries');
+
+pass(program.version === '1.0.10'
+  && program.status === 'ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_AUTH010'
+  && program.pass_claim === false
+  && program.deterministic_order?.authoritative_primary_next === 'CTRL-003'
+  && program.active_wave?.wave_id === 'WAVE-G1-001'
+  && program.active_wave?.control_epoch === 1
+  && program.active_wave?.branch === 'build/gate1-ctrl-002'
+  && program.active_wave?.stacked_base === 'build/gate1-ctrl-001'
+  && program.active_wave?.stacked_pull_request === 2
+  && program.active_wave?.concurrency_budget === 1
+  && program.active_source_packet?.task_id === 'CTRL-003'
+  && program.active_source_packet?.branch === 'build/gate1-ctrl-003'
+  && program.active_source_packet?.stacked_base === 'build/gate1-ctrl-002'
+  && program.active_source_packet?.separate_from_frozen_wave_identity === true
+  && program.authority?.authorization_id === governing.authorizationId
+  && program.authority?.workflow_executions_used === 0,
+  'PROGRAM-A must preserve frozen wave identity and route primary-next to bounded CTRL-003');
+const finiteTasks = Array.from({ length: 8 }, (_, index) =>
+  `CTRL-${String(index + 1).padStart(3, '0')}`);
+pass(JSON.stringify(program.active_wave?.task_ids) === JSON.stringify(finiteTasks)
+  && JSON.stringify((program.dependency_dag ?? []).map((edge) => edge.task_id))
+    === JSON.stringify(finiteTasks)
+  && (program.dependency_dag ?? []).every((edge, index) =>
+    JSON.stringify(edge.depends_on) === JSON.stringify(index === 0 ? [] : [finiteTasks[index - 1]]))
+  && (program.gate_exit_coverage ?? []).length === 8,
+  'frozen Gate 1 graph or exit coverage changed');
+
+pass(gate.version === '1.0.16'
+  && gate.status === 'ACTIVE_CTRL001_CTRL002_PASS_CTRL003_AUTH010'
+  && gate.pass_claim === false && gate.completion_claim === false
+  && gate.active_task === 'CTRL-003' && gate.next_task_pointer === 'CTRL-003'
+  && gate.tasks?.find((task) => task.task_id === 'CTRL-001')?.status === 'PASSED'
+  && gate.tasks?.find((task) => task.task_id === 'CTRL-002')?.status === 'PASSED'
+  && String(gate.tasks?.find((task) => task.task_id === 'CTRL-003')?.status)
+    .includes('AUTHORIZED_SOURCE_CANDIDATE')
+  && gate.authority?.authorization_id === governing.authorizationId
+  && gate.budget?.maximum_ctrl003_workflow_executions_this_authorization === 6
+  && gate.budget?.ctrl003_workflow_executions_used_this_authorization === 0
+  && gate.budget?.ctrl003_workflow_executions_remaining_this_authorization === 6
+  && gate.budget?.maximum_ctrl003_hosted_job_minutes === 72
+  && gate.budget?.real_wave_concurrency_budget === 1
+  && gate.budget?.real_wave_concurrency_budget_raised === false,
+  'GATE-001 must route CTRL-003 without claiming completion or changing the real wave budget');
+
+const closed009 = authorizationRegister.authorizations?.find((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-009' && entry.version === '1.0.3');
+const active010 = authorizationRegister.authorizations?.find((entry) =>
+  entry.authorization_id === governing.authorizationId && entry.version === governing.authorizationVersion);
+pass(authorizationRegister.version === '1.0.14'
+  && closed009?.status === 'CLOSED_AT_VERIFIED_CTRL002_PASS'
+  && closed009?.closed_at
+  && closed009?.terminal_condition === 'VERIFIED_CTRL002_PASS_COMMENT_5520931677'
+  && closed009?.terminal_evidence?.commit === governing.ctrl002Commit
+  && closed009?.terminal_evidence?.workflow_run_id === governing.ctrl002Run
+  && closed009?.terminal_evidence?.independent_verifier_comment_id === governing.ctrl002VerifierComment
+  && closed009?.budget?.workflow_executions_used === 3
+  && closed009?.budget?.workflow_executions_unused_expired === 3
+  && active010?.status === 'ACTIVE_BOUNDED_CTRL003_CONSTRUCTION'
+  && active010?.command_id === governing.commandId
+  && active010?.budget?.maximum_workflow_executions === 6
+  && active010?.budget?.workflow_executions_used === 0
+  && active010?.budget?.maximum_hosted_job_minutes === 72
+  && active010?.final_verifier?.prior_ctrl002_verifier_registry_state
+    === 'not addressable before any CTRL-003 verifier request',
+  'Authorization Register must close -009 and bind the exact active -010 envelope');
+
+const evidenceById = new Map((evidenceRegister.entries ?? []).map((entry) => [entry.evidence_id, entry]));
+pass(evidenceRegister.version === '1.0.23' && evidenceRegister.pass_claim === false
+  && evidenceRegister.task_pass_claims?.['CTRL-001'] === true
+  && evidenceRegister.task_pass_claims?.['CTRL-002'] === true
+  && evidenceRegister.task_pass_claims?.['CTRL-003'] === false
+  && String(evidenceById.get('EVD-CTRL002-CI-011')?.identity).includes(String(governing.ctrl002Run))
+  && String(evidenceById.get('EVD-CTRL002-VERIFIER-004')?.identity)
+    .includes(String(governing.ctrl002VerifierComment))
+  && String(evidenceById.get('EVD-CTRL002-PASS-001')?.identity)
+    .includes(String(governing.ctrl002TerminalComment))
+  && evidenceById.get('EVD-AUTH-G1A-010')?.identity
+    === `authorization:${governing.authorizationId}@${governing.authorizationVersion}`
+  && evidenceById.get('EVD-CTRL003-PREFLIGHT-001')?.identity
+    === `github:branch/build/gate1-ctrl-003@${governing.ctrl002Commit}`
+  && evidenceById.get('EVD-CTRL003-SOURCE-001')?.identity
+    === 'computed-at-validation:CTRL003_SOURCE_BUNDLE_SHA256',
+  'Evidence Register lacks terminal CTRL-002 or pre-execution CTRL-003 bindings');
+
+const repoObservation = currentState.systems?.find((entry) =>
+  entry.observation_id === 'OBS-GITHUB-REPO-001');
+const ciObservation = currentState.systems?.find((entry) =>
+  entry.observation_id === 'OBS-GITHUB-CI-001');
+pass(currentState.version === '1.0.18'
+  && currentState.task_pass_claims?.['CTRL-001'] === true
+  && currentState.task_pass_claims?.['CTRL-002'] === true
+  && currentState.task_pass_claims?.['CTRL-003'] === false
+  && currentState.active_execution_authority === governing.authorizationId
+  && currentState.authorization?.workflow_executions_used === 0
+  && currentState.authorization?.workflow_executions_remaining === 6
+  && repoObservation?.version === '1.13.0'
+  && repoObservation?.observed_identity?.ctrl003_branch?.start_sha === governing.ctrl002Commit
+  && repoObservation?.observed_identity?.ctrl003_branch?.pull_request === null
+  && repoObservation?.observed_identity?.ctrl003_branch?.active_workflow_present === false
+  && ciObservation?.version === '1.16.0'
+  && ciObservation?.observed_identity?.ctrl003_workflow_executions_used === 0,
+  'Current State must bind the exact pre-PR CTRL-003 source state without PASS');
+
+const migration = text('db/migrations/003_build_control_coordinator_safety.sql');
+for (const fragment of [
+  'CREATE ROLE veroxa_coordinator_guardian',
+  'NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
+  'CREATE SEQUENCE build_control.coordinator_fence_tokens',
+  'CREATE TABLE build_control.coordinator_wave_policies',
+  'CREATE TABLE build_control.coordinator_authority_admissions',
+  'CREATE TABLE build_control.coordinator_authority_revocations',
+  'CREATE TABLE build_control.coordinator_leases',
+  'CREATE TABLE build_control.coordinator_lock_claims',
+  'CREATE TABLE build_control.coordinator_lease_events',
+  'CREATE VIEW build_control.coordinator_runtime_state',
+  'CREATE FUNCTION build_control.canonical_lock_set',
+  'CREATE FUNCTION build_control.acquire_coordinator_leader',
+  'CREATE FUNCTION build_control.acquire_coordinator_task_lease',
+  'CREATE FUNCTION build_control.heartbeat_coordinator_lease',
+  'CREATE FUNCTION build_control.checkpoint_coordinator_lease',
+  'CREATE FUNCTION build_control.pause_coordinator',
+  'CREATE FUNCTION build_control.release_coordinator_lease',
+  'CREATE FUNCTION build_control.resume_coordinator',
+  'SET search_path = pg_catalog, build_control',
+  'SET row_security = off',
+  'clock_timestamp()',
+  'database_now >= state.expires_at',
+  'pg_advisory_xact_lock',
+  'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA build_control FROM PUBLIC',
+  'ALTER DEFAULT PRIVILEGES FOR ROLE veroxa_coordinator_guardian',
+  'OWNER TO veroxa_coordinator_guardian'
+]) pass(migration.includes(fragment), `migration 003 lacks ${fragment}`);
+pass(!/\b(?:tenant|restaurant|menu|customer|momo|media)[_-](?:id|record|data)\b/i.test(migration),
+  'migration 003 contains a Product OS identifier');
+pass(!/\b(?:CREATE|ALTER)\s+(?:POLICY|PUBLICATION|SUBSCRIPTION)\b/i.test(migration),
+  'migration 003 must not create Product/RLS publication authority');
+pass(!/\b(?:dblink|http_|net\.|pg_cron|cron\.|listen\s|notify\s)/i.test(migration),
+  'migration 003 must not add external, scheduler, or persistent-worker effects');
+
+const bootstrap = text('db/bootstrap/bootstrap_ctrl003.psql');
+for (const fragment of [
+  'BEGIN;', 'ON_ERROR_STOP', 'pg_advisory_xact_lock',
+  '003_build_control_coordinator_safety.sql', 'ctrl003_test_fail_after_migration',
+  'schema_migrations', 'COMMIT;', 'ctrl003-bootstrap-ok'
+]) pass(bootstrap.includes(fragment), `CTRL-003 bootstrap lacks ${fragment}`);
+
+const sqlProof = text('db/tests/003_ctrl003.sql');
+const proofFragments = [
+  'database_time_expiry_equality', 'application_clock_spoof_resistance',
+  'heartbeat_before_expiry', 'heartbeat_at_expiry', 'heartbeat_after_expiry',
+  'monotonic_fence_release_reacquire', 'monotonic_fence_expiry_reacquire',
+  'crash_before_boundary', 'crash_after_boundary', 'orphan_lease_reconciliation',
+  'drain_before_boundary', 'drain_during_boundary', 'fence_before_boundary',
+  'fence_during_boundary', 'pause_heartbeat_expiry_takeover',
+  'resume_stale_baseline', 'resume_stale_authorization', 'resume_revocation',
+  'resume_stale_dependency', 'resume_stale_task_head', 'resume_stale_compatibility',
+  'resume_stale_budget', 'resume_ambiguous_effect', 'malformed_lock',
+  'duplicate_lock', 'alias_collision', 'incomplete_lock', 'hierarchical_overlap',
+  'valid_idempotent_replay', 'contradictory_replay', 'rollback_without_residue',
+  'direct_owner_forgery', 'supporting_row_forgery', 'ctrl003-sql-tests-ok'
+];
+for (const fragment of proofFragments) {
+  pass(sqlProof.includes(fragment), `CTRL-003 SQL proof lacks marker ${fragment}`);
+}
+for (const path of [
+  'db/tests/ctrl003_race_setup.sql',
+  'db/tests/ctrl003_leader_contender_a.sql',
+  'db/tests/ctrl003_leader_contender_b.sql',
+  'db/tests/ctrl003_overlap_contender.sql',
+  'db/tests/ctrl003_disjoint_contender_a.sql',
+  'db/tests/ctrl003_disjoint_contender_b.sql',
+  'db/tests/ctrl003_stale_fence_contender.sql',
+  'db/tests/ctrl003_pause_contender.sql',
+  'db/tests/ctrl003_race_verify.sql'
+]) pass(text(path).includes('ctrl003-'), `${path} lacks a deterministic CTRL-003 marker`);
+
+const runner = text('scripts/test-ctrl003-postgres.mjs');
+for (const fragment of [
+  "const allowedHosts = new Set(['127.0.0.1', '[::1]'])",
+  "parsedUrl.port !== '5432'", "parsedUrl.username !== 'postgres'",
+  'CTRL003_DISPOSABLE_DATABASE', 'CTRL003_ISOLATED_CLUSTER',
+  'CTRL003_POSTGRES_SERVICE_CONTAINER_ID', 'pre_ctrl003_absent.sql',
+  'post_ctrl003_failure_absent.sql', 'ctrl003_catalog_fingerprint.sql',
+  '003_ctrl003.sql', 'ctrl003_leader_contender_a.sql',
+  'ctrl003_leader_contender_b.sql', 'ctrl003_overlap_contender.sql',
+  'ctrl003_disjoint_contender_a.sql', 'ctrl003_disjoint_contender_b.sql',
+  'ctrl003_stale_fence_contender.sql', 'ctrl003_pause_contender.sql',
+  'postgres_client', 'PostgreSQL 17.11', 'pg_dump', 'pg_restore',
+  'synthetic_backup_restore', 'retained_backup: false',
+  'CTRL003_POSTGRES_TESTS_PASS_CANDIDATE_ONLY'
+]) pass(runner.includes(fragment), `CTRL-003 runner lacks ${fragment}`);
+pass(!/exec(?:Sync)?\s*\(/.test(runner), 'CTRL-003 runner must not invoke a shell');
+
+const draftWorkflow = text('ci/drafts/ctrl003.github-actions.yml');
+const activeWorkflow = text('.github/workflows/ctrl003.yml');
+const active = Boolean(activeWorkflow);
+const workflow = active ? activeWorkflow : draftWorkflow;
+const numberMatch = workflow.match(/github\.event\.pull_request\.number == ([0-9]+)/);
+const boundPrNumber = Number(numberMatch?.[1] ?? Number.NaN);
+pass(!active || activeWorkflow === draftWorkflow,
+  'active and inactive CTRL-003 workflow copies must be byte-identical');
+pass(active ? Number.isInteger(boundPrNumber) && boundPrNumber > 2 : boundPrNumber === 0,
+  active ? 'active workflow must bind the read-back CTRL-003 PR number'
+    : 'inactive workflow must retain the fail-closed PR number 0 sentinel');
+pass(workflow.includes(`group: ctrl003-pr-${boundPrNumber}`),
+  'workflow concurrency group must bind the exact PR number');
+pass(workflow.includes('pull_request:')
+  && workflow.includes('types: [opened, synchronize, reopened]')
+  && workflow.includes('branches:\n      - build/gate1-ctrl-002')
+  && !/\b(?:workflow_dispatch|push|schedule|repository_dispatch):/.test(workflow),
+  'CTRL-003 workflow event contract must be pull-request-only on the exact base');
+const workflowPathBlock = workflow.match(/    paths:\n([\s\S]*?)\n\npermissions:/)?.[1] ?? '';
+const workflowPaths = [...workflowPathBlock.matchAll(/^      - "([^"]+)"$/gm)]
+  .map((match) => match[1]);
+pass(JSON.stringify(workflowPaths) === JSON.stringify(mutableManifest),
+  'CTRL-003 workflow path allowlist must equal the exact mutable manifest');
+pass(workflow.includes('permissions:\n  contents: read')
+  && !workflow.includes('id-token:') && !workflow.includes('pull-requests: write'),
+  'CTRL-003 workflow permissions must be contents:read only');
+for (const fragment of [
+  "github.event.pull_request.draft == true",
+  'github.event.pull_request.head.repo.full_name == github.repository',
+  "github.head_ref == 'build/gate1-ctrl-003'",
+  "github.base_ref == 'build/gate1-ctrl-002'",
+  'runs-on: ubuntu-24.04', 'timeout-minutes: 12',
+  'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683',
+  'persist-credentials: false', 'ref: ${{ github.event.pull_request.head.sha }}',
+  'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+  'node-version: 24.19.0',
+  'postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4',
+  'POSTGRES_DB: ctrl003_ci',
+  'npm ci --ignore-scripts --offline --no-audit --no-fund',
+  'npm run test:ctrl003-static', 'npm run test:ctrl003-runner-guard',
+  'npm run test:postgres', 'npm run test:ctrl002-postgres',
+  'npm run test:ctrl003-postgres'
+]) pass(workflow.includes(fragment), `CTRL-003 workflow lacks ${fragment}`);
+pass(!/(?:secrets\.|id-token:|environment:|deployment|actions\/(?:cache|upload-artifact|download-artifact)@)/i.test(workflow),
+  'CTRL-003 workflow references a secret, OIDC, environment, deployment, cache, or artifact action');
+const actionUses = [...workflow.matchAll(/uses:\s*([^\s#]+)/g)].map((match) => match[1]);
+pass(JSON.stringify(actionUses) === JSON.stringify([
+  'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683',
+  'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020'
+]), 'CTRL-003 workflow must use only the two exact pinned actions');
+
+pass(packageJson.version === '0.3.0' && packageLock.version === '0.3.0'
+  && packageJson.scripts?.['test:ctrl003-static'] === 'node scripts/validate-ctrl003.mjs'
+  && packageJson.scripts?.['test:ctrl003-runner-guard']
+    === 'node scripts/test-ctrl003-postgres.mjs --self-test-target-safety'
+  && packageJson.scripts?.['test:ctrl003-postgres'] === 'node scripts/test-ctrl003-postgres.mjs'
+  && Object.keys(packageJson.dependencies ?? {}).length === 0
+  && Object.keys(packageJson.devDependencies ?? {}).length === 0
+  && Object.keys(packageLock.packages?.['']?.dependencies ?? {}).length === 0
+  && Object.keys(packageLock.packages?.['']?.devDependencies ?? {}).length === 0,
+  'CTRL-003 package metadata must remain dependency-free and expose exact scripts');
+
+const activeDocs = text('docs/ACTIVE_DOCS_INDEX.md');
+for (const fragment of [
+  '| Version | 1.0.23 |', governing.authorizationId, governing.ctrl002Commit,
+  'tasks/CTRL-003.json', 'evidence/CTRL-002-PASS.json',
+  'No record listed here claims that CTRL-003'
+]) pass(activeDocs.includes(fragment), `Active Documents Index lacks ${fragment}`);
+pass(text('AGENTS.md').includes('Version: 1.0.14')
+  && text('AGENTS.md').includes(governing.authorizationId)
+  && text('AGENTS.md').includes('Current CTRL-003 build authority')
+  && text('README.md').includes('CTRL-003 candidate')
+  && text('README.md').includes('CTRL-003 outcome'),
+  'repository policy or README does not route the current CTRL-003 authority');
+
+const highConfidenceSecretPatterns = [
+  ['GitHub token', /\bgh[pousr]_[A-Za-z0-9]{30,}\b/],
+  ['OpenAI-style secret', /\bsk-(?:proj-)?[A-Za-z0-9_-]{24,}\b/],
+  ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
+  ['Slack token', /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/],
+  ['private key', /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/],
+  ['credential-bearing PostgreSQL URL', /postgres(?:ql)?:\/\/[^\s:@/]+:[^\s@/]+@/]
+];
+for (const [path, contents] of files) {
+  const source = contents.toString('utf8');
+  for (const [label, pattern] of highConfidenceSecretPatterns) {
+    pass(!pattern.test(source), `${path} contains a high-confidence ${label} pattern`);
+  }
+}
+
+const bundleRows = sourceBundlePaths
+  .filter((path) => files.has(path))
+  .map((path) => `${path}\0${sha256(files.get(path))}`)
+  .sort();
+const sourceBundleSha256 = sha256(bundleRows.join('\n'));
+pass(bundleRows.length === sourceBundlePaths.filter((path) => observedPaths.includes(path)).length,
+  'CTRL-003 source bundle path set was not read completely');
+
+if (failures.length > 0) {
+  console.error(JSON.stringify({
+    status: 'CTRL003_STATIC_VALIDATION_FAILED',
+    workflow_state: active ? 'ACTIVE' : 'INACTIVE_PRE_PR',
+    mutable_manifest_paths: mutableManifest.length,
+    frozen_parent_paths: Object.keys(frozenParentFiles).length,
+    source_bundle_paths: bundleRows.length,
+    ctrl003_source_bundle_sha256: sourceBundleSha256,
+    failures
+  }, null, 2));
+  process.exit(1);
+}
+
+console.log(JSON.stringify({
+  status: 'CTRL003_STATIC_VALIDATION_PASS_CANDIDATE_ONLY',
+  workflow_state: active ? `ACTIVE_EXACT_PR_${boundPrNumber}_BOUND` : 'INACTIVE_PRE_PR_SENTINEL',
+  governing_manual_sha256: governing.manualSha256,
+  frozen_ctrl001_commit: governing.ctrl001Commit,
+  frozen_ctrl001_tree: governing.ctrl001Tree,
+  frozen_ctrl002_commit: governing.ctrl002Commit,
+  frozen_ctrl002_tree: governing.ctrl002Tree,
+  mutable_manifest_paths: mutableManifest.length,
+  frozen_parent_paths: Object.keys(frozenParentFiles).length,
+  source_bundle_paths: bundleRows.length,
+  ctrl003_source_bundle_sha256: sourceBundleSha256,
+  ctrl003_acceptance: 'CANDIDATE ONLY: hosted PostgreSQL 17.11 proof and one independent exact-head verifier remain required'
+}, null, 2));

@@ -1,12 +1,12 @@
 {
   "record_id": "PROGRAM-A",
   "record_type": "build_program",
-  "version": "1.0.9",
-  "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3",
+  "version": "1.0.10",
+  "status": "ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_AUTH010",
   "owner": "Veroxa Architecture",
   "created_at": "2026-09-02T03:03:02Z",
-  "updated_at": "2026-09-03T04:55:00Z",
-  "supersedes": ["PROGRAM-A@1.0.8"],
+  "updated_at": "2026-09-03T05:20:00Z",
+  "supersedes": ["PROGRAM-A@1.0.9"],
   "superseded_by": null,
   "name": "Program A - Controlled Foundation",
   "finite": true,
@@ -45,6 +45,13 @@
       "CTRL-008"
     ]
   },
+  "active_source_packet": {
+    "task_id": "CTRL-003",
+    "branch": "build/gate1-ctrl-003",
+    "stacked_base": "build/gate1-ctrl-002",
+    "stacked_pull_request": "PENDING_EXACT_READBACK",
+    "separate_from_frozen_wave_identity": true
+  },
   "dependency_dag": [
     { "task_id": "CTRL-001", "depends_on": [] },
     { "task_id": "CTRL-002", "depends_on": ["CTRL-001"] },
@@ -63,7 +70,7 @@
       "task_id ascending"
     ],
     "starvation_safety": "The active wave is finite and frozen before eligibility; immutable activation history permanently rejects later task or dependency insertion even after terminal supersession, and every eligible task receives one finite contiguous rank.",
-    "authoritative_primary_next": "CTRL-002"
+    "authoritative_primary_next": "CTRL-003"
   },
   "irreversible_wave_freeze": {
     "permanent_fact": "Any historical active/frozen version permanently freezes that wave and control epoch.",
@@ -176,35 +183,35 @@
     { "exit_id": "EXIT-G1-CTRL-008", "covered_by": ["CTRL-008"] }
   ],
   "authority": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-03-009",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-03-010",
     "authorization_version": "1.0.0",
-    "correction_strategy": "guardian-owned-canonical-atomic-pass-integrity",
+    "correction_strategy": "guardian-owned-coordinator-safety",
     "correction_strategies_authorized": 1,
     "correction_strategies_used": 1,
     "maximum_workflow_executions": 6,
-    "workflow_executions_used": 2,
-    "workflow_executions_remaining": 4,
+    "workflow_executions_used": 0,
+    "workflow_executions_remaining": 6,
     "normal_workflow_executions": 3,
-    "normal_workflow_executions_used": 2,
-    "normal_workflow_executions_remaining": 1,
+    "normal_workflow_executions_used": 0,
+    "normal_workflow_executions_remaining": 3,
     "audited_workflow_executions": 2,
     "reserved_final_workflow_executions": 1,
     "final_independent_verifier_count": 1,
     "preferred_verifier_model": "GPT-5.6-sol",
     "preferred_verifier_reasoning": "Ultra",
-    "preferred_verifier_comment_to_reuse": 5518235862,
-    "replacement_verifier_permitted_only_if_preferred_unavailable": true,
+    "prior_ctrl002_verifier_addressable": false,
+    "replacement_verifier_count_permitted": 1,
     "maximum_external_spend_usd": 0,
     "merge_authorized": false,
     "production_authorized": false
   },
   "pass_claim": false,
   "limitations": [
-    "Only CTRL-001 is independently passed. Authorization -007 execution 1, run/job 33696236524 / 100465590531, failed at an incidental stale-error fixture expectation after static, guard, and frozen CTRL-001 proofs passed; its final run then succeeded but the independent verifier denied the resulting candidate.",
-    "The frozen denied CTRL-002 predecessor is exact head 577e7cdb5adc05321e7f37ec15b259265563a05f, tree 368cb562c15baa99a0eb8454ccb56f23933072d2, parent be8a36a4f0278890d246c3372269f5c049ddd6ca, source bundle 74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208, successful run/job 33697035388 / 100468032950, workflow checkpoint 5518167795, verifier DENY 5518235862, and terminal blocker 5518241743; it creates no PASS claim.",
-    "Authorization -009 execution 1 removed the owner-role FK SQLSTATE 42501 fingerprint. Execution 2 at exact head d14c55b5709827d812ca8c05f6ff41d7fdf1c455 removed the invalid-enum fingerprint and advanced to line 1408, where ALTER TABLE encountered valid earlier deferred constraint-trigger events before the legacy malformed-PASS fixture. The localized drain-and-restore repair is pending execution 3; two of six runs are used and four remain.",
-    "After a successful final exact-head workflow, exactly one GPT-5.6-sol verifier at Ultra reasoning may act, preferring reactivation of the verifier that issued comment 5518235862 and otherwise permitting exactly one replacement only if that identity is unavailable.",
-    "CTRL-003 through CTRL-008 remain dependency-blocked.",
+    "CTRL-001 and CTRL-002 are independently passed on their exact frozen source heads; every earlier CTRL-002 failure and DENY remains preserved.",
+    "Authorization -009 closed at terminal CTRL-002 VERIFIED PASS on exact head 20a8647a942d6a02aa2b99e506374f27da1b6d37; its unused capacity expired.",
+    "Authorization -010 permits only bounded CTRL-003 coordinator-safety source, one stacked draft PR, up to six zero-cost workflow runs, and one final GPT-5.6-sol Ultra verifier after successful-head freeze.",
+    "WAVE-G1-001, control_epoch 1, its task graph, and real concurrency budget one remain immutable; all parallel proof is isolated and synthetic.",
+    "CTRL-004 through CTRL-008 remain dependency-blocked.",
     "No persistent coordinator, production Build-control database, Product OS, Supabase, Sites, provider, or external delivery is activated."
   ]
 }
