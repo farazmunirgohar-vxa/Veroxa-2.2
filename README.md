@@ -28,7 +28,11 @@ CTRL-003 substantive source is read-back-bound to commit
 `20a8647a942d6a02aa2b99e506374f27da1b6d37`, and preactivation source bundle
 `c710539d85cb4874a4ec90815e210c3aaaae7d2115e560f6ca500e54106ffbf4`.
 Draft PR #3 was read back open, draft, unmerged, same-repository, and stacked
-onto `build/gate1-ctrl-002`. No hosted result or CTRL-003 PASS is claimed here.
+onto `build/gate1-ctrl-002`. Run/job `33729175132 / 100564965675` passed every
+static, guard, CTRL-001, and CTRL-002 stage, then failed before migration 003
+because the new runner falsely required a major-17 host `psql` client. Ordinary
+repair 1 accepts a valid compatible client and separately fails closed unless a
+live server query reports exact PostgreSQL 17.11. No CTRL-003 PASS is claimed.
 
 ## CTRL-003 outcome
 
@@ -374,9 +378,9 @@ It proves:
   after a successful head is frozen. It permits no multiple final verifiers,
   manual dispatch, paid use, artifacts, cache storage, repository settings,
   merge, deployment, persistent runtime, production, or external delivery.
-- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. The source is bound to draft
-  PR #3 and its paired activation workflow, but no hosted result or verifier
-  decision is claimed by these source records.
+- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. Run 1 failed with zero
+  artifacts at the client/server-version boundary before migration 003;
+  ordinary repair 1 awaits hosted run 2. No verifier decision is claimed.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 

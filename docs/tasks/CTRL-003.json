@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-003",
   "record_type": "build_task",
-  "version": "1.0.1",
-  "status": "AUTHORIZED_PR3_BOUND_WORKFLOW_CANDIDATE_PENDING_VERIFICATION",
+  "version": "1.0.2",
+  "status": "RUN1_FAILED_MEASURABLE_PROGRESS_REPAIR1_PENDING_RUN2",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-03T05:20:00Z",
-  "updated_at": "2026-09-03T07:31:00Z",
-  "supersedes": ["CTRL-003@1.0.0"],
+  "updated_at": "2026-09-03T07:42:00Z",
+  "supersedes": ["CTRL-003@1.0.1"],
   "superseded_by": null,
   "task_id": "CTRL-003",
   "gate_id": "GATE-001",
@@ -185,6 +185,29 @@
     "merge, default branch, repository settings, branch protection, release, deployment, production, staging, Supabase, Sites, providers, external delivery, customer or restaurant data",
     "paid use, cache, artifact upload, retained database or backup, deletion, destructive action, Level D or Level E consequences"
   ],
+  "execution_history": [{
+    "candidate": 1,
+    "commit": "a1ecc491f40e73606fcdc75b7999a6312eefc1ec",
+    "tree": "0f30b3be8a8d529be17cecfb8dac9d5e8826733c",
+    "parent": "d80294100278f047e4b2674d8d778bb95c7635e1",
+    "source_bundle_sha256": "220564eca2b42ca4e12c0c70a78fce87f3394294f895eb65244f696e13b2d637",
+    "workflow_run_id": 33729175132,
+    "workflow_job_id": 100564965675,
+    "workflow_attempt": 1,
+    "result": "FAILURE_CLIENT_VERSION_GUARD_BEFORE_CTRL003_MIGRATION",
+    "artifact_count": 0,
+    "failure_checkpoint_comment_id": 5522318309,
+    "failure_fingerprint": {
+      "step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+      "exact_test": "scripts/test-ctrl003-postgres.mjs client-version precondition",
+      "error_class": "runner compatibility guard",
+      "sqlstate": null,
+      "root_cause": "The runner falsely required host psql major 17 instead of independently proving that the connected pinned server is exact PostgreSQL 17.11."
+    },
+    "measurable_progress": true,
+    "strategy_revision": 0,
+    "repair": "Add compatible host-client self-tests, retain availability and target guards, and fail closed on a live exact server_version 17.11 query before migration 003."
+  }],
   "verification": {
     "required_commands": [
       "npm ci --ignore-scripts --offline --no-audit --no-fund",
@@ -194,7 +217,9 @@
       "npm run test:ctrl002-postgres",
       "npm run test:ctrl003-postgres"
     ],
-    "workflow_state": "PR3_BOUND_PAIRED_ACTIVATION_PENDING_FIRST_AUTOMATIC_RUN",
+    "workflow_state": "RUN1_FAILED_REPAIR1_SOURCE_VALIDATED_PENDING_RUN2",
+    "workflow_executions_used": 1,
+    "workflow_executions_remaining": 5,
     "source_bundle_state": "COMPUTED_BY_STATIC_VALIDATOR_AFTER_ALL_FILES_ARE_FINAL",
     "pass_claim": false
   },

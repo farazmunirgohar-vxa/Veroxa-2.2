@@ -69,6 +69,15 @@ const buildChildEnv = (environment) => {
   return sanitized;
 };
 
+const requireAvailablePsqlClient = (result) => {
+  const observed = result.stdout?.trim() ?? '';
+  if (result.error || result.status !== 0
+    || !/^psql \(PostgreSQL\) [0-9]+(?:\.[0-9]+){1,2}(?:\s|$)/.test(observed)) {
+    throw new Error(`A working PostgreSQL psql client is required; observed ${observed || '(unavailable)'}`);
+  }
+  return observed;
+};
+
 const runGuardSelfTest = () => {
   const accepted = [
     'postgresql://postgres@127.0.0.1:5432/ctrl003_ci',
@@ -120,13 +129,26 @@ const runGuardSelfTest = () => {
     || sanitized.PGCONNECT_TIMEOUT !== '5' || sanitized.PATH !== '/test/bin') {
     throw new Error('CTRL-003 PostgreSQL environment sanitization failed.');
   }
+  for (const compatibleVersion of [
+    'psql (PostgreSQL) 16.15 (Ubuntu 16.15-1.pgdg24.04+2)',
+    'psql (PostgreSQL) 17.11'
+  ]) {
+    if (requireAvailablePsqlClient({ status: 0, stdout: compatibleVersion })
+      !== compatibleVersion) {
+      throw new Error('Compatible psql client regression failed.');
+    }
+  }
+  let missingClientRefused = false;
+  try { requireAvailablePsqlClient({ status: 1, stdout: '' }); } catch { missingClientRefused = true; }
+  if (!missingClientRefused) throw new Error('Unavailable psql client was accepted.');
   console.log(JSON.stringify({
     status: 'CTRL003_RUNNER_GUARD_PASS',
     accepted_cases: accepted.length,
     rejected_cases: rejected.length,
     service_container_cases: 5,
     exact_output_cases: 4,
-    environment_sanitization_cases: 1
+    environment_sanitization_cases: 1,
+    client_version_compatibility_cases: 3
   }, null, 2));
 };
 
@@ -160,9 +182,18 @@ const childEnv = buildChildEnv(process.env);
 const psqlVersion = spawnSync('psql', ['--version'], {
   encoding: 'utf8', env: childEnv, timeout: 5000
 });
-if (psqlVersion.error || psqlVersion.status !== 0
-  || !/\(PostgreSQL\) 17\.\d+(?:\.\d+)?\b/.test(psqlVersion.stdout)) {
-  throw new Error(`PostgreSQL 17 psql is required; observed ${psqlVersion.stdout?.trim()}`);
+const psqlClientVersion = requireAvailablePsqlClient(psqlVersion);
+
+const serverVersionResult = spawnSync('psql', [
+  '-X', '--dbname', databaseUrl, '--tuples-only', '--no-align',
+  '--command', 'SHOW server_version;'
+], {
+  encoding: 'utf8', env: childEnv, timeout: 5000
+});
+const postgresServerVersion = serverVersionResult.stdout?.trim() ?? '';
+if (serverVersionResult.error || serverVersionResult.status !== 0
+  || !/^17\.11(?:\s|$)/.test(postgresServerVersion)) {
+  throw new Error(`Exact PostgreSQL 17.11 server is required; observed ${postgresServerVersion || '(unavailable)'}`);
 }
 
 const ctrl001MigrationPath = resolve(root, 'db/migrations/001_build_control_ctrl001.sql');
@@ -406,7 +437,8 @@ dockerExec(['rm', '-f', backupPath], 5000);
 
 console.log(JSON.stringify({
   status: 'CTRL003_POSTGRES_TESTS_PASS_CANDIDATE_ONLY',
-  postgres_client: psqlVersion.stdout.trim(),
+  postgres_client: psqlClientVersion,
+  postgres_server: postgresServerVersion,
   migrations: migrationHashes,
   pristine_install: 'test-verified',
   injected_rollback: 'test-verified',

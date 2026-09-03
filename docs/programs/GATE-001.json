@@ -1,21 +1,21 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.17",
-  "status": "ACTIVE_CTRL001_CTRL002_PASS_CTRL003_PR3_ACTIVATION",
+  "version": "1.0.18",
+  "status": "ACTIVE_CTRL001_CTRL002_PASS_CTRL003_RUN1_FAILED_REPAIR1",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T07:31:00Z",
-  "supersedes": ["GATE-001@1.0.16"],
+  "updated_at": "2026-09-03T07:42:00Z",
+  "supersedes": ["GATE-001@1.0.17"],
   "superseded_by": null,
   "program": {
     "program_id": "PROGRAM-A",
-    "version": "1.0.11",
+    "version": "1.0.12",
     "name": "Minimal Auto-Build Control Plane",
-    "status": "ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_PR3_ACTIVATION",
+    "status": "ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_RUN1_FAILED_REPAIR1",
     "owner": "Veroxa Build Program",
     "created_at": "2026-09-01T03:40:27Z",
-    "updated_at": "2026-09-03T07:31:00Z",
+    "updated_at": "2026-09-03T07:42:00Z",
     "start_condition": "Adopted Operations Manual v2.0, recorded Gate 0 Current State and placement, and FD-004 authority",
     "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
     "supersedes": [],
@@ -38,11 +38,11 @@
     "correction_strategies_authorized": 1,
     "correction_strategies_used": 1,
     "maximum_workflow_executions": 6,
-    "workflow_executions_used": 0,
-    "workflow_executions_remaining": 6,
+    "workflow_executions_used": 1,
+    "workflow_executions_remaining": 5,
     "normal_workflow_executions": 3,
-    "normal_workflow_executions_used": 0,
-    "normal_workflow_executions_remaining": 3,
+    "normal_workflow_executions_used": 1,
+    "normal_workflow_executions_remaining": 2,
     "audited_workflow_executions": 2,
     "reserved_final_workflow_executions": 1,
     "final_independent_verifier_count": 1,
@@ -130,6 +130,21 @@
     "consecutive_no_progress_cycles": 0,
     "complete_log_fetch_count": 1
   },
+  "ctrl003_run_1_failure": {
+    "commit": "a1ecc491f40e73606fcdc75b7999a6312eefc1ec",
+    "tree": "0f30b3be8a8d529be17cecfb8dac9d5e8826733c",
+    "parent": "d80294100278f047e4b2674d8d778bb95c7635e1",
+    "source_bundle_sha256": "220564eca2b42ca4e12c0c70a78fce87f3394294f895eb65244f696e13b2d637",
+    "workflow_run_id": 33729175132,
+    "workflow_job_id": 100564965675,
+    "workflow_result": "FAILURE_CLIENT_VERSION_GUARD_BEFORE_CTRL003_MIGRATION",
+    "artifact_count": 0,
+    "failure_checkpoint_comment_id": 5522318309,
+    "failure_fingerprint": "Run complete CTRL-003 PostgreSQL 17.11 proof / client-version precondition / runner compatibility guard, no SQLSTATE / compatible host psql 16.15 rejected before migration 003",
+    "measurable_progress": true,
+    "strategy_revision": 0,
+    "repair": "Add explicit compatible-client regression and query exact server_version 17.11 before migration 003; preserve every SQL and coordinator invariant."
+  },
   "physical_architecture": {
     "canonical_repository": "farazmunirgohar-vxa/Veroxa-2.2",
     "repository_id": "1353041974",
@@ -149,7 +164,7 @@
   "tasks": [
     {"task_id": "CTRL-001", "status": "PASSED", "depends_on": []},
     {"task_id": "CTRL-002", "status": "PASSED", "depends_on": ["CTRL-001 PASSED"]},
-    {"task_id": "CTRL-003", "status": "AUTHORIZED_PR3_BOUND_ACTIVATION_PENDING_VERIFICATION", "depends_on": ["CTRL-002 independently verified PASS"]},
+    {"task_id": "CTRL-003", "status": "RUN1_FAILED_MEASURABLE_PROGRESS_REPAIR1_PENDING_RUN2", "depends_on": ["CTRL-002 independently verified PASS"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
     {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
     {"task_id": "CTRL-006", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-005 independently verified"]},
@@ -222,8 +237,8 @@
     ,"preferred_verifier_prior_comment_id": 5520921387
     ,"replacement_verifier_permitted_only_if_preferred_unavailable": true
     ,"maximum_ctrl003_workflow_executions_this_authorization": 6
-    ,"ctrl003_workflow_executions_used_this_authorization": 0
-    ,"ctrl003_workflow_executions_remaining_this_authorization": 6
+    ,"ctrl003_workflow_executions_used_this_authorization": 1
+    ,"ctrl003_workflow_executions_remaining_this_authorization": 5
     ,"maximum_ctrl003_hosted_job_minutes": 72
     ,"real_wave_concurrency_budget": 1
     ,"real_wave_concurrency_budget_raised": false

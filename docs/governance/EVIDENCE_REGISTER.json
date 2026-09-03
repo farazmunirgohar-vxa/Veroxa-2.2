@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.24",
-  "status": "CTRL001_CTRL002_PASS_CTRL003_PR3_BOUND_ACTIVATION",
+  "version": "1.0.25",
+  "status": "CTRL001_CTRL002_PASS_CTRL003_RUN1_FAILURE_REPAIR1_CANDIDATE",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T07:31:00Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.23"],
+  "updated_at": "2026-09-03T07:42:00Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.24"],
   "superseded_by": null,
   "entries": [
     {
@@ -1439,9 +1439,55 @@
       ],
       "supersedes": ["EVD-CTRL003-SOURCE-001@1.0.0 only as current topology and activation state"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL003-CI-001",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_RUN_FAILED_CLIENT_VERSION_GUARD_BEFORE_MIGRATION_NO_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T07:42:00Z",
+      "updated_at": "2026-09-03T07:42:00Z",
+      "observed_at": "2026-09-03T07:39:23Z",
+      "claim": "CTRL-003 run 33729175132 job 100564965675 attempt 1 failed on exact head a1ecc491f40e73606fcdc75b7999a6312eefc1ec, tree 0f30b3be8a8d529be17cecfb8dac9d5e8826733c, parent d80294100278f047e4b2674d8d778bb95c7635e1, and source bundle 220564eca2b42ca4e12c0c70a78fce87f3394294f895eb65244f696e13b2d637. Every static, guard, CTRL-001, and CTRL-002 stage passed; the CTRL-003 runner then rejected compatible host psql 16.15 before migration 003. Zero artifacts were present.",
+      "method": "authenticated exact run/job/step/artifact readback and complete 609-line job-log inspection after one presentation-truncation retry",
+      "identity": "github-actions:run/33729175132:job/100564965675@a1ecc491f40e73606fcdc75b7999a6312eefc1ec:tree/0f30b3be8a8d529be17cecfb8dac9d5e8826733c:source-bundle/220564eca2b42ca4e12c0c70a78fce87f3394294f895eb65244f696e13b2d637",
+      "failure_fingerprint": {
+        "step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+        "exact_test": "scripts/test-ctrl003-postgres.mjs client-version precondition",
+        "error_class": "runner compatibility guard",
+        "sqlstate": null,
+        "root_cause": "The runner falsely equated the host psql client major with the pinned server major instead of proving the connected server version independently."
+      },
+      "artifact_count": 0,
+      "prior_fingerprint_absent": true,
+      "measurable_progress": true,
+      "consecutive_no_progress_cycles": 0,
+      "strategy_revision": 0,
+      "failure_checkpoint_comment_id": 5522318309,
+      "limitations": ["No CTRL-003 SQL behavior executed in this run, and no PASS was created."],
+      "supersedes": ["EVD-CTRL003-TOPOLOGY-001@1.0.0 only as execution state; the topology evidence remains preserved"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL003-REPAIR-001",
+      "version": "1.0.0",
+      "status": "CLIENT_SERVER_VERSION_BOUNDARY_REPAIR_SOURCE_VALIDATED_PENDING_RUN2",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T07:42:00Z",
+      "updated_at": "2026-09-03T07:42:00Z",
+      "observed_at": "2026-09-03T07:42:00Z",
+      "claim": "Ordinary repair 1 adds explicit acceptance regressions for compatible psql 16.15 and 17.11 clients, retains fail-closed client availability and target guards, and independently queries the connected server before migration 003, accepting only exact PostgreSQL 17.11. All SQL, workflow, authorization, immutable-wave, fencing, concurrency, and predecessor invariants are unchanged.",
+      "method": "changed-surface source review, strengthened self-test, full CTRL-003 static/frozen-surface validation, exact workflow comparison, and disposable-target guard",
+      "identity": "computed-at-validation:CTRL003_REPAIR1_SOURCE_BUNDLE_SHA256",
+      "limitations": [
+        "The local environment has no PostgreSQL server; hosted run 2 is required.",
+        "This repair is not PASS and does not authorize a verifier before a successful frozen head."
+      ],
+      "supersedes": ["EVD-CTRL003-CI-001@1.0.0 only as current repair state; the failed run remains immutable"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_CTRL002_EXACT_PASS_PRESERVED_CTRL003_PR3_ACTIVATION_CANDIDATE_NOT_PASS",
+  "integrity_status": "CTRL001_CTRL002_EXACT_PASS_PRESERVED_CTRL003_RUN1_FAILURE_AND_REPAIR1_NOT_PASS",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": true, "CTRL-003": false},
   "notes": [
@@ -1458,6 +1504,7 @@
     "Authorization -009 execution 1, run/job 33715294580 / 100523089025 on exact head ce347134440690a1c036c0c5d458ac1fcf8c7b0d and source bundle 1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2, removed the prior SQLSTATE 42501 fingerprint and failed later at invalid owner_status fixture literal inactive; checkpoints 5520374348 and 5520384468 bind the no-PASS result with zero artifacts and measurable progress.",
     "Authorization -009 execution 2, run/job 33716507923 / 100526708378 on exact head d14c55b5709827d812ca8c05f6ff41d7fdf1c455 and source bundle a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4, removed the invalid-enum fingerprint and failed later at the pending-trigger legacy malformed-PASS DDL fixture; checkpoints 5520595048 and 5520609999 bind the no-PASS result with zero artifacts and measurable progress.",
     "Authorization -009 execution 3 produced exact-head CTRL-002 workflow success and independent PASS, then terminal comment 5520931677 closed that authority at verified CTRL-002 PASS; three unused executions expired.",
-    "CTRL-003 substantive source and draft PR #3 topology are exact-readback-bound, and the byte-identical PR #3 workflow pair is prepared for the first automatic execution. The one replacement GPT-5.6-sol Ultra verifier remains unused and may act only after successful-head freeze. No CTRL-003, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
+    "CTRL-003 substantive source and draft PR #3 topology are exact-readback-bound. Run 1 reached every predecessor PASS stage and failed before migration 003 at the false host-client major-version guard, with zero artifacts and measurable progress.",
+    "Ordinary repair 1 adds a compatible-client regression and requires exact live PostgreSQL server version 17.11 before migration 003. The one replacement GPT-5.6-sol Ultra verifier remains unused and may act only after successful-head freeze. No CTRL-003, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }
