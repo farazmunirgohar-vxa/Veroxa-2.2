@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.12
+Version: 1.0.13
 Status: current controlled candidate on `build/gate1-ctrl-002`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-03T04:35:00Z
-Supersedes: `REPO-POLICY-001@1.0.11`
+Updated: 2026-09-03T04:55:00Z
+Supersedes: `REPO-POLICY-001@1.0.12`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -61,7 +61,7 @@ Authorization `VXA-AUTH-G1A-2026-09-03-008` closed after its final workflow reac
 - at most six additional automatic executions of the existing unchanged PR #2-bound CTRL-002 workflow under its zero-cost, one-job, 12-minute, pinned PostgreSQL 17 restrictions and the authorization's failure-fingerprint, regression-before-run, one-batch/one-update, and measurable-progress controls; and
 - exactly one final GPT-5.6-sol Ultra independent verifier, preferring reactivation of the verifier that issued comment `5518235862` and permitting one replacement only if that identity is unavailable. The verifier may use no subagents and may mutate repository state only through its single verdict comment on PR #2.
 
-Authorization -009 execution 1 used commit `ce347134440690a1c036c0c5d458ac1fcf8c7b0d`, tree `909eae54060d4f8d1ca6d7df95f7977358807791`, parent `0504919d967472ec52fb43dffe42ab4e2d375e4f`, and source bundle `1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2`. Run/job `33715294580 / 100523089025` proved the prior owner-role FK SQLSTATE `42501` fingerprint absent and completed the inherited owner/identity/version/event/outbox foreign-key path. It then reached `db/tests/002_ctrl002.sql` line 1140, where negative owner-mutation fixture literal `inactive` was not a valid `owner_status` enum value and failed coercion before the intended ACL or append-only denial. Source checkpoint `5520374348` and failure checkpoint `5520384468` preserve that no-PASS, zero-artifact result. The consolidated next repair uses valid enum literal `retired`, asserts the exact active owner state immediately before and after the denied attempt, and statically rejects reintroduction of the invalid fixture. It changes no migration, bootstrap, workflow, runner, ACL, guardian ownership, or protected atomic-PASS invariant. One of six additional executions is used, five remain, measurable progress is recorded, and consecutive no-progress cycles remain zero.
+Authorization -009 execution 2 used commit `d14c55b5709827d812ca8c05f6ff41d7fdf1c455`, tree `47548266dafb3573451ade34489bae5764b99421`, parent `ce347134440690a1c036c0c5d458ac1fcf8c7b0d`, and source bundle `a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4`. Run/job `33716507923 / 100526708378` proved the prior invalid-enum fingerprint absent and completed the valid-enum owner-mutation defense. It then reached `db/tests/002_ctrl002.sql` line 1408, where `ALTER TABLE task_versions` was rejected because valid earlier deferred constraint-trigger events remained pending before the legacy malformed-PASS fixture. Source checkpoint `5520595048` and failure checkpoint `5520609999` preserve that no-PASS, zero-artifact result; the complete log exposed no SQLSTATE, so none is asserted. The consolidated next repair drains the valid deferred events with `SET CONSTRAINTS ALL IMMEDIATE`, restores `ALL DEFERRED`, and only then enters the malformed-PASS rollback savepoint, with the exact order statically bound. It changes no migration, bootstrap, workflow, runner, ACL, guardian ownership, or protected atomic-PASS invariant. Two of six additional executions are used, four remain, measurable progress is recorded, and consecutive no-progress cycles remain zero.
 
 PR #1 must remain open, draft, unmerged, and source-frozen. Its existing `.github/workflows/ctrl001.yml` remains byte-identical and must remain unable to execute outside PR #1 and `build/gate1-ctrl-001`.
 

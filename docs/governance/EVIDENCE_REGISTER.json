@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.21",
-  "status": "CTRL001_PASS_CTRL002_AUTH009_EXECUTION1_ENUM_FIXTURE_REPAIR_SOURCE_VALIDATED_PENDING_EXECUTION2",
+  "version": "1.0.22",
+  "status": "CTRL001_PASS_CTRL002_AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_SOURCE_VALIDATED_PENDING_EXECUTION3",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T04:35:00Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.20"],
+  "updated_at": "2026-09-03T04:55:00Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.21"],
   "superseded_by": null,
   "entries": [
     {
@@ -1269,9 +1269,57 @@
       ],
       "supersedes": ["EVD-CTRL002-CI-009@1.0.0 only as the latest source-repair state; the failed run remains preserved"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-CI-010",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_WORKFLOW_FAILED_PENDING_TRIGGER_EVENTS_AFTER_MEASURABLE_PROGRESS_NO_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T04:55:00Z",
+      "updated_at": "2026-09-03T04:55:00Z",
+      "observed_at": "2026-09-03T04:55:00Z",
+      "claim": "Authorization -009 execution 2, automatic workflow run 33716507923 and job 100526708378, checked out exact head d14c55b5709827d812ca8c05f6ff41d7fdf1c455, tree 47548266dafb3573451ade34489bae5764b99421, parent ce347134440690a1c036c0c5d458ac1fcf8c7b0d, and source bundle a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4. The prior invalid-enum fingerprint was absent and the valid-enum owner mutation regression passed. Execution advanced to db/tests/002_ctrl002.sql line 1408, where ALTER TABLE task_versions was rejected because valid earlier deferred constraint-trigger events remained pending before the legacy malformed-PASS fixture. No artifact was uploaded and no PASS was created.",
+      "method": "authenticated exact repository, PR, run/job/step/complete-log-once, source and failure comment, zero-artifact, commit/tree/parent, source-bundle, and prior-fingerprint comparison readback",
+      "identity": "github-actions:run/33716507923:job/100526708378@d14c55b5709827d812ca8c05f6ff41d7fdf1c455:tree/47548266dafb3573451ade34489bae5764b99421:parent/ce347134440690a1c036c0c5d458ac1fcf8c7b0d:source-bundle/a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4:error-class/pending-trigger-events-before-legacy-malformed-pass-proof",
+      "failure_fingerprint": "Run CTRL-002 disposable PostgreSQL 17 proof / db/tests/002_ctrl002.sql:1408 / ALTER TABLE task_versions rejected because earlier deferred constraint-trigger events remained pending before the legacy malformed-PASS setup",
+      "source_checkpoint_comment_id": 5520595048,
+      "failure_checkpoint_comment_id": 5520609999,
+      "artifact_count": 0,
+      "failure_sqlstate_asserted": false,
+      "prior_failure_fingerprint_absent": true,
+      "measurable_progress": true,
+      "consecutive_no_progress_cycles": 0,
+      "complete_log_fetch_count": 1,
+      "limitations": [
+        "This failed execution creates no CTRL-002, Gate 1, merge, release, deployment, or Product capability PASS.",
+        "The complete log did not expose a SQLSTATE for the pending-trigger error, so no SQLSTATE is asserted.",
+        "Two of at most six additional automatic executions are used and four remain; zero paid spend is an authorization ceiling, not an independently confirmed billing fact."
+      ],
+      "supersedes": ["EVD-CTRL002-REPAIR-006@1.0.0 for execution state only; the repair source and all earlier evidence remain preserved"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL002-REPAIR-007",
+      "version": "1.0.0",
+      "status": "AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_SOURCE_VALIDATED_PENDING_EXECUTION3",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T04:55:00Z",
+      "updated_at": "2026-09-03T04:55:00Z",
+      "observed_at": "2026-09-03T04:55:00Z",
+      "claim": "The consolidated authorization -009 execution-2 repair drains valid earlier deferred constraint-trigger events with SET CONSTRAINTS ALL IMMEDIATE, immediately restores ALL DEFERRED, and only then enters the legacy malformed-PASS rollback savepoint. A location-sensitive static regression binds that exact ordering. It changes no migration, bootstrap, workflow, runner, ACL, guardian ownership, atomic-PASS invariant, or architecture.",
+      "method": "single-fingerprint root-cause PostgreSQL trigger-queue and related-DDL audit, exact SQL fixture regression, location-sensitive static ordering guard, JSON parsing, governance and evidence binding, frozen CTRL-001 hashing, unchanged workflow hashing, and offline runner guard",
+      "identity": "sha256:dc262db6d69b47f54c74e1be71586081d5b8b95053caf183119053aa3e6307ae",
+      "identity_scope": "sorted authorization -009 execution-3 candidate path and UTF-8 content framing under the validator's documented exclusion for the self-referential Evidence register",
+      "limitations": [
+        "Local and static validation is candidate evidence only; the unchanged PR #2-bound PostgreSQL 17 workflow is still required.",
+        "Two of at most six additional automatic workflow executions are used and four remain; this record claims no future commit, tree, run, verifier verdict, or PASS.",
+        "Exactly one final GPT-5.6-sol Ultra verifier remains required after a successful frozen exact-head workflow."
+      ],
+      "supersedes": ["EVD-CTRL002-CI-010@1.0.0 only as the latest source-repair state; the failed run remains preserved"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_AUTH009_EXECUTION1_ENUM_FIXTURE_REPAIR_PENDING_EXECUTION2",
+  "integrity_status": "CTRL001_EXACT_PASS_PRESERVED_CTRL002_AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": false},
   "notes": [
@@ -1286,7 +1334,8 @@
     "Authorization -008 execution 1, run/job 33709834323 / 100506751513 on exact head 5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b and source bundle 096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1, failed before CTRL-002 migration or tests with SQLSTATE 42601 after all frozen CTRL-001 proofs passed; checkpoints 5519683950 and 5519698337 bind the no-PASS result with zero artifacts.",
     "Authorization -008 execution 2, run/job 33711255320 / 100511023348 on exact head 0504919d967472ec52fb43dffe42ab4e2d375e4f and source bundle c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0, failed in the owner-role PostgreSQL 17 FK-lock path with SQLSTATE 42501; checkpoints 5519866878 and 5519890361 bind the no-PASS result with zero artifacts.",
     "Authorization -009 execution 1, run/job 33715294580 / 100523089025 on exact head ce347134440690a1c036c0c5d458ac1fcf8c7b0d and source bundle 1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2, removed the prior SQLSTATE 42501 fingerprint and failed later at invalid owner_status fixture literal inactive; checkpoints 5520374348 and 5520384468 bind the no-PASS result with zero artifacts and measurable progress.",
-    "The consolidated next repair uses valid owner_status literal retired, adds immediate active pre/post assertions, and statically rejects the stale invalid fixture. One of at most six additional executions is used and five remain.",
+    "Authorization -009 execution 2, run/job 33716507923 / 100526708378 on exact head d14c55b5709827d812ca8c05f6ff41d7fdf1c455 and source bundle a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4, removed the invalid-enum fingerprint and failed later at the pending-trigger legacy malformed-PASS DDL fixture; checkpoints 5520595048 and 5520609999 bind the no-PASS result with zero artifacts and measurable progress.",
+    "The consolidated next repair drains valid deferred events, restores deferred mode, and enters the malformed-PASS rollback savepoint in an exact statically bound order. Two of at most six additional executions are used and four remain.",
     "The one GPT-5.6-sol Ultra verifier remains unused and may act only after final workflow success, preferring the verifier from comment 5518235862 and otherwise exactly one replacement with no subagents. No CTRL-002, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }

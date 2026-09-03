@@ -259,22 +259,25 @@ It proves:
   exact column privilege on each of four inherited referenced relations,
   granted no UPDATE to `veroxa_build_owner`, preserved append-only triggers,
   fingerprinted column ACLs, and added the exact owner-role regression.
-  Execution 1, run/job `33715294580 / 100523089025`, used exact head
-  `ce347134440690a1c036c0c5d458ac1fcf8c7b0d`, tree
-  `909eae54060d4f8d1ca6d7df95f7977358807791`, parent
-  `0504919d967472ec52fb43dffe42ab4e2d375e4f`, and source bundle
-  `1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2`.
-  The prior SQLSTATE `42501` fingerprint was absent and the complete owner-role
-  FK path succeeded. The run then failed later at test line 1140 because the
-  negative owner-mutation fixture used nonexistent `owner_status` literal
-  `inactive`, which PostgreSQL rejected before the intended ACL or append-only
-  denial. Checkpoints `5520374348` and `5520384468` bind the no-PASS,
-  zero-artifact result and measurable progress. The consolidated next repair
-  uses valid literal `retired`, asserts the active owner immediately before and
-  after the denied attempt, and statically rejects the stale invalid fixture.
-  It changes no migration, bootstrap, workflow, runner, ACL, ownership, or
-  atomic-PASS invariant. One of six additional executions is used, five
-  remain, and the final verifier remains unused.
+  Execution 1, run/job `33715294580 / 100523089025`, removed the prior
+  SQLSTATE `42501` fingerprint and reached the invalid-enum fixture. Execution
+  2, run/job `33716507923 / 100526708378`, used exact head
+  `d14c55b5709827d812ca8c05f6ff41d7fdf1c455`, tree
+  `47548266dafb3573451ade34489bae5764b99421`, parent
+  `ce347134440690a1c036c0c5d458ac1fcf8c7b0d`, and source bundle
+  `a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4`.
+  The prior invalid-enum fingerprint was absent and the valid-enum owner
+  mutation defense passed. The run then failed later at test line 1408 because
+  `ALTER TABLE task_versions` encountered valid earlier deferred
+  constraint-trigger events before the legacy malformed-PASS fixture.
+  Checkpoints `5520595048` and `5520609999` bind the no-PASS, zero-artifact
+  result and measurable progress; the complete log exposed no SQLSTATE, so none
+  is asserted. The consolidated next repair drains those valid events with
+  `SET CONSTRAINTS ALL IMMEDIATE`, restores `ALL DEFERRED`, and only then enters
+  the malformed-PASS rollback savepoint. A location-sensitive static regression
+  binds that exact order. It changes no migration, bootstrap, workflow, runner,
+  ACL, ownership, or atomic-PASS invariant. Two of six additional executions
+  are used, four remain, and the final verifier remains unused.
 - The earlier CTRL-002 PostgreSQL 17 suites passed, but they do not validate
   this corrected source. PostgreSQL behavior remains candidate-only until the
   unchanged PR #2-bound workflow passes `npm run test:postgres` and
@@ -302,8 +305,8 @@ It proves:
   recorded PASS or blocking conditions. Current authorization
   `VXA-AUTH-G1A-2026-09-03-009` permits bounded ordinary-defect recovery and at
   most six additional executions of only the unchanged PR #2 workflow under
-  failure-fingerprint and measurable-progress controls. One execution is used
-  and five remain. On successful frozen
+  failure-fingerprint and measurable-progress controls. Two executions are used
+  and four remain. On successful frozen
   exact-head proof, exactly one GPT-5.6-sol Ultra verifier is permitted,
   preferring the verifier behind comment `5518235862` and otherwise exactly one
   replacement. It permits no multiple final verifiers, workflow change or

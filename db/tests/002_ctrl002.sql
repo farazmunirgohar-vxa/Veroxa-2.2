@@ -1403,6 +1403,8 @@ SELECT pg_temp.assert_ctrl001_pass_attempt_rolled_back('authorization omission')
 -- test setup simulates legacy corruption; the actual projection attempt runs
 -- as the exact owner role, then the savepoint removes the DDL and row.
 RESET ROLE;
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
 SAVEPOINT legacy_malformed_pass_setup;
 ALTER TABLE build_control.task_versions
   DROP CONSTRAINT task_versions_pass_closeout_shape;

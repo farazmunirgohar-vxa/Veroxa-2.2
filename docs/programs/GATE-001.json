@@ -1,21 +1,21 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.14",
-  "status": "ACTIVE_CTRL001_PASS_CTRL002_AUTH009_EXECUTION1_ENUM_FIXTURE_REPAIR_PENDING_EXECUTION2",
+  "version": "1.0.15",
+  "status": "ACTIVE_CTRL001_PASS_CTRL002_AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T04:35:00Z",
-  "supersedes": ["GATE-001@1.0.13"],
+  "updated_at": "2026-09-03T04:55:00Z",
+  "supersedes": ["GATE-001@1.0.14"],
   "superseded_by": null,
   "program": {
     "program_id": "PROGRAM-A",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "name": "Minimal Auto-Build Control Plane",
-    "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_AUTH009_EXECUTION1_ENUM_FIXTURE_REPAIR_PENDING_EXECUTION2",
+    "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3",
     "owner": "Veroxa Build Program",
     "created_at": "2026-09-01T03:40:27Z",
-    "updated_at": "2026-09-03T04:35:00Z",
+    "updated_at": "2026-09-03T04:55:00Z",
     "start_condition": "Adopted Operations Manual v2.0, recorded Gate 0 Current State and placement, and FD-004 authority",
     "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
     "supersedes": [],
@@ -38,11 +38,11 @@
     "correction_strategies_authorized": 1,
     "correction_strategies_used": 1,
     "maximum_workflow_executions": 6,
-    "workflow_executions_used": 1,
-    "workflow_executions_remaining": 5,
+    "workflow_executions_used": 2,
+    "workflow_executions_remaining": 4,
     "normal_workflow_executions": 3,
-    "normal_workflow_executions_used": 1,
-    "normal_workflow_executions_remaining": 2,
+    "normal_workflow_executions_used": 2,
+    "normal_workflow_executions_remaining": 1,
     "audited_workflow_executions": 2,
     "reserved_final_workflow_executions": 1,
     "final_independent_verifier_count": 1,
@@ -111,6 +111,25 @@
     "measurable_progress": true,
     "consecutive_no_progress_cycles": 0
   },
+  "authorization_009_execution_2_failure": {
+    "commit": "d14c55b5709827d812ca8c05f6ff41d7fdf1c455",
+    "tree": "47548266dafb3573451ade34489bae5764b99421",
+    "parent": "ce347134440690a1c036c0c5d458ac1fcf8c7b0d",
+    "source_bundle_sha256": "a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4",
+    "workflow_run_id": 33716507923,
+    "workflow_job_id": 100526708378,
+    "workflow_result": "FAILURE_PENDING_TRIGGER_EVENTS_BEFORE_LEGACY_MALFORMED_PASS_PROOF",
+    "source_checkpoint_comment_id": 5520595048,
+    "failure_checkpoint_comment_id": 5520609999,
+    "artifact_count": 0,
+    "classification": "ORDINARY_IN_SCOPE_TEST_FIXTURE_SEQUENCING_DEFECT",
+    "failure_fingerprint": "Run CTRL-002 disposable PostgreSQL 17 proof / db/tests/002_ctrl002.sql:1408 / ALTER TABLE task_versions rejected because earlier deferred constraint-trigger events remained pending before the legacy malformed-PASS setup",
+    "failure_sqlstate_asserted": false,
+    "prior_failure_fingerprint_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "complete_log_fetch_count": 1
+  },
   "physical_architecture": {
     "canonical_repository": "farazmunirgohar-vxa/Veroxa-2.2",
     "repository_id": "1353041974",
@@ -126,7 +145,7 @@
   },
   "tasks": [
     {"task_id": "CTRL-001", "status": "PASSED", "depends_on": []},
-    {"task_id": "CTRL-002", "status": "AUTH009_EXECUTION1_ENUM_FIXTURE_REPAIR_PENDING_EXECUTION2", "depends_on": ["CTRL-001 PASSED"]},
+    {"task_id": "CTRL-002", "status": "AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3", "depends_on": ["CTRL-001 PASSED"]},
     {"task_id": "CTRL-003", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-002 independently verified"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
     {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
@@ -182,15 +201,15 @@
     "historical_separate_ctrl002_verifier_agents_before_this_authorization": 1,
     "additional_historical_verifier_agents_authorized_before_this_authorization": 0
     ,"observed_ctrl002_workflow_executions_before_this_authorization": 8
-    ,"observed_ctrl002_workflow_executions_total": 9
+    ,"observed_ctrl002_workflow_executions_total": 10
     ,"atomic_pass_integrity_correction_strategies_authorized": 1
     ,"atomic_pass_integrity_correction_strategies_used": 1
     ,"maximum_ctrl002_workflow_executions_this_authorization": 6
-    ,"ctrl002_workflow_executions_used_this_authorization": 1
-    ,"ctrl002_workflow_executions_remaining_this_authorization": 5
+    ,"ctrl002_workflow_executions_used_this_authorization": 2
+    ,"ctrl002_workflow_executions_remaining_this_authorization": 4
     ,"normal_workflow_executions": 3
-    ,"normal_workflow_executions_used": 1
-    ,"normal_workflow_executions_remaining": 2
+    ,"normal_workflow_executions_used": 2
+    ,"normal_workflow_executions_remaining": 1
     ,"audited_workflow_executions": 2
     ,"reserved_final_workflow_executions": 1
     ,"final_independent_verifier_count": 1
@@ -204,7 +223,7 @@
     "The CTRL-001 workflow remains byte-identical and PR #1-bound; exactly one separate CTRL-002 workflow may execute only on the new stacked draft PR and build/gate1-ctrl-002.",
     "CTRL-002 execution 1 under authorization -007, run/job 33696236524 / 100465590531 on exact head be8a36a4f0278890d246c3372269f5c049ddd6ca, passed exact-head, static, guard, and full frozen CTRL-001 proofs but failed only because a stale-epoch negative fixture expected the prior error wording.",
     "The authorization -007 final workflow run/job 33697035388 / 100468032950 succeeded at exact head 577e7cdb5adc05321e7f37ec15b259265563a05f, tree 368cb562c15baa99a0eb8454ccb56f23933072d2, parent be8a36a4f0278890d246c3372269f5c049ddd6ca, and source bundle 74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208, but verifier DENY comment 5518235862 and terminal blocker 5518241743 froze it without PASS.",
-    "Authorization -008 execution 2, run/job 33711255320 / 100511023348 at exact head 0504919d967472ec52fb43dffe42ab4e2d375e4f, reached the owner-role CTRL-002 regression and failed with SQLSTATE 42501 when foreign-key validation attempted FOR KEY SHARE on guardian-owned control_owners. Authorization -009 execution 1, run/job 33715294580 / 100523089025 at exact head ce347134440690a1c036c0c5d458ac1fcf8c7b0d, removed that fingerprint and advanced to line 1140, where invalid owner_status literal inactive failed coercion before the intended ACL proof. The valid-enum fixture repair is pending execution 2; one of six runs is used and five remain.",
+    "Authorization -009 execution 1 removed the owner-role FK SQLSTATE 42501 fingerprint. Execution 2, run/job 33716507923 / 100526708378 at exact head d14c55b5709827d812ca8c05f6ff41d7fdf1c455, removed the invalid-enum fingerprint and advanced to line 1408, where ALTER TABLE encountered valid earlier deferred constraint-trigger events before the legacy malformed-PASS fixture. The localized drain-and-restore repair is pending execution 3; two of six runs are used and four remain.",
     "After a successful final exact-head workflow, exactly one GPT-5.6-sol Ultra verifier may act, preferring reactivation of the verifier that issued comment 5518235862 and permitting exactly one replacement only if that identity is unavailable.",
     "CTRL-003 through CTRL-008 remain dependency-blocked and cannot be advanced under this authority.",
     "Any need for Level C, D, or E action requires a new exact authorization.",
