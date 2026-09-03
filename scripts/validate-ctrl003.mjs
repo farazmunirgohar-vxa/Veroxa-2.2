@@ -250,7 +250,9 @@ pass(ctrl002Evidence.record_id === 'CTRL-002-PASS-EVIDENCE'
 
 pass(ctrl003.record_id === 'CTRL-003' && ctrl003.task_id === 'CTRL-003'
   && ctrl003.program_id === 'PROGRAM-A' && ctrl003.gate_id === 'GATE-001'
-  && ctrl003.version === '1.0.0' && ctrl003.pass_claim === false
+  && ctrl003.version === '1.0.1'
+  && ctrl003.status === 'AUTHORIZED_PR3_BOUND_WORKFLOW_CANDIDATE_PENDING_VERIFICATION'
+  && ctrl003.pass_claim === false
   && ctrl003.gate_completion_claim === false
   && ctrl003.authorization?.authorization_id === governing.authorizationId
   && ctrl003.authorization?.authorization_version === governing.authorizationVersion
@@ -263,7 +265,20 @@ pass(ctrl003.record_id === 'CTRL-003' && ctrl003.task_id === 'CTRL-003'
   && ctrl003.authorization?.final_verifier_count === 1
   && ctrl003.authorization?.final_verifier_model === 'GPT-5.6-sol'
   && ctrl003.authorization?.final_verifier_reasoning === 'Ultra'
-  && ctrl003.authorization?.final_verifier_subagents === 0,
+  && ctrl003.authorization?.final_verifier_subagents === 0
+  && ctrl003.source_binding?.pull_request_number === 3
+  && ctrl003.source_binding?.pull_request_state === 'open draft unmerged'
+  && ctrl003.source_binding?.head_repository === 'farazmunirgohar-vxa/Veroxa-2.2'
+  && ctrl003.source_binding?.head_repository_id === 1353041974
+  && ctrl003.source_binding?.substantive_commit
+    === 'd80294100278f047e4b2674d8d778bb95c7635e1'
+  && ctrl003.source_binding?.substantive_tree
+    === 'bd907ae5af326fb331407241c2bbbc0684917774'
+  && ctrl003.source_binding?.preactivation_source_bundle_sha256
+    === 'c710539d85cb4874a4ec90815e210c3aaaae7d2115e560f6ca500e54106ffbf4'
+  && ctrl003.source_binding?.workflow_copies_byte_identical === true
+  && ctrl003.verification?.workflow_state
+    === 'PR3_BOUND_PAIRED_ACTIVATION_PENDING_FIRST_AUTOMATIC_RUN',
   'CTRL-003 task identity, no-PASS posture, or authorization budget is inconsistent');
 pass(ctrl003.predecessor?.commit === governing.ctrl002Commit
   && ctrl003.predecessor?.tree === governing.ctrl002Tree
@@ -296,8 +311,8 @@ pass(ctrl003.explicit_exclusions?.some((value) => String(value).includes('CTRL-0
   && ctrl003.explicit_exclusions?.some((value) => String(value).includes('Product OS')),
   'CTRL-003 exclusions must retain successor, persistent-runtime, and Product OS boundaries');
 
-pass(program.version === '1.0.10'
-  && program.status === 'ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_AUTH010'
+pass(program.version === '1.0.11'
+  && program.status === 'ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_PR3_ACTIVATION'
   && program.pass_claim === false
   && program.deterministic_order?.authoritative_primary_next === 'CTRL-003'
   && program.active_wave?.wave_id === 'WAVE-G1-001'
@@ -309,6 +324,10 @@ pass(program.version === '1.0.10'
   && program.active_source_packet?.task_id === 'CTRL-003'
   && program.active_source_packet?.branch === 'build/gate1-ctrl-003'
   && program.active_source_packet?.stacked_base === 'build/gate1-ctrl-002'
+  && program.active_source_packet?.stacked_pull_request === 3
+  && program.active_source_packet?.pull_request_state
+    === 'open draft unmerged same-repository head'
+  && program.active_source_packet?.workflow_state === 'PR3_BOUND_PAIRED_ACTIVATION_CANDIDATE'
   && program.active_source_packet?.separate_from_frozen_wave_identity === true
   && program.authority?.authorization_id === governing.authorizationId
   && program.authority?.workflow_executions_used === 0,
@@ -323,14 +342,16 @@ pass(JSON.stringify(program.active_wave?.task_ids) === JSON.stringify(finiteTask
   && (program.gate_exit_coverage ?? []).length === 8,
   'frozen Gate 1 graph or exit coverage changed');
 
-pass(gate.version === '1.0.16'
-  && gate.status === 'ACTIVE_CTRL001_CTRL002_PASS_CTRL003_AUTH010'
+pass(gate.version === '1.0.17'
+  && gate.status === 'ACTIVE_CTRL001_CTRL002_PASS_CTRL003_PR3_ACTIVATION'
   && gate.pass_claim === false && gate.completion_claim === false
   && gate.active_task === 'CTRL-003' && gate.next_task_pointer === 'CTRL-003'
   && gate.tasks?.find((task) => task.task_id === 'CTRL-001')?.status === 'PASSED'
   && gate.tasks?.find((task) => task.task_id === 'CTRL-002')?.status === 'PASSED'
-  && String(gate.tasks?.find((task) => task.task_id === 'CTRL-003')?.status)
-    .includes('AUTHORIZED_SOURCE_CANDIDATE')
+  && gate.tasks?.find((task) => task.task_id === 'CTRL-003')?.status
+    === 'AUTHORIZED_PR3_BOUND_ACTIVATION_PENDING_VERIFICATION'
+  && gate.physical_architecture?.stacked_pull_request === 3
+  && gate.budget?.active_ctrl003_workflows === 1
   && gate.authority?.authorization_id === governing.authorizationId
   && gate.budget?.maximum_ctrl003_workflow_executions_this_authorization === 6
   && gate.budget?.ctrl003_workflow_executions_used_this_authorization === 0
@@ -343,8 +364,8 @@ pass(gate.version === '1.0.16'
 const closed009 = authorizationRegister.authorizations?.find((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-009' && entry.version === '1.0.3');
 const active010 = authorizationRegister.authorizations?.find((entry) =>
-  entry.authorization_id === governing.authorizationId && entry.version === governing.authorizationVersion);
-pass(authorizationRegister.version === '1.0.14'
+  entry.authorization_id === governing.authorizationId && entry.version === '1.0.1');
+pass(authorizationRegister.version === '1.0.15'
   && closed009?.status === 'CLOSED_AT_VERIFIED_CTRL002_PASS'
   && closed009?.closed_at
   && closed009?.terminal_condition === 'VERIFIED_CTRL002_PASS_COMMENT_5520931677'
@@ -353,8 +374,12 @@ pass(authorizationRegister.version === '1.0.14'
   && closed009?.terminal_evidence?.independent_verifier_comment_id === governing.ctrl002VerifierComment
   && closed009?.budget?.workflow_executions_used === 3
   && closed009?.budget?.workflow_executions_unused_expired === 3
-  && active010?.status === 'ACTIVE_BOUNDED_CTRL003_CONSTRUCTION'
+  && active010?.authorization_version === governing.authorizationVersion
+  && active010?.status === 'ACTIVE_PR3_BOUND_PAIRED_ACTIVATION'
   && active010?.command_id === governing.commandId
+  && active010?.systems?.[0]?.authorized_pull_request === 3
+  && active010?.systems?.[0]?.substantive_commit
+    === 'd80294100278f047e4b2674d8d778bb95c7635e1'
   && active010?.budget?.maximum_workflow_executions === 6
   && active010?.budget?.workflow_executions_used === 0
   && active010?.budget?.maximum_hosted_job_minutes === 72
@@ -363,7 +388,7 @@ pass(authorizationRegister.version === '1.0.14'
   'Authorization Register must close -009 and bind the exact active -010 envelope');
 
 const evidenceById = new Map((evidenceRegister.entries ?? []).map((entry) => [entry.evidence_id, entry]));
-pass(evidenceRegister.version === '1.0.23' && evidenceRegister.pass_claim === false
+pass(evidenceRegister.version === '1.0.24' && evidenceRegister.pass_claim === false
   && evidenceRegister.task_pass_claims?.['CTRL-001'] === true
   && evidenceRegister.task_pass_claims?.['CTRL-002'] === true
   && evidenceRegister.task_pass_claims?.['CTRL-003'] === false
@@ -377,27 +402,32 @@ pass(evidenceRegister.version === '1.0.23' && evidenceRegister.pass_claim === fa
   && evidenceById.get('EVD-CTRL003-PREFLIGHT-001')?.identity
     === `github:branch/build/gate1-ctrl-003@${governing.ctrl002Commit}`
   && evidenceById.get('EVD-CTRL003-SOURCE-001')?.identity
-    === 'computed-at-validation:CTRL003_SOURCE_BUNDLE_SHA256',
+    === 'computed-at-validation:CTRL003_SOURCE_BUNDLE_SHA256'
+  && String(evidenceById.get('EVD-CTRL003-TOPOLOGY-001')?.identity)
+    .includes('github:pull-request/3:substantive-head/d80294100278f047e4b2674d8d778bb95c7635e1'),
   'Evidence Register lacks terminal CTRL-002 or pre-execution CTRL-003 bindings');
 
 const repoObservation = currentState.systems?.find((entry) =>
   entry.observation_id === 'OBS-GITHUB-REPO-001');
 const ciObservation = currentState.systems?.find((entry) =>
   entry.observation_id === 'OBS-GITHUB-CI-001');
-pass(currentState.version === '1.0.18'
+pass(currentState.version === '1.0.19'
   && currentState.task_pass_claims?.['CTRL-001'] === true
   && currentState.task_pass_claims?.['CTRL-002'] === true
   && currentState.task_pass_claims?.['CTRL-003'] === false
   && currentState.active_execution_authority === governing.authorizationId
   && currentState.authorization?.workflow_executions_used === 0
   && currentState.authorization?.workflow_executions_remaining === 6
-  && repoObservation?.version === '1.13.0'
+  && currentState.authorization?.active_ctrl003_workflow_count === 1
+  && repoObservation?.version === '1.14.0'
   && repoObservation?.observed_identity?.ctrl003_branch?.start_sha === governing.ctrl002Commit
-  && repoObservation?.observed_identity?.ctrl003_branch?.pull_request === null
-  && repoObservation?.observed_identity?.ctrl003_branch?.active_workflow_present === false
-  && ciObservation?.version === '1.16.0'
+  && repoObservation?.observed_identity?.ctrl003_branch?.pull_request === 3
+  && repoObservation?.observed_identity?.ctrl003_branch?.active_workflow_present === true
+  && repoObservation?.observed_identity?.ctrl003_branch?.workflow_copies_byte_identical === true
+  && ciObservation?.version === '1.17.0'
+  && ciObservation?.observed_identity?.authorized_ctrl003_pull_request === 3
   && ciObservation?.observed_identity?.ctrl003_workflow_executions_used === 0,
-  'Current State must bind the exact pre-PR CTRL-003 source state without PASS');
+  'Current State must bind the exact PR #3 activation source state without PASS');
 
 const migration = text('db/migrations/003_build_control_coordinator_safety.sql');
 for (const fragment of [
@@ -497,7 +527,7 @@ const numberMatch = workflow.match(/github\.event\.pull_request\.number == ([0-9
 const boundPrNumber = Number(numberMatch?.[1] ?? Number.NaN);
 pass(!active || activeWorkflow === draftWorkflow,
   'active and inactive CTRL-003 workflow copies must be byte-identical');
-pass(active ? Number.isInteger(boundPrNumber) && boundPrNumber > 2 : boundPrNumber === 0,
+pass(active ? boundPrNumber === 3 : boundPrNumber === 0,
   active ? 'active workflow must bind the read-back CTRL-003 PR number'
     : 'inactive workflow must retain the fail-closed PR number 0 sentinel');
 pass(workflow.includes(`group: ctrl003-pr-${boundPrNumber}`),
@@ -553,7 +583,7 @@ pass(packageJson.version === '0.3.0' && packageLock.version === '0.3.0'
 
 const activeDocs = text('docs/ACTIVE_DOCS_INDEX.md');
 for (const fragment of [
-  '| Version | 1.0.23 |', governing.authorizationId, governing.ctrl002Commit,
+  '| Version | 1.0.24 |', governing.authorizationId, governing.ctrl002Commit,
   'tasks/CTRL-003.json', 'evidence/CTRL-002-PASS.json',
   'No record listed here claims that CTRL-003'
 ]) pass(activeDocs.includes(fragment), `Active Documents Index lacks ${fragment}`);

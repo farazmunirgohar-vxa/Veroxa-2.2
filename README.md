@@ -22,6 +22,14 @@ successful run/job `33717824464 / 100530612835`, independent-verifier PASS
 comment `5520921387`, and terminal checkpoint `5520931677`. PR #2 remains
 open, draft, unmerged, and source-frozen.
 
+CTRL-003 substantive source is read-back-bound to commit
+`d80294100278f047e4b2674d8d778bb95c7635e1`, tree
+`bd907ae5af326fb331407241c2bbbc0684917774`, parent
+`20a8647a942d6a02aa2b99e506374f27da1b6d37`, and preactivation source bundle
+`c710539d85cb4874a4ec90815e210c3aaaae7d2115e560f6ca500e54106ffbf4`.
+Draft PR #3 was read back open, draft, unmerged, same-repository, and stacked
+onto `build/gate1-ctrl-002`. No hosted result or CTRL-003 PASS is claimed here.
+
 ## CTRL-003 outcome
 
 Migration 003 adds guardian-owned coordinator admissions, runtime generations,
@@ -195,10 +203,9 @@ supersession) live on every row in `record_versions`.
 - `scripts/validate-ctrl003.mjs` and `scripts/test-ctrl003-postgres.mjs` — the
   dependency-free mutable-manifest/frozen-surface validator and guarded
   disposable PostgreSQL 17.11 orchestrator.
-- `ci/drafts/ctrl003.github-actions.yml` — inactive workflow source. Its active
-  `.github/workflows/ctrl003.yml` copy is intentionally absent until the exact
-  new draft PR number is read back; activation must create a byte-identical,
-  PR-bound pair in one later commit.
+- `ci/drafts/ctrl003.github-actions.yml` and
+  `.github/workflows/ctrl003.yml` — byte-identical workflow copies bound to the
+  exact read-back stacked draft PR #3 in the required paired activation commit.
 
 No canonical Program, Gate 0 Current State, founder authorization, Evidence,
 or Decision rows are seeded. Those records must be compiled from the adopted
@@ -367,8 +374,9 @@ It proves:
   after a successful head is frozen. It permits no multiple final verifiers,
   manual dispatch, paid use, artifacts, cache storage, repository settings,
   merge, deployment, persistent runtime, production, or external delivery.
-- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. No hosted run or verifier
-  result is claimed by the substantive pre-activation source batch.
+- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. The source is bound to draft
+  PR #3 and its paired activation workflow, but no hosted result or verifier
+  decision is claimed by these source records.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 

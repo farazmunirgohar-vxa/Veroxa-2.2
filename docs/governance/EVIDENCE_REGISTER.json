@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.23",
-  "status": "CTRL001_CTRL002_PASS_CTRL003_AUTH010_SOURCE_CANDIDATE",
+  "version": "1.0.24",
+  "status": "CTRL001_CTRL002_PASS_CTRL003_PR3_BOUND_ACTIVATION",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T05:20:00Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.22"],
+  "updated_at": "2026-09-03T07:31:00Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.23"],
   "superseded_by": null,
   "entries": [
     {
@@ -1421,9 +1421,27 @@
       ],
       "supersedes": ["EVD-CTRL003-PREFLIGHT-001@1.0.0 only as current source state"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL003-TOPOLOGY-001",
+      "version": "1.0.0",
+      "status": "SUBSTANTIVE_SOURCE_AND_DRAFT_PR3_EXACTLY_BOUND_PAIRED_ACTIVATION_CANDIDATE",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T07:31:00Z",
+      "updated_at": "2026-09-03T07:31:00Z",
+      "observed_at": "2026-09-03T07:27:42Z",
+      "claim": "CTRL-003 substantive commit d80294100278f047e4b2674d8d778bb95c7635e1, tree bd907ae5af326fb331407241c2bbbc0684917774, parent 20a8647a942d6a02aa2b99e506374f27da1b6d37, and source bundle c710539d85cb4874a4ec90815e210c3aaaae7d2115e560f6ca500e54106ffbf4 were read back exactly. Draft PR #3 was then read back open, draft, unmerged, same-repository, with head build/gate1-ctrl-003 and base build/gate1-ctrl-002. The paired activation candidate binds exact PR #3 in byte-identical active and inactive workflows; no hosted result or PASS is claimed.",
+      "method": "authenticated commit/tree/compare/PR readback followed by local exact workflow-pair comparison and full static validation",
+      "identity": "github:pull-request/3:substantive-head/d80294100278f047e4b2674d8d778bb95c7635e1:tree/bd907ae5af326fb331407241c2bbbc0684917774:source-bundle/c710539d85cb4874a4ec90815e210c3aaaae7d2115e560f6ca500e54106ffbf4",
+      "limitations": [
+        "The activation commit, exact activation source bundle, automatic workflow run, and job are bound only after the compare-and-swap update and readback.",
+        "No CTRL-003 PASS, Gate 1 PASS, merge, release, deployment, persistent runtime, or Product capability is claimed."
+      ],
+      "supersedes": ["EVD-CTRL003-SOURCE-001@1.0.0 only as current topology and activation state"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_CTRL002_EXACT_PASS_PRESERVED_CTRL003_CANDIDATE_NOT_PASS",
+  "integrity_status": "CTRL001_CTRL002_EXACT_PASS_PRESERVED_CTRL003_PR3_ACTIVATION_CANDIDATE_NOT_PASS",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": true, "CTRL-003": false},
   "notes": [
@@ -1439,7 +1457,7 @@
     "Authorization -008 execution 2, run/job 33711255320 / 100511023348 on exact head 0504919d967472ec52fb43dffe42ab4e2d375e4f and source bundle c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0, failed in the owner-role PostgreSQL 17 FK-lock path with SQLSTATE 42501; checkpoints 5519866878 and 5519890361 bind the no-PASS result with zero artifacts.",
     "Authorization -009 execution 1, run/job 33715294580 / 100523089025 on exact head ce347134440690a1c036c0c5d458ac1fcf8c7b0d and source bundle 1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2, removed the prior SQLSTATE 42501 fingerprint and failed later at invalid owner_status fixture literal inactive; checkpoints 5520374348 and 5520384468 bind the no-PASS result with zero artifacts and measurable progress.",
     "Authorization -009 execution 2, run/job 33716507923 / 100526708378 on exact head d14c55b5709827d812ca8c05f6ff41d7fdf1c455 and source bundle a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4, removed the invalid-enum fingerprint and failed later at the pending-trigger legacy malformed-PASS DDL fixture; checkpoints 5520595048 and 5520609999 bind the no-PASS result with zero artifacts and measurable progress.",
-    "The consolidated next repair drains valid deferred events, restores deferred mode, and enters the malformed-PASS rollback savepoint in an exact statically bound order. Two of at most six additional executions are used and four remain.",
-    "The one GPT-5.6-sol Ultra verifier remains unused and may act only after final workflow success, preferring the verifier from comment 5518235862 and otherwise exactly one replacement with no subagents. No CTRL-002, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
+    "Authorization -009 execution 3 produced exact-head CTRL-002 workflow success and independent PASS, then terminal comment 5520931677 closed that authority at verified CTRL-002 PASS; three unused executions expired.",
+    "CTRL-003 substantive source and draft PR #3 topology are exact-readback-bound, and the byte-identical PR #3 workflow pair is prepared for the first automatic execution. The one replacement GPT-5.6-sol Ultra verifier remains unused and may act only after successful-head freeze. No CTRL-003, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }

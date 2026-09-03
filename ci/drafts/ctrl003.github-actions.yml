@@ -1,6 +1,5 @@
-# Inactive source copy for CTRL-003. PR number 0 is a fail-closed preactivation
-# sentinel and must be replaced from exact draft-PR readback in the paired
-# activation commit, when the byte-identical active copy is created.
+# PR #3-bound source copy for CTRL-003. This file must remain byte-identical
+# to .github/workflows/ctrl003.yml after the paired activation commit.
 name: CTRL-003 PostgreSQL 17 coordinator-safety verification
 
 on:
@@ -47,13 +46,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ctrl003-pr-0
+  group: ctrl003-pr-3
   cancel-in-progress: true
 
 jobs:
   ctrl003:
     if: >-
-      github.event.pull_request.number == 0 &&
+      github.event.pull_request.number == 3 &&
       github.event.pull_request.draft == true &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.head_ref == 'build/gate1-ctrl-003' &&
