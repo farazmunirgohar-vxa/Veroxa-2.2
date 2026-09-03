@@ -250,8 +250,8 @@ pass(ctrl002Evidence.record_id === 'CTRL-002-PASS-EVIDENCE'
 
 pass(ctrl003.record_id === 'CTRL-003' && ctrl003.task_id === 'CTRL-003'
   && ctrl003.program_id === 'PROGRAM-A' && ctrl003.gate_id === 'GATE-001'
-  && ctrl003.version === '1.0.4'
-  && ctrl003.status === 'REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4'
+  && ctrl003.version === '1.0.5'
+  && ctrl003.status === 'REPAIR4_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN5'
   && ctrl003.pass_claim === false
   && ctrl003.gate_completion_claim === false
   && ctrl003.authorization?.authorization_id === governing.authorizationId
@@ -278,9 +278,9 @@ pass(ctrl003.record_id === 'CTRL-003' && ctrl003.task_id === 'CTRL-003'
     === 'c710539d85cb4874a4ec90815e210c3aaaae7d2115e560f6ca500e54106ffbf4'
   && ctrl003.source_binding?.workflow_copies_byte_identical === true
   && ctrl003.verification?.workflow_state
-    === 'REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4'
-  && ctrl003.verification?.workflow_executions_used === 3
-  && ctrl003.verification?.workflow_executions_remaining === 3
+    === 'REPAIR4_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN5'
+  && ctrl003.verification?.workflow_executions_used === 4
+  && ctrl003.verification?.workflow_executions_remaining === 2
   && ctrl003.execution_history?.[0]?.workflow_run_id === 33729175132
   && ctrl003.execution_history?.[0]?.workflow_job_id === 100564965675
   && ctrl003.execution_history?.[0]?.artifact_count === 0
@@ -299,7 +299,21 @@ pass(ctrl003.record_id === 'CTRL-003' && ctrl003.task_id === 'CTRL-003'
   && ctrl003.execution_history?.[2]?.failure_checkpoint_comment_id === 5522584188
   && ctrl003.execution_history?.[2]?.failure_fingerprint?.sqlstate === '42702'
   && ctrl003.execution_history?.[2]?.prior_fingerprints_absent === true
-  && ctrl003.execution_history?.[2]?.measurable_progress === true,
+  && ctrl003.execution_history?.[2]?.measurable_progress === true
+  && ctrl003.execution_history?.[3]?.workflow_run_id === 33733447003
+  && ctrl003.execution_history?.[3]?.workflow_job_id === 100578437456
+  && ctrl003.execution_history?.[3]?.commit
+    === '4120d85a4fc79b86a7b991ecc5ea5ee75e88368a'
+  && ctrl003.execution_history?.[3]?.tree
+    === 'a4d93fbff56527d364e538948458725f84d35e27'
+  && ctrl003.execution_history?.[3]?.source_bundle_sha256
+    === 'aca8607626e540e59dc7e1b9aa1e4bce0b34e2824e918df17929374918423cae'
+  && ctrl003.execution_history?.[3]?.artifact_count === 0
+  && ctrl003.execution_history?.[3]?.source_checkpoint_comment_id === 5522866251
+  && ctrl003.execution_history?.[3]?.failure_checkpoint_comment_id === 5522882670
+  && ctrl003.execution_history?.[3]?.failure_fingerprint?.sqlstate === '23505'
+  && ctrl003.execution_history?.[3]?.prior_fingerprints_absent === true
+  && ctrl003.execution_history?.[3]?.measurable_progress === true,
   'CTRL-003 task identity, no-PASS posture, or authorization budget is inconsistent');
 pass(ctrl003.predecessor?.commit === governing.ctrl002Commit
   && ctrl003.predecessor?.tree === governing.ctrl002Tree
@@ -332,8 +346,8 @@ pass(ctrl003.explicit_exclusions?.some((value) => String(value).includes('CTRL-0
   && ctrl003.explicit_exclusions?.some((value) => String(value).includes('Product OS')),
   'CTRL-003 exclusions must retain successor, persistent-runtime, and Product OS boundaries');
 
-pass(program.version === '1.0.14'
-  && program.status === 'ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_REPAIR3_READY_FOR_AUDITED_RUN4'
+pass(program.version === '1.0.15'
+  && program.status === 'ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_REPAIR4_READY_FOR_AUDITED_RUN5'
   && program.pass_claim === false
   && program.deterministic_order?.authoritative_primary_next === 'CTRL-003'
   && program.active_wave?.wave_id === 'WAVE-G1-001'
@@ -349,11 +363,15 @@ pass(program.version === '1.0.14'
   && program.active_source_packet?.pull_request_state
     === 'open draft unmerged same-repository head'
   && program.active_source_packet?.workflow_state
-    === 'REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4'
+    === 'REPAIR4_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN5'
   && program.active_source_packet?.separate_from_frozen_wave_identity === true
   && program.authority?.authorization_id === governing.authorizationId
-  && program.authority?.workflow_executions_used === 3
-  && program.authority?.workflow_executions_remaining === 3
+  && program.authority?.workflow_executions_used === 4
+  && program.authority?.workflow_executions_remaining === 2
+  && program.authority?.normal_workflow_executions_used === 3
+  && program.authority?.normal_workflow_executions_remaining === 0
+  && program.authority?.audited_workflow_executions_used === 1
+  && program.authority?.audited_workflow_executions_remaining === 1
   && program.ctrl003_run_1_failure?.workflow_run_id === 33729175132
   && program.ctrl003_run_1_failure?.measurable_progress === true
   && program.ctrl003_run_2_failure?.workflow_run_id === 33730012470
@@ -363,7 +381,14 @@ pass(program.version === '1.0.14'
   && program.ctrl003_run_3_failure?.workflow_run_id === 33731229847
   && program.ctrl003_run_3_failure?.workflow_job_id === 100571400518
   && program.ctrl003_run_3_failure?.failure_checkpoint_comment_id === 5522584188
-  && program.ctrl003_run_3_failure?.measurable_progress === true,
+  && program.ctrl003_run_3_failure?.measurable_progress === true
+  && program.ctrl003_run_4_failure?.workflow_run_id === 33733447003
+  && program.ctrl003_run_4_failure?.workflow_job_id === 100578437456
+  && program.ctrl003_run_4_failure?.source_checkpoint_comment_id === 5522866251
+  && program.ctrl003_run_4_failure?.failure_checkpoint_comment_id === 5522882670
+  && program.ctrl003_run_4_failure?.artifact_count === 0
+  && program.ctrl003_run_4_failure?.prior_failure_fingerprints_absent === true
+  && program.ctrl003_run_4_failure?.measurable_progress === true,
   'PROGRAM-A must preserve frozen wave identity and route primary-next to bounded CTRL-003');
 const finiteTasks = Array.from({ length: 8 }, (_, index) =>
   `CTRL-${String(index + 1).padStart(3, '0')}`);
@@ -375,20 +400,24 @@ pass(JSON.stringify(program.active_wave?.task_ids) === JSON.stringify(finiteTask
   && (program.gate_exit_coverage ?? []).length === 8,
   'frozen Gate 1 graph or exit coverage changed');
 
-pass(gate.version === '1.0.20'
-  && gate.status === 'ACTIVE_CTRL001_CTRL002_PASS_CTRL003_REPAIR3_READY_FOR_AUDITED_RUN4'
+pass(gate.version === '1.0.21'
+  && gate.status === 'ACTIVE_CTRL001_CTRL002_PASS_CTRL003_REPAIR4_READY_FOR_AUDITED_RUN5'
   && gate.pass_claim === false && gate.completion_claim === false
   && gate.active_task === 'CTRL-003' && gate.next_task_pointer === 'CTRL-003'
   && gate.tasks?.find((task) => task.task_id === 'CTRL-001')?.status === 'PASSED'
   && gate.tasks?.find((task) => task.task_id === 'CTRL-002')?.status === 'PASSED'
   && gate.tasks?.find((task) => task.task_id === 'CTRL-003')?.status
-    === 'REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4'
+    === 'REPAIR4_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN5'
   && gate.physical_architecture?.stacked_pull_request === 3
   && gate.budget?.active_ctrl003_workflows === 1
   && gate.authority?.authorization_id === governing.authorizationId
   && gate.budget?.maximum_ctrl003_workflow_executions_this_authorization === 6
-  && gate.budget?.ctrl003_workflow_executions_used_this_authorization === 3
-  && gate.budget?.ctrl003_workflow_executions_remaining_this_authorization === 3
+  && gate.budget?.ctrl003_workflow_executions_used_this_authorization === 4
+  && gate.budget?.ctrl003_workflow_executions_remaining_this_authorization === 2
+  && gate.budget?.normal_workflow_executions_used === 3
+  && gate.budget?.normal_workflow_executions_remaining === 0
+  && gate.budget?.audited_workflow_executions_used === 1
+  && gate.budget?.audited_workflow_executions_remaining === 1
   && gate.budget?.maximum_ctrl003_hosted_job_minutes === 72
   && gate.budget?.real_wave_concurrency_budget === 1
   && gate.budget?.real_wave_concurrency_budget_raised === false
@@ -397,14 +426,19 @@ pass(gate.version === '1.0.20'
   && gate.ctrl003_run_2_failure?.workflow_job_id === 100567549563
   && gate.ctrl003_run_2_failure?.artifact_count === 0
   && gate.ctrl003_run_3_failure?.workflow_job_id === 100571400518
-  && gate.ctrl003_run_3_failure?.artifact_count === 0,
+  && gate.ctrl003_run_3_failure?.artifact_count === 0
+  && gate.ctrl003_run_4_failure?.workflow_run_id === 33733447003
+  && gate.ctrl003_run_4_failure?.workflow_job_id === 100578437456
+  && gate.ctrl003_run_4_failure?.artifact_count === 0
+  && gate.ctrl003_run_4_failure?.prior_failure_fingerprints_absent === true
+  && gate.ctrl003_run_4_failure?.measurable_progress === true,
   'GATE-001 must route CTRL-003 without claiming completion or changing the real wave budget');
 
 const closed009 = authorizationRegister.authorizations?.find((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-009' && entry.version === '1.0.3');
 const active010 = authorizationRegister.authorizations?.find((entry) =>
-  entry.authorization_id === governing.authorizationId && entry.version === '1.0.4');
-pass(authorizationRegister.version === '1.0.18'
+  entry.authorization_id === governing.authorizationId && entry.version === '1.0.5');
+pass(authorizationRegister.version === '1.0.19'
   && closed009?.status === 'CLOSED_AT_VERIFIED_CTRL002_PASS'
   && closed009?.closed_at
   && closed009?.terminal_condition === 'VERIFIED_CTRL002_PASS_COMMENT_5520931677'
@@ -414,25 +448,31 @@ pass(authorizationRegister.version === '1.0.18'
   && closed009?.budget?.workflow_executions_used === 3
   && closed009?.budget?.workflow_executions_unused_expired === 3
   && active010?.authorization_version === governing.authorizationVersion
-  && active010?.status === 'ACTIVE_REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4'
+  && active010?.status === 'ACTIVE_REPAIR4_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN5'
   && active010?.command_id === governing.commandId
   && active010?.systems?.[0]?.authorized_pull_request === 3
   && active010?.systems?.[0]?.failed_candidate_commit
-    === 'a468f2e32cf5f514b7745b2c444c8271b892def0'
+    === '4120d85a4fc79b86a7b991ecc5ea5ee75e88368a'
   && active010?.budget?.maximum_workflow_executions === 6
-  && active010?.budget?.workflow_executions_used === 3
-  && active010?.budget?.workflow_executions_remaining === 3
+  && active010?.budget?.workflow_executions_used === 4
+  && active010?.budget?.workflow_executions_remaining === 2
+  && active010?.budget?.normal_workflow_executions_used === 3
+  && active010?.budget?.normal_workflow_executions_remaining === 0
+  && active010?.budget?.audited_workflow_executions_used === 1
+  && active010?.budget?.audited_workflow_executions_remaining === 1
   && active010?.budget?.maximum_hosted_job_minutes === 72
-  && active010?.failure_control?.failure_checkpoint_comment_id === 5522584188
-  && active010?.failure_control?.failure_fingerprint?.includes('SQLSTATE 42702')
-  && active010?.audited_run_prerequisite?.state === 'CLEAR_FOR_RUN4'
+  && active010?.failure_control?.source_checkpoint_comment_id === 5522866251
+  && active010?.failure_control?.failure_checkpoint_comment_id === 5522882670
+  && active010?.failure_control?.failure_fingerprint?.includes('SQLSTATE 23505')
+  && active010?.audited_run_prerequisite?.required_for_run_number === 5
+  && active010?.audited_run_prerequisite?.state === 'CLEAR_FOR_RUN5'
   && active010?.failure_control?.measurable_progress === true
   && active010?.final_verifier?.prior_ctrl002_verifier_registry_state
     === 'not addressable before any CTRL-003 verifier request',
   'Authorization Register must close -009 and bind the exact active -010 envelope');
 
 const evidenceById = new Map((evidenceRegister.entries ?? []).map((entry) => [entry.evidence_id, entry]));
-pass(evidenceRegister.version === '1.0.27' && evidenceRegister.pass_claim === false
+pass(evidenceRegister.version === '1.0.28' && evidenceRegister.pass_claim === false
   && evidenceRegister.task_pass_claims?.['CTRL-001'] === true
   && evidenceRegister.task_pass_claims?.['CTRL-002'] === true
   && evidenceRegister.task_pass_claims?.['CTRL-003'] === false
@@ -467,31 +507,46 @@ pass(evidenceRegister.version === '1.0.27' && evidenceRegister.pass_claim === fa
   && evidenceById.get('EVD-CTRL003-REPAIR-003')?.identity
     === 'computed-at-validation:CTRL003_REPAIR3_SOURCE_BUNDLE_SHA256'
   && evidenceById.get('EVD-CTRL003-REPAIR-003')?.status
-    === 'PLPGSQL_LOCK_ALIAS_REPAIR_COMPLETE_LOCAL_AUDIT_CLEAR_READY_RUN4',
+    === 'PLPGSQL_LOCK_ALIAS_REPAIR_COMPLETE_LOCAL_AUDIT_CLEAR_READY_RUN4'
+  && String(evidenceById.get('EVD-CTRL003-CI-004')?.identity).includes('run/33733447003')
+  && evidenceById.get('EVD-CTRL003-CI-004')?.artifact_count === 0
+  && evidenceById.get('EVD-CTRL003-CI-004')?.failure_fingerprint?.sqlstate === '23505'
+  && evidenceById.get('EVD-CTRL003-CI-004')?.prior_fingerprints_absent === true
+  && evidenceById.get('EVD-CTRL003-CI-004')?.measurable_progress === true
+  && evidenceById.get('EVD-CTRL003-CI-004')?.source_checkpoint_comment_id === 5522866251
+  && evidenceById.get('EVD-CTRL003-CI-004')?.failure_checkpoint_comment_id === 5522882670
+  && evidenceById.get('EVD-CTRL003-REPAIR-004')?.identity
+    === 'computed-at-validation:CTRL003_REPAIR4_SOURCE_BUNDLE_SHA256'
+  && evidenceById.get('EVD-CTRL003-REPAIR-004')?.status
+    === 'TASK_ATTEMPT_HISTORY_INDEX_REPAIR_COMPLETE_LOCAL_AUDIT_CLEAR_READY_RUN5',
   'Evidence Register lacks terminal CTRL-002 or pre-execution CTRL-003 bindings');
 
 const repoObservation = currentState.systems?.find((entry) =>
   entry.observation_id === 'OBS-GITHUB-REPO-001');
 const ciObservation = currentState.systems?.find((entry) =>
   entry.observation_id === 'OBS-GITHUB-CI-001');
-pass(currentState.version === '1.0.22'
+pass(currentState.version === '1.0.23'
   && currentState.status
-    === 'OBSERVED_CTRL001_CTRL002_PASS_CTRL003_REPAIR3_READY_FOR_AUDITED_RUN4'
+    === 'OBSERVED_CTRL001_CTRL002_PASS_CTRL003_REPAIR4_READY_FOR_AUDITED_RUN5'
   && currentState.task_pass_claims?.['CTRL-001'] === true
   && currentState.task_pass_claims?.['CTRL-002'] === true
   && currentState.task_pass_claims?.['CTRL-003'] === false
   && currentState.active_execution_authority === governing.authorizationId
-  && currentState.authorization?.workflow_executions_used === 3
-  && currentState.authorization?.workflow_executions_remaining === 3
+  && currentState.authorization?.workflow_executions_used === 4
+  && currentState.authorization?.workflow_executions_remaining === 2
+  && currentState.authorization?.normal_workflow_executions_used === 3
+  && currentState.authorization?.normal_workflow_executions_remaining === 0
+  && currentState.authorization?.audited_workflow_executions_used === 1
+  && currentState.authorization?.audited_workflow_executions_remaining === 1
   && currentState.authorization?.active_ctrl003_workflow_count === 1
-  && repoObservation?.version === '1.17.0'
+  && repoObservation?.version === '1.18.0'
   && repoObservation?.observed_identity?.ctrl003_branch?.start_sha === governing.ctrl002Commit
   && repoObservation?.observed_identity?.ctrl003_branch?.pull_request === 3
   && repoObservation?.observed_identity?.ctrl003_branch?.active_workflow_present === true
   && repoObservation?.observed_identity?.ctrl003_branch?.workflow_copies_byte_identical === true
   && repoObservation?.observed_identity?.ctrl003_branch?.last_completed_candidate?.workflow_run_id
-    === 33731229847
-  && ciObservation?.version === '1.20.0'
+    === 33733447003
+  && ciObservation?.version === '1.21.0'
   && ciObservation?.observed_identity?.authorized_ctrl003_pull_request === 3
   && ciObservation?.observed_identity?.ctrl003_run_1_job_id === 100564965675
   && ciObservation?.observed_identity?.ctrl003_run_1_artifact_count === 0
@@ -499,8 +554,14 @@ pass(currentState.version === '1.0.22'
   && ciObservation?.observed_identity?.ctrl003_run_2_artifact_count === 0
   && ciObservation?.observed_identity?.ctrl003_run_3_job_id === 100571400518
   && ciObservation?.observed_identity?.ctrl003_run_3_artifact_count === 0
-  && ciObservation?.observed_identity?.ctrl003_workflow_executions_used === 3,
-  'Current State must bind runs 1-3 and repair 3 without PASS');
+  && ciObservation?.observed_identity?.ctrl003_run_4_job_id === 100578437456
+  && ciObservation?.observed_identity?.ctrl003_run_4_artifact_count === 0
+  && ciObservation?.observed_identity?.ctrl003_run_4_source_checkpoint === 'comment_5522866251'
+  && ciObservation?.observed_identity?.ctrl003_run_4_failure_checkpoint === 'comment_5522882670'
+  && ciObservation?.observed_identity?.ctrl003_run_4_prior_fingerprints_absent === true
+  && ciObservation?.observed_identity?.ctrl003_run_4_measurable_progress === true
+  && ciObservation?.observed_identity?.ctrl003_workflow_executions_used === 4,
+  'Current State must bind runs 1-4 and repair 4 without PASS');
 
 const migration = text('db/migrations/003_build_control_coordinator_safety.sql');
 for (const fragment of [
@@ -543,6 +604,11 @@ pass(qualifiedLockAliases.length === 2
   && migration.includes("lock_value.lock_identity LIKE 'migration:%'")
   && text('db/tests/003_ctrl003.sql').includes('plpgsql_claim_alias_collision'),
   'task-lease serialization must qualify lock aliases outside the PL/pgSQL claim variable');
+pass(migration.includes('CREATE INDEX coordinator_task_attempt_generation_history')
+  && !migration.includes('CREATE UNIQUE INDEX coordinator_one_task_attempt_per_generation')
+  && text('db/tests/ctrl003_race_verify.sql')
+    .includes('task_attempt_reacquisition_history'),
+  'expired task-lease takeover must preserve append-only same-attempt history with a newer fence');
 
 const bootstrap = text('db/bootstrap/bootstrap_ctrl003.psql');
 for (const fragment of [
@@ -686,7 +752,7 @@ pass(packageJson.version === '0.3.0' && packageLock.version === '0.3.0'
 
 const activeDocs = text('docs/ACTIVE_DOCS_INDEX.md');
 for (const fragment of [
-  '| Version | 1.0.27 |', governing.authorizationId, governing.ctrl002Commit,
+  '| Version | 1.0.28 |', governing.authorizationId, governing.ctrl002Commit,
   'tasks/CTRL-003.json', 'evidence/CTRL-002-PASS.json',
   'No record listed here claims that CTRL-003'
 ]) pass(activeDocs.includes(fragment), `Active Documents Index lacks ${fragment}`);

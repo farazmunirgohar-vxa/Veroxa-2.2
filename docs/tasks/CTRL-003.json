@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-003",
   "record_type": "build_task",
-  "version": "1.0.4",
-  "status": "REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4",
+  "version": "1.0.5",
+  "status": "REPAIR4_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN5",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-03T05:20:00Z",
-  "updated_at": "2026-09-03T08:24:00Z",
-  "supersedes": ["CTRL-003@1.0.3"],
+  "updated_at": "2026-09-03T08:43:00Z",
+  "supersedes": ["CTRL-003@1.0.4"],
   "superseded_by": null,
   "task_id": "CTRL-003",
   "gate_id": "GATE-001",
@@ -253,6 +253,31 @@
     "measurable_progress": true,
     "strategy_revision": 0,
     "repair": "Qualify both lock-serialization aliases as lock_value.lock_identity and add positive behavioral plus static collision regressions without changing the serialization predicate."
+  }, {
+    "candidate": 4,
+    "commit": "4120d85a4fc79b86a7b991ecc5ea5ee75e88368a",
+    "tree": "a4d93fbff56527d364e538948458725f84d35e27",
+    "parent": "a468f2e32cf5f514b7745b2c444c8271b892def0",
+    "source_bundle_sha256": "aca8607626e540e59dc7e1b9aa1e4bce0b34e2824e918df17929374918423cae",
+    "workflow_run_id": 33733447003,
+    "workflow_job_id": 100578437456,
+    "workflow_attempt": 1,
+    "result": "FAILURE_TASK_ATTEMPT_GENERATION_HISTORY_UNIQUE_SQLSTATE_23505",
+    "artifact_count": 0,
+    "source_checkpoint_comment_id": 5522866251,
+    "failure_checkpoint_comment_id": 5522882670,
+    "failure_fingerprint": {
+      "step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+      "exact_test": "scripts/test-ctrl003-postgres.mjs disjoint contender / db/tests/ctrl003_disjoint_contender_a.sql",
+      "error_class": "unique-constraint violation",
+      "sqlstate": "23505",
+      "root_cause": "The unique task/attempt/runtime-generation index rejected required append-only same-attempt lease reacquisition after the expired lease was superseded."
+    },
+    "prior_fingerprints_absent": true,
+    "measurable_progress": true,
+    "strategy_revision": 0,
+    "complete_log_retrieval_attempts": 1,
+    "repair": "Replace the conflicting unique index with a non-unique task/attempt/generation history index and prove old-lease supersession, immutable-attempt preservation, and a strictly newer fence."
   }],
   "verification": {
     "required_commands": [
@@ -263,9 +288,9 @@
       "npm run test:ctrl002-postgres",
       "npm run test:ctrl003-postgres"
     ],
-    "workflow_state": "REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4",
-    "workflow_executions_used": 3,
-    "workflow_executions_remaining": 3,
+    "workflow_state": "REPAIR4_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN5",
+    "workflow_executions_used": 4,
+    "workflow_executions_remaining": 2,
     "source_bundle_state": "COMPUTED_BY_STATIC_VALIDATOR_AFTER_ALL_FILES_ARE_FINAL",
     "pass_claim": false
   },

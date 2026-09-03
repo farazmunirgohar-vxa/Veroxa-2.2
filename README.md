@@ -46,6 +46,15 @@ full local audit also made every expected-failure race session emit
 SQLSTATE-qualified diagnostics and added a static guard for that contract. No
 CTRL-003 PASS is claimed.
 
+Audited run 4 removed every earlier fingerprint and completed the full
+single-session coordinator proof plus the leader, task-lease, and overlap
+races. It then exposed an append-only lease-history conflict: the implementation
+correctly preserved an expired task attempt and issued a newer fence, but a
+unique task/attempt/generation index rejected the replacement lease with
+SQLSTATE `23505`. Ordinary repair 4 replaces that incompatible uniqueness rule
+with a non-unique history index and proves same-attempt supersession plus the
+strictly newer fence. No CTRL-003 PASS is claimed.
+
 ## CTRL-003 outcome
 
 Migration 003 adds guardian-owned coordinator admissions, runtime generations,
@@ -392,8 +401,9 @@ It proves:
   merge, deployment, persistent runtime, production, or external delivery.
 - Overall CTRL-003 acceptance: **CANDIDATE ONLY**. Runs 1 through 3 failed
   with zero artifacts and distinct fingerprints while making measurable
-  progress. Ordinary repair 3 has cleared the complete local audit and is
-  ready for audited run 4. No verifier decision is claimed.
+  progress. Audited run 4 made further progress before the distinct lease-history
+  fingerprint; ordinary repair 4 has cleared the complete local audit required
+  for Run 5. No verifier decision is claimed.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 

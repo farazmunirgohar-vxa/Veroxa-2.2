@@ -246,7 +246,7 @@ CREATE TABLE build_control.coordinator_leases (
   )
 );
 
-CREATE UNIQUE INDEX coordinator_one_task_attempt_per_generation
+CREATE INDEX coordinator_task_attempt_generation_history
   ON build_control.coordinator_leases (
     program_id, wave_id, control_epoch, task_id, attempt_id, runtime_generation
   );

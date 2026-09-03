@@ -39,6 +39,25 @@ BEGIN
         'coord-acquire:race-task-a', 'coord-acquire:race-task-b'
       ) AND head.event_kind = 'superseded'
     )
+    OR NOT EXISTS (
+      SELECT 1
+      FROM build_control.coordinator_leases AS expired_attempt
+      JOIN build_control.coordinator_lease_heads AS expired_head
+        ON expired_head.lease_id = expired_attempt.lease_id
+      JOIN build_control.coordinator_leases AS reacquired_attempt
+        ON reacquired_attempt.task_id = expired_attempt.task_id
+       AND reacquired_attempt.attempt_id = expired_attempt.attempt_id
+       AND reacquired_attempt.runtime_generation
+         = expired_attempt.runtime_generation
+       AND reacquired_attempt.fence_token > expired_attempt.fence_token
+      WHERE expired_attempt.acquisition_idempotency_key IN (
+        'coord-acquire:race-task-a', 'coord-acquire:race-task-b'
+      )
+        AND reacquired_attempt.acquisition_idempotency_key
+          = 'coord-acquire:race-disjoint-a'
+        AND expired_head.event_kind = 'superseded'
+        -- task_attempt_reacquisition_history
+    )
     OR EXISTS (
       SELECT 1
       FROM build_control.coordinator_lock_claims AS left_claim

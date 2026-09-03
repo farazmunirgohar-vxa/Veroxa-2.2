@@ -1,21 +1,21 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.20",
-  "status": "ACTIVE_CTRL001_CTRL002_PASS_CTRL003_REPAIR3_READY_FOR_AUDITED_RUN4",
+  "version": "1.0.21",
+  "status": "ACTIVE_CTRL001_CTRL002_PASS_CTRL003_REPAIR4_READY_FOR_AUDITED_RUN5",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T08:24:00Z",
-  "supersedes": ["GATE-001@1.0.19"],
+  "updated_at": "2026-09-03T08:43:00Z",
+  "supersedes": ["GATE-001@1.0.20"],
   "superseded_by": null,
   "program": {
     "program_id": "PROGRAM-A",
-    "version": "1.0.14",
+    "version": "1.0.15",
     "name": "Minimal Auto-Build Control Plane",
-    "status": "ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_REPAIR3_READY_FOR_AUDITED_RUN4",
+    "status": "ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_REPAIR4_READY_FOR_AUDITED_RUN5",
     "owner": "Veroxa Build Program",
     "created_at": "2026-09-01T03:40:27Z",
-    "updated_at": "2026-09-03T08:24:00Z",
+    "updated_at": "2026-09-03T08:43:00Z",
     "start_condition": "Adopted Operations Manual v2.0, recorded Gate 0 Current State and placement, and FD-004 authority",
     "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
     "supersedes": [],
@@ -38,11 +38,11 @@
     "correction_strategies_authorized": 1,
     "correction_strategies_used": 1,
     "maximum_workflow_executions": 6,
-    "workflow_executions_used": 1,
-    "workflow_executions_remaining": 5,
+    "workflow_executions_used": 4,
+    "workflow_executions_remaining": 2,
     "normal_workflow_executions": 3,
-    "normal_workflow_executions_used": 1,
-    "normal_workflow_executions_remaining": 2,
+    "normal_workflow_executions_used": 3,
+    "normal_workflow_executions_remaining": 0,
     "audited_workflow_executions": 2,
     "reserved_final_workflow_executions": 1,
     "final_independent_verifier_count": 1,
@@ -181,6 +181,25 @@
     "complete_log_retrieval_attempts": 1,
     "repair": "Qualify both lock serialization aliases and add positive behavioral plus static collision regressions; preserve the serialization predicate."
   },
+  "ctrl003_run_4_failure": {
+    "commit": "4120d85a4fc79b86a7b991ecc5ea5ee75e88368a",
+    "tree": "a4d93fbff56527d364e538948458725f84d35e27",
+    "parent": "a468f2e32cf5f514b7745b2c444c8271b892def0",
+    "source_bundle_sha256": "aca8607626e540e59dc7e1b9aa1e4bce0b34e2824e918df17929374918423cae",
+    "workflow_run_id": 33733447003,
+    "workflow_job_id": 100578437456,
+    "workflow_result": "FAILURE_TASK_ATTEMPT_GENERATION_HISTORY_UNIQUE_SQLSTATE_23505",
+    "artifact_count": 0,
+    "source_checkpoint_comment_id": 5522866251,
+    "failure_checkpoint_comment_id": 5522882670,
+    "failure_fingerprint": "Run complete CTRL-003 PostgreSQL 17.11 proof / disjoint contender phase / unique violation SQLSTATE 23505 / conflicting task-attempt-generation uniqueness prevented same-attempt append-only takeover history",
+    "prior_failure_fingerprints_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "strategy_revision": 0,
+    "complete_log_retrieval_attempts": 1,
+    "repair": "Replace the conflicting unique index with a non-unique history index and prove same-attempt supersession plus a newer fence."
+  },
   "physical_architecture": {
     "canonical_repository": "farazmunirgohar-vxa/Veroxa-2.2",
     "repository_id": "1353041974",
@@ -200,7 +219,7 @@
   "tasks": [
     {"task_id": "CTRL-001", "status": "PASSED", "depends_on": []},
     {"task_id": "CTRL-002", "status": "PASSED", "depends_on": ["CTRL-001 PASSED"]},
-    {"task_id": "CTRL-003", "status": "REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4", "depends_on": ["CTRL-002 independently verified PASS"]},
+    {"task_id": "CTRL-003", "status": "REPAIR4_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN5", "depends_on": ["CTRL-002 independently verified PASS"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
     {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
     {"task_id": "CTRL-006", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-005 independently verified"]},
@@ -263,9 +282,11 @@
     ,"ctrl002_workflow_executions_used_this_authorization": 3
     ,"ctrl002_workflow_executions_remaining_this_authorization": 0
     ,"normal_workflow_executions": 3
-    ,"normal_workflow_executions_used": 0
-    ,"normal_workflow_executions_remaining": 3
+    ,"normal_workflow_executions_used": 3
+    ,"normal_workflow_executions_remaining": 0
     ,"audited_workflow_executions": 2
+    ,"audited_workflow_executions_used": 1
+    ,"audited_workflow_executions_remaining": 1
     ,"reserved_final_workflow_executions": 1
     ,"final_independent_verifier_count": 1
     ,"final_independent_verifier_model": "GPT-5.6-sol"
@@ -273,8 +294,8 @@
     ,"preferred_verifier_prior_comment_id": 5520921387
     ,"replacement_verifier_permitted_only_if_preferred_unavailable": true
     ,"maximum_ctrl003_workflow_executions_this_authorization": 6
-    ,"ctrl003_workflow_executions_used_this_authorization": 3
-    ,"ctrl003_workflow_executions_remaining_this_authorization": 3
+    ,"ctrl003_workflow_executions_used_this_authorization": 4
+    ,"ctrl003_workflow_executions_remaining_this_authorization": 2
     ,"maximum_ctrl003_hosted_job_minutes": 72
     ,"real_wave_concurrency_budget": 1
     ,"real_wave_concurrency_budget_raised": false
