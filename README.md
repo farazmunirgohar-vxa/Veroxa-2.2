@@ -1,10 +1,16 @@
-# Veroxa 2.2 Gate 1 CTRL-001 — controlled verification candidate
+# Veroxa 2.2 Gate 1 — CTRL-001 PASS / CTRL-002 controlled candidate
 
-This packet defines the first Build OS control-store foundation for a fresh
-Veroxa 2.2 repository. It is intentionally limited to source, a disposable or
-Build-test PostgreSQL 17 database, tests, and one narrowly authorized CI workflow. It does not create
+This stacked packet preserves the exact independently verified CTRL-001
+control-store foundation and adds the minimum CTRL-002 finite Program-and-DAG
+control plane. It is intentionally limited to source, disposable PostgreSQL 17
+databases, tests, and one new narrowly authorized PR-bound CI workflow. It does not create
 Product OS tables, import old Veroxa code, connect providers, touch production,
 deploy, publish, authorize paid spend, or admit restaurant/tenant data.
+
+CTRL-001 is frozen PASS at commit `4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f`
+and tree `fcb77bd2d32a22935201c9f3f27aec4017dbe532`, with successful workflow
+run/job `33583027916 / 100101183541` and independent PASS comment `5503472695`.
+PR #1 remains open, draft, unmerged, and source-unchanged.
 
 ## Outcome
 
@@ -48,8 +54,11 @@ sequence, or function access.
 - Event and outbox identities are database-derived and unique; a rejected,
   duplicate, losing-concurrency, or rolled-back record append cannot leave an
   event or outbox row.
-- A record begins at version 1. Every later version must be exactly `n + 1`
-  and explicitly supersede `n` under a per-record transaction advisory lock.
+- A governing CTRL-001 record begins at version 1. Every CTRL-002 task begins
+  at version 1 in `planned` state only; PASSED, other terminal, or
+  evidence-admission states require an authorized later atomic transition.
+  Every later version must be exactly `n + 1` and explicitly supersede `n`
+  under a per-record transaction advisory lock.
 - Foreign keys use `RESTRICT`; there are no cascade deletes.
 - Payload keys are allowlisted by record kind. Nested permissions are
   non-empty string maps; Current State observed identities and authorization
@@ -68,6 +77,35 @@ sequence, or function access.
   owner and rejects authoritative terminal states. This prevents a generic
   writer from forging owner attribution, PASS/verified state, or active
   authority before later verifier and action-time contracts exist.
+
+CTRL-002 adds immutable finite Program, Gate, active wave/control epoch, Task,
+dependency, and gate-exit coverage records. Any historical active/frozen wave
+version is a permanent freeze fact: the same wave can never return to draft or
+unfrozen state, and its task, dependency, gate, exit-criterion, and coverage
+graph cannot reopen after terminal supersession. Later compilation requires a
+new wave identity and strictly newer control epoch. One deterministic total
+order projects the eligible set and primary next task. Dependency and coverage
+admission, wave activation, eligibility, and closeout all require complete
+current task-version heads; a missing predecessor is unsatisfied rather than
+silently removed by a join. There is no bootstrap PASS exception. A hardened
+`NOLOGIN NOINHERIT` guardian owns every PASS-bearing table, invariant, view,
+and closeout function, plus the inherited owner, identity, record-version,
+control-event, outbox, enum, validator, and trusted-projection chain; the
+ordinary build owner cannot assume that role,
+disable its triggers, hide or erase a later authorization or Current State
+version, or insert a PASS seal or supporting row. Identity-admin
+must first admit one exact, one-use authorization binding covering the
+authorization identity and semantic version, immutable candidate and successor
+versions, commit/tree/run/job/verifier evidence, candidate digest, and exact
+Current State identity/version/hash. Mutual deferred foreign keys and deferred
+whole-bundle constraint triggers make PASSED unrepresentable without the same
+canonical closeout, evidence, complete nonempty lock release set, Current State
+invalidation, neutral transition event/outbox, and an immutable exact
+successor-eligibility-at-closeout result. That result may be false for fan-in or
+a future `eligible_after`; live eligibility still consumes only complete bundles.
+Direct owner writes, malformed or legacy PASS rows, component omissions,
+ordinary and `BOOT-*` routes, contradictory replay, and stale epochs fail closed;
+exact replay preserves its historical result and remains idempotent.
 
 `record_identities` are immutable logical handles, not mutable governing
 versions. The acceptance fields (version, owner, timestamps, status, and
@@ -91,11 +129,27 @@ supersession) live on every row in `record_versions`.
   failed first apply, rollback, concurrent bootstrap, rerun, SQL tests,
   concurrent append, and an in-service PostgreSQL 17 dump/restore proof.
 - `ci/drafts/ctrl001.github-actions.yml` — preserved inactive precursor.
-- `.github/workflows/ctrl001.yml` — the sole active workflow authorized by
-  `VXA-AUTH-G1A-2026-09-01-002` plus the bounded correction authorization
-  `VXA-AUTH-G1A-2026-09-02-003`, gated to draft PR #1 and
-  `build/gate1-ctrl-001`, with pinned actions/image, `contents: read`, no
-  credential persistence, cache, or artifact upload, and a 12-minute limit.
+- `.github/workflows/ctrl001.yml` — frozen byte-identical CTRL-001 workflow,
+  gated only to draft PR #1 and `build/gate1-ctrl-001`.
+- `db/migrations/002_build_control_program_dag.sql` and
+  `db/bootstrap/bootstrap_ctrl002.psql` — forward-only finite Program-and-DAG
+  schema plus checksum-bound transactional bootstrap.
+- `db/tests/002_ctrl002.sql` — deterministic and adversarial PostgreSQL 17
+  proof for cycles, missing dependencies, duplicate intent, uncovered exits,
+  stale waves, invalid supersession, historical frozen-graph mutation, the
+  verifier's owner-role draft/unfreeze and priority-0 injection bypass,
+  headless dependency and wave activation, versionless gate-exit coverage,
+  forbidden version-1 terminal states, terminal non-reopening, monotonic
+  successor epochs, owner-forged authorization/evidence/PASS and support-row
+  attempts, malformed predecessor PASS, authorization/evidence/release/state/
+  event/outbox omission, reusable `BOOT-*` bypass, complete atomic rollback,
+  late-lock rejection, successor advancement, strict idempotency, eligibility,
+  deterministic primary-next preservation, and starvation-safe ordering.
+- `scripts/validate-ctrl002.mjs` and `scripts/test-ctrl002-postgres.mjs` —
+  dependency-free source and disposable-database validation.
+- `ci/drafts/ctrl002.github-actions.yml` and
+  `.github/workflows/ctrl002.yml` — identical, full-SHA/digest-pinned copies
+  bound to separately read-back stacked draft PR #2.
 
 No canonical Program, Gate 0 Current State, founder authorization, Evidence,
 or Decision rows are seeded. Those records must be compiled from the adopted
@@ -112,15 +166,12 @@ npm ci --ignore-scripts
 npm test
 ```
 
-The validator checks required files and controls, eight-kind coverage,
-atomic events/outbox, backup/restore guards, append-only and secret/Product guards, fixed function search paths, lack of
-cascade deletes, a dependency-free lockfile, full-SHA pinning for every GitHub
-Action, and the PostgreSQL service image digest. The offline runner-guard test
-also proves that unsafe target URLs and false-positive output markers are
-rejected without opening a database connection. The validator prints the
-migration SHA-256 used by the database bootstrap. Successful statuses are
-`STATIC_LINT_PASS_NOT_CTRL001_PASS` and
-`RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS`, not Gate acceptance.
+The CTRL-002 validator rehashes every frozen CTRL-001 runtime file, checks the
+exact predecessor evidence and current governance records, validates finite
+DAG/coverage definitions, scans high-confidence secret patterns, and enforces
+the inactive-before-PR and exact-PR-bound workflow states. The offline runner
+guard rejects unsafe targets before database contact. Successful local status
+is `CTRL002_STATIC_VALIDATION_PASS_CANDIDATE_ONLY`, not task or gate acceptance.
 
 ## Disposable PostgreSQL verification
 
@@ -180,28 +231,63 @@ It proves:
 
 ## Evidence and limitations
 
-- Overall CTRL-001 acceptance: **NO-PASS**. Prior run 33577305042 passed every
-  test then present at exact head `4cb8595fe530455e0893ac4fe05447d8ef5e738e`,
-  but the independent verifier denied canonical completeness because events/outbox
-  and synthetic backup/restore were absent. The corrected workflow must pass on
-  its new exact PR head and the same separate verifier must review it.
-- Evidence level after static validation: source checks only. Do not promote it
-  to `test-verified` without the isolated database run and independent review.
-- PostgreSQL behavior is `unverified` until `npm run test:postgres` passes on an
-  isolated PostgreSQL 17 database. PostgreSQL 17 is an implementation boundary
-  selected for this packet; the Operations Manual does not itself prove this exact minor.
-- Trigger/privilege controls are not superuser-proof and are not claimed to be;
-  a database superuser or object owner can disable triggers or alter DDL.
-- AC-003 (no secrets and no Product/tenant data in Build OS) remains
-  **unverified**. Root allowlists, bounded nested shapes, normalized forbidden
-  keys, and high-confidence credential patterns reduce the admission surface
-  but cannot establish semantic absence from arbitrary prose. CTRL-001
-  therefore keeps runtime append authority ungranted. Before AC-003 can pass,
-  an independent verifier must inspect the frozen candidate and the complete
-  synthetic row set, confirm that only declared Build-control fixtures were
-  admitted, and preserve a bounded scan report with its limitations. Generic
-  or external record ingestion remains locked for later classification and
-  action-authority gates.
+- Overall CTRL-001 acceptance: **PASS** on the exact commit, tree, workflow,
+  verifier comment, and candidate digest recorded above. This is source/test
+  acceptance only and is not merge, deployment, Product OS, or Gate 1 exit.
+- Overall CTRL-002 acceptance: **CANDIDATE ONLY**. The frozen predecessor
+  workflow run/job `33697035388 / 100468032950` succeeded on exact denied head
+  `577e7cdb5adc05321e7f37ec15b259265563a05f`, tree
+  `368cb562c15baa99a0eb8454ccb56f23933072d2`, parent
+  `be8a36a4f0278890d246c3372269f5c049ddd6ca`, and source bundle
+  `74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208`.
+  Workflow checkpoint `5518167795`, independent-verifier DENY comment
+  `5518235862`, and terminal blocker `5518241743` preserve that result.
+  Authorization `VXA-AUTH-G1A-2026-09-03-008` execution 2, run/job
+  `33711255320 / 100511023348`, used exact head
+  `0504919d967472ec52fb43dffe42ab4e2d375e4f`, tree
+  `7952c72360994a6b44b8fc5c4ac7181bcce67493`, parent
+  `5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b`, and source bundle
+  `c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0`.
+  It passed every earlier stage and bootstrap readback, then failed at the
+  owner-role PostgreSQL 17 regression with SQLSTATE `42501`: foreign-key
+  validation executed `FOR KEY SHARE` as referenced-table owner
+  `veroxa_pass_guardian`, whose transferred ACL on inherited `control_owners`
+  lacked the required UPDATE privilege. Source checkpoint `5519866878` and
+  terminal checkpoint `5519890361` bind the zero-artifact, no-PASS result.
+  Authorization `VXA-AUTH-G1A-2026-09-03-009@1.0.0` continues the same
+  architecture. Its first repair granted only the unassumable guardian one
+  exact column privilege on each of four inherited referenced relations,
+  granted no UPDATE to `veroxa_build_owner`, preserved append-only triggers,
+  fingerprinted column ACLs, and added the exact owner-role regression.
+  Execution 1, run/job `33715294580 / 100523089025`, removed the prior
+  SQLSTATE `42501` fingerprint and reached the invalid-enum fixture. Execution
+  2, run/job `33716507923 / 100526708378`, used exact head
+  `d14c55b5709827d812ca8c05f6ff41d7fdf1c455`, tree
+  `47548266dafb3573451ade34489bae5764b99421`, parent
+  `ce347134440690a1c036c0c5d458ac1fcf8c7b0d`, and source bundle
+  `a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4`.
+  The prior invalid-enum fingerprint was absent and the valid-enum owner
+  mutation defense passed. The run then failed later at test line 1408 because
+  `ALTER TABLE task_versions` encountered valid earlier deferred
+  constraint-trigger events before the legacy malformed-PASS fixture.
+  Checkpoints `5520595048` and `5520609999` bind the no-PASS, zero-artifact
+  result and measurable progress; the complete log exposed no SQLSTATE, so none
+  is asserted. The consolidated next repair drains those valid events with
+  `SET CONSTRAINTS ALL IMMEDIATE`, restores `ALL DEFERRED`, and only then enters
+  the malformed-PASS rollback savepoint. A location-sensitive static regression
+  binds that exact order. It changes no migration, bootstrap, workflow, runner,
+  ACL, ownership, or atomic-PASS invariant. Two of six additional executions
+  are used, four remain, and the final verifier remains unused.
+- The earlier CTRL-002 PostgreSQL 17 suites passed, but they do not validate
+  this corrected source. PostgreSQL behavior remains candidate-only until the
+  unchanged PR #2-bound workflow passes `npm run test:postgres` and
+  `npm run test:ctrl002-postgres` on the corrected exact head.
+- The protected boundary is not database-superuser-proof and is not claimed to
+  be; the ordinary build owner is deliberately not the protected object or
+  schema owner and cannot disable or replace the PASS invariants.
+- Secret/Product-data guards and source scans are defense in depth; CTRL-002's
+  final verifier must still inspect the exact candidate and synthetic rows.
+  Generic and external ingestion remain locked.
 - A failed first migration is preserved by the test/CI execution log while its
   database transaction is fully rolled back. A durable external Evidence record
   for failed attempts must be added by the later Build OS evidence pipeline.
@@ -215,12 +301,17 @@ It proves:
   proves schema/data, ownership, ACL, trigger, and hash restoration, not an
   independent cluster-global role disaster recovery. The archive and both
   databases remain only in the ephemeral service and are not uploaded.
-- Authorization `VXA-AUTH-G1A-2026-09-01-002` historically activated this one
-  workflow and closed at the prior blocking report. Current authorization
-  `VXA-AUTH-G1A-2026-09-02-003` permits the same workflow and one additional
-  correction strategy only.
-  It does not permit manual dispatch, another branch or PR, paid overage,
-  artifacts, cache storage, repository settings, merge, or deployment.
+- Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `-008` closed at their
+  recorded PASS or blocking conditions. Current authorization
+  `VXA-AUTH-G1A-2026-09-03-009` permits bounded ordinary-defect recovery and at
+  most six additional executions of only the unchanged PR #2 workflow under
+  failure-fingerprint and measurable-progress controls. Two executions are used
+  and four remain. On successful frozen
+  exact-head proof, exactly one GPT-5.6-sol Ultra verifier is permitted,
+  preferring the verifier behind comment `5518235862` and otherwise exactly one
+  replacement. It permits no multiple final verifiers, workflow change or
+  manual dispatch, paid use, artifacts, cache storage, repository settings,
+  merge, deployment, production, or external delivery.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 

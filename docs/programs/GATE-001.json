@@ -1,21 +1,21 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.3",
-  "status": "ACTIVE_CTRL001_AUTHORIZED_CANONICAL_CORRECTION_UNVERIFIED",
+  "version": "1.0.15",
+  "status": "ACTIVE_CTRL001_PASS_CTRL002_AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T01:40:10Z",
-  "supersedes": ["GATE-001@1.0.2"],
+  "updated_at": "2026-09-03T04:55:00Z",
+  "supersedes": ["GATE-001@1.0.14"],
   "superseded_by": null,
   "program": {
-    "program_id": "PROGRAM-BUILD-OS-001",
-    "version": "1.0.0",
+    "program_id": "PROGRAM-A",
+    "version": "1.0.9",
     "name": "Minimal Auto-Build Control Plane",
-    "status": "ACTIVE_WITH_NARROW_SOURCE_ONLY_AUTHORITY",
+    "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3",
     "owner": "Veroxa Build Program",
     "created_at": "2026-09-01T03:40:27Z",
-    "updated_at": "2026-09-01T03:40:27Z",
+    "updated_at": "2026-09-03T04:55:00Z",
     "start_condition": "Adopted Operations Manual v2.0, recorded Gate 0 Current State and placement, and FD-004 authority",
     "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
     "supersedes": [],
@@ -31,27 +31,121 @@
     {"dependency": "BOOT-000", "state": "SOURCE_IDENTITY_RECORDED_NOT_INDEPENDENTLY_VERIFIED_HERE"}
   ],
   "authority": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-02-003",
-    "scope": "one additional bounded CTRL-001 events/outbox plus disposable PostgreSQL 17 backup/restore correction strategy on the existing branch, draft PR, workflow, standard runner, 12-minute limit, and zero-paid-spend envelope; no broader hosted or external action",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-03-009",
+    "authorization_version": "1.0.0",
+    "scope": "one bounded CTRL-002 recovery envelope, at most six additional automatic executions of only the unchanged PR #2-bound PostgreSQL 17 workflow under anti-loop controls, and exactly one final GPT-5.6-sol Ultra verifier preferring the verifier that issued comment 5518235862 and otherwise one replacement only if unavailable, under zero paid spend",
+    "correction_strategy": "guardian-owned-canonical-atomic-pass-integrity",
+    "correction_strategies_authorized": 1,
+    "correction_strategies_used": 1,
+    "maximum_workflow_executions": 6,
+    "workflow_executions_used": 2,
+    "workflow_executions_remaining": 4,
+    "normal_workflow_executions": 3,
+    "normal_workflow_executions_used": 2,
+    "normal_workflow_executions_remaining": 1,
+    "audited_workflow_executions": 2,
+    "reserved_final_workflow_executions": 1,
+    "final_independent_verifier_count": 1,
+    "preferred_verifier_model": "GPT-5.6-sol",
+    "preferred_verifier_reasoning": "Ultra",
+    "preferred_verifier_comment_to_reuse": 5518235862,
+    "replacement_verifier_permitted_only_if_preferred_unavailable": true,
     "full_proposed_levels_a_through_c_active": false,
     "level_c_active": false,
     "level_d_active": false,
     "level_e_active": false
+  },
+  "atomic_pass_integrity_blocked_predecessor": {
+    "commit": "577e7cdb5adc05321e7f37ec15b259265563a05f",
+    "tree": "368cb562c15baa99a0eb8454ccb56f23933072d2",
+    "parent": "be8a36a4f0278890d246c3372269f5c049ddd6ca",
+    "source_bundle_sha256": "74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208",
+    "workflow_run_id": 33697035388,
+    "workflow_job_id": 100468032950,
+    "workflow_result": "SUCCESS",
+    "workflow_checkpoint_comment_id": 5518167795,
+    "independent_verifier_decision": "DENY",
+    "independent_verifier_comment_id": 5518235862,
+    "terminal_blocking_comment_id": 5518241743,
+    "finding": "Direct owner-role evidence and later-version writes could create or support PASS without one complete evidence-bound atomic closeout."
+  },
+  "authorization_008_execution_1_failure": {
+    "commit": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
+    "tree": "2966890e631c0f5caeb8d29b05e3a2f07296d31a",
+    "parent": "577e7cdb5adc05321e7f37ec15b259265563a05f",
+    "source_bundle_sha256": "096815f1cc975ea5cc442a15da35caf5874afcd0aab63fa04efec5eaa8e7fab1",
+    "workflow_run_id": 33709834323,
+    "workflow_job_id": 100506751513,
+    "workflow_result": "FAILURE_SQLSTATE_42601_BEFORE_CTRL002_MIGRATION_OR_TESTS",
+    "source_checkpoint_comment_id": 5519683950,
+    "failure_checkpoint_comment_id": 5519698337,
+    "artifact_count": 0,
+    "classification": "INCIDENTAL_SAME_STRATEGY_IMPLEMENTATION_DEFECT"
+  },
+  "authorization_008_execution_2_failure": {
+    "commit": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+    "tree": "7952c72360994a6b44b8fc5c4ac7181bcce67493",
+    "parent": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
+    "source_bundle_sha256": "c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0",
+    "workflow_run_id": 33711255320,
+    "workflow_job_id": 100511023348,
+    "workflow_result": "FAILURE_SQLSTATE_42501_OWNER_FK_FOR_KEY_SHARE",
+    "source_checkpoint_comment_id": 5519866878,
+    "terminal_blocking_comment_id": 5519890361,
+    "artifact_count": 0,
+    "classification": "ORDINARY_IN_SCOPE_POSTGRESQL_FOREIGN_KEY_ACL_DEFECT"
+  },
+  "authorization_009_execution_1_failure": {
+    "commit": "ce347134440690a1c036c0c5d458ac1fcf8c7b0d",
+    "tree": "909eae54060d4f8d1ca6d7df95f7977358807791",
+    "parent": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+    "source_bundle_sha256": "1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2",
+    "workflow_run_id": 33715294580,
+    "workflow_job_id": 100523089025,
+    "workflow_result": "FAILURE_INVALID_OWNER_STATUS_ENUM_FIXTURE_BEFORE_ACL_PROOF",
+    "source_checkpoint_comment_id": 5520374348,
+    "failure_checkpoint_comment_id": 5520384468,
+    "artifact_count": 0,
+    "classification": "ORDINARY_IN_SCOPE_TEST_FIXTURE_DEFECT",
+    "prior_failure_fingerprint_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0
+  },
+  "authorization_009_execution_2_failure": {
+    "commit": "d14c55b5709827d812ca8c05f6ff41d7fdf1c455",
+    "tree": "47548266dafb3573451ade34489bae5764b99421",
+    "parent": "ce347134440690a1c036c0c5d458ac1fcf8c7b0d",
+    "source_bundle_sha256": "a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4",
+    "workflow_run_id": 33716507923,
+    "workflow_job_id": 100526708378,
+    "workflow_result": "FAILURE_PENDING_TRIGGER_EVENTS_BEFORE_LEGACY_MALFORMED_PASS_PROOF",
+    "source_checkpoint_comment_id": 5520595048,
+    "failure_checkpoint_comment_id": 5520609999,
+    "artifact_count": 0,
+    "classification": "ORDINARY_IN_SCOPE_TEST_FIXTURE_SEQUENCING_DEFECT",
+    "failure_fingerprint": "Run CTRL-002 disposable PostgreSQL 17 proof / db/tests/002_ctrl002.sql:1408 / ALTER TABLE task_versions rejected because earlier deferred constraint-trigger events remained pending before the legacy malformed-PASS setup",
+    "failure_sqlstate_asserted": false,
+    "prior_failure_fingerprint_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "complete_log_fetch_count": 1
   },
   "physical_architecture": {
     "canonical_repository": "farazmunirgohar-vxa/Veroxa-2.2",
     "repository_id": "1353041974",
     "default_branch": "Veroxa",
     "baseline_sha": "3d1a45dc6801b4344a248e6a6f7d88692d725871",
-    "active_work_branch": "build/gate1-ctrl-001",
-    "source_layout": ["docs/", "db/", "scripts/", "ci/drafts/", ".github/workflows/ctrl001.yml"],
-    "build_test_database": "PostgreSQL 17 disposable GitHub Actions service container for CTRL-001 only; no persistent or external database mutation",
+    "active_work_branch": "build/gate1-ctrl-002",
+    "stacked_base": "build/gate1-ctrl-001",
+    "stacked_pull_request": 2,
+    "source_layout": ["docs/", "db/", "scripts/", "ci/drafts/", ".github/workflows/ctrl001.yml", ".github/workflows/ctrl002.yml"],
+    "build_test_database": "one disposable PostgreSQL 17 GitHub Actions service for the bound CTRL-002 draft PR; no persistent or external database mutation",
     "deployed_runtime": null,
     "product_infrastructure": null
   },
   "tasks": [
-    {"task_id": "CTRL-001", "status": "IMPLEMENTING_AUTHORIZED_CANONICAL_CORRECTION_NOT_VERIFIED", "depends_on": []},
-    {"task_id": "CTRL-002", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-001 independently verified"]},
+    {"task_id": "CTRL-001", "status": "PASSED", "depends_on": []},
+    {"task_id": "CTRL-002", "status": "AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3", "depends_on": ["CTRL-001 PASSED"]},
     {"task_id": "CTRL-003", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-002 independently verified"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
     {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
@@ -59,8 +153,8 @@
     {"task_id": "CTRL-007", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-006 independently verified"]},
     {"task_id": "CTRL-008", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-007 independently verified"]}
   ],
-  "active_task": "CTRL-001",
-  "next_task_pointer": null,
+  "active_task": "CTRL-002",
+  "next_task_pointer": "CTRL-002",
   "explicit_boundary": [
     "No Product feature work",
     "No old-code import or old-task resumption",
@@ -78,21 +172,60 @@
     "updated Current State with limitations",
     "CTRL-001 atomic immutable Build OS event and pending outbox proof with idempotency, integrity, authorization, ACL, rejection, rollback, and concurrency coverage",
     "CTRL-001 PostgreSQL 17 synthetic schema backup and fresh-database restore with exact catalog/data, ownership, ACL, trigger, and hash readback"
+    ,"CTRL-002 finite Program, Gate, Task, active wave/control epoch, dependency DAG, deterministic eligible set, primary-next, immutable supersession, and complete gate-exit coverage proof",
+    "historical activation permanently prevents draft/unfrozen rollback and freezes task, dependency, gate, exit-criterion, and coverage structure after terminal supersession",
+    "later compilation uses a new wave identity and a strictly newer control epoch",
+    "owner-role verifier-bypass regression proves priority-0 injection and same-epoch reactivation cannot change primary-next",
+    "owner-role headless predecessor, versionless mandatory coverage, version-one terminal, incomplete activation, incomplete closeout, and rollback regressions fail closed without changing deterministic primary-next"
+    ,"owner-role planned v1 to verified-candidate v2 to direct self-hashed evidence to passed v3 is rejected without committed residue"
+    ,"some or all directly constructed closeout support rows cannot manufacture canonical PASS"
+    ,"malformed, legacy, incomplete, or headless predecessor PASS cannot satisfy dependencies, eligibility, or deterministic primary-next"
+    ,"authorization, evidence, lock release, Current State invalidation, transition-event, or outbox omission rolls the whole closeout back"
+    ,"authorized complete atomic closeout succeeds, seals the exact successor-eligibility-at-closeout result even when fan-in or future timing makes it false, and identical replay preserves that historical result idempotently"
+    ,"ordinary-task and reusable BOOT routes cannot bypass canonical immutable evidence, authorization, atomicity, event, outbox, lock release, or Current State invalidation"
   ],
   "budget": {
     "currency": "USD",
     "maximum_external_spend": 0,
     "maximum_recurring_commitment": 0,
     "hosted_paid_runs": 0,
-    "active_ctrl001_workflows": 1,
+    "preserved_ctrl001_workflows": 1,
+    "active_ctrl002_workflows": 1,
     "maximum_job_minutes_per_run": 12,
     "observed_standard_runner_attempts_before_correction": 3,
-    "additional_correction_strategies": 1
+    "ctrl002_materially_distinct_repair_strategy_ceiling": 2,
+    "ctrl002_materially_distinct_repair_strategies_used": 2,
+    "additional_irreversible_freeze_strategies_authorized": 1,
+    "additional_irreversible_freeze_strategies_used": 1,
+    "additional_material_strategies_remaining": 0,
+    "historical_separate_ctrl002_verifier_agents_before_this_authorization": 1,
+    "additional_historical_verifier_agents_authorized_before_this_authorization": 0
+    ,"observed_ctrl002_workflow_executions_before_this_authorization": 8
+    ,"observed_ctrl002_workflow_executions_total": 10
+    ,"atomic_pass_integrity_correction_strategies_authorized": 1
+    ,"atomic_pass_integrity_correction_strategies_used": 1
+    ,"maximum_ctrl002_workflow_executions_this_authorization": 6
+    ,"ctrl002_workflow_executions_used_this_authorization": 2
+    ,"ctrl002_workflow_executions_remaining_this_authorization": 4
+    ,"normal_workflow_executions": 3
+    ,"normal_workflow_executions_used": 2
+    ,"normal_workflow_executions_remaining": 1
+    ,"audited_workflow_executions": 2
+    ,"reserved_final_workflow_executions": 1
+    ,"final_independent_verifier_count": 1
+    ,"final_independent_verifier_model": "GPT-5.6-sol"
+    ,"final_independent_verifier_reasoning": "Ultra"
+    ,"preferred_verifier_prior_comment_id": 5518235862
+    ,"replacement_verifier_permitted_only_if_preferred_unavailable": true
   },
   "material_holds": [
-    "CTRL-002 cannot become eligible without independent CTRL-001 verification.",
-    "Only .github/workflows/ctrl001.yml may execute, only on draft PR #1 and build/gate1-ctrl-001, with contents:read, a 12-minute limit, and zero paid spend.",
-    "The prior exact-head workflow passed but the independent verifier denied canonical completeness; only the one additional events/outbox and disposable backup/restore correction strategy authorized by VXA-AUTH-G1A-2026-09-02-003 may proceed.",
+    "CTRL-001 is exact-head PASS; PR #1 must remain open, draft, unmerged, and source-frozen.",
+    "The CTRL-001 workflow remains byte-identical and PR #1-bound; exactly one separate CTRL-002 workflow may execute only on the new stacked draft PR and build/gate1-ctrl-002.",
+    "CTRL-002 execution 1 under authorization -007, run/job 33696236524 / 100465590531 on exact head be8a36a4f0278890d246c3372269f5c049ddd6ca, passed exact-head, static, guard, and full frozen CTRL-001 proofs but failed only because a stale-epoch negative fixture expected the prior error wording.",
+    "The authorization -007 final workflow run/job 33697035388 / 100468032950 succeeded at exact head 577e7cdb5adc05321e7f37ec15b259265563a05f, tree 368cb562c15baa99a0eb8454ccb56f23933072d2, parent be8a36a4f0278890d246c3372269f5c049ddd6ca, and source bundle 74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208, but verifier DENY comment 5518235862 and terminal blocker 5518241743 froze it without PASS.",
+    "Authorization -009 execution 1 removed the owner-role FK SQLSTATE 42501 fingerprint. Execution 2, run/job 33716507923 / 100526708378 at exact head d14c55b5709827d812ca8c05f6ff41d7fdf1c455, removed the invalid-enum fingerprint and advanced to line 1408, where ALTER TABLE encountered valid earlier deferred constraint-trigger events before the legacy malformed-PASS fixture. The localized drain-and-restore repair is pending execution 3; two of six runs are used and four remain.",
+    "After a successful final exact-head workflow, exactly one GPT-5.6-sol Ultra verifier may act, preferring reactivation of the verifier that issued comment 5518235862 and permitting exactly one replacement only if that identity is unavailable.",
+    "CTRL-003 through CTRL-008 remain dependency-blocked and cannot be advanced under this authority.",
     "Any need for Level C, D, or E action requires a new exact authorization.",
     "The Build OS runtime placement remains undecided beyond source and disposable local test definition."
   ],
