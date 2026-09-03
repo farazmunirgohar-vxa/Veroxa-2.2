@@ -1,21 +1,21 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.19",
-  "status": "ACTIVE_CTRL001_CTRL002_PASS_CTRL003_RUN2_FAILED_REPAIR2",
+  "version": "1.0.20",
+  "status": "ACTIVE_CTRL001_CTRL002_PASS_CTRL003_REPAIR3_READY_FOR_AUDITED_RUN4",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T07:52:00Z",
-  "supersedes": ["GATE-001@1.0.18"],
+  "updated_at": "2026-09-03T08:24:00Z",
+  "supersedes": ["GATE-001@1.0.19"],
   "superseded_by": null,
   "program": {
     "program_id": "PROGRAM-A",
-    "version": "1.0.13",
+    "version": "1.0.14",
     "name": "Minimal Auto-Build Control Plane",
-    "status": "ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_RUN2_FAILED_REPAIR2",
+    "status": "ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL003_REPAIR3_READY_FOR_AUDITED_RUN4",
     "owner": "Veroxa Build Program",
     "created_at": "2026-09-01T03:40:27Z",
-    "updated_at": "2026-09-03T07:52:00Z",
+    "updated_at": "2026-09-03T08:24:00Z",
     "start_condition": "Adopted Operations Manual v2.0, recorded Gate 0 Current State and placement, and FD-004 authority",
     "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
     "supersedes": [],
@@ -163,6 +163,24 @@
     "complete_log_retrieval_attempts": 1,
     "repair": "Move checksum substitution into top-level psql flow and statically forbid substitution tokens inside the variable-free readback DO body; preserve migration and coordinator invariants."
   },
+  "ctrl003_run_3_failure": {
+    "commit": "a468f2e32cf5f514b7745b2c444c8271b892def0",
+    "tree": "de74020ca15b87391ed67b7ba6ef3ef9e58f3802",
+    "parent": "4a3515882759d5347ade3ea0d67abf9542e19e2b",
+    "source_bundle_sha256": "d191f7aad52e720216f7d859961f2a1a376a597c95daddf40ff9b5b97f84e8e1",
+    "workflow_run_id": 33731229847,
+    "workflow_job_id": 100571400518,
+    "workflow_result": "FAILURE_AMBIGUOUS_PLPGSQL_LOCK_CLAIM_SQLSTATE_42702",
+    "artifact_count": 0,
+    "failure_checkpoint_comment_id": 5522584188,
+    "failure_fingerprint": "Run complete CTRL-003 PostgreSQL 17.11 proof / db/tests/003_ctrl003.sql:299 / ambiguous PL/pgSQL column reference SQLSTATE 42702 / local claim variable collided with unqualified unnest claim aliases",
+    "prior_failure_fingerprints_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "strategy_revision": 0,
+    "complete_log_retrieval_attempts": 1,
+    "repair": "Qualify both lock serialization aliases and add positive behavioral plus static collision regressions; preserve the serialization predicate."
+  },
   "physical_architecture": {
     "canonical_repository": "farazmunirgohar-vxa/Veroxa-2.2",
     "repository_id": "1353041974",
@@ -182,7 +200,7 @@
   "tasks": [
     {"task_id": "CTRL-001", "status": "PASSED", "depends_on": []},
     {"task_id": "CTRL-002", "status": "PASSED", "depends_on": ["CTRL-001 PASSED"]},
-    {"task_id": "CTRL-003", "status": "RUN2_FAILED_MEASURABLE_PROGRESS_REPAIR2_PENDING_RUN3", "depends_on": ["CTRL-002 independently verified PASS"]},
+    {"task_id": "CTRL-003", "status": "REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4", "depends_on": ["CTRL-002 independently verified PASS"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
     {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
     {"task_id": "CTRL-006", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-005 independently verified"]},
@@ -255,8 +273,8 @@
     ,"preferred_verifier_prior_comment_id": 5520921387
     ,"replacement_verifier_permitted_only_if_preferred_unavailable": true
     ,"maximum_ctrl003_workflow_executions_this_authorization": 6
-    ,"ctrl003_workflow_executions_used_this_authorization": 2
-    ,"ctrl003_workflow_executions_remaining_this_authorization": 4
+    ,"ctrl003_workflow_executions_used_this_authorization": 3
+    ,"ctrl003_workflow_executions_remaining_this_authorization": 3
     ,"maximum_ctrl003_hosted_job_minutes": 72
     ,"real_wave_concurrency_budget": 1
     ,"real_wave_concurrency_budget_raised": false

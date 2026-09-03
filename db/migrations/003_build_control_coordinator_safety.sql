@@ -1242,13 +1242,17 @@ BEGIN
         USING ERRCODE = '23P01';
     END IF;
     IF EXISTS (
-      SELECT 1 FROM unnest(live_locks) AS lock_value(claim)
-      WHERE claim LIKE 'migration:%' OR claim LIKE 'release:%'
-        OR claim LIKE 'external:%' OR claim LIKE 'build-os:%'
+      SELECT 1 FROM unnest(live_locks) AS lock_value(lock_identity)
+      WHERE lock_value.lock_identity LIKE 'migration:%'
+        OR lock_value.lock_identity LIKE 'release:%'
+        OR lock_value.lock_identity LIKE 'external:%'
+        OR lock_value.lock_identity LIKE 'build-os:%'
     ) OR (live_lease.leader_lease_id IS NOT NULL AND EXISTS (
-      SELECT 1 FROM unnest(canonical_locks) AS lock_value(claim)
-      WHERE claim LIKE 'migration:%' OR claim LIKE 'release:%'
-        OR claim LIKE 'external:%' OR claim LIKE 'build-os:%'
+      SELECT 1 FROM unnest(canonical_locks) AS lock_value(lock_identity)
+      WHERE lock_value.lock_identity LIKE 'migration:%'
+        OR lock_value.lock_identity LIKE 'release:%'
+        OR lock_value.lock_identity LIKE 'external:%'
+        OR lock_value.lock_identity LIKE 'build-os:%'
     )) THEN
       RAISE EXCEPTION 'shared migration, release, external, or Build OS domain is serialized'
         USING ERRCODE = '23P01';

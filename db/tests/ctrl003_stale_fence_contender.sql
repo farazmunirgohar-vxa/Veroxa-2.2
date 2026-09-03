@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP on
+\set VERBOSITY verbose
 -- ctrl003-stale-fence-contender-expected-denial
 SELECT lease.lease_id AS child_lease_id, lease.attempt_id AS child_attempt,
        lease.leader_fence_token AS leader_fence,

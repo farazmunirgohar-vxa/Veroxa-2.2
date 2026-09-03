@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.26",
-  "status": "CTRL001_CTRL002_PASS_CTRL003_RUN2_FAILURE_REPAIR2_CANDIDATE",
+  "version": "1.0.27",
+  "status": "CTRL001_CTRL002_PASS_CTRL003_REPAIR3_LOCAL_AUDIT_CLEAR_RUN4_CANDIDATE",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T07:52:00Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.25"],
+  "updated_at": "2026-09-03T08:24:00Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.26"],
   "superseded_by": null,
   "entries": [
     {
@@ -1531,9 +1531,55 @@
       ],
       "supersedes": ["EVD-CTRL003-CI-002@1.0.0 only as current repair state; both failed runs remain immutable"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL003-CI-003",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_RUN_FAILED_AMBIGUOUS_PLPGSQL_LOCK_CLAIM_SQLSTATE_42702_NO_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T08:06:00Z",
+      "updated_at": "2026-09-03T08:06:00Z",
+      "observed_at": "2026-09-03T08:03:10Z",
+      "claim": "CTRL-003 run 33731229847 job 100571400518 attempt 1 failed on exact head a468f2e32cf5f514b7745b2c444c8271b892def0, tree de74020ca15b87391ed67b7ba6ef3ef9e58f3802, parent 4a3515882759d5347ade3ea0d67abf9542e19e2b, and source bundle d191f7aad52e720216f7d859961f2a1a376a597c95daddf40ff9b5b97f84e8e1. Both earlier fingerprints were absent; every static, guard, CTRL-001, CTRL-002, rollback, checksum-readback, and bootstrap stage passed. The suite entered CTRL-003 behavior and failed on the first task-lease acquisition with SQLSTATE 42702. Zero artifacts were present.",
+      "method": "authenticated exact run/job/step/artifact readback and complete 51,485-character, 643-line job-log inspection",
+      "identity": "github-actions:run/33731229847:job/100571400518@a468f2e32cf5f514b7745b2c444c8271b892def0:tree/de74020ca15b87391ed67b7ba6ef3ef9e58f3802:source-bundle/d191f7aad52e720216f7d859961f2a1a376a597c95daddf40ff9b5b97f84e8e1",
+      "failure_fingerprint": {
+        "step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+        "exact_test": "db/tests/003_ctrl003.sql:299 first task-lease acquisition",
+        "error_class": "ambiguous PL/pgSQL column reference",
+        "sqlstate": "42702",
+        "root_cause": "The acquire_coordinator_task_lease local variable claim collided with unqualified claim columns in both lock-serialization unnest subqueries."
+      },
+      "artifact_count": 0,
+      "prior_fingerprints_absent": true,
+      "measurable_progress": true,
+      "consecutive_no_progress_cycles": 0,
+      "strategy_revision": 0,
+      "failure_checkpoint_comment_id": 5522584188,
+      "limitations": ["The full CTRL-003 behavior suite did not complete, and no PASS was created."],
+      "supersedes": ["EVD-CTRL003-REPAIR-002@1.0.0 only as execution state; all earlier failures and repairs remain immutable"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL003-REPAIR-003",
+      "version": "1.0.0",
+      "status": "PLPGSQL_LOCK_ALIAS_REPAIR_COMPLETE_LOCAL_AUDIT_CLEAR_READY_RUN4",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T08:06:00Z",
+      "updated_at": "2026-09-03T08:24:00Z",
+      "observed_at": "2026-09-03T08:24:00Z",
+      "claim": "Ordinary repair 3 qualifies both lock-serialization unnest aliases as lock_value.lock_identity, adds an explicit positive task-lease acquisition regression and a static collision guard, and leaves the serialized migration, release, external-idempotency, and Build OS predicate unchanged. The complete local audit also found and corrected missing SQLSTATE visibility in six expected-failure race sessions, with a static regression requiring verbose diagnostics. Both workflows, authorization scope, immutable-wave identity, fencing, concurrency budget, ACL, and predecessor semantics remain unchanged.",
+      "method": "regression-first failure; changed-surface and full SQL-source, transaction, concurrency, ACL, ownership, fixture, runner, validator, governance, workflow, and frozen-surface audits; PL/pgSQL declaration/alias scan; psql dollar-body substitution scan; exact workflow comparison; dependency-free npm install; full CTRL-003 static validation; and disposable-target guard",
+      "identity": "computed-at-validation:CTRL003_REPAIR3_SOURCE_BUNDLE_SHA256",
+      "limitations": [
+        "The local environment has no PostgreSQL server; audited hosted run 4 is required.",
+        "This repair is not PASS and does not authorize a verifier before a successful frozen head."
+      ],
+      "supersedes": ["EVD-CTRL003-CI-003@1.0.0 only as current repair state; all three failed runs remain immutable"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_CTRL002_EXACT_PASS_PRESERVED_CTRL003_RUN1_RUN2_FAILURES_AND_REPAIR2_NOT_PASS",
+  "integrity_status": "CTRL001_CTRL002_EXACT_PASS_PRESERVED_CTRL003_RUN1_RUN2_RUN3_FAILURES_AND_REPAIR3_NOT_PASS",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": true, "CTRL-003": false},
   "notes": [
@@ -1552,6 +1598,7 @@
     "Authorization -009 execution 3 produced exact-head CTRL-002 workflow success and independent PASS, then terminal comment 5520931677 closed that authority at verified CTRL-002 PASS; three unused executions expired.",
     "CTRL-003 substantive source and draft PR #3 topology are exact-readback-bound. Run 1 reached every predecessor PASS stage and failed before migration 003 at the false host-client major-version guard, with zero artifacts and measurable progress.",
     "Ordinary repair 1 removed the client-version fingerprint. Run 2 proved exact PostgreSQL 17.11, advanced through rollback and migration application, then failed at the bootstrap readback psql-variable boundary with SQLSTATE 42601, zero artifacts, and measurable progress.",
-    "Ordinary repair 2 resolves the checksum in top-level psql flow and statically forbids substitution tokens inside the readback DO body. The one replacement GPT-5.6-sol Ultra verifier remains unused and may act only after successful-head freeze. No CTRL-003, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
+    "Ordinary repair 2 removed the readback fingerprint. Run 3 passed bootstrap and entered coordinator behavior, then failed on the task-lease claim-alias collision with SQLSTATE 42702, zero artifacts, and measurable progress.",
+    "Ordinary repair 3 qualifies both aliases, adds positive behavioral plus static collision regressions, and makes every expected-failure race session emit SQLSTATE-qualified diagnostics. The complete locally observable audit is clear for run 4. The normal run allowance is consumed; the one replacement GPT-5.6-sol Ultra verifier remains unused and may act only after successful-head freeze. No CTRL-003, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }

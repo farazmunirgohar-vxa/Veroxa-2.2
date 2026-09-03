@@ -36,7 +36,15 @@ proved exact PostgreSQL 17.11 and advanced through rollback and migration
 application before failing with SQLSTATE `42601` at the bootstrap readback:
 psql cannot substitute a variable inside a dollar-quoted `DO` body. Ordinary
 repair 2 resolves the checksum through top-level psql flow and adds a static
-regression forbidding that construct. No CTRL-003 PASS is claimed.
+regression forbidding that construct. Run/job `33731229847 / 100571400518`
+removed both earlier fingerprints, passed bootstrap, and entered coordinator
+behavior before failing with SQLSTATE `42702`: the task-lease function's local
+`claim` variable collided with two unqualified lock-query aliases. Ordinary
+repair 3 qualifies both aliases and adds positive behavioral plus static
+collision regressions without changing serialization semantics. The required
+full local audit also made every expected-failure race session emit
+SQLSTATE-qualified diagnostics and added a static guard for that contract. No
+CTRL-003 PASS is claimed.
 
 ## CTRL-003 outcome
 
@@ -382,9 +390,10 @@ It proves:
   after a successful head is frozen. It permits no multiple final verifiers,
   manual dispatch, paid use, artifacts, cache storage, repository settings,
   merge, deployment, persistent runtime, production, or external delivery.
-- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. Runs 1 and 2 failed with
-  zero artifacts and distinct fingerprints while making measurable progress.
-  Ordinary repair 2 awaits hosted run 3. No verifier decision is claimed.
+- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. Runs 1 through 3 failed
+  with zero artifacts and distinct fingerprints while making measurable
+  progress. Ordinary repair 3 has cleared the complete local audit and is
+  ready for audited run 4. No verifier decision is claimed.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 

@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP on
+\set VERBOSITY verbose
 BEGIN;
 SET ROLE veroxa_build_owner;
 SELECT (build_control.acquire_coordinator_leader(

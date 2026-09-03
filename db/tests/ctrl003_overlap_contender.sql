@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP on
+\set VERBOSITY verbose
 -- ctrl003-overlap-contender-expected-denial
 SELECT lease_id AS leader_lease_id, leader_fence_token AS leader_fence,
        coordinator_id AS leader_coordinator

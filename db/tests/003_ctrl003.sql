@@ -298,6 +298,10 @@ FROM build_control.acquire_coordinator_task_lease(
   'coord-acquire:child-a-1', repeat('b', 64)
 ) AS acquired \gset
 SELECT pg_temp.assert_true(
+  :child_a_fence > :leader_fence,
+  'plpgsql_claim_alias_collision: qualified lock serialization must permit valid task lease acquisition'
+);
+SELECT pg_temp.assert_true(
   (SELECT lease_id FROM build_control.acquire_coordinator_task_lease(
     'COORD-ADMISSION-CTRL-811', :'leader_lease_id',
     'PROGRAM-COORD-A', 'WAVE-COORD-A-001', 1, 'CTRL-811', 1,

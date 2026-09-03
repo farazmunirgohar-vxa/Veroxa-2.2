@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-003",
   "record_type": "build_task",
-  "version": "1.0.3",
-  "status": "RUN2_FAILED_MEASURABLE_PROGRESS_REPAIR2_PENDING_RUN3",
+  "version": "1.0.4",
+  "status": "REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-03T05:20:00Z",
-  "updated_at": "2026-09-03T07:52:00Z",
-  "supersedes": ["CTRL-003@1.0.2"],
+  "updated_at": "2026-09-03T08:24:00Z",
+  "supersedes": ["CTRL-003@1.0.3"],
   "superseded_by": null,
   "task_id": "CTRL-003",
   "gate_id": "GATE-001",
@@ -230,6 +230,29 @@
     "measurable_progress": true,
     "strategy_revision": 0,
     "repair": "Resolve the checksum variable in top-level psql flow, retain guardian-role checks in the DO body, and statically forbid psql substitution tokens inside that dollar-quoted body."
+  }, {
+    "candidate": 3,
+    "commit": "a468f2e32cf5f514b7745b2c444c8271b892def0",
+    "tree": "de74020ca15b87391ed67b7ba6ef3ef9e58f3802",
+    "parent": "4a3515882759d5347ade3ea0d67abf9542e19e2b",
+    "source_bundle_sha256": "d191f7aad52e720216f7d859961f2a1a376a597c95daddf40ff9b5b97f84e8e1",
+    "workflow_run_id": 33731229847,
+    "workflow_job_id": 100571400518,
+    "workflow_attempt": 1,
+    "result": "FAILURE_AMBIGUOUS_PLPGSQL_LOCK_CLAIM_SQLSTATE_42702",
+    "artifact_count": 0,
+    "failure_checkpoint_comment_id": 5522584188,
+    "failure_fingerprint": {
+      "step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+      "exact_test": "db/tests/003_ctrl003.sql:299 first task-lease acquisition",
+      "error_class": "ambiguous PL/pgSQL column reference",
+      "sqlstate": "42702",
+      "root_cause": "The acquire_coordinator_task_lease local variable claim collided with unqualified claim columns in two lock-serialization unnest subqueries."
+    },
+    "prior_fingerprints_absent": true,
+    "measurable_progress": true,
+    "strategy_revision": 0,
+    "repair": "Qualify both lock-serialization aliases as lock_value.lock_identity and add positive behavioral plus static collision regressions without changing the serialization predicate."
   }],
   "verification": {
     "required_commands": [
@@ -240,9 +263,9 @@
       "npm run test:ctrl002-postgres",
       "npm run test:ctrl003-postgres"
     ],
-    "workflow_state": "RUN2_FAILED_REPAIR2_SOURCE_VALIDATED_PENDING_RUN3",
-    "workflow_executions_used": 2,
-    "workflow_executions_remaining": 4,
+    "workflow_state": "REPAIR3_COMPLETE_LOCAL_AUDIT_CLEAR_READY_FOR_RUN4",
+    "workflow_executions_used": 3,
+    "workflow_executions_remaining": 3,
     "source_bundle_state": "COMPUTED_BY_STATIC_VALIDATOR_AFTER_ALL_FILES_ARE_FINAL",
     "pass_claim": false
   },
