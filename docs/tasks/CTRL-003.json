@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-003",
   "record_type": "build_task",
-  "version": "1.0.2",
-  "status": "RUN1_FAILED_MEASURABLE_PROGRESS_REPAIR1_PENDING_RUN2",
+  "version": "1.0.3",
+  "status": "RUN2_FAILED_MEASURABLE_PROGRESS_REPAIR2_PENDING_RUN3",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-03T05:20:00Z",
-  "updated_at": "2026-09-03T07:42:00Z",
-  "supersedes": ["CTRL-003@1.0.1"],
+  "updated_at": "2026-09-03T07:52:00Z",
+  "supersedes": ["CTRL-003@1.0.2"],
   "superseded_by": null,
   "task_id": "CTRL-003",
   "gate_id": "GATE-001",
@@ -207,6 +207,29 @@
     "measurable_progress": true,
     "strategy_revision": 0,
     "repair": "Add compatible host-client self-tests, retain availability and target guards, and fail closed on a live exact server_version 17.11 query before migration 003."
+  }, {
+    "candidate": 2,
+    "commit": "4a3515882759d5347ade3ea0d67abf9542e19e2b",
+    "tree": "bf489964d9e08d22238bf430f0ca8cf297078c3b",
+    "parent": "a1ecc491f40e73606fcdc75b7999a6312eefc1ec",
+    "source_bundle_sha256": "24299decab9d7a68b1462b13c73d14f5cd392dbfa2a49edbfc16fde685c93aa0",
+    "workflow_run_id": 33730012470,
+    "workflow_job_id": 100567549563,
+    "workflow_attempt": 1,
+    "result": "FAILURE_BOOTSTRAP_READBACK_PSQL_SUBSTITUTION_SQLSTATE_42601",
+    "artifact_count": 0,
+    "failure_checkpoint_comment_id": 5522426768,
+    "failure_fingerprint": {
+      "step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+      "exact_test": "db/tests/ctrl003_bootstrap_readback.sql:22",
+      "error_class": "PostgreSQL syntax error",
+      "sqlstate": "42601",
+      "root_cause": "psql does not interpolate :'ctrl003_migration_sha256' inside the dollar-quoted DO body, so PostgreSQL received the literal colon token."
+    },
+    "prior_fingerprint_absent": true,
+    "measurable_progress": true,
+    "strategy_revision": 0,
+    "repair": "Resolve the checksum variable in top-level psql flow, retain guardian-role checks in the DO body, and statically forbid psql substitution tokens inside that dollar-quoted body."
   }],
   "verification": {
     "required_commands": [
@@ -217,9 +240,9 @@
       "npm run test:ctrl002-postgres",
       "npm run test:ctrl003-postgres"
     ],
-    "workflow_state": "RUN1_FAILED_REPAIR1_SOURCE_VALIDATED_PENDING_RUN2",
-    "workflow_executions_used": 1,
-    "workflow_executions_remaining": 5,
+    "workflow_state": "RUN2_FAILED_REPAIR2_SOURCE_VALIDATED_PENDING_RUN3",
+    "workflow_executions_used": 2,
+    "workflow_executions_remaining": 4,
     "source_bundle_state": "COMPUTED_BY_STATIC_VALIDATOR_AFTER_ALL_FILES_ARE_FINAL",
     "pass_claim": false
   },

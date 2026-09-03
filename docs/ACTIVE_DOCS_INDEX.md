@@ -4,12 +4,12 @@
 |---|---|
 | Record ID | ACTIVE-DOCS-INDEX |
 | Record type | Active-document router |
-| Version | 1.0.25 |
-| Status | CURRENT_CTRL001_CTRL002_PASS_AUTH010_CTRL003_RUN1_FAILED_REPAIR1 |
+| Version | 1.0.26 |
+| Status | CURRENT_CTRL001_CTRL002_PASS_AUTH010_CTRL003_RUN2_FAILED_REPAIR2 |
 | Owner | Veroxa Architecture |
 | Created at | 2026-09-01T03:40:27Z |
-| Updated at | 2026-09-03T07:42:00Z |
-| Supersedes | ACTIVE-DOCS-INDEX@1.0.24 |
+| Updated at | 2026-09-03T07:52:00Z |
+| Supersedes | ACTIVE-DOCS-INDEX@1.0.25 |
 | Superseded by | None |
 | Repository | farazmunirgohar-vxa/Veroxa-2.2 (github_repository_id 1353041974) |
 | Default branch baseline | Veroxa at 3d1a45dc6801b4344a248e6a6f7d88692d725871 |
@@ -27,15 +27,15 @@ This file routes readers to the one active record for each governance question. 
 | What governs Veroxa 2.2? | [governance/MASTER_ADOPTION.md](governance/MASTER_ADOPTION.md) | MASTER-ADOPTION-001 | 2.0.0 | Operations Manual v2.0 adopted; recorded |
 | Which source artifacts and repositories are authoritative? | [governance/SOURCE_MANIFEST.json](governance/SOURCE_MANIFEST.json) | SOURCE-MANIFEST-001 | 2.0.0 | Current |
 | How are governance records versioned and superseded? | [governance/RECORD_POLICY.md](governance/RECORD_POLICY.md) | RECORD-POLICY-001 | 1.0.1 | Current |
-| What did Gate 0/current-control refresh actually observe? | [current-state/CS-20260901-001.json](current-state/CS-20260901-001.json) | CS-20260901-001 | 1.0.20 | CTRL-001 and CTRL-002 verified PASS; CTRL-003 run 1 failed only at the host-client version guard and ordinary repair 1 is prepared |
+| What did Gate 0/current-control refresh actually observe? | [current-state/CS-20260901-001.json](current-state/CS-20260901-001.json) | CS-20260901-001 | 1.0.21 | CTRL-001 and CTRL-002 verified PASS; CTRL-003 run 2 advanced into bootstrap readback and ordinary repair 2 is prepared |
 | What founder decisions currently apply? | [governance/FOUNDER_DECISIONS.json](governance/FOUNDER_DECISIONS.json) | DECISION-REGISTER-001 | 1.0.1 | Current |
-| What actions are authorized now? | [governance/AUTHORIZATION_REGISTER.json](governance/AUTHORIZATION_REGISTER.json) | AUTHORIZATION-REGISTER-001 | 1.0.16 | Authorization -010 remains active on PR #3 after one measurable-progress failure; 1 of 6 executions is used |
-| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.25 | CTRL-003 run 1 failure fingerprint, zero artifacts, measurable progress, and ordinary repair 1 are preserved without PASS |
-| What finite build program and DAG apply? | [programs/PROGRAM-A.json](programs/PROGRAM-A.json) | PROGRAM-A | 1.0.12 | Frozen WAVE-G1-001/control_epoch 1; CTRL-001 and CTRL-002 PASS; CTRL-003 ordinary repair 1 remains primary-next |
-| What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.18 | CTRL-003 run 1 failed after predecessor PASS stages; client/server-version repair 1 awaits run 2 |
+| What actions are authorized now? | [governance/AUTHORIZATION_REGISTER.json](governance/AUTHORIZATION_REGISTER.json) | AUTHORIZATION-REGISTER-001 | 1.0.17 | Authorization -010 remains active on PR #3 after two measurable-progress failures; 2 of 6 executions are used |
+| What evidence supports the current records? | [governance/EVIDENCE_REGISTER.json](governance/EVIDENCE_REGISTER.json) | EVIDENCE-REGISTER-001 | 1.0.26 | CTRL-003 runs 1-2, zero artifacts, distinct fingerprints, measurable progress, and ordinary repairs are preserved without PASS |
+| What finite build program and DAG apply? | [programs/PROGRAM-A.json](programs/PROGRAM-A.json) | PROGRAM-A | 1.0.13 | Frozen WAVE-G1-001/control_epoch 1; CTRL-001 and CTRL-002 PASS; CTRL-003 ordinary repair 2 remains primary-next |
+| What is Gate 1 and what is its current state? | [programs/GATE-001.json](programs/GATE-001.json) | GATE-001 | 1.0.19 | CTRL-003 run 2 failed at bootstrap readback after migration application; psql-boundary repair 2 awaits run 3 |
 | What is the exact predecessor task state? | [tasks/CTRL-001.json](tasks/CTRL-001.json) | CTRL-001 | 1.0.9 | PASS on exact workflow and independent-verifier evidence |
 | What is the exact second predecessor task state? | [tasks/CTRL-002.json](tasks/CTRL-002.json) | CTRL-002 | 1.0.12 | Verified PASS frozen at the exact terminal source/run/verifier binding |
-| What is the active task contract? | [tasks/CTRL-003.json](tasks/CTRL-003.json) | CTRL-003 | 1.0.2 | Run 1 failed before migration 003; ordinary repair 1 strengthens client compatibility and exact server-version proof; no PASS claimed |
+| What is the active task contract? | [tasks/CTRL-003.json](tasks/CTRL-003.json) | CTRL-003 | 1.0.3 | Run 2 failed at post-install readback; ordinary repair 2 resolves psql variables before the DO body and adds a static regression; no PASS claimed |
 | What immutable artifact binds CTRL-001 PASS? | [evidence/CTRL-001-PASS.json](evidence/CTRL-001-PASS.json) | CTRL-001-PASS-EVIDENCE | 1.0.0 | Exact commit, tree, workflow, verifier, and candidate digest bound |
 | What immutable artifact binds CTRL-002 PASS? | [evidence/CTRL-002-PASS.json](evidence/CTRL-002-PASS.json) | CTRL-002-PASS-EVIDENCE | 1.0.0 | Exact commit, tree, parent, source bundle, workflow, verifier, and terminal checkpoint bound |
 

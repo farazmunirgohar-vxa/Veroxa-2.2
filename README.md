@@ -31,8 +31,12 @@ Draft PR #3 was read back open, draft, unmerged, same-repository, and stacked
 onto `build/gate1-ctrl-002`. Run/job `33729175132 / 100564965675` passed every
 static, guard, CTRL-001, and CTRL-002 stage, then failed before migration 003
 because the new runner falsely required a major-17 host `psql` client. Ordinary
-repair 1 accepts a valid compatible client and separately fails closed unless a
-live server query reports exact PostgreSQL 17.11. No CTRL-003 PASS is claimed.
+repair 1 removed that fingerprint. Run/job `33730012470 / 100567549563` then
+proved exact PostgreSQL 17.11 and advanced through rollback and migration
+application before failing with SQLSTATE `42601` at the bootstrap readback:
+psql cannot substitute a variable inside a dollar-quoted `DO` body. Ordinary
+repair 2 resolves the checksum through top-level psql flow and adds a static
+regression forbidding that construct. No CTRL-003 PASS is claimed.
 
 ## CTRL-003 outcome
 
@@ -378,9 +382,9 @@ It proves:
   after a successful head is frozen. It permits no multiple final verifiers,
   manual dispatch, paid use, artifacts, cache storage, repository settings,
   merge, deployment, persistent runtime, production, or external delivery.
-- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. Run 1 failed with zero
-  artifacts at the client/server-version boundary before migration 003;
-  ordinary repair 1 awaits hosted run 2. No verifier decision is claimed.
+- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. Runs 1 and 2 failed with
+  zero artifacts and distinct fingerprints while making measurable progress.
+  Ordinary repair 2 awaits hosted run 3. No verifier decision is claimed.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 

@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.25",
-  "status": "CTRL001_CTRL002_PASS_CTRL003_RUN1_FAILURE_REPAIR1_CANDIDATE",
+  "version": "1.0.26",
+  "status": "CTRL001_CTRL002_PASS_CTRL003_RUN2_FAILURE_REPAIR2_CANDIDATE",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T07:42:00Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.24"],
+  "updated_at": "2026-09-03T07:52:00Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.25"],
   "superseded_by": null,
   "entries": [
     {
@@ -1485,9 +1485,55 @@
       ],
       "supersedes": ["EVD-CTRL003-CI-001@1.0.0 only as current repair state; the failed run remains immutable"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL003-CI-002",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_RUN_FAILED_BOOTSTRAP_READBACK_SQLSTATE_42601_NO_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T07:52:00Z",
+      "updated_at": "2026-09-03T07:52:00Z",
+      "observed_at": "2026-09-03T07:49:00Z",
+      "claim": "CTRL-003 run 33730012470 job 100567549563 attempt 1 failed on exact head 4a3515882759d5347ade3ea0d67abf9542e19e2b, tree bf489964d9e08d22238bf430f0ca8cf297078c3b, parent a1ecc491f40e73606fcdc75b7999a6312eefc1ec, and source bundle 24299decab9d7a68b1462b13c73d14f5cd392dbfa2a49edbfc16fde685c93aa0. The run removed the prior fingerprint, proved the compatible client and exact PostgreSQL 17.11 server, passed all static, guard, CTRL-001, and CTRL-002 stages, and advanced through injected rollback and migration application before the bootstrap readback failed with SQLSTATE 42601. Zero artifacts were present.",
+      "method": "authenticated exact run/job/step/artifact readback and complete 49,945-character, 631-line job-log inspection",
+      "identity": "github-actions:run/33730012470:job/100567549563@4a3515882759d5347ade3ea0d67abf9542e19e2b:tree/bf489964d9e08d22238bf430f0ca8cf297078c3b:source-bundle/24299decab9d7a68b1462b13c73d14f5cd392dbfa2a49edbfc16fde685c93aa0",
+      "failure_fingerprint": {
+        "step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+        "exact_test": "db/tests/ctrl003_bootstrap_readback.sql:22",
+        "error_class": "PostgreSQL syntax error",
+        "sqlstate": "42601",
+        "root_cause": "psql did not interpolate :'ctrl003_migration_sha256' inside the dollar-quoted DO body, so PostgreSQL received the literal colon token."
+      },
+      "artifact_count": 0,
+      "prior_fingerprint_absent": true,
+      "measurable_progress": true,
+      "consecutive_no_progress_cycles": 0,
+      "strategy_revision": 0,
+      "failure_checkpoint_comment_id": 5522426768,
+      "limitations": ["The full CTRL-003 behavior suite did not complete, and no PASS was created."],
+      "supersedes": ["EVD-CTRL003-REPAIR-001@1.0.0 only as execution state; run 1 and repair 1 remain immutable"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL003-REPAIR-002",
+      "version": "1.0.0",
+      "status": "BOOTSTRAP_READBACK_PSQL_BOUNDARY_REPAIR_SOURCE_VALIDATED_PENDING_RUN3",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T07:52:00Z",
+      "updated_at": "2026-09-03T07:52:00Z",
+      "observed_at": "2026-09-03T07:52:00Z",
+      "claim": "Ordinary repair 2 resolves the migration checksum in top-level psql query and conditional flow, keeps the guardian-role catalog assertion inside a variable-free dollar-quoted DO body, and adds a static regression that rejects psql substitution tokens inside that body. Migration 003, both workflows, authorization scope, immutable-wave identity, fencing, concurrency, ACL, and predecessor semantics are unchanged.",
+      "method": "changed-surface source review, psql-substitution boundary regression, full CTRL-003 static/frozen-surface validation, exact workflow comparison, and disposable-target guard",
+      "identity": "computed-at-validation:CTRL003_REPAIR2_SOURCE_BUNDLE_SHA256",
+      "limitations": [
+        "The local environment has no PostgreSQL server; hosted run 3 is required.",
+        "This repair is not PASS and does not authorize a verifier before a successful frozen head."
+      ],
+      "supersedes": ["EVD-CTRL003-CI-002@1.0.0 only as current repair state; both failed runs remain immutable"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_CTRL002_EXACT_PASS_PRESERVED_CTRL003_RUN1_FAILURE_AND_REPAIR1_NOT_PASS",
+  "integrity_status": "CTRL001_CTRL002_EXACT_PASS_PRESERVED_CTRL003_RUN1_RUN2_FAILURES_AND_REPAIR2_NOT_PASS",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": true, "CTRL-003": false},
   "notes": [
@@ -1505,6 +1551,7 @@
     "Authorization -009 execution 2, run/job 33716507923 / 100526708378 on exact head d14c55b5709827d812ca8c05f6ff41d7fdf1c455 and source bundle a8c2bc19f85e11792d6b1ec9d48d5e2ebf9684e456b33e3cedb7379cb54d71a4, removed the invalid-enum fingerprint and failed later at the pending-trigger legacy malformed-PASS DDL fixture; checkpoints 5520595048 and 5520609999 bind the no-PASS result with zero artifacts and measurable progress.",
     "Authorization -009 execution 3 produced exact-head CTRL-002 workflow success and independent PASS, then terminal comment 5520931677 closed that authority at verified CTRL-002 PASS; three unused executions expired.",
     "CTRL-003 substantive source and draft PR #3 topology are exact-readback-bound. Run 1 reached every predecessor PASS stage and failed before migration 003 at the false host-client major-version guard, with zero artifacts and measurable progress.",
-    "Ordinary repair 1 adds a compatible-client regression and requires exact live PostgreSQL server version 17.11 before migration 003. The one replacement GPT-5.6-sol Ultra verifier remains unused and may act only after successful-head freeze. No CTRL-003, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
+    "Ordinary repair 1 removed the client-version fingerprint. Run 2 proved exact PostgreSQL 17.11, advanced through rollback and migration application, then failed at the bootstrap readback psql-variable boundary with SQLSTATE 42601, zero artifacts, and measurable progress.",
+    "Ordinary repair 2 resolves the checksum in top-level psql flow and statically forbids substitution tokens inside the readback DO body. The one replacement GPT-5.6-sol Ultra verifier remains unused and may act only after successful-head freeze. No CTRL-003, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }
