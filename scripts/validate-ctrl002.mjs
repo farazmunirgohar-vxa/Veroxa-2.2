@@ -51,6 +51,21 @@ const failedCandidate = Object.freeze({
   failureCommentId: 5518062690
 });
 
+const atomicPassDeniedCtrl002 = Object.freeze({
+  commit: '577e7cdb5adc05321e7f37ec15b259265563a05f',
+  tree: '368cb562c15baa99a0eb8454ccb56f23933072d2',
+  parent: 'be8a36a4f0278890d246c3372269f5c049ddd6ca',
+  workflowRunId: 33697035388,
+  workflowJobId: 100468032950,
+  sourceBundleSha256: '74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208',
+  workflowCheckpointCommentId: 5518167795,
+  verifierCommentId: 5518235862,
+  blockingCommentId: 5518241743
+});
+
+const frozenCtrl002WorkflowSha256 =
+  '5c5fdf40758b7f7efe4c9b9a88638073a57b799eea9b00141a0a984b063a7657';
+
 const protectedCtrl001 = Object.freeze({
   '.github/workflows/ctrl001.yml': 'dc99786f0d157e75efa5ed674f39089281fa62e6b0b6ea8806e326f7f6aad46e',
   'db/migrations/001_build_control_ctrl001.sql': 'd85c51fff246884524ab4249cecb66155b26d9731f24a140042d441c4dee9ce3',
@@ -166,7 +181,15 @@ pass((program.dependency_dag ?? []).every((edge, index) =>
 pass((program.gate_exit_coverage ?? []).length === 8
   && new Set((program.gate_exit_coverage ?? []).flatMap((entry) => entry.covered_by)).size === 8,
   'PROGRAM-A must provide complete one-to-one Gate 1 exit coverage');
-pass(program.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
+pass(program.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
+  && program.authority?.correction_strategy === 'guardian-owned-canonical-atomic-pass-integrity'
+  && program.authority?.correction_strategies_authorized === 1
+  && program.authority?.correction_strategies_used === 1
+  && program.authority?.maximum_workflow_executions === 2
+  && program.authority?.workflow_executions_used === 0
+  && program.authority?.final_independent_verifier_count === 1
+  && program.authority?.preferred_verifier_comment_to_reuse
+    === atomicPassDeniedCtrl002.verifierCommentId
   && program.irreversible_wave_freeze?.terminal_supersession_reopens_graph === false
   && JSON.stringify(program.irreversible_wave_freeze?.later_compilation_requires)
     === JSON.stringify(['new wave identity', 'strictly newer control epoch'])
@@ -176,22 +199,31 @@ pass(program.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
   && program.dependency_integrity?.activation_requires_current_head_for_every_task === true
   && program.dependency_integrity?.missing_predecessor_head_is_satisfied === false
   && program.dependency_integrity?.atomic_closeout_rejects_incomplete_wave_graph === true
+  && program.dependency_integrity?.authoritative_pass_requires_complete_canonical_atomic_bundle === true
+  && program.dependency_integrity?.eligibility_requires_complete_canonical_atomic_pass_bundle === true
+  && program.dependency_integrity?.ordinary_owner_role_may_construct_authoritative_pass === false
+  && program.dependency_integrity?.legacy_malformed_incomplete_or_headless_pass_is_satisfied === false
   && program.dependency_integrity?.bootstrap_pass_exception === null,
-  'PROGRAM-A must bind the authorized irreversible freeze and dependency integrity');
+  'PROGRAM-A must bind the authorized irreversible freeze, dependency, and atomic-PASS integrity');
 
 pass(ctrl002.task_id === 'CTRL-002' && ctrl002.program_id === 'PROGRAM-A'
   && ctrl002.gate_id === 'GATE-001', 'CTRL-002 task identity is inconsistent');
-pass(ctrl002.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
+pass(ctrl002.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
+  && ctrl002.authorization?.authorization_version === '1.0.0'
   && ctrl002.authorization?.maximum_external_spend === 0
   && ctrl002.authorization?.maximum_job_minutes_per_run === 12
-  && ctrl002.authorization?.correction_strategy === 'dependency-integrity-and-evidence-bound-pass'
+  && ctrl002.authorization?.correction_strategy === 'guardian-owned-canonical-atomic-pass-integrity'
   && ctrl002.authorization?.maximum_workflow_executions === 2
-  && ctrl002.authorization?.workflow_executions_used === 1
-  && ctrl002.authorization?.same_strategy_repair_executions_remaining === 0
+  && ctrl002.authorization?.workflow_executions_used === 0
+  && ctrl002.authorization?.same_strategy_repair_executions_remaining === 1
   && ctrl002.authorization?.final_independent_verifier_count === 1
-  && ctrl002.authorization?.preferred_verifier_comment_to_reuse === dependencyBlockedCtrl002.verifierCommentId
-  && ctrl002.authorization?.replacement_verifier_permitted_only_if_preferred_unavailable === true,
-  'CTRL-002 must bind the exact zero-cost dependency-integrity correction authorization');
+  && ctrl002.authorization?.preferred_verifier_model === 'GPT-5.6-sol'
+  && ctrl002.authorization?.preferred_verifier_reasoning === 'Ultra'
+  && ctrl002.authorization?.preferred_verifier_comment_to_reuse
+    === atomicPassDeniedCtrl002.verifierCommentId
+  && ctrl002.authorization?.replacement_verifier_permitted_only_if_preferred_unavailable === true
+  && ctrl002.authorization?.verifier_subagents_permitted === 0,
+  'CTRL-002 must bind the exact zero-cost atomic-PASS-integrity correction authorization');
 pass(ctrl002.predecessor?.commit === predecessor.commit
   && ctrl002.predecessor?.tree === predecessor.tree
   && ctrl002.predecessor?.workflow_run_id === predecessor.workflowRunId
@@ -219,6 +251,23 @@ pass(ctrl002.dependency_blocked_predecessor?.commit === dependencyBlockedCtrl002
   && ctrl002.dependency_blocked_predecessor?.independent_verifier_comment_id === dependencyBlockedCtrl002.verifierCommentId
   && ctrl002.dependency_blocked_predecessor?.terminal_blocking_comment_id === dependencyBlockedCtrl002.blockingCommentId,
   'CTRL-002 task lacks the exact dependency-integrity DENY predecessor binding');
+pass(ctrl002.atomic_pass_integrity_blocked_predecessor?.commit === atomicPassDeniedCtrl002.commit
+  && ctrl002.atomic_pass_integrity_blocked_predecessor?.tree === atomicPassDeniedCtrl002.tree
+  && ctrl002.atomic_pass_integrity_blocked_predecessor?.parent === atomicPassDeniedCtrl002.parent
+  && ctrl002.atomic_pass_integrity_blocked_predecessor?.workflow_run_id
+    === atomicPassDeniedCtrl002.workflowRunId
+  && ctrl002.atomic_pass_integrity_blocked_predecessor?.workflow_job_id
+    === atomicPassDeniedCtrl002.workflowJobId
+  && ctrl002.atomic_pass_integrity_blocked_predecessor?.source_bundle_sha256
+    === atomicPassDeniedCtrl002.sourceBundleSha256
+  && ctrl002.atomic_pass_integrity_blocked_predecessor?.workflow_checkpoint_comment_id
+    === atomicPassDeniedCtrl002.workflowCheckpointCommentId
+  && ctrl002.atomic_pass_integrity_blocked_predecessor?.independent_verifier_decision === 'DENY'
+  && ctrl002.atomic_pass_integrity_blocked_predecessor?.independent_verifier_comment_id
+    === atomicPassDeniedCtrl002.verifierCommentId
+  && ctrl002.atomic_pass_integrity_blocked_predecessor?.terminal_blocking_comment_id
+    === atomicPassDeniedCtrl002.blockingCommentId,
+  'CTRL-002 task lacks the exact atomic-PASS-integrity DENY predecessor binding');
 pass(ctrl001Evidence.source?.commit === predecessor.commit
   && ctrl001Evidence.source?.tree === predecessor.tree
   && ctrl001Evidence.source?.candidate_sha256 === predecessor.candidateSha256
@@ -232,15 +281,23 @@ pass(ctrl001Evidence.governing_manual_sha256 === predecessor.manualSha256,
 pass(ctrl001.status === 'PASSED' && ctrl001.pass_claim === true,
   'CTRL-001 task record must be immutably superseded to PASSED');
 pass(gate.active_task === 'CTRL-002' && /CTRL.?001.*PASS/i.test(gate.status)
-  && gate.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007',
+  && gate.authority?.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
+  && gate.authority?.correction_strategy === 'guardian-owned-canonical-atomic-pass-integrity'
+  && gate.authority?.maximum_workflow_executions === 2
+  && gate.authority?.workflow_executions_used === 0
+  && gate.authority?.final_independent_verifier_count === 1
+  && gate.authority?.preferred_verifier_comment_to_reuse
+    === atomicPassDeniedCtrl002.verifierCommentId,
   'Gate 1 must show CTRL-001 PASS and CTRL-002 active');
-pass(currentState.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
-  && currentState.authorization?.dependency_integrity_strategies_authorized === 1
-  && currentState.authorization?.dependency_integrity_strategies_used === 1
+pass(currentState.authorization?.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
+  && currentState.authorization?.atomic_pass_integrity_strategies_authorized === 1
+  && currentState.authorization?.atomic_pass_integrity_strategies_used === 1
   && currentState.authorization?.maximum_workflow_executions === 2
-  && currentState.authorization?.workflow_executions_used === 1
+  && currentState.authorization?.workflow_executions_used === 0
   && currentState.authorization?.final_independent_verifier_count === 1
-  && currentState.authorization?.preferred_verifier_comment_to_reuse === dependencyBlockedCtrl002.verifierCommentId
+  && currentState.authorization?.final_independent_verifier_model === 'GPT-5.6-sol'
+  && currentState.authorization?.final_independent_verifier_reasoning === 'Ultra'
+  && currentState.authorization?.preferred_verifier_comment_to_reuse === atomicPassDeniedCtrl002.verifierCommentId
   && currentState.authorization?.replacement_verifier_only_if_preferred_unavailable === true,
   'Current State must bind the active CTRL-002 authorization');
 const githubObservation = (currentState.systems ?? []).find((entry) =>
@@ -279,9 +336,37 @@ pass(ciObservation?.observed_identity?.ctrl002_run_5_id === String(failedCandida
   && String(ciObservation?.observed_identity?.ctrl002_run_5_correction_checkpoint)
     .includes(String(failedCandidate.correctionCommentId))
   && String(ciObservation?.observed_identity?.ctrl002_run_5_failure_checkpoint)
-    .includes(String(failedCandidate.failureCommentId))
-  && ciObservation?.observed_identity?.authorization_007_workflow_executions_used === 1,
+    .includes(String(failedCandidate.failureCommentId)),
   'Current State lacks exact authorization -007 execution-1 failure evidence');
+pass(githubObservation?.observed_identity?.successor_pull_request?.frozen_atomic_pass_denied_head_sha
+    === atomicPassDeniedCtrl002.commit
+  && githubObservation?.observed_identity?.successor_pull_request?.frozen_atomic_pass_denied_tree_sha
+    === atomicPassDeniedCtrl002.tree
+  && githubObservation?.observed_identity?.successor_pull_request?.frozen_atomic_pass_denied_parent_sha
+    === atomicPassDeniedCtrl002.parent
+  && githubObservation?.observed_identity?.successor_pull_request?.frozen_atomic_pass_denied_source_bundle_sha256
+    === atomicPassDeniedCtrl002.sourceBundleSha256
+  && githubObservation?.observed_identity?.successor_pull_request?.frozen_atomic_pass_successful_workflow_run_id
+    === String(atomicPassDeniedCtrl002.workflowRunId)
+  && githubObservation?.observed_identity?.successor_pull_request?.frozen_atomic_pass_successful_workflow_job_id
+    === String(atomicPassDeniedCtrl002.workflowJobId),
+  'Current State lacks the exact frozen atomic-PASS-integrity denied PR #2 head');
+pass(ciObservation?.observed_identity?.ctrl002_run_6_id === String(atomicPassDeniedCtrl002.workflowRunId)
+  && ciObservation?.observed_identity?.ctrl002_run_6_job_id === String(atomicPassDeniedCtrl002.workflowJobId)
+  && ciObservation?.observed_identity?.ctrl002_run_6_head === atomicPassDeniedCtrl002.commit
+  && ciObservation?.observed_identity?.ctrl002_run_6_tree === atomicPassDeniedCtrl002.tree
+  && ciObservation?.observed_identity?.ctrl002_run_6_parent === atomicPassDeniedCtrl002.parent
+  && ciObservation?.observed_identity?.ctrl002_run_6_source_bundle_sha256
+    === atomicPassDeniedCtrl002.sourceBundleSha256
+  && String(ciObservation?.observed_identity?.ctrl002_run_6_workflow_checkpoint)
+    .includes(String(atomicPassDeniedCtrl002.workflowCheckpointCommentId))
+  && String(ciObservation?.observed_identity?.ctrl002_run_6_independent_verifier_result)
+    .includes(String(atomicPassDeniedCtrl002.verifierCommentId))
+  && String(ciObservation?.observed_identity?.ctrl002_run_6_terminal_blocker)
+    .includes(String(atomicPassDeniedCtrl002.blockingCommentId))
+  && ciObservation?.observed_identity?.authorization_007_workflow_executions_used === 2
+  && ciObservation?.observed_identity?.authorization_008_workflow_executions_used === 0,
+  'Current State lacks exact run 6, atomic-PASS DENY, blocker, closed -007 budget, or -008 budget evidence');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-004'
     && entry.version === '1.0.1'
@@ -307,24 +392,40 @@ pass((authorizationRegister.authorizations ?? []).some((entry) =>
   'Authorization Register lacks immutable closure of authorization -006');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-007'
-    && entry.version === '1.0.1'
-    && entry.status === 'ACTIVE_FINAL_SAME_STRATEGY_FIXTURE_CORRECTION_EXECUTION_PENDING'
+    && entry.version === '1.0.2'
+    && entry.status === 'CLOSED_AT_FINAL_INDEPENDENT_VERIFIER_DENY'
+    && entry.terminal_evidence?.commit === atomicPassDeniedCtrl002.commit
+    && entry.terminal_evidence?.tree === atomicPassDeniedCtrl002.tree
+    && entry.terminal_evidence?.parent === atomicPassDeniedCtrl002.parent
+    && entry.terminal_evidence?.workflow_run_id === atomicPassDeniedCtrl002.workflowRunId
+    && entry.terminal_evidence?.workflow_job_id === atomicPassDeniedCtrl002.workflowJobId
+    && entry.terminal_evidence?.source_bundle_sha256 === atomicPassDeniedCtrl002.sourceBundleSha256
+    && entry.terminal_evidence?.independent_verifier_comment_id === atomicPassDeniedCtrl002.verifierCommentId
+    && entry.terminal_evidence?.terminal_blocking_comment_id === atomicPassDeniedCtrl002.blockingCommentId),
+  'Authorization Register lacks immutable closure of authorization -007 at final verifier DENY');
+pass((authorizationRegister.authorizations ?? []).some((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-008'
+    && entry.version === '1.0.0'
+    && entry.status === 'ACTIVE_ONE_ATOMIC_PASS_INTEGRITY_CORRECTION'
     && entry.budget?.maximum_paid_spend === 0
     && entry.budget?.maximum_workflow_executions === 2
-    && entry.budget?.workflow_executions_used === 1
-    && entry.budget?.dependency_integrity_strategies_authorized === 1
-    && entry.budget?.dependency_integrity_strategies_used === 1
-    && entry.budget?.same_strategy_fixture_repairs_authorized === 1
-    && entry.budget?.same_strategy_fixture_repairs_used === 1
+    && entry.budget?.workflow_executions_used === 0
+    && entry.budget?.atomic_pass_integrity_strategies_authorized === 1
+    && entry.budget?.atomic_pass_integrity_strategies_used === 1
+    && entry.budget?.same_strategy_repair_executions_remaining === 1
     && entry.budget?.final_independent_verifier_count === 1
+    && entry.budget?.final_independent_verifiers_used === 0
     && entry.budget?.additional_simultaneous_verifier_agents === 0
-    && entry.frozen_execution_1_evidence?.commit === failedCandidate.commit
-    && entry.frozen_execution_1_evidence?.tree === failedCandidate.tree
-    && entry.frozen_execution_1_evidence?.workflow_run_id === failedCandidate.workflowRunId
-    && entry.frozen_execution_1_evidence?.workflow_job_id === failedCandidate.workflowJobId
-    && entry.frozen_execution_1_evidence?.source_bundle_sha256 === failedCandidate.sourceBundleSha256
-    && entry.frozen_execution_1_evidence?.failure_checkpoint_comment_id === failedCandidate.failureCommentId),
-  'Authorization Register lacks the active exact final-execution envelope');
+    && entry.final_verifier?.model === 'GPT-5.6-sol'
+    && entry.final_verifier?.reasoning === 'Ultra'
+    && entry.final_verifier?.preferred_verifier_comment_to_reuse
+      === atomicPassDeniedCtrl002.verifierCommentId
+    && entry.final_verifier?.replacement_permitted_only_if_preferred_unavailable === true
+    && entry.final_verifier?.subagents_permitted === 0
+    && entry.frozen_predecessor_evidence?.commit === atomicPassDeniedCtrl002.commit
+    && entry.frozen_predecessor_evidence?.tree === atomicPassDeniedCtrl002.tree
+    && entry.frozen_predecessor_evidence?.workflow_run_id === atomicPassDeniedCtrl002.workflowRunId),
+  'Authorization Register lacks the active exact atomic-PASS-integrity envelope');
 pass((authorizationRegister.authorizations ?? []).some((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-02-003'
     && /CLOSED.*CTRL.?001.*PASS/i.test(entry.status)),
@@ -393,10 +494,33 @@ pass((evidenceRegister.entries ?? []).some((entry) =>
     && entry.correction_checkpoint_comment_id === failedCandidate.correctionCommentId
     && entry.failure_checkpoint_comment_id === failedCandidate.failureCommentId),
   'Evidence Register lacks exact authorization -007 execution-1 failure evidence');
+pass((evidenceRegister.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-CTRL002-CI-006'
+    && /PASSED_CANDIDATE_ONLY_VERIFIER_DENIED/.test(entry.status)
+    && String(entry.identity).includes(String(atomicPassDeniedCtrl002.workflowRunId))
+    && String(entry.identity).includes(atomicPassDeniedCtrl002.commit)
+    && String(entry.identity).includes(atomicPassDeniedCtrl002.sourceBundleSha256)
+    && entry.workflow_checkpoint_comment_id
+      === atomicPassDeniedCtrl002.workflowCheckpointCommentId),
+  'Evidence Register lacks exact successful-but-denied CTRL-002 run 6 evidence');
+pass((evidenceRegister.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-CTRL002-VERIFIER-003'
+    && /DENY/.test(entry.status)
+    && String(entry.identity).includes(String(atomicPassDeniedCtrl002.verifierCommentId))
+    && String(entry.identity).includes(atomicPassDeniedCtrl002.commit)),
+  'Evidence Register lacks the exact atomic-PASS-integrity verifier DENY');
+pass((evidenceRegister.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-CTRL002-BLOCK-003'
+    && String(entry.identity).includes(String(atomicPassDeniedCtrl002.blockingCommentId))),
+  'Evidence Register lacks the exact atomic-PASS terminal blocking checkpoint');
+pass((evidenceRegister.entries ?? []).some((entry) =>
+  entry.evidence_id === 'EVD-AUTH-G1A-008'
+    && String(entry.identity).includes('VXA-AUTH-G1A-2026-09-03-008')),
+  'Evidence Register lacks authorization -008 evidence');
 const correctionEvidence = (evidenceRegister.entries ?? []).find((entry) =>
-  entry.evidence_id === 'EVD-CTRL002-REPAIR-003');
-pass(correctionEvidence?.status === 'SAME_STRATEGY_FIXTURE_SOURCE_VALIDATED_PENDING_FINAL_EXECUTION',
-  'Evidence Register lacks the source-validated same-strategy final fixture correction');
+  entry.evidence_id === 'EVD-CTRL002-CORRECTION-003');
+pass(correctionEvidence?.status === 'ATOMIC_PASS_INTEGRITY_SOURCE_VALIDATED_PENDING_CANDIDATE_RUN',
+  'Evidence Register lacks the source-validated atomic-PASS-integrity correction');
 
 const migration = text('db/migrations/002_build_control_program_dag.sql');
 for (const fragment of [
@@ -408,14 +532,25 @@ for (const fragment of [
   'CREATE TABLE build_control.wave_versions',
   'CREATE TABLE build_control.task_identities',
   'CREATE TABLE build_control.task_versions',
+  'pass_closeout_id text',
   'CREATE TABLE build_control.task_dependencies',
   'CREATE TABLE build_control.gate_exit_criteria',
   'CREATE TABLE build_control.gate_exit_coverage',
+  'CREATE TABLE build_control.task_pass_authorization_bindings',
+  'CREATE TABLE build_control.task_pass_closeouts',
   'CREATE VIEW build_control.eligible_tasks',
   'CREATE VIEW build_control.primary_next',
+  'CREATE ROLE veroxa_pass_guardian',
+  'unexpected pre-existing veroxa_pass_guardian role',
   'CREATE FUNCTION build_control.validate_wave_identity_insert',
   'CREATE FUNCTION build_control.activate_wave',
   'CREATE FUNCTION build_control.project_eligible_set',
+  'CREATE FUNCTION build_control.admit_task_pass_authorization',
+  'CREATE FUNCTION build_control.authorization_allows_task_pass',
+  'CREATE FUNCTION build_control.current_state_record_is_exact',
+  'CREATE FUNCTION build_control.task_pass_bundle_is_complete',
+  'CREATE FUNCTION build_control.successor_is_eligible_at',
+  'CREATE FUNCTION build_control.ensure_task_pass_bundle_complete',
   'CREATE FUNCTION build_control.close_task_pass_atomic',
   'dependency cycle rejected',
   'missing dependency endpoint',
@@ -435,41 +570,227 @@ for (const fragment of [
   'coverage task % lacks a current task version',
   'task identity without a current task version',
   'active wave % epoch % has an incomplete task head',
+  'malformed or incomplete PASS head',
   'LEFT JOIN build_control.task_heads AS predecessor',
-  'predecessor.task_id IS NULL OR predecessor.status <> \'passed\'',
-  'task or successor lacks a current task version',
+  "predecessor.status <> 'passed'",
+  'task_pass_bundle_is_complete',
+  'successor_eligible_at_closeout boolean NOT NULL',
+  "'build.task.passed.successor_projection'",
+  "'build_control.task.passed.successor_projection.v1'",
+  'actual_successor_eligible IS DISTINCT FROM successor_eligible_value',
+  'successor lacks a current task version',
+  'only the guarded atomic closeout capability may insert PASS',
+  'task_versions_pass_closeout_shape',
+  'task_versions_pass_closeout_fk',
+  'task_pass_closeouts_passed_fk',
+  'task_pass_closeouts_authorization_fk',
+  'task_lock_releases_closeout_fk',
+  'task_versions_require_complete_pass',
+  'task_pass_closeouts_require_complete_bundle',
+  'task_evidence_require_complete_bundle',
+  'current_state_invalidations_require_complete_bundle',
+  'task_transition_events_require_complete_bundle',
+  'task_outbox_events_require_complete_bundle',
   'task_transition_events_event_hash_unique',
   'task_transition_events_require_outbox',
   "'CTRL-EVT-'",
   "'CTRL-OUT-'",
   'FOR EACH ROW EXECUTE FUNCTION build_control.reject_sensitive_row()',
   'SET search_path = pg_catalog, build_control',
+  'SET row_security = off',
   'pg_advisory_xact_lock',
+  'ALTER SCHEMA build_control OWNER TO veroxa_pass_guardian',
+  'ALTER TYPE build_control.program_runtime_status OWNER TO veroxa_pass_guardian',
+  'ALTER TYPE build_control.gate_runtime_status OWNER TO veroxa_pass_guardian',
+  'ALTER TYPE build_control.wave_runtime_status OWNER TO veroxa_pass_guardian',
+  'ALTER TYPE build_control.task_runtime_status OWNER TO veroxa_pass_guardian',
+  'ALTER TYPE build_control.owner_kind OWNER TO veroxa_pass_guardian',
+  'ALTER TYPE build_control.owner_status OWNER TO veroxa_pass_guardian',
+  'ALTER TYPE build_control.record_kind OWNER TO veroxa_pass_guardian',
+  'ALTER TYPE build_control.record_status OWNER TO veroxa_pass_guardian',
+  "'program_versions', 'gate_versions', 'wave_versions'",
+  'ALTER TABLE build_control.%I OWNER TO veroxa_pass_guardian',
+  'ALTER FUNCTION build_control.validate_program_version_insert() OWNER TO veroxa_pass_guardian',
+  'ALTER FUNCTION build_control.validate_record_version_insert() OWNER TO veroxa_pass_guardian',
+  'ALTER FUNCTION build_control.emit_record_version_event() OWNER TO veroxa_pass_guardian',
+  'ALTER FUNCTION build_control.validate_gate_version_insert() OWNER TO veroxa_pass_guardian',
+  'ALTER FUNCTION build_control.validate_wave_version_insert() OWNER TO veroxa_pass_guardian',
+  'ALTER FUNCTION build_control.activate_wave(text, integer, bigint) OWNER TO veroxa_pass_guardian',
+  'ALTER FUNCTION build_control.reject_mutation() OWNER TO veroxa_pass_guardian',
+  'ALTER FUNCTION build_control.reject_sensitive_row() OWNER TO veroxa_pass_guardian',
+  'REVOKE CREATE ON SCHEMA build_control FROM veroxa_build_owner',
+  'TO veroxa_build_identity_admin',
+  'TO veroxa_build_owner',
   'ON UPDATE RESTRICT ON DELETE RESTRICT'
 ]) {
   pass(migration.includes(fragment), `CTRL-002 migration lacks ${fragment}`);
 }
+const guardianOwnershipBlock = migration.match(
+  /DO \$pass_guardian_ownership\$[\s\S]*?\$pass_guardian_ownership\$;/
+)?.[0] ?? '';
+pass(Boolean(guardianOwnershipBlock),
+  'CTRL-002 migration lacks the guardian relation-ownership block');
+for (const relationName of [
+  'control_owners', 'record_identities', 'record_versions',
+  'control_events', 'outbox_events', 'record_history', 'record_heads',
+  'program_identities', 'program_versions',
+  'gate_identities', 'gate_versions',
+  'wave_identities', 'wave_versions',
+  'task_identities', 'task_versions', 'task_dependencies',
+  'gate_exit_criteria', 'gate_exit_coverage', 'task_locks',
+  'task_pass_authorization_bindings', 'task_lock_releases',
+  'task_evidence_admissions', 'current_state_invalidations',
+  'task_transition_events', 'task_outbox_events', 'task_pass_closeouts',
+  'program_heads', 'gate_heads', 'wave_heads', 'task_heads',
+  'gate_exit_coverage_status', 'eligible_tasks', 'primary_next'
+]) {
+  pass(guardianOwnershipBlock.includes(`'${relationName}'`),
+    `CTRL-002 guardian ownership lacks ${relationName}`);
+}
+const guardianFunctionOwners = new Set(migration.split(';')
+  .filter((statement) => statement.includes('ALTER FUNCTION build_control.')
+    && statement.includes('OWNER TO veroxa_pass_guardian'))
+  .map((statement) => statement.match(/ALTER FUNCTION build_control\.([a-z0-9_]+)/)?.[1])
+  .filter(Boolean));
+for (const functionName of [
+  'reject_mutation', 'reject_sensitive_row',
+  'jsonb_has_only_keys', 'jsonb_has_required_keys',
+  'jsonb_is_string_array', 'jsonb_is_nonempty_string_array',
+  'jsonb_is_nonempty_string_map', 'jsonb_is_nonempty_scalar_map',
+  'jsonb_is_source_ref_array',
+  'payload_has_forbidden_key', 'payload_has_secret_value',
+  'validate_ref', 'validate_rfc3339_timestamp',
+  'assert_exact_record_ref', 'assert_owner_exists',
+  'validate_current_state_observations', 'validate_record_payload',
+  'status_allowed',
+  'validate_record_version_insert', 'emit_record_version_event',
+  'ensure_identity_has_version', 'ensure_event_has_outbox',
+  'validate_program_version_insert', 'validate_gate_identity_insert',
+  'validate_gate_version_insert', 'validate_wave_identity_insert',
+  'validate_wave_version_insert', 'validate_task_identity_insert',
+  'validate_task_version_insert', 'validate_task_lock_insert',
+  'validate_dependency_insert', 'validate_exit_criterion_insert',
+  'validate_coverage_insert', 'ensure_task_event_has_outbox',
+  'activate_wave', 'task_lock_manifest', 'admit_task_pass_authorization',
+  'authorization_allows_task_pass', 'current_state_record_is_exact',
+  'task_pass_bundle_is_complete', 'successor_is_eligible_at',
+  'ensure_task_pass_bundle_complete',
+  'project_eligible_set', 'close_task_pass_atomic'
+]) {
+  pass(guardianFunctionOwners.has(functionName),
+    `CTRL-002 guardian function ownership lacks ${functionName}`);
+}
+pass(!migration.includes('OWNER TO veroxa_build_owner'),
+  'ordinary build owner must not own any CTRL-002 structural object');
+pass(!migration.includes("'build.task.passed.successor_eligible'"),
+  'task PASS event must report a neutral successor projection');
+pass(!migration.includes("'build_control.task.passed.successor_eligible.v1'"),
+  'task PASS outbox must report a neutral successor projection');
+pass(!/ALTER TYPE build_control\.(?:program|gate|wave|task)_runtime_status OWNER TO veroxa_build_owner/.test(migration),
+  'CTRL-002 runtime enum ownership must not remain with the ordinary build owner');
+pass(!/ALTER FUNCTION build_control\.(?:validate_program_version_insert|validate_gate_version_insert|validate_wave_version_insert|activate_wave)\([^;]*OWNER TO veroxa_build_owner/.test(migration),
+  'CTRL-002 protected transition function ownership must not remain with the ordinary build owner');
 pass(!/\bON\s+DELETE\s+CASCADE\b/i.test(migration), 'CTRL-002 migration must not cascade delete');
 pass(!/\bUPDATE\s+build_control\./i.test(migration), 'CTRL-002 migration must be forward-only append/supersession');
 pass(!migration.includes("'TASK-EVT-'"), 'CTRL-002 event identity must not collide with the inherited sk- secret detector');
 pass(!migration.includes("'TASK-OUT-'"), 'CTRL-002 outbox identity must not collide with the inherited sk- secret detector');
+pass(!/(?:current_setting|set_config)\s*\(\s*['"][^'"]*(?:pass|closeout|authorization)/i.test(migration),
+  'CTRL-002 PASS authority must not depend on an application-set session flag');
+const securityDefinerCount = (migration.match(/\bSECURITY DEFINER\b/g) ?? []).length;
+const failClosedRowSecurityCount = (migration.match(/\bSET row_security = off\b/g) ?? []).length;
+pass(securityDefinerCount > 0 && failClosedRowSecurityCount === securityDefinerCount,
+  'every CTRL-002 SECURITY DEFINER function must set fail-closed row_security=off');
+pass(migration.includes(
+  'ALTER FUNCTION build_control.validate_record_version_insert() SECURITY DEFINER;'),
+  'owner record-version append trigger must cross the guardian table-lock boundary safely');
 
 const bootstrap = text('db/bootstrap/bootstrap_ctrl002.psql');
 const bootstrapReadback = text('db/tests/ctrl002_bootstrap_readback.sql');
+const catalogFingerprint = text('db/tests/ctrl002_catalog_fingerprint.sql');
 for (const fragment of [
+  'build_control.validate_record_version_insert()',
+  'build_control.emit_record_version_event()',
+  'build_control.ensure_identity_has_version()',
+  'build_control.ensure_event_has_outbox()',
+  'build_control.validate_program_version_insert()',
+  'build_control.validate_gate_identity_insert()',
+  'build_control.validate_gate_version_insert()',
+  'build_control.validate_wave_identity_insert()',
+  'build_control.validate_wave_version_insert()',
+  'build_control.validate_task_identity_insert()',
   'build_control.validate_task_version_insert()',
   'build_control.validate_dependency_insert()',
-  'build_control.validate_coverage_insert()'
+  'build_control.validate_exit_criterion_insert()',
+  'build_control.validate_coverage_insert()',
+  'build_control.admit_task_pass_authorization(',
+  'build_control.task_pass_bundle_is_complete(',
+  'build_control.successor_is_eligible_at(',
+  'build_control.close_task_pass_atomic(',
+  'build_control.activate_wave(',
+  'veroxa_pass_guardian',
+  'task_pass_authorization_bindings',
+  'task_pass_closeouts'
 ]) {
   pass(bootstrap.includes(fragment), `CTRL-002 bootstrap lacks ${fragment} postcondition`);
   pass(bootstrapReadback.includes(fragment), `CTRL-002 bootstrap readback lacks ${fragment}`);
 }
+for (const fragment of [
+  'owner-writable CTRL-002 relation % has unsafe ACLs',
+  'owner-read-only CTRL-002 relation % has unsafe ACLs',
+  'protected CTRL-002 relation % has wrong owner'
+]) {
+  pass(bootstrapReadback.includes(fragment), `CTRL-002 bootstrap readback lacks ${fragment}`);
+}
 for (const trigger of [
+  'record_versions_validate_insert',
+  'record_versions_emit_event',
+  'program_versions_validate_insert',
+  'gate_versions_validate_insert',
+  'wave_versions_validate_insert',
+  'gate_identities_validate_insert',
+  'task_identities_validate_insert',
   'task_versions_validate_insert',
   'task_dependencies_validate_insert',
+  'gate_exit_criteria_validate_insert',
   'gate_exit_coverage_validate_insert'
+  , 'task_versions_require_complete_pass'
+  , 'task_pass_closeouts_require_complete_bundle'
+  , 'task_evidence_require_complete_bundle'
+  , 'task_lock_releases_require_complete_bundle'
+  , 'current_state_invalidations_require_complete_bundle'
+  , 'task_transition_events_require_complete_bundle'
+  , 'task_outbox_events_require_complete_bundle'
 ]) {
   pass(bootstrapReadback.includes(trigger), `CTRL-002 bootstrap readback lacks ${trigger}`);
+}
+for (const fragment of [
+  'search_path=pg_catalog, build_control',
+  'row_security=off',
+  'cardinality(procedure.proconfig) <> 2'
+]) {
+  pass(bootstrapReadback.includes(fragment),
+    `CTRL-002 bootstrap readback lacks hardened function config ${fragment}`);
+}
+for (const fragment of [
+  'ctrl002_types AS',
+  'pg_catalog.pg_enum',
+  "'program_runtime_status', 'gate_runtime_status'",
+  "'wave_runtime_status', 'task_runtime_status'",
+  "'function_owner'",
+  "'owner_is_guardian'",
+  "'reject_mutation'",
+  "'reject_sensitive_row'",
+  "'validate_record_version_insert'",
+  "'emit_record_version_event'",
+  "'validate_record_payload'",
+  "'status_allowed'",
+  "'ensure_identity_has_version'",
+  "'ensure_event_has_outbox'",
+  "'owner_kind', 'owner_status', 'record_kind', 'record_status'",
+  "'record_versions'"
+]) {
+  pass(catalogFingerprint.includes(fragment),
+    `CTRL-002 catalog fingerprint lacks ${fragment}`);
 }
 
 const sqlTests = text('db/tests/002_ctrl002.sql');
@@ -498,7 +819,7 @@ for (const fragment of [
   'Legacy malformed graph eligibility defense-in-depth proof',
   'legacy_headless_closeout',
   'Legacy malformed graph closeout defense-in-depth proof',
-  'active wave WAVE-INTEGRITY-001 epoch 1 has an incomplete task head',
+  'lacks a current task version|incomplete task head',
   'headless dependency, coverage, activation, eligibility, and PASS attempts must roll back completely without changing primary-next',
   'require no bootstrap exception',
   "'CTRL-103', 1, 'planned'",
@@ -508,11 +829,89 @@ for (const fragment of [
   'must be strictly newer than program',
   'WAVE-G1-003',
   "'CTRL-201', 1, 'planned'",
-  'interrupted atomic PASS',
-  'contradictory evidence',
+  'direct self-hashed evidence and PASSED-version attempt',
+  'direct supporting-row construction attempt',
+  'ALTER TABLE build_control.program_versions',
+  'DISABLE TRIGGER program_versions_validate_insert',
+  'ALTER TABLE build_control.gate_versions',
+  'DISABLE TRIGGER gate_versions_validate_insert',
+  'ALTER TABLE build_control.wave_versions',
+  'DISABLE TRIGGER wave_versions_validate_insert',
+  'DROP TRIGGER wave_versions_validate_insert ON build_control.wave_versions',
+  'DROP FUNCTION build_control.validate_program_version_insert() CASCADE',
+  'DROP FUNCTION build_control.validate_gate_version_insert() CASCADE',
+  'DROP FUNCTION build_control.validate_wave_version_insert() CASCADE',
+  'DROP FUNCTION build_control.activate_wave(text, integer, bigint) CASCADE',
+  'ALTER TYPE build_control.program_runtime_status',
+  'ALTER TYPE build_control.gate_runtime_status',
+  'ALTER TYPE build_control.wave_runtime_status',
+  "ALTER TYPE build_control.task_runtime_status",
+  "DROP FUNCTION build_control.reject_mutation() CASCADE",
+  'ALTER TABLE build_control.task_dependencies',
+  'DISABLE TRIGGER task_dependencies_reject_mutation',
+  "DELETE FROM build_control.task_dependencies",
+  'DROP FUNCTION build_control.validate_dependency_insert() CASCADE',
+  'ALTER TABLE build_control.task_identities',
+  'DISABLE TRIGGER task_identities_validate_insert',
+  'owner-ddl-priority-zero-injection',
+  'DROP FUNCTION build_control.validate_task_identity_insert() CASCADE',
+  'ALTER TABLE build_control.gate_exit_coverage',
+  'DISABLE TRIGGER gate_exit_coverage_reject_mutation',
+  'DELETE FROM build_control.gate_exit_coverage',
+  'DROP FUNCTION build_control.validate_coverage_insert() CASCADE',
+  'ALTER TABLE build_control.gate_exit_criteria',
+  'DISABLE TRIGGER gate_exit_criteria_validate_insert',
+  'DROP FUNCTION build_control.validate_exit_criterion_insert() CASCADE',
+  'owner graph DDL, dependency-delete, coverage-delete, and priority-injection attempts must leave zero residue and primary-next unchanged',
+  'owner record-version authoring must be append/read only under guardian ownership',
+  'owner inherited-ledger foundation authoring must be append/read only',
+  'DISABLE TRIGGER control_owners_reject_mutation',
+  "UPDATE build_control.control_owners SET status = 'inactive'",
+  'DISABLE TRIGGER record_identities_require_version',
+  'DROP FUNCTION build_control.ensure_identity_has_version() CASCADE',
+  'DISABLE TRIGGER control_events_require_outbox',
+  'DROP FUNCTION build_control.ensure_event_has_outbox() CASCADE',
+  'DISABLE TRIGGER outbox_events_reject_mutation',
+  'DROP VIEW build_control.record_heads',
+  'ALTER TYPE build_control.record_status',
+  'owner foundation DDL and mutation attempts must leave the revocation path intact',
+  'ALTER TABLE build_control.record_versions',
+  'DISABLE TRIGGER record_versions_reject_mutation',
+  'DROP TRIGGER record_versions_validate_insert',
+  'ALTER FUNCTION build_control.validate_record_version_insert()',
+  'DROP FUNCTION build_control.emit_record_version_event() CASCADE',
+  'DROP FUNCTION build_control.validate_record_payload(',
+  'DROP FUNCTION build_control.status_allowed(',
+  'CREATE POLICY test_hide_pass_authorization_from_guardian',
+  'owner cannot install an inherited-ledger RLS hiding policy',
+  'Authorization revoked after exact admission',
+  'later authorization revocation must remain visible and keep the admitted binding inactive',
+  'Current State refreshed after exact admission',
+  'later Current State must remain visible and keep the admitted state binding stale',
+  'savepoint cleanup must restore the exact admitted authorization and Current State fixture heads',
+  'owner-forged generic authorization attempt',
+  'malformed predecessor PASS',
+  'authorization omission',
+  'evidence omission',
+  'lock-release omission',
+  'Current State invalidation omission',
+  'transition-event omission',
+  'outbox omission',
+  'interrupted atomic closeout',
+  'contradictory or incomplete bundle',
+  'VXA-AUTH-G1A-2026-09-03-008',
+  'BOOT-900',
+  'CTRL-105',
+  'Successor advanced after predecessor canonical PASS',
+  'late:retroactive:lock',
   '["CTRL-002", "CTRL-101", "CTRL-102"]',
   'finite contiguous starvation rank',
   'idempotent replay',
+  'first fan-in predecessor PASS must commit a complete false successor projection',
+  'final fan-in predecessor PASS must commit a complete true successor projection',
+  'first fan-in replay after the second PASS must remain idempotent and historically false',
+  'future eligible_after must preserve predecessor PASS with a false projection',
+  'fan-in and future closeouts must emit neutral projection events and outbox rows',
   'role % received atomic PASS authority'
 ]) {
   pass(sqlTests.includes(fragment), `CTRL-002 adversarial proof lacks ${fragment}`);
@@ -542,6 +941,30 @@ for (const fragment of [
   'incomplete_graph_closeout_rejection',
   'deterministic_primary_next_rollback_preservation',
   'bootstrap_pass_exception'
+  , 'guardian_atomic_pass_boundary'
+  , 'owner_direct_evidence_pass_rejection'
+  , 'owner_support_row_forgery_rejection'
+  , 'owner_dependency_delete_rejection'
+  , 'owner_priority_injection_rejection'
+  , 'owner_coverage_ddl_rejection'
+  , 'owner_record_ledger_monotonicity_rejection'
+  , 'owner_revocation_path_foundation_rejection'
+  , 'owner_forged_authorization_rejection'
+  , 'malformed_pass_dependency_rejection'
+  , 'authorization_omission_rollback'
+  , 'evidence_omission_rollback'
+  , 'lock_release_omission_rollback'
+  , 'current_state_invalidation_omission_rollback'
+  , 'transition_event_omission_rollback'
+  , 'outbox_omission_rollback'
+  , 'exact_authorization_binding'
+  , 'canonical_pass_bundle'
+  , 'fanin_successor_projection'
+  , 'future_eligible_after_projection'
+  , 'historical_false_projection_replay'
+  , 'idempotent_replay_after_successor_advance'
+  , 'boot_route_bypass_rejection'
+  , 'late_lock_rejection'
 ]) {
   pass(runner.includes(fragment), `CTRL-002 runner lacks ${fragment}`);
 }
@@ -568,6 +991,13 @@ try {
   activeWorkflow = await readFile(resolve(root, '.github/workflows/ctrl002.yml'), 'utf8');
 } catch {
   // The inactive first commit is required before the stacked PR identity exists.
+}
+pass(sha256(draftWorkflow) === frozenCtrl002WorkflowSha256,
+  'inactive CTRL-002 workflow changed from the frozen predecessor');
+pass(Boolean(activeWorkflow), 'active CTRL-002 workflow is missing');
+if (activeWorkflow) {
+  pass(sha256(activeWorkflow) === frozenCtrl002WorkflowSha256,
+    'active CTRL-002 workflow changed from the frozen predecessor');
 }
 const validateWorkflow = (workflow, active) => {
   pass(workflow.includes('pull_request:') && !workflow.includes('workflow_dispatch'),
@@ -615,10 +1045,10 @@ pass(Object.keys(packageJson.dependencies ?? {}).length === 0
   'CTRL-002 must remain dependency-free');
 
 const activeDocs = text('docs/ACTIVE_DOCS_INDEX.md');
-pass(activeDocs.includes('| Version | 1.0.17 |')
-  && activeDocs.includes('VXA-AUTH-G1A-2026-09-02-007')
-  && activeDocs.includes('5505664649'),
-  'Active Documents Index must route the dependency-integrity correction authority');
+pass(activeDocs.includes('| Version | 1.0.18 |')
+  && activeDocs.includes('VXA-AUTH-G1A-2026-09-03-008')
+  && activeDocs.includes(String(atomicPassDeniedCtrl002.verifierCommentId)),
+  'Active Documents Index must route the atomic-PASS-integrity correction authority');
 for (const reference of [
   'programs/PROGRAM-A.json',
   'programs/GATE-001.json',

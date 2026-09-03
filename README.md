@@ -87,12 +87,25 @@ new wave identity and strictly newer control epoch. One deterministic total
 order projects the eligible set and primary next task. Dependency and coverage
 admission, wave activation, eligibility, and closeout all require complete
 current task-version heads; a missing predecessor is unsatisfied rather than
-silently removed by a join. There is no bootstrap PASS exception. The atomic
-closeout function admits exact evidence, supersedes CTRL-001 to PASSED,
-releases its locks, records Current State invalidation, emits one successor
-event/outbox pair, and proves CTRL-002 eligibility in one transaction.
-Incomplete graphs, contradictory replay, and stale epochs fail closed;
-identical replay is idempotent.
+silently removed by a join. There is no bootstrap PASS exception. A hardened
+`NOLOGIN NOINHERIT` guardian owns every PASS-bearing table, invariant, view,
+and closeout function, plus the inherited owner, identity, record-version,
+control-event, outbox, enum, validator, and trusted-projection chain; the
+ordinary build owner cannot assume that role,
+disable its triggers, hide or erase a later authorization or Current State
+version, or insert a PASS seal or supporting row. Identity-admin
+must first admit one exact, one-use authorization binding covering the
+authorization identity and semantic version, immutable candidate and successor
+versions, commit/tree/run/job/verifier evidence, candidate digest, and exact
+Current State identity/version/hash. Mutual deferred foreign keys and deferred
+whole-bundle constraint triggers make PASSED unrepresentable without the same
+canonical closeout, evidence, complete nonempty lock release set, Current State
+invalidation, neutral transition event/outbox, and an immutable exact
+successor-eligibility-at-closeout result. That result may be false for fan-in or
+a future `eligible_after`; live eligibility still consumes only complete bundles.
+Direct owner writes, malformed or legacy PASS rows, component omissions,
+ordinary and `BOOT-*` routes, contradictory replay, and stale epochs fail closed;
+exact replay preserves its historical result and remains idempotent.
 
 `record_identities` are immutable logical handles, not mutable governing
 versions. The acceptance fields (version, owner, timestamps, status, and
@@ -127,7 +140,10 @@ supersession) live on every row in `record_versions`.
   verifier's owner-role draft/unfreeze and priority-0 injection bypass,
   headless dependency and wave activation, versionless gate-exit coverage,
   forbidden version-1 terminal states, terminal non-reopening, monotonic
-  successor epochs, complete atomic rollback, strict idempotency, eligibility,
+  successor epochs, owner-forged authorization/evidence/PASS and support-row
+  attempts, malformed predecessor PASS, authorization/evidence/release/state/
+  event/outbox omission, reusable `BOOT-*` bypass, complete atomic rollback,
+  late-lock rejection, successor advancement, strict idempotency, eligibility,
   deterministic primary-next preservation, and starvation-safe ordering.
 - `scripts/validate-ctrl002.mjs` and `scripts/test-ctrl002-postgres.mjs` —
   dependency-free source and disposable-database validation.
@@ -218,31 +234,24 @@ It proves:
 - Overall CTRL-001 acceptance: **PASS** on the exact commit, tree, workflow,
   verifier comment, and candidate digest recorded above. This is source/test
   acceptance only and is not merge, deployment, Product OS, or Gate 1 exit.
-- Overall CTRL-002 acceptance: **CANDIDATE ONLY**. Workflow run/job
-  `33596833080 / 100141870698` succeeded on frozen predecessor head
-  `b37e330f352c99cf0e22b4f2215bbd4407fb8de0`, tree
-  `ab50699b3c633c8c2f143e964ae1038e1e6c963f`, and source bundle
-  `b1110f541222611a001416b85b72aa5ea01e788c9fe8f79b1752a01dffc54cdf`.
-  Replacement-verifier comment `5505664649` nevertheless issued DENY for
-  dependency/head integrity and evidence-bound PASS gaps; terminal blocker
-  comment `5505684305` closed that attempt. The authorization `-007` correction
-  requires a new exact-head workflow success and one final Ultra verifier.
-- Authorization `-007` execution 1, run/job `33696236524 / 100465590531`,
-  checked out exact head `be8a36a4f0278890d246c3372269f5c049ddd6ca`, tree
-  `b53035a46237126aee78ca93c9908788487bf095`, and source bundle
-  `35cd4ccdecb93491e6376aae1ddb10c6a0ecc1f1ed727b8b949852175cc9348d`.
-  Exact-head, static, target-guard, and frozen CTRL-001 PostgreSQL proofs passed;
-  the run then failed because the strengthened closeout returned `stale or
-  missing wave` while one stale-epoch negative fixture accepted only `stale or
-  inactive wave`. The sole same-strategy repair widens that negative fixture
-  expectation. One final automatic execution remains, and no third run or
-  further correction is authorized.
+- Overall CTRL-002 acceptance: **CANDIDATE ONLY**. The frozen predecessor
+  workflow run/job `33697035388 / 100468032950` succeeded on exact denied head
+  `577e7cdb5adc05321e7f37ec15b259265563a05f`, tree
+  `368cb562c15baa99a0eb8454ccb56f23933072d2`, parent
+  `be8a36a4f0278890d246c3372269f5c049ddd6ca`, and source bundle
+  `74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208`.
+  Workflow checkpoint `5518167795`, independent-verifier DENY comment
+  `5518235862`, and terminal blocker `5518241743` preserve that result.
+  Authorization `VXA-AUTH-G1A-2026-09-03-008` permits this one atomic-PASS-
+  integrity correction, at most two new automatic executions, and one final
+  exact-head Ultra verifier; it does not create a PASS claim.
 - The earlier CTRL-002 PostgreSQL 17 suites passed, but they do not validate
   this corrected source. PostgreSQL behavior remains candidate-only until the
   unchanged PR #2-bound workflow passes `npm run test:postgres` and
   `npm run test:ctrl002-postgres` on the corrected exact head.
-- Trigger/privilege controls are not superuser-proof and are not claimed to be;
-  a database superuser or object owner can disable triggers or alter DDL.
+- The protected boundary is not database-superuser-proof and is not claimed to
+  be; the ordinary build owner is deliberately not the protected object or
+  schema owner and cannot disable or replace the PASS invariants.
 - Secret/Product-data guards and source scans are defense in depth; CTRL-002's
   final verifier must still inspect the exact candidate and synthetic rows.
   Generic and external ingestion remain locked.
@@ -259,13 +268,13 @@ It proves:
   proves schema/data, ownership, ACL, trigger, and hash restoration, not an
   independent cluster-global role disaster recovery. The archive and both
   databases remain only in the ephemeral service and are not uploaded.
-- Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `-006` closed at their
+- Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `-007` closed at their
   recorded PASS or blocking conditions. Current authorization
-  `VXA-AUTH-G1A-2026-09-02-007` permits one dependency-integrity and
-  evidence-bound-PASS correction, at most two automatic executions of the
-  unchanged PR #2 workflow (the second only for an incidental same-strategy
-  defect), and exactly one final GPT-5.6-sol Ultra verifier, preferring reuse
-  of the verifier that issued comment `5505664649`. It permits no other
+  `VXA-AUTH-G1A-2026-09-03-008` permits one atomic-PASS-integrity correction,
+  at most two automatic executions of the unchanged PR #2 workflow (the
+  second only for an incidental same-strategy defect), and exactly one final
+  GPT-5.6-sol Ultra verifier, preferring reactivation of the verifier that
+  issued comment `5518235862` and otherwise one replacement. It permits no other
   material strategy, multiple final verifiers, workflow change or manual
   dispatch, paid overage, artifacts, cache storage, repository settings,
   merge, deployment, production, or external delivery.

@@ -1,12 +1,12 @@
 {
   "record_id": "AUTHORIZATION-REGISTER-001",
   "record_type": "authorization_register",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "status": "CURRENT",
   "owner": "Veroxa Governance",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-02T23:42:47Z",
-  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.7"],
+  "updated_at": "2026-09-03T01:27:04Z",
+  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.8"],
   "superseded_by": null,
   "authorizations": [
     {
@@ -844,6 +844,187 @@
       "supersedes": ["VXA-AUTH-G1A-2026-09-02-007@1.0.0 after execution 1 incidental fixture failure"],
       "superseded_by": null,
       "pass_authority": "exactly one final GPT-5.6-sol Ultra verifier must issue PASS on the unchanged final exact head; executor self-approval and multiple final verifiers are forbidden"
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-02-007",
+      "version": "1.0.2",
+      "status": "CLOSED_AT_FINAL_INDEPENDENT_VERIFIER_DENY",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-02T23:21:32Z",
+      "updated_at": "2026-09-03T01:27:04Z",
+      "recorded_at": "2026-09-03T01:27:04Z",
+      "effective_at": "2026-09-02T23:21:32Z",
+      "expiry": "Reached at the final independent-verifier DENY recorded in PR #2 comment 5518235862 and terminal blocking checkpoint 5518241743",
+      "programs_and_gates": ["PROGRAM-A", "GATE-001", "CTRL-002 dependency-integrity correction"],
+      "action_classes": ["A", "B_LIMITED_SOURCE_ONLY", "B_LIMITED_ZERO_COST_CTRL002_CI", "B_LIMITED_PR_COMMENT_ONLY"],
+      "governing_source": {
+        "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+        "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+      },
+      "terminal_evidence": {
+        "commit": "577e7cdb5adc05321e7f37ec15b259265563a05f",
+        "tree": "368cb562c15baa99a0eb8454ccb56f23933072d2",
+        "parent": "be8a36a4f0278890d246c3372269f5c049ddd6ca",
+        "workflow_run_id": 33697035388,
+        "workflow_job_id": 100468032950,
+        "workflow_result": "SUCCESS",
+        "source_bundle_sha256": "74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208",
+        "workflow_checkpoint_comment_id": 5518167795,
+        "independent_verifier_decision": "DENY",
+        "independent_verifier_comment_id": 5518235862,
+        "terminal_blocking_comment_id": 5518241743,
+        "frozen_ctrl001_head": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+        "frozen_ctrl001_tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532"
+      },
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_recurring_commitment": 0,
+        "maximum_workflow_executions": 2,
+        "workflow_executions_used": 2,
+        "dependency_integrity_strategies_authorized": 1,
+        "dependency_integrity_strategies_used": 1,
+        "final_independent_verifier_count": 1,
+        "final_independent_verifiers_used": 1,
+        "artifact_uploads": 0,
+        "dependency_caches": 0
+      },
+      "conditions": [
+        "closed authority cannot authorize a new source mutation, workflow execution, verifier, or PASS claim",
+        "the successful workflow is preserved as candidate evidence only because the independent verifier returned DENY"
+      ],
+      "invalidation_events": [
+        "Final independent-verifier DENY at exact head 577e7cdb5adc05321e7f37ec15b259265563a05f",
+        "Terminal blocking checkpoint in PR #2 comment 5518241743"
+      ],
+      "revocation": "Not applicable; the authorization closed at its stated independent-verifier-DENY terminal condition.",
+      "rollback": "Preserve the exact source, workflow logs, comments, and evidence; no destructive action.",
+      "evidence_refs": ["EVD-CTRL002-CI-006", "EVD-CTRL002-VERIFIER-003", "EVD-CTRL002-BLOCK-003"],
+      "supersedes": ["VXA-AUTH-G1A-2026-09-02-007@1.0.1"],
+      "superseded_by": "VXA-AUTH-G1A-2026-09-03-008@1.0.0 only for the separately authorized atomic-PASS-integrity correction",
+      "pass_authority": false,
+      "completion_claim": "The exact-head workflow succeeded, but the final independent verifier denied atomic PASS integrity; no CTRL-002 PASS was created."
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-03-008",
+      "version": "1.0.0",
+      "status": "ACTIVE_ONE_ATOMIC_PASS_INTEGRITY_CORRECTION",
+      "issuer": "Faraz Gohar",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-03T01:27:04Z",
+      "updated_at": "2026-09-03T01:27:04Z",
+      "recorded_at": "2026-09-03T01:27:04Z",
+      "effective_at": "2026-09-03T01:27:04Z",
+      "expiry": "CTRL-002 PASS, the next blocking report, supersession, or founder revocation, whichever occurs first",
+      "programs_and_gates": ["PROGRAM-A", "GATE-001", "CTRL-002 atomic-PASS-integrity correction"],
+      "action_classes": ["A", "B_LIMITED_SOURCE_ONLY", "B_LIMITED_ZERO_COST_CTRL002_CI", "B_LIMITED_PR_COMMENT_ONLY"],
+      "governing_source": {
+        "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+        "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+      },
+      "frozen_predecessor_evidence": {
+        "commit": "577e7cdb5adc05321e7f37ec15b259265563a05f",
+        "tree": "368cb562c15baa99a0eb8454ccb56f23933072d2",
+        "parent": "be8a36a4f0278890d246c3372269f5c049ddd6ca",
+        "workflow_run_id": 33697035388,
+        "workflow_job_id": 100468032950,
+        "workflow_result": "SUCCESS",
+        "source_bundle_sha256": "74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208",
+        "workflow_checkpoint_comment_id": 5518167795,
+        "independent_verifier_decision": "DENY",
+        "independent_verifier_comment_id": 5518235862,
+        "terminal_blocking_comment_id": 5518241743,
+        "frozen_ctrl001_head": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+        "frozen_ctrl001_tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532"
+      },
+      "systems": [{
+        "system": "GitHub",
+        "resource": "farazmunirgohar-vxa/Veroxa-2.2",
+        "preserved_pull_request": 1,
+        "authorized_pull_request": 2,
+        "authorized_work_branch": "build/gate1-ctrl-002",
+        "stacked_base": "build/gate1-ctrl-001",
+        "pull_request_state": "open draft unmerged"
+      }],
+      "environments": [
+        "local source workspace",
+        "existing stacked draft pull request",
+        "the existing standard GitHub-hosted Ubuntu job with one disposable PostgreSQL 17 service"
+      ],
+      "allowed_actions": [
+        "refresh the exact repository, pull requests, branches, commits, trees, workflow, complete logs, comments, and evidence read-only and fail closed on contradiction or unexpected candidate change",
+        "preserve PR #1 and PR #2 open, draft, unmerged, correctly stacked, and preserve PR #1, its workflow, exact head and tree, and all CTRL-001 protected files byte-identically",
+        "apply one forward-only atomic-PASS-integrity correction strategy on build/gate1-ctrl-002 using structural database invariants that make authoritative PASS unrepresentable outside one complete canonical close_task_pass_atomic transaction",
+        "bind exact immutable evidence, authorization identity and version, task and successor heads, complete lock release, Current State invalidation, transition event, outbox, and successor projection in that transaction",
+        "make eligibility and dependency satisfaction require the complete evidence-bound atomic-PASS bundle and fail closed for incomplete, malformed, legacy, or headless PASS records",
+        "preserve identical replay idempotency and complete rollback for contradictory, incomplete, unauthorized, interrupted, direct-write, or reusable BOOT-route bypass attempts",
+        "add exact owner-role adversarial regressions and preserve all existing CTRL-002 and CTRL-001 regressions",
+        "modify only the existing CTRL-002 migration, bootstrap, tests, validators, runner, package metadata, and governance, task, or evidence documents necessary for this correction, with no dependency or Product OS change",
+        "use local, static, and disposable validation while keeping .github/workflows/ctrl001.yml, .github/workflows/ctrl002.yml, and the inactive CTRL-002 workflow source byte-identical",
+        "allow at most two automatic executions of only the existing PR #2-bound CTRL-002 workflow, with the second allowed only for an incidental same-strategy implementation or fixture defect",
+        "after successful final exact-head workflow evidence, use exactly one GPT-5.6-sol Ultra independent verifier, preferring reactivation of the verifier that issued comment 5518235862 and permitting exactly one replacement only if that identity is unavailable",
+        "allow the verifier no subagents and no repository mutation other than its single verdict comment on PR #2",
+        "on verifier PASS, read back the unchanged exact head, bind the verdict, and record terminal CTRL-002 PASS; on verifier DENY, contradiction, or unavailable same-strategy repair, record the blocking checkpoint and stop"
+      ],
+      "explicit_exclusions": [
+        "merge, default-branch mutation, repository-setting change, or branch-protection change",
+        "workflow modification, manual dispatch, new workflow, third workflow execution, paid runner, paid overage, cache, artifact upload, retained database, or retained backup",
+        "production, staging, Supabase, Sites, Product OS, provider, or external delivery",
+        "customer, restaurant, tenant, Momo, media, rights, secret, or production data",
+        "publication, outreach, spending, deletion, or destructive action",
+        "more than one correction strategy, more than one final verifier identity, simultaneous verifiers, or any verifier subagent",
+        "ordinary task or reusable BOOT-route bypass of immutable evidence, authorization, atomicity, event, outbox, lock release, or Current State invalidation"
+      ],
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_recurring_commitment": 0,
+        "active_ctrl002_workflow_count": 1,
+        "maximum_job_minutes_per_run": 12,
+        "maximum_workflow_executions": 2,
+        "workflow_executions_used": 0,
+        "atomic_pass_integrity_strategies_authorized": 1,
+        "atomic_pass_integrity_strategies_used": 1,
+        "same_strategy_repair_executions_remaining": 1,
+        "final_independent_verifier_count": 1,
+        "final_independent_verifiers_used": 0,
+        "additional_simultaneous_verifier_agents": 0,
+        "artifact_uploads": 0,
+        "dependency_caches": 0
+      },
+      "final_verifier": {
+        "model": "GPT-5.6-sol",
+        "reasoning": "Ultra",
+        "preferred_verifier_comment_to_reuse": 5518235862,
+        "replacement_permitted_only_if_preferred_unavailable": true,
+        "maximum_verifier_identities": 1,
+        "subagents_permitted": 0,
+        "permitted_repository_mutation": "one verdict comment on PR #2 only"
+      },
+      "conditions": [
+        "PR #1 and PR #2 remain open, draft, unmerged, correctly stacked, and PR #1 plus all CTRL-001 protected files remain byte-identical",
+        "the active and inactive CTRL-002 workflow sources remain byte-identical",
+        "authoritative task PASS is structurally possible only as one complete canonical atomic closeout through close_task_pass_atomic",
+        "eligibility and deterministic primary-next reject every incomplete or malformed predecessor PASS",
+        "identical replay is idempotent and every contradictory, incomplete, unauthorized, interrupted, or direct-write attempt rolls back completely",
+        "the final verifier independently inspects the remote unchanged exact head and complete logs without subagents",
+        "stop on contradiction, an authorized workflow failure without an available same-strategy repair, verifier DENY, CTRL-002 PASS, or the next blocking report"
+      ],
+      "invalidation_events": [
+        "founder STOP or REVOKE",
+        "any exact predecessor, PR, branch, workflow, complete-log, comment, or evidence contradiction",
+        "any Product OS, protected CTRL-001, or workflow-source change",
+        "any third workflow execution, new workflow, manual dispatch, or need for another material strategy",
+        "any need for more than one final verifier identity or any verifier subagent",
+        "CTRL-002 PASS or a blocking report"
+      ],
+      "revocation": "Stop before the next affected action, preserve the exact source and evidence, and record the terminal checkpoint.",
+      "rollback": "Forward-only branch correction only; preserve all prior commits, runs, logs, comments, verifier decisions, and evidence. No destructive rollback is authorized.",
+      "evidence_refs": ["EVD-CTRL002-CI-006", "EVD-CTRL002-VERIFIER-003", "EVD-CTRL002-BLOCK-003", "EVD-AUTH-G1A-008", "EVD-CTRL002-CORRECTION-003"],
+      "supersedes": ["VXA-AUTH-G1A-2026-09-02-007@1.0.2 after its final independent-verifier DENY"],
+      "superseded_by": null,
+      "pass_authority": "exactly one GPT-5.6-sol Ultra independent verifier must issue PASS on the unchanged final exact head; executor self-approval, verifier subagents, and multiple verifier identities are forbidden"
     }
   ],
   "reservations": [

@@ -92,7 +92,8 @@ FROM build_control.schema_migrations
 
 DO $postconditions$
 BEGIN
-  IF to_regclass('build_control.program_identities') IS NULL
+  IF to_regclass('build_control.record_versions') IS NULL
+    OR to_regclass('build_control.program_identities') IS NULL
     OR to_regclass('build_control.program_versions') IS NULL
     OR to_regclass('build_control.gate_identities') IS NULL
     OR to_regclass('build_control.gate_versions') IS NULL
@@ -101,19 +102,74 @@ BEGIN
     OR to_regclass('build_control.task_identities') IS NULL
     OR to_regclass('build_control.task_versions') IS NULL
     OR to_regclass('build_control.task_dependencies') IS NULL
+    OR to_regclass('build_control.task_pass_authorization_bindings') IS NULL
+    OR to_regclass('build_control.task_pass_closeouts') IS NULL
     OR to_regclass('build_control.gate_exit_criteria') IS NULL
     OR to_regclass('build_control.gate_exit_coverage') IS NULL
     OR to_regclass('build_control.eligible_tasks') IS NULL
     OR to_regclass('build_control.primary_next') IS NULL
+    OR to_regprocedure('build_control.validate_record_version_insert()') IS NULL
+    OR to_regprocedure('build_control.emit_record_version_event()') IS NULL
+    OR to_regprocedure('build_control.ensure_identity_has_version()') IS NULL
+    OR to_regprocedure('build_control.ensure_event_has_outbox()') IS NULL
+    OR to_regprocedure('build_control.validate_program_version_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_gate_identity_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_gate_version_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_wave_version_insert()') IS NULL
     OR to_regprocedure('build_control.validate_wave_identity_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_task_identity_insert()') IS NULL
     OR to_regprocedure('build_control.validate_task_version_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_task_lock_insert()') IS NULL
     OR to_regprocedure('build_control.validate_dependency_insert()') IS NULL
+    OR to_regprocedure('build_control.validate_exit_criterion_insert()') IS NULL
     OR to_regprocedure('build_control.validate_coverage_insert()') IS NULL
     OR to_regprocedure('build_control.activate_wave(text,integer,bigint)') IS NULL
     OR to_regprocedure('build_control.project_eligible_set(text,bigint)') IS NULL
+    OR to_regprocedure('build_control.task_pass_bundle_is_complete(text,integer)') IS NULL
     OR to_regprocedure(
-      'build_control.close_task_pass_atomic(text,integer,text,text,bigint,text,text,text,bigint,bigint,bigint,text,text)'
+      'build_control.successor_is_eligible_at(text,integer,text,bigint,timestamp with time zone,text)'
     ) IS NULL
+    OR to_regprocedure('build_control.ensure_task_pass_bundle_complete()') IS NULL
+    OR to_regprocedure(
+      'build_control.admit_task_pass_authorization(text,integer,text,text,text,integer,text,integer,text,bigint,text,text,text,bigint,bigint,text,text,bigint,text,text,integer,text,text)'
+    ) IS NULL
+    OR to_regprocedure(
+      'build_control.close_task_pass_atomic(text,integer,text,integer,text,bigint,text,integer,text,text,text,text,text,bigint,bigint,text,bigint,text,text,integer,text,text)'
+    ) IS NULL
+    OR NOT EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_roles AS role
+      WHERE role.rolname = 'veroxa_pass_guardian'
+        AND NOT role.rolcanlogin
+        AND NOT role.rolsuper
+        AND NOT role.rolcreatedb
+        AND NOT role.rolcreaterole
+        AND NOT role.rolinherit
+        AND NOT role.rolreplication
+        AND NOT role.rolbypassrls
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_auth_members AS membership
+      JOIN pg_catalog.pg_roles AS role
+        ON role.oid = membership.roleid OR role.oid = membership.member
+      WHERE role.rolname = 'veroxa_pass_guardian'
+    )
+    OR (
+      SELECT owner.rolname
+      FROM pg_catalog.pg_namespace AS namespace
+      JOIN pg_catalog.pg_roles AS owner ON owner.oid = namespace.nspowner
+      WHERE namespace.nspname = 'build_control'
+    ) IS DISTINCT FROM 'veroxa_pass_guardian'
+    OR (
+      SELECT owner.rolname
+      FROM pg_catalog.pg_class AS class
+      JOIN pg_catalog.pg_namespace AS namespace
+        ON namespace.oid = class.relnamespace
+      JOIN pg_catalog.pg_roles AS owner ON owner.oid = class.relowner
+      WHERE namespace.nspname = 'build_control'
+        AND class.relname = 'record_versions'
+    ) IS DISTINCT FROM 'veroxa_pass_guardian'
   THEN
     RAISE EXCEPTION 'CTRL-002 ledger exists but required objects are missing';
   END IF;
