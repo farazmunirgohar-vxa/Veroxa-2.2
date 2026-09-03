@@ -63,6 +63,31 @@ const expectedCatalogSections = Object.freeze([
   'columns', 'constraints', 'data_state', 'default_acls', 'functions',
   'relations', 'roles', 'triggers', 'types'
 ]);
+const expectedRelationKinds = Object.freeze(['S', 'i', 'r', 'v']);
+
+const extractRelationKinds = (stdout) => {
+  const prefix = 'ctrl003-catalog-relkinds:';
+  const matches = stdout.split(/\r?\n/).map((line) => line.trim())
+    .filter((line) => line.startsWith(prefix));
+  if (matches.length !== 1) {
+    throw new Error(`Expected one exact CTRL-003 relkind inventory; observed ${matches.length}.`);
+  }
+  const entries = matches[0].slice(prefix.length).split(',').map((entry) =>
+    entry.match(/^([A-Za-z])=([1-9][0-9]*)$/));
+  if (entries.some((entry) => entry === null)) {
+    throw new Error(`Malformed CTRL-003 relkind inventory: ${matches[0].slice(prefix.length) || '(none)'}.`);
+  }
+  const relkinds = Object.fromEntries(entries.map((match) => [
+    match[1], Number(match[2])
+  ]));
+  if (entries.length !== expectedRelationKinds.length
+    || JSON.stringify(Object.keys(relkinds).sort())
+      !== JSON.stringify([...expectedRelationKinds].sort())
+    || relkinds.i < 1) {
+    throw new Error(`Unexpected CTRL-003 relkind inventory: ${matches[0].slice(prefix.length) || '(none)'}.`);
+  }
+  return relkinds;
+};
 
 const extractSectionFingerprints = (stdout) => {
   const observed = stdout.split(/\r?\n/).map((line) => line.trim())
@@ -144,6 +169,7 @@ const runGuardSelfTest = () => {
     throw new Error('Exact CTRL-003 marker guard failed.');
   }
   const fp = 'a'.repeat(64);
+  const relationKindOutput = 'ctrl003-catalog-relkinds:S=1,i=61,r=30,v=11';
   const sectionOutput = expectedCatalogSections.map((section) =>
     `ctrl003-catalog-section:${section}:${fp}`).join('\n');
   if (extractFingerprint(`${sectionOutput}\nctrl003-catalog-fingerprint:${fp}\n`,
@@ -154,6 +180,18 @@ const runGuardSelfTest = () => {
   if (Object.keys(parsedSections).length !== expectedCatalogSections.length
     || Object.values(parsedSections).some((value) => value !== fp)) {
     throw new Error('CTRL-003 section-fingerprint parser failed.');
+  }
+  if (extractRelationKinds(relationKindOutput).i !== 61) {
+    throw new Error('CTRL-003 relation-kind parser failed.');
+  }
+  for (const invalidInventory of [
+    'ctrl003-catalog-relkinds:S=1,r=30,v=11',
+    'ctrl003-catalog-relkinds:S=1,i=0,r=30,v=11',
+    'ctrl003-catalog-relkinds:S=1,i=61,q=1,r=30,v=11'
+  ]) {
+    let refused = false;
+    try { extractRelationKinds(invalidInventory); } catch { refused = true; }
+    if (!refused) throw new Error(`Invalid relation-kind inventory was accepted: ${invalidInventory}`);
   }
   const sanitized = buildChildEnv({ PATH: '/test/bin', PGPASSWORD: 'not-admitted' });
   if (sanitized.PGPASSWORD || sanitized.PSQLRC !== '/dev/null'
@@ -178,6 +216,7 @@ const runGuardSelfTest = () => {
     rejected_cases: rejected.length,
     service_container_cases: 5,
     exact_output_cases: 4,
+    relation_kind_inventory_cases: 4,
     environment_sanitization_cases: 1,
     client_version_compatibility_cases: 3
   }, null, 2));
@@ -313,7 +352,8 @@ const ctrl003FingerprintDetails = (targetUrl = databaseUrl) => {
     'db/tests/ctrl003_catalog_fingerprint.sql'), { targetUrl }).stdout;
   return {
     fingerprint: extractFingerprint(stdout, 'ctrl003-catalog-fingerprint:'),
-    sections: extractSectionFingerprints(stdout)
+    sections: extractSectionFingerprints(stdout),
+    relkinds: extractRelationKinds(stdout)
   };
 };
 const ctrl003Fingerprint = (targetUrl = databaseUrl) =>
@@ -473,6 +513,10 @@ if (sourceFingerprintDetails.fingerprint !== restoredFingerprintDetails.fingerpr
       !== restoredFingerprintDetails.sections[section]);
   throw new Error(`CTRL-003 restored exact catalog/data fingerprint differs; sections: ${differingSections.join(',') || '(aggregate only)'}.`);
 }
+if (JSON.stringify(sourceFingerprintDetails.relkinds)
+  !== JSON.stringify(restoredFingerprintDetails.relkinds)) {
+  throw new Error('CTRL-003 restored relation-kind inventory differs.');
+}
 dockerExec(['rm', '-f', backupPath], 5000);
 
 console.log(JSON.stringify({
@@ -503,5 +547,7 @@ console.log(JSON.stringify({
   restored_catalog_data_sha256: restoredFingerprintDetails.fingerprint,
   source_catalog_section_sha256: sourceFingerprintDetails.sections,
   restored_catalog_section_sha256: restoredFingerprintDetails.sections,
+  source_catalog_relkinds: sourceFingerprintDetails.relkinds,
+  restored_catalog_relkinds: restoredFingerprintDetails.relkinds,
   ctrl003_acceptance: 'CANDIDATE ONLY: independent exact-head verification remains required'
 }, null, 2));

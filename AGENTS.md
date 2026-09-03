@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.14
-Status: current controlled CTRL-003 candidate on `build/gate1-ctrl-003`
+Version: 1.0.15
+Status: current controlled CTRL-003 authorization -011 recovery candidate on `build/gate1-ctrl-003`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-03T09:28:12Z
-Supersedes: `REPO-POLICY-001@1.0.13`
+Updated: 2026-09-03T15:57:02Z
+Supersedes: `REPO-POLICY-001@1.0.14`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -51,20 +51,23 @@ The legacy Supabase project, legacy Sites project and domains, legacy Linear wor
 
 ## Current CTRL-003 build authority
 
-Authorization `VXA-AUTH-G1A-2026-09-03-010@1.0.0` is the sole current execution envelope. It closed authorization -009 through a forward-only successor after terminal CTRL-002 PASS, preserves `WAVE-G1-001` and `control_epoch` 1 unchanged, and authorizes only:
+Authorization `VXA-AUTH-G1A-2026-09-03-011@1.0.0` is the sole current execution envelope. Authorization -010 is closed after all six of its executions were consumed. The sixth execution used commit `ec7ae4fdd960d7939c92c1f195b04802f2b103de`, tree `bef27fc5bfd54482346b96b353d3114e3838652b`, source bundle `b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970`, and run/job `33739818093 / 100598845832`. It failed with `ACL arrays must be one-dimensional` in the catalog-fingerprint proof and retained zero artifacts. Exact source review proved that the ACL-inapplicable relation kind reaching the invalid fallback was index relkind `i`, not a view; view relkinds were already routed through the table/view default ACL. No CTRL-003 PASS is claimed.
+
+The forward-only repair 6 now enumerates every relation kind reached by the synthetic proof, gives ACL-bearing relation kinds their exact effective defaults, produces a deterministic empty JSON privilege set for ACL-inapplicable relation kinds, and prevents any zero-dimensional ACL fallback from reaching `aclexplode`. The repair is locally clear only. Its next exact detached candidate must receive a fresh independent, candidate-bound read-only audit before the branch is advanced and any hosted execution begins. Authorization -011 preserves `WAVE-G1-001` and `control_epoch` 1 unchanged and authorizes only:
 
 - exact read-only refresh and contradiction checks;
-- one stacked child branch `build/gate1-ctrl-003` from the frozen CTRL-002 PASS head and exactly one open draft PR based on `build/gate1-ctrl-002`;
-- one substantive inactive-workflow source batch, one paired PR-bound activation batch, and later consolidated forward-only repairs only when a named proof gap and regression justify them;
+- forward-only source commits only on `build/gate1-ctrl-003` through the existing open draft PR #3 stacked on `build/gate1-ctrl-002`;
+- correction of the newly exposed catalog-fingerprint defect, with an exact regression for the demonstrated index route and a static regression rejecting the invalid zero-dimensional ACL fallback;
 - the Gate 1 CTRL-003 Coordinator Safety SQL, tests, validation, governance, and evidence files in the authorization's exact mutable-path manifest;
-- at most six automatic executions of only the new PR-bound workflow, each on the included standard runner for at most twelve minutes, with no paid overage, cache, upload, or retained artifact; and
-- exactly one independent GPT-5.6-sol Ultra final verifier after a successful exact-head run is frozen. The prior CTRL-002 verifier was not addressable in the initial agent registry, so only one replacement may be selected and it remains unused until that freeze.
+- a fresh independent read-only audit bound to the exact commit, tree, and source-bundle SHA-256 before every hosted execution;
+- at most three additional automatic executions of only the existing PR #3-bound workflow, each on the standard Ubuntu 24.04 runner with pinned PostgreSQL 17.11 for at most twelve minutes, with no paid overage, cache, upload, or retained artifact; the first successful exact head ends further execution authority; and
+- exactly one independent GPT-5.6-sol Ultra final verifier after the first successful exact-head run is frozen. It remains unused until that freeze.
 
 Default concurrency remains one. Parallel proof is confined to a synthetic isolated wave with an explicit budget and disjoint canonical lock sets. Database time governs expiry, equality is expired, every successful acquisition mints a strictly newer fence, every mutation binds the exact task, attempt, lease, runtime generation, fence, admitted authorization, idempotency identity, and lock set, and old or contradictory workers fail closed. DRAIN and FENCE persist safe checkpoints; RESUME requires fresh evidence and a new generation, lease, and fence. No direct owner write may manufacture coordinator authority or PASS.
 
 This packet may extend guardian-owned Build-control objects only. It must not implement CTRL-004 through CTRL-008, change the frozen wave or epoch, create Product OS schema, activate a persistent coordinator or worker, merge, deploy, modify settings, spend money, retain a database or backup, upload an artifact, access production/tenant/restaurant data, or create any external consequence.
 
-Current external spend ceiling: **US$0**. Branch protection and the billing ledger remain unverified; uncertainty does not authorize paid execution or a settings change.
+Current external spend ceiling: **US$0**. Read-only repository inspection observed that default-branch protection is disabled. Authorization -011 permits no repository-setting or protection change; the billing ledger remains unverified, and neither fact authorizes paid execution.
 
 ## Preserved prior CTRL-002 authority history
 
@@ -100,7 +103,7 @@ This authority does **not** permit:
 - access to or mutation of customer, restaurant, tenant, Momo, production, rights, or media data;
 - publishing, scheduling, outreach, paid advertising, deletion, credential or secret-value access, restaurant-truth changes, or any irreversible or externally consequential action.
 
-After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `VXA-AUTH-G1A-2026-09-03-009` are closed at their recorded terminal conditions. Authorization `VXA-AUTH-G1A-2026-09-03-010` authorizes only the bounded CTRL-003 construction, automatic workflow executions, one final verifier, and checkpointing described above. A separate exact authorization is required before CTRL-004, merge, any other hosted workflow, deployment, production action, paid use, or any Level E consequence.
+After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `VXA-AUTH-G1A-2026-09-03-010` are closed at their recorded terminal conditions. Authorization `VXA-AUTH-G1A-2026-09-03-011` authorizes only the bounded CTRL-003 recovery, automatic PR #3-bound workflow executions, one final verifier, and checkpointing described above. A separate exact authorization is required before CTRL-004, merge, any other hosted workflow, repository-protection change, deployment, production action, paid use, or any Level E consequence.
 
 ## Execution rules
 

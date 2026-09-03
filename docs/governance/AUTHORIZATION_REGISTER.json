@@ -1,12 +1,12 @@
 {
   "record_id": "AUTHORIZATION-REGISTER-001",
   "record_type": "authorization_register",
-  "version": "1.0.20",
-  "status": "CURRENT_AUTH010_CTRL003_REPAIR5_LOCAL_AUDIT_CLEAR_RESERVED_RUN6_CANDIDATE",
+  "version": "1.0.21",
+  "status": "CURRENT_AUTH011_CTRL003_REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1",
   "owner": "Veroxa Governance",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T09:28:12Z",
-  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.19"],
+  "updated_at": "2026-09-03T15:57:02Z",
+  "supersedes": ["AUTHORIZATION-REGISTER-001@1.0.20"],
   "superseded_by": null,
   "authorizations": [
     {
@@ -2226,6 +2226,274 @@
       "supersedes": ["VXA-AUTH-G1A-2026-09-03-010@1.0.5 operational state only; authority scope is unchanged"],
       "superseded_by": null,
       "pass_authority": "Exactly one independent GPT-5.6-sol Ultra verifier may issue PASS after successful exact-head source freeze; primary and audit agents cannot self-approve."
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-03-010",
+      "version": "1.0.7",
+      "authorization_version": "1.0.0",
+      "command_id": "CMD-G1A-CTRL003-2026-09-03-010",
+      "status": "CLOSED_WORKFLOW_BUDGET_EXHAUSTED_RUN6_FAILURE_NO_PASS",
+      "issuer": "farazmunirgohar-vxa",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-03T05:20:00Z",
+      "updated_at": "2026-09-03T15:57:02Z",
+      "recorded_at": "2026-09-03T15:57:02Z",
+      "effective_at": "2026-09-03T00:00:00Z",
+      "closed_at": "2026-09-03T15:57:02Z",
+      "closure_reason": "All six authorized workflow executions were consumed. Run 6 made measurable progress but failed in the CTRL-003 catalog fingerprint with ACL arrays must be one-dimensional; no PASS or final-verifier invocation occurred.",
+      "programs_and_gates": ["PROGRAM-A", "GATE-001", "CTRL-003 only"],
+      "systems": [{
+        "system": "GitHub",
+        "resource": "farazmunirgohar-vxa/Veroxa-2.2",
+        "repository_id": 1353041974,
+        "authorized_pull_request": 3,
+        "authorized_work_branch": "build/gate1-ctrl-003",
+        "stacked_base": "build/gate1-ctrl-002",
+        "terminal_candidate_commit": "ec7ae4fdd960d7939c92c1f195b04802f2b103de",
+        "terminal_candidate_tree": "bef27fc5bfd54482346b96b353d3114e3838652b",
+        "terminal_candidate_parent": "18d67223059b88204bd7e7be59b973175f200ca2",
+        "terminal_candidate_source_bundle_sha256": "b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970",
+        "workflow_run_id": 33739818093,
+        "workflow_job_id": 100598845832,
+        "workflow_result": "failure_acl_array_dimension_index_relkind",
+        "artifact_count": 0
+      }],
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_workflow_executions": 6,
+        "workflow_executions_used": 6,
+        "workflow_executions_remaining": 0,
+        "maximum_job_minutes_per_execution": 12,
+        "maximum_hosted_job_minutes": 72,
+        "final_independent_verifier_count": 1,
+        "final_independent_verifiers_used": 0,
+        "artifact_uploads": 0,
+        "dependency_caches": 0
+      },
+      "failure_control": {
+        "failure_fingerprint": "CTRL-003 PostgreSQL proof / db/tests/ctrl003_catalog_fingerprint.sql:353 / ACL arrays must be one-dimensional / pg_class relkind i reached an invalid zero-dimensional aclitem fallback",
+        "step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+        "sqlstate": null,
+        "actual_acl_inapplicable_relkind": "i",
+        "actual_build_control_relkinds": ["S", "i", "r", "v"],
+        "prior_fingerprints_absent": true,
+        "measurable_progress": true,
+        "consecutive_no_progress_cycles": 0,
+        "strategy_revision": 0,
+        "identical_head_rerun": false,
+        "complete_log_retrieval_attempts": 1,
+        "source_checkpoint_comment_id": 5523712379,
+        "failure_checkpoint_comment_id": 5523743861
+      },
+      "conditions": [
+        "The terminal comment's suggested view or materialized-view diagnosis is not adopted: relkinds v and m already used acldefault('r', owner), while the demonstrated fallback route was relkind i.",
+        "The failed head remains preserved and may not be rerun or rewritten.",
+        "All unused capacity is exhausted and non-transferable; no verifier request was made."
+      ],
+      "revocation": "Closed; no further execution authority remains.",
+      "rollback": "Forward-only history preservation; no rewrite, deletion, or rerun of the failed head.",
+      "evidence_refs": ["EVD-CTRL003-CI-001", "EVD-CTRL003-CI-002", "EVD-CTRL003-CI-003", "EVD-CTRL003-CI-004", "EVD-CTRL003-CI-005", "EVD-CTRL003-CI-006"],
+      "supersedes": ["VXA-AUTH-G1A-2026-09-03-010@1.0.6 operational state only; all earlier authority history and evidence remain immutable"],
+      "superseded_by": "VXA-AUTH-G1A-2026-09-03-011@1.0.0 only as subsequent CTRL-003 execution authority",
+      "pass_authority": "None under this closed operational state; no CTRL-003 PASS exists."
+    },
+    {
+      "authorization_id": "VXA-AUTH-G1A-2026-09-03-011",
+      "version": "1.0.0",
+      "authorization_version": "1.0.0",
+      "command_id": "CMD-G1A-CTRL003-2026-09-03-011",
+      "status": "ACTIVE_REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1",
+      "issuer": "farazmunirgohar-vxa",
+      "owner": "Faraz Gohar",
+      "created_at": "2026-09-03T15:57:02Z",
+      "updated_at": "2026-09-03T15:57:02Z",
+      "recorded_at": "2026-09-03T15:57:02Z",
+      "effective_at": "2026-09-03T00:00:00Z",
+      "expiry": "First verified CTRL-003 PASS closeout, three additional workflow executions consumed, a repaired fingerprint repeat, two consecutive no-progress executions, a topology/authority/predecessor/security/scope/integrity contradiction, final-verifier non-PASS/inconclusive/timeout/unavailable binding, or founder STOP or REVOKE",
+      "programs_and_gates": ["PROGRAM-A", "GATE-001", "CTRL-003 only"],
+      "action_classes": [
+        "A_EXACT_READ_ONLY_CONTINUITY_AND_EVIDENCE",
+        "B_LIMITED_CTRL003_FORWARD_SOURCE_REPAIR",
+        "B_LIMITED_PR3_BRANCH_UPDATE",
+        "B_LIMITED_ZERO_COST_PR3_BOUND_CI",
+        "B_LIMITED_PR3_EVIDENCE_COMMENT"
+      ],
+      "governing_source": {
+        "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+        "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c",
+        "precedence": "This direct authorization controls only its exact bounded CTRL-003 recovery-and-completion envelope."
+      },
+      "current_record_checkpoint": {
+        "current_state": "CS-20260901-001@1.0.24",
+        "program": "PROGRAM-A@1.0.16",
+        "gate": "GATE-001@1.0.22",
+        "task": "CTRL-003@1.0.6",
+        "stale_projection": "These records predate authenticated Run 6 and must be preserved then superseded forward-only in the first consolidated source revision."
+      },
+      "frozen_predecessor_evidence": {
+        "CTRL-001": {
+          "commit": "4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f",
+          "tree": "fcb77bd2d32a22935201c9f3f27aec4017dbe532",
+          "candidate_sha256": "5779b2a1f7defda62dd963d3040d42ce0117d73280bebd2283941efe2f618cff",
+          "workflow_run_id": 33583027916,
+          "workflow_job_id": 100101183541,
+          "verifier_comment_id": 5503472695
+        },
+        "CTRL-002": {
+          "commit": "20a8647a942d6a02aa2b99e506374f27da1b6d37",
+          "tree": "ff485db6272507fba89ab452bde9102d23fa0b4d",
+          "parent": "d14c55b5709827d812ca8c05f6ff41d7fdf1c455",
+          "source_bundle_sha256": "dc262db6d69b47f54c74e1be71586081d5b8b95053caf183119053aa3e6307ae",
+          "workflow_run_id": 33717824464,
+          "workflow_job_id": 100530612835,
+          "verifier_comment_id": 5520921387,
+          "terminal_comment_id": 5520931677
+        }
+      },
+      "terminal_input": {
+        "pull_request": 3,
+        "state": "open draft unmerged same-repository head",
+        "head_branch": "build/gate1-ctrl-003",
+        "stacked_base": "build/gate1-ctrl-002",
+        "stacked_base_head": "20a8647a942d6a02aa2b99e506374f27da1b6d37",
+        "failed_commit": "ec7ae4fdd960d7939c92c1f195b04802f2b103de",
+        "failed_tree": "bef27fc5bfd54482346b96b353d3114e3838652b",
+        "failed_parent": "18d67223059b88204bd7e7be59b973175f200ca2",
+        "source_bundle_sha256": "b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970",
+        "workflow_run_id": 33739818093,
+        "workflow_job_id": 100598845832,
+        "result": "failure",
+        "artifact_count": 0,
+        "source_checkpoint_comment_id": 5523712379,
+        "terminal_comment_id": 5523743861,
+        "executions_consumed_under_predecessor_authorization": 6,
+        "independent_verifier_invocations": 0,
+        "failure_step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+        "failure_test": "db/tests/ctrl003_catalog_fingerprint.sql:353",
+        "failure_message": "ACL arrays must be one-dimensional",
+        "actual_acl_inapplicable_relkind": "i"
+      },
+      "systems": [{
+        "system": "GitHub",
+        "resource": "farazmunirgohar-vxa/Veroxa-2.2",
+        "repository_id": 1353041974,
+        "authorized_pull_request": 3,
+        "authorized_pull_request_state": "open draft unmerged same-repository head",
+        "authorized_work_branch": "build/gate1-ctrl-003",
+        "stacked_base": "build/gate1-ctrl-002",
+        "preserved_pull_requests": [1, 2]
+      }],
+      "authorized_outcome": [
+        "correct only the newly exposed CTRL-003 catalog-fingerprint defect on a new exact source head",
+        "complete the full PostgreSQL 17.11 workflow with zero retained artifacts, databases, or backups",
+        "freeze exact-head evidence, obtain one independent GPT-5.6-sol Ultra verification, and write one terminal closeout"
+      ],
+      "allowed_actions": [
+        "perform an exact read-only continuity and contradiction check before mutation",
+        "prove the actual pg_class relkind reaching the invalid ACL fallback",
+        "create only forward commits on build/gate1-ctrl-003 through existing draft PR 3",
+        "make ACL-bearing relation kinds use exact PostgreSQL defaults and ACL-inapplicable relation kinds emit deterministic empty JSON without entering aclexplode",
+        "add actual-relkind inventory, index-route regression, and static rejection of zero-dimensional ACL fallbacks at every aclexplode boundary",
+        "supersede stale Run-6 governance projections forward-only",
+        "execute at most three new exact-head automatic PR3-bound workflows after fresh exact-candidate audits",
+        "after first success, freeze the exact head and invoke exactly one authorized final verifier"
+      ],
+      "mutable_surface": {
+        "ceiling": "Exact 33-path CTRL-003 manifest recorded by CTRL-003@1.0.6 at ec7ae4fdd960d7939c92c1f195b04802f2b103de",
+        "expected_changed_paths": [
+          "AGENTS.md",
+          "README.md",
+          "docs/ACTIVE_DOCS_INDEX.md",
+          "docs/current-state/CS-20260901-001.json",
+          "docs/governance/AUTHORIZATION_REGISTER.json",
+          "docs/governance/EVIDENCE_REGISTER.json",
+          "docs/programs/PROGRAM-A.json",
+          "docs/programs/GATE-001.json",
+          "docs/tasks/CTRL-003.json",
+          "db/tests/ctrl003_catalog_fingerprint.sql",
+          "scripts/validate-ctrl003.mjs",
+          "scripts/test-ctrl003-postgres.mjs only if required by the exact relkind or restored-fingerprint regression"
+        ],
+        "locked_paths": [
+          "db/migrations/003_build_control_coordinator_safety.sql",
+          ".github/workflows/ctrl003.yml",
+          "ci/drafts/ctrl003.github-actions.yml"
+        ],
+        "additional_path_rule": "One additional path already within the 33-path manifest may change only after its strict necessity is recorded; no outside path may change."
+      },
+      "budget": {
+        "currency": "USD",
+        "maximum_paid_spend": 0,
+        "maximum_workflow_executions": 3,
+        "workflow_executions_used": 0,
+        "workflow_executions_remaining": 3,
+        "maximum_job_minutes_per_execution": 12,
+        "maximum_hosted_job_minutes": 36,
+        "standard_runner": "ubuntu-24.04",
+        "postgresql_service_version": "17.11",
+        "manual_dispatches": 0,
+        "artifact_uploads": 0,
+        "dependency_caches": 0,
+        "retained_databases": 0,
+        "retained_backups": 0,
+        "final_independent_verifier_count": 1,
+        "final_independent_verifiers_used": 0
+      },
+      "candidate_audit": {
+        "required_before_each_hosted_execution": true,
+        "completed_for_current_candidate": 0,
+        "binding": "exact candidate commit, tree, and source-bundle SHA-256",
+        "role_separation": "Fresh independent read-only auditor; no mutation, PASS, executor revision dialogue, or substitution for final verification.",
+        "invalidation": "Any source-changing repair invalidates the prior audit."
+      },
+      "failure_control": {
+        "identical_failed_head_rerun_permitted": false,
+        "later_execution_condition": "Only a distinct, newly exposed, in-scope failure fingerprint after an exact regression, one consolidated forward repair, and a fresh candidate-bound audit.",
+        "repaired_fingerprint_repeat": "TERMINAL",
+        "consecutive_no_progress_executions_before_stop": 2,
+        "first_success": "Immediately ends all further workflow execution authority.",
+        "invariant_weakening_permitted": false
+      },
+      "final_verifier": {
+        "model": "GPT-5.6-sol",
+        "reasoning": "Ultra",
+        "request_count": 1,
+        "subagents_permitted": 0,
+        "must_be_distinct_from": ["executor", "candidate auditor"],
+        "source_mutation_permitted": false,
+        "permitted_repository_mutation": "one verdict comment on PR 3 only",
+        "permitted_verdicts": ["PASS", "NON-PASS/REJECTED", "INCONCLUSIVE"],
+        "completion_rule": "Only PASS may complete CTRL-003; any other verdict, timeout, or exact-head binding failure closes this envelope blocked."
+      },
+      "evidence_writes": {
+        "source_destination": "docs/governance/EVIDENCE_REGISTER.json before candidate execution when source evidence must be versioned",
+        "post_execution_destination": "PR 3 checkpoints and terminal comments",
+        "per_execution": ["at most one source/run checkpoint", "at most one consolidated failure checkpoint when required"],
+        "after_success": ["at most one exact-head freeze checkpoint", "one independent-verifier verdict", "one terminal closeout comment"],
+        "read_after_write_required": true
+      },
+      "conditions": [
+        "PRs 1 and 2, their branches, workflows, sources, and evidence remain byte-identical, open, draft, and unmerged.",
+        "Migration 003 and both CTRL-003 workflow copies remain byte-identical and unchanged; the workflow remains exclusively PR3-bound and has no push, schedule, or manual-dispatch path.",
+        "All coordinator runtime semantics, authorization bindings, ownership, ACL denial, concurrency, backup/restore, rollback, and predecessor proofs remain preserved.",
+        "WAVE-G1-001 and control_epoch 1 remain unchanged.",
+        "This is not merge, Gate 1 exit, Product OS, production, deployment, or persistent-coordinator authority."
+      ],
+      "explicit_exclusions": [
+        "CTRL-004 through CTRL-008 implementation, Gate 1 completion, or merge",
+        "mutation of frozen CTRL-001 or CTRL-002 source or evidence",
+        "default-branch, repository-setting, ruleset, branch-protection, tag, or release changes",
+        "production or staging deployment, migration, Supabase, Sites, Product OS, provider, publishing, scheduling, outreach, advertising, credential, secret, customer, Momo, restaurant, tenant, media, or production-data actions",
+        "persistent coordinator, worker, scheduler, guard, queue, cron, host, or database activation",
+        "cache, artifact upload, retained database or backup, paid runner or overage, dependency addition, deletion, destructive action, or Level D or Level E consequence"
+      ],
+      "revocation": "Founder STOP or REVOKE ends authority before the next affected action.",
+      "rollback": "Forward-only recovery on build/gate1-ctrl-003; preserve every prior head, run, comment, failure, and evidence record.",
+      "evidence_refs": ["EVD-AUTH-G1A-011", "EVD-CTRL003-CI-006", "EVD-CTRL003-REPAIR-006", "EVD-CTRL001-PASS-001", "EVD-CTRL002-PASS-001"],
+      "supersedes": ["VXA-AUTH-G1A-2026-09-03-010 only as CTRL-003 execution authority; it does not alter, erase, reopen, transfer, or reuse any earlier history or capacity"],
+      "superseded_by": null,
+      "pass_authority": "Exactly one independent GPT-5.6-sol Ultra verifier, distinct from the executor and candidate auditor and using no subagents, may issue PASS after first successful exact-head freeze."
     }
   ],
   "reservations": [

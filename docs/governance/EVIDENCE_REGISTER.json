@@ -1,12 +1,12 @@
 {
   "record_id": "EVIDENCE-REGISTER-001",
   "record_type": "evidence_register",
-  "version": "1.0.29",
-  "status": "CTRL001_CTRL002_PASS_CTRL003_RUN5_FAILURE_REPAIR5_LOCAL_AUDIT_CLEAR_RESERVED_RUN6_CANDIDATE",
+  "version": "1.0.30",
+  "status": "CTRL001_CTRL002_PASS_CTRL003_RUN6_FAILURE_AUTH011_REPAIR6_LOCAL_CLEAR_AUDIT_REQUIRED_RUN1",
   "owner": "Veroxa Verification",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T09:28:12Z",
-  "supersedes": ["EVIDENCE-REGISTER-001@1.0.28"],
+  "updated_at": "2026-09-03T15:57:02Z",
+  "supersedes": ["EVIDENCE-REGISTER-001@1.0.29"],
   "superseded_by": null,
   "entries": [
     {
@@ -1672,9 +1672,136 @@
       ],
       "supersedes": ["EVD-CTRL003-CI-005@1.0.0 only as current repair state; all five failed runs remain immutable"],
       "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL003-CI-006",
+      "version": "1.0.0",
+      "status": "EXACT_HEAD_RUN_FAILED_ACL_ARRAY_DIMENSION_INDEX_RELKIND_NO_PASS",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T15:57:02Z",
+      "updated_at": "2026-09-03T15:57:02Z",
+      "observed_at": "2026-09-03T15:57:02Z",
+      "claim": "CTRL-003 run 33739818093 job 100598845832 attempt 1 failed on exact head ec7ae4fdd960d7939c92c1f195b04802f2b103de, tree bef27fc5bfd54482346b96b353d3114e3838652b, parent 18d67223059b88204bd7e7be59b973175f200ca2, and 67-path source bundle b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970. Exact checkout, dependency installation, static and frozen-surface validation, target safeguards, and the complete CTRL-001 and CTRL-002 PostgreSQL proofs passed. The complete CTRL-003 PostgreSQL 17.11 proof then failed at db/tests/ctrl003_catalog_fingerprint.sql:353 with psql exit 3 and ACL arrays must be one-dimensional. Source-bound catalog analysis proves relkind i, an index, was the ACL-inapplicable object reaching the fallback; v and m were already routed through acldefault('r', owner). Zero artifacts were present, all six executions under authorization -010 were consumed, and no independent verifier was invoked.",
+      "method": "authenticated exact PR/head/tree/parent, workflow run/job/step, zero-artifact, checkpoint-comment, and one complete 75,750-character, 964-line log readback; exact catalog-fingerprint source analysis against the migration-created pg_class objects",
+      "identity": "github-actions:run/33739818093:job/100598845832@ec7ae4fdd960d7939c92c1f195b04802f2b103de:tree/bef27fc5bfd54482346b96b353d3114e3838652b:source-bundle/b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970",
+      "failure_fingerprint": {
+        "step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+        "exact_test": "db/tests/ctrl003_catalog_fingerprint.sql:353",
+        "error_class": "ACL arrays must be one-dimensional",
+        "psql_exit": 3,
+        "sqlstate": null,
+        "actual_acl_inapplicable_relkind": "i",
+        "actual_build_control_relkinds": ["S", "i", "r", "v"],
+        "root_cause": "namespace_objects sent the zero-dimensional '{}'::aclitem[] fallback for the ACL-inapplicable index relkind into pg_catalog.aclexplode."
+      },
+      "workflow_run_id": 33739818093,
+      "workflow_job_id": 100598845832,
+      "workflow_attempt": 1,
+      "artifact_count": 0,
+      "prior_fingerprints_absent": true,
+      "measurable_progress": true,
+      "consecutive_no_progress_cycles": 0,
+      "strategy_revision": 0,
+      "complete_log_retrieval_attempts": 1,
+      "complete_log_character_count": 75750,
+      "complete_log_line_count": 964,
+      "source_checkpoint_comment_id": 5523712379,
+      "failure_checkpoint_comment_id": 5523743861,
+      "limitations": [
+        "The complete CTRL-003 proof did not pass, no final verifier was invoked, and no CTRL-003 or Gate 1 PASS exists.",
+        "Authorization -010 is closed at six of six executions; its unused capacity is zero and cannot transfer."
+      ],
+      "supersedes": ["EVD-CTRL003-REPAIR-005@1.0.0 only as execution state; every earlier head, run, repair, and evidence record remains immutable"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-AUTH-G1A-011",
+      "version": "1.0.0",
+      "status": "FOUNDER_BOUNDED_CTRL003_RECOVERY_AUTHORIZATION_CAPTURED",
+      "owner": "Veroxa Governance",
+      "created_at": "2026-09-03T15:57:02Z",
+      "updated_at": "2026-09-03T15:57:02Z",
+      "observed_at": "2026-09-03T15:57:02Z",
+      "claim": "Founder authorization VXA-AUTH-G1A-2026-09-03-011 version 1.0.0 and command CMD-G1A-CTRL003-2026-09-03-011 supersede authorization -010 only as CTRL-003 execution authority. The envelope permits one forward-only repair of the newly exposed catalog-fingerprint defect, at most three new distinct exact-head PR-3-bound PostgreSQL 17.11 executions after a fresh independent exact-candidate audit for each, zero paid spend and zero retained artifacts or databases, then exactly one independent GPT-5.6-sol Ultra verifier with no subagents after first-success freeze. It does not permit merge, CTRL-004, Gate 1 exit, deployment, Product OS, Supabase, Sites, production, or persistent coordinator activity.",
+      "method": "authenticated founder command captured into the forward-only authorization register and reconciled against exact PR 3, predecessor, Run 6, scope, role, budget, and terminal evidence",
+      "identity": "authorization:VXA-AUTH-G1A-2026-09-03-011@1.0.0:command/CMD-G1A-CTRL003-2026-09-03-011",
+      "governing_source_sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c",
+      "workflow_budget": {
+        "maximum_executions": 3,
+        "executions_used": 0,
+        "executions_remaining": 3,
+        "maximum_job_minutes_each": 12,
+        "maximum_job_minutes_total": 36,
+        "maximum_paid_spend_usd": 0
+      },
+      "candidate_audit": {
+        "required_before_each_execution": true,
+        "completed": 0,
+        "must_bind": ["exact commit", "exact tree", "exact 67-path source-bundle SHA-256"],
+        "role": "fresh independent read-only auditor distinct from executor and final verifier"
+      },
+      "limitations": [
+        "This captures authority; it is not execution evidence, audit clearance, workflow success, verifier PASS, CTRL-003 PASS, Gate 1 completion, or merge authority.",
+        "The first workflow success ends unused execution authority; every non-success terminal rule remains fail-closed."
+      ],
+      "supersedes": ["EVD-AUTH-G1A-010@1.0.0 only as current CTRL-003 execution authority; all prior authority history and evidence remain preserved"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-CTRL003-REPAIR-006",
+      "version": "1.0.0",
+      "status": "INDEX_ACL_INAPPLICABILITY_REPAIR_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T15:57:02Z",
+      "updated_at": "2026-09-03T15:57:02Z",
+      "observed_at": "2026-09-03T15:57:02Z",
+      "claim": "Repair 6 corrects only namespace_objects ACL fingerprinting. The synthetic proof now dynamically enumerates every build_control pg_class relation kind and proves the actual inventory S, i, r, and v, including the demonstrated index route. ACL-bearing tables, partitioned tables, views, materialized views, foreign tables, and sequences use their exact effective PostgreSQL defaults. ACL-inapplicable kinds, including relkind i, return a deterministic empty JSON privilege set without calling pg_catalog.aclexplode, so no zero-dimensional ACL array can cross that boundary and no privilege is invented or omitted. The runner compares source and restored relkind inventories and fingerprints, and static validation rejects any empty aclitem-array fallback at an aclexplode boundary.",
+      "method": "exact failed-source diagnosis; forward-only SQL and runner repair; dynamic pg_class relkind inventory regression; source-versus-restored inventory comparison; static zero-dimensional ACL fallback rejection; complete locally available source, governance, workflow, dependency, secret, manifest, and frozen-predecessor validation",
+      "identity": "computed-at-validation:CTRL003_REPAIR6_SOURCE_BUNDLE_SHA256",
+      "actual_relkind_inventory": {
+        "kinds": ["S", "i", "r", "v"],
+        "synthetic_proof_counts": {"S": 1, "i": 61, "r": 30, "v": 11},
+        "demonstrated_acl_inapplicable_route": "i"
+      },
+      "preserved_surfaces": [
+        "migration 003",
+        "both byte-identical PR3-bound workflow copies",
+        "coordinator runtime semantics",
+        "CTRL-001 and CTRL-002 frozen source and evidence",
+        "WAVE-G1-001 and control_epoch 1"
+      ],
+      "limitations": [
+        "The local environment has no PostgreSQL server; the fresh exact candidate must receive a distinct read-only audit before authorized hosted execution 1.",
+        "This source repair is not workflow success, verifier PASS, CTRL-003 PASS, Gate 1 completion, or authority to start CTRL-004."
+      ],
+      "supersedes": ["EVD-CTRL003-CI-006@1.0.0 only as current repair state; Run 6 and all earlier failures remain immutable"],
+      "superseded_by": null
+    },
+    {
+      "evidence_id": "EVD-GITHUB-PROTECTION-002",
+      "version": "1.0.0",
+      "status": "READ_ONLY_REPOSITORY_PROTECTION_STATE_OBSERVED_DISABLED",
+      "owner": "Veroxa Verification",
+      "created_at": "2026-09-03T15:57:02Z",
+      "updated_at": "2026-09-03T15:57:02Z",
+      "observed_at": "2026-09-03T15:57:02Z",
+      "claim": "Authenticated read-only repository metadata for private repository 1353041974 reported protected false, protection enabled false, and no required status checks for the default branch. No repository setting, ruleset, branch-protection, or required-check mutation was attempted or authorized.",
+      "method": "authenticated GitHub repository and default-branch protection metadata readback only",
+      "identity": "github:farazmunirgohar-vxa/Veroxa-2.2:repository/1353041974:branch/Veroxa:protection-readback",
+      "observed_state": {
+        "protected": false,
+        "protection_enabled": false,
+        "required_status_checks": []
+      },
+      "limitations": [
+        "This is an observation, not a protection change or waiver.",
+        "Any repository-setting, ruleset, or branch-protection change requires separate explicit authority and remains outside authorization -011."
+      ],
+      "supersedes": ["OBS-GITHUB-PROTECTION-001@1.0.0 only as the current observed protection projection; the earlier unknown-state record remains preserved"],
+      "superseded_by": null
     }
   ],
-  "integrity_status": "CTRL001_CTRL002_EXACT_PASS_PRESERVED_CTRL003_RUN1_RUN2_RUN3_RUN4_RUN5_FAILURES_AND_REPAIR5_NOT_PASS",
+  "integrity_status": "CTRL001_CTRL002_EXACT_PASS_PRESERVED_CTRL003_RUN1_THROUGH_RUN6_FAILURES_AUTH011_REPAIR6_NOT_PASS",
   "pass_claim": false,
   "task_pass_claims": {"CTRL-001": true, "CTRL-002": true, "CTRL-003": false},
   "notes": [
@@ -1696,6 +1823,6 @@
     "Ordinary repair 2 removed the readback fingerprint. Run 3 passed bootstrap and entered coordinator behavior, then failed on the task-lease claim-alias collision with SQLSTATE 42702, zero artifacts, and measurable progress.",
     "Ordinary repair 3 qualifies both aliases, adds positive behavioral plus static collision regressions, and makes every expected-failure race session emit SQLSTATE-qualified diagnostics. The complete locally observable audit was clear for run 4.",
     "Run 4 removed every prior fingerprint and reached the disjoint-parallel proof before SQLSTATE 23505 exposed the unique task-attempt-generation index as incompatible with the required append-only same-attempt takeover history. Ordinary repair 4 replaced that uniqueness constraint with a history index and strengthened the exact takeover regression.",
-    "Run 5 removed every prior fingerprint and passed every required proof through restored bootstrap readback before only the final source-versus-restored catalog/data fingerprint differed. Repair 5 canonicalizes restore-equivalent ACL semantic sets and directly related set-valued inputs, closes directly related global default-ACL, empty-section, full-database round-trip, and complete 67-path bundle gaps, adds bounded component diagnostics and static regressions, and has cleared the complete locally observable audit required for the reserved final Run 6 candidate. Five of six runs are consumed; the one replacement GPT-5.6-sol Ultra verifier remains unused until successful-head freeze. No CTRL-003, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
+    "Run 5 removed every prior fingerprint and passed every required proof through restored bootstrap readback before only the final source-versus-restored catalog/data fingerprint differed. Repair 5 canonicalized restore-equivalent ACL semantic sets and directly related set-valued inputs. Run 6 then removed that fingerprint and passed exact checkout, dependency installation, static and frozen-surface validation, target safeguards, and the complete CTRL-001 and CTRL-002 PostgreSQL proofs before db/tests/ctrl003_catalog_fingerprint.sql:353 failed with ACL arrays must be one-dimensional. Exact source-bound analysis demonstrates relkind i was the ACL-inapplicable fallback route; the terminal comment's view/materialized-view diagnosis is not adopted because v and m already used acldefault('r', owner). Authorization -010 closed at six of six executions with no verifier invocation. Authorization -011 permits at most three new exact-head executions, each only after a fresh independent candidate-bound audit. Repair 6 dynamically inventories S/i/r/v, gives ACL-inapplicable relkinds deterministic empty JSON without aclexplode, compares source and restored inventories, and adds a static zero-dimensional-array regression. No CTRL-003, Gate 1, merge, release, deployment, or Product capability PASS is claimed."
   ]
 }

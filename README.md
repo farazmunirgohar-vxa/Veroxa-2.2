@@ -1,4 +1,4 @@
-# Veroxa 2.2 Gate 1 — CTRL-001 and CTRL-002 PASS / CTRL-003 candidate
+# Veroxa 2.2 Gate 1 — CTRL-001 and CTRL-002 PASS / CTRL-003 authorization -011 recovery candidate
 
 This stacked packet preserves the exact independently verified CTRL-001
 control-store foundation and CTRL-002 finite Program-and-DAG control plane,
@@ -51,20 +51,40 @@ single-session coordinator proof plus the leader, task-lease, and overlap
 races. It then exposed an append-only lease-history conflict: the implementation
 correctly preserved an expired task attempt and issued a newer fence, but a
 unique task/attempt/generation index rejected the replacement lease with
-SQLSTATE `23505`. Ordinary repair 4 replaces that incompatible uniqueness rule
-with a non-unique history index and proves same-attempt supersession plus the
+SQLSTATE `23505`. Ordinary repair 4 replaced that incompatible uniqueness rule
+with a non-unique history index and proved same-attempt supersession plus the
 strictly newer fence. Run 5 removed every earlier fingerprint and then passed
 the complete behavior, concurrency, pause/resume, ACL, dump, restore, and
 restored-readback proof. Only the final source-versus-restored catalog/data
 fingerprint differed because ACL semantic sets were serialized as
-order-sensitive raw arrays. Ordinary repair 5 canonicalizes complete effective
-privilege tuples and directly related set-valued catalog inputs, emits bounded
-per-section mismatch diagnostics, adds exact global default-deny and schema/fence
-coverage, and round-trips database-local defaults through a full disposable-
-database archive while leaving coordinator runtime semantics unchanged. Five of
-six executions are consumed;
-only the reserved final high-confidence Run 6 remains. No CTRL-003 PASS is
-claimed.
+order-sensitive raw arrays. Ordinary repair 5 canonicalized complete effective
+privilege tuples and directly related set-valued catalog inputs, emitted bounded
+per-section mismatch diagnostics, added exact global default-deny and
+schema/fence coverage, and round-tripped database-local defaults through a full
+disposable-database archive while leaving coordinator runtime semantics
+unchanged.
+
+Run 6 used commit `ec7ae4fdd960d7939c92c1f195b04802f2b103de`, tree
+`bef27fc5bfd54482346b96b353d3114e3838652b`, parent
+`18d67223059b88204bd7e7be59b973175f200ca2`, source bundle
+`b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970`, and
+run/job `33739818093 / 100598845832`. It passed exact checkout, dependency
+installation, static and frozen-surface validation, target safeguards, and the
+complete CTRL-001 and CTRL-002 PostgreSQL proofs, then failed in the CTRL-003
+catalog-fingerprint proof with `ACL arrays must be one-dimensional`. It retained
+zero artifacts. Exact source review proved that index relkind `i` reached the
+invalid ACL fallback; the terminal note's view diagnosis was incorrect because
+view and materialized-view relkinds were already mapped to the table/view ACL
+default. Authorization -010 is therefore closed with all six executions used.
+
+Under authorization -011, forward-only repair 6 enumerates all relation kinds
+encountered by the synthetic proof, applies exact effective defaults only to
+ACL-bearing kinds, returns a deterministic empty JSON privilege set for
+ACL-inapplicable kinds, and statically rejects a zero-dimensional ACL fallback
+at any `aclexplode` boundary. This source is locally clear only. The next exact
+detached candidate requires a fresh independent candidate-bound read-only audit
+before the branch can advance and the first of at most three new PR #3-bound
+executions may begin. No CTRL-003 PASS or verifier decision is claimed.
 
 ## CTRL-003 outcome
 
@@ -405,23 +425,25 @@ It proves:
   and hash restoration, not independent cluster-global role disaster recovery.
   The archive and both databases remain only in the ephemeral service and are
   not uploaded.
-- Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `VXA-AUTH-G1A-2026-09-03-009`
-  closed at their recorded PASS or blocking conditions. Current authorization
-  `VXA-AUTH-G1A-2026-09-03-010` permits only the bounded CTRL-003 branch, draft
-  PR, exact mutable-path manifest, six-or-fewer PR-bound zero-cost executions,
-  bounded checkpoint comments, and one replacement GPT-5.6-sol Ultra verifier
-  after a successful head is frozen. It permits no multiple final verifiers,
-  manual dispatch, paid use, artifacts, cache storage, repository settings,
-  merge, deployment, persistent runtime, production, or external delivery.
-- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. Runs 1 through 5 failed
-  with zero artifacts, distinct fingerprints, and measurable progress. Run 5
-  reached the final backup/restore equality check after every earlier stage
-  passed; ordinary repair 5 canonicalizes restore-equivalent ACLs, establishes
-  exact global default-deny for future guardian functions and types, binds the
-  schema ACL/owner and logical fence-sequence state, preserves empty-section
-  evidence and all 67 bundle paths, and round-trips database-local defaults in
-  a full disposable-database archive. It has cleared the complete
-  local audit required for reserved final Run 6. No verifier decision is claimed.
+- Authorizations `VXA-AUTH-G1A-2026-09-02-003` through
+  `VXA-AUTH-G1A-2026-09-03-010` closed at their recorded PASS or blocking
+  conditions. Current authorization `VXA-AUTH-G1A-2026-09-03-011` permits only
+  the bounded CTRL-003 recovery on the existing branch and draft PR, the exact
+  mutable-path manifest, at most three new PR-bound zero-cost executions after
+  a fresh audit of each exact candidate, bounded checkpoint comments, and one
+  GPT-5.6-sol Ultra final verifier after a successful head is frozen. It permits
+  no multiple final verifiers, manual dispatch, paid use, artifacts, cache
+  storage, repository settings, merge, deployment, persistent runtime,
+  production, or external delivery.
+- Read-only inspection observed default-branch protection disabled. No setting
+  was changed, and authorization -011 does not permit changing protection or
+  any other repository setting.
+- Overall CTRL-003 acceptance: **CANDIDATE ONLY**. Runs 1 through 6 failed with
+  zero artifacts, distinct fingerprints, and measurable progress. Run 6
+  removed every earlier fingerprint and exposed the index-relkind ACL fallback
+  only after the CTRL-001 and CTRL-002 suites passed. Repair 6 is locally clear,
+  but no exact candidate-bound independent audit, hosted result, frozen success,
+  or verifier decision is claimed yet.
 - No production, provider, external, Product, tenant, or restaurant behavior is
   verified or authorized by this packet.
 

@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-003",
   "record_type": "build_task",
-  "version": "1.0.6",
-  "status": "REPAIR5_COMPLETE_LOCAL_AUDIT_CLEAR_READY_RESERVED_RUN6",
+  "version": "1.0.7",
+  "status": "REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-03T05:20:00Z",
-  "updated_at": "2026-09-03T09:28:12Z",
-  "supersedes": ["CTRL-003@1.0.5"],
+  "updated_at": "2026-09-03T15:57:02Z",
+  "supersedes": ["CTRL-003@1.0.6"],
   "superseded_by": null,
   "task_id": "CTRL-003",
   "gate_id": "GATE-001",
@@ -15,7 +15,7 @@
   "governing_source": {
     "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
     "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c",
-    "conflict_rule": "The direct founder authorization VXA-AUTH-G1A-2026-09-03-010 controls within its narrower scope over conflicting source narrative."
+    "conflict_rule": "The direct founder authorization VXA-AUTH-G1A-2026-09-03-011 controls within its narrower scope over conflicting source narrative and supersedes VXA-AUTH-G1A-2026-09-03-010 only as CTRL-003 execution authority."
   },
   "predecessor": {
     "task_id": "CTRL-002",
@@ -31,9 +31,9 @@
     "terminal_comment_id": 5520931677
   },
   "authorization": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-03-010",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-03-011",
     "authorization_version": "1.0.0",
-    "command_id": "CMD-G1A-CTRL003-2026-09-03-010",
+    "command_id": "CMD-G1A-CTRL003-2026-09-03-011",
     "effective_date": "2026-09-03T00:00:00Z",
     "action_classes": [
       "A_READ_ONLY",
@@ -43,10 +43,11 @@
       "B_LIMITED_PR_COMMENT_ONLY"
     ],
     "maximum_external_spend_usd": 0,
-    "maximum_workflow_executions": 6,
+    "maximum_workflow_executions": 3,
     "maximum_job_minutes_per_execution": 12,
-    "maximum_hosted_job_minutes": 72,
-    "audit_agent_identities_used": 2,
+    "maximum_hosted_job_minutes": 36,
+    "candidate_bound_audit_required_before_each_execution": true,
+    "candidate_bound_audits_completed": 0,
     "final_verifier_count": 1,
     "final_verifier_model": "GPT-5.6-sol",
     "final_verifier_reasoning": "Ultra",
@@ -306,6 +307,37 @@
     "complete_log_characters": 51849,
     "complete_log_lines": 641,
     "repair": "Canonicalize effective ACL privilege tuples with acldefault/aclexplode and deterministic role-name and PUBLIC ordering; canonicalize adjacent set-valued fingerprint inputs; bind build_control schema ACL/owner and logical fence-sequence state/configuration; emit every exact per-section identity including empty sections; revoke existing PUBLIC type usage and establish exact global PUBLIC-free defaults for future guardian functions and types; round-trip database-local default ACLs in the full disposable-database archive; and statically bind all 33 mutable plus 34 frozen source paths without changing coordinator runtime semantics."
+  }, {
+    "candidate": 6,
+    "commit": "ec7ae4fdd960d7939c92c1f195b04802f2b103de",
+    "tree": "bef27fc5bfd54482346b96b353d3114e3838652b",
+    "parent": "18d67223059b88204bd7e7be59b973175f200ca2",
+    "source_bundle_sha256": "b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970",
+    "workflow_run_id": 33739818093,
+    "workflow_job_id": 100598845832,
+    "workflow_attempt": 1,
+    "result": "FAILURE_ACL_ARRAY_DIMENSION_INDEX_RELKIND",
+    "artifact_count": 0,
+    "source_checkpoint_comment_id": 5523712379,
+    "failure_checkpoint_comment_id": 5523743861,
+    "failure_fingerprint": {
+      "step": "Run complete CTRL-003 PostgreSQL 17.11 proof",
+      "exact_test": "db/tests/ctrl003_catalog_fingerprint.sql:353",
+      "error_class": "ACL arrays must be one-dimensional",
+      "sqlstate": null,
+      "actual_relkind": "i",
+      "actual_build_control_relkinds": ["S", "i", "r", "v"],
+      "acl_fallback_relkinds": ["i"],
+      "root_cause": "The catalog fingerprint passed the zero-dimensional '{}'::aclitem[] fallback to pg_catalog.aclexplode for pg_class relkind i. The synthetic migration proof encountered only S, i, r, and v; v already used the relation ACL default and S used the sequence ACL default, leaving i as the sole ACL-inapplicable fallback route."
+    },
+    "prior_fingerprints_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "strategy_revision": 0,
+    "complete_log_retrieval_attempts": 1,
+    "complete_log_characters": 75750,
+    "complete_log_lines": 964,
+    "repair": "Enumerate every encountered build_control pg_class relkind and positive object count deterministically; pass only ACL-bearing relation kinds through pg_catalog.aclexplode with the exact effective table or sequence ACL default; route ACL-inapplicable relation kinds, including the demonstrated index relkind i, directly to deterministic empty JSON without calling aclexplode; statically reject any zero-dimensional ACL-array fallback at an aclexplode boundary; require the demonstrated S/i/r/v inventory with a positive index count; and compare source and restored relkind inventories together with the deterministic catalog fingerprints."
   }],
   "verification": {
     "required_commands": [
@@ -316,12 +348,14 @@
       "npm run test:ctrl002-postgres",
       "npm run test:ctrl003-postgres"
     ],
-    "workflow_state": "REPAIR5_COMPLETE_LOCAL_AUDIT_CLEAR_READY_RESERVED_RUN6",
-    "workflow_executions_used": 5,
-    "workflow_executions_remaining": 1,
-    "normal_workflow_executions_remaining": 0,
-    "audited_workflow_executions_remaining": 0,
-    "reserved_final_workflow_execution": 6,
+    "authorization_id": "VXA-AUTH-G1A-2026-09-03-011",
+    "workflow_state": "REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1",
+    "historical_workflow_executions_under_superseded_authorization_010": 6,
+    "workflow_executions_used": 0,
+    "workflow_executions_remaining": 3,
+    "candidate_bound_audit_required_before_each_execution": true,
+    "candidate_bound_audits_completed": 0,
+    "candidate_audit_state": "REQUIRED_BEFORE_AUTH011_RUN1",
     "source_bundle_state": "COMPUTED_BY_STATIC_VALIDATOR_AFTER_ALL_FILES_ARE_FINAL",
     "pass_claim": false
   },

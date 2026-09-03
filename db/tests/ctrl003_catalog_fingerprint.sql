@@ -24,6 +24,18 @@ WITH namespace_state AS (
       pg_catalog.acldefault('n', namespace.nspowner))) AS acl
   ) AS canonical_acl ON true
   WHERE namespace.nspname = 'build_control'
+), relation_kinds AS (
+  SELECT pg_catalog.string_agg(
+    observed.kind || '=' || observed.object_count::text, ','
+    ORDER BY observed.kind COLLATE "C") AS value
+  FROM (
+    SELECT class.relkind::text AS kind, count(*) AS object_count
+    FROM pg_catalog.pg_class AS class
+    JOIN pg_catalog.pg_namespace AS namespace
+      ON namespace.oid = class.relnamespace
+    WHERE namespace.nspname = 'build_control'
+    GROUP BY class.relkind
+  ) AS observed
 ), namespace_objects AS (
   SELECT jsonb_build_object(
     'kind', 'relation',
@@ -40,21 +52,26 @@ WITH namespace_state AS (
   JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = class.relnamespace
   JOIN pg_catalog.pg_roles AS owner ON owner.oid = class.relowner
   LEFT JOIN LATERAL (
-    SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'grantor', pg_catalog.pg_get_userbyid(acl.grantor),
-      'grantee', CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
-        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
-      'privilege_type', acl.privilege_type,
-      'is_grantable', acl.is_grantable
-    ) ORDER BY pg_catalog.pg_get_userbyid(acl.grantor),
-      CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
-        ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
-      acl.privilege_type, acl.is_grantable), '[]'::jsonb) AS value
-    FROM pg_catalog.aclexplode(coalesce(class.relacl, CASE
-      WHEN class.relkind = 'S' THEN pg_catalog.acldefault('s', class.relowner)
-      WHEN class.relkind IN ('r', 'p', 'v', 'm', 'f')
-        THEN pg_catalog.acldefault('r', class.relowner)
-      ELSE '{}'::pg_catalog.aclitem[] END)) AS acl
+    SELECT CASE
+      WHEN class.relkind IN ('r', 'p', 'v', 'm', 'f', 'S') THEN (
+        SELECT coalesce(jsonb_agg(jsonb_build_object(
+          'grantor', pg_catalog.pg_get_userbyid(acl.grantor),
+          'grantee', CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+            ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+          'privilege_type', acl.privilege_type,
+          'is_grantable', acl.is_grantable
+        ) ORDER BY pg_catalog.pg_get_userbyid(acl.grantor),
+          CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+            ELSE pg_catalog.pg_get_userbyid(acl.grantee) END,
+          acl.privilege_type, acl.is_grantable), '[]'::jsonb)
+        FROM pg_catalog.aclexplode(coalesce(class.relacl, CASE
+          WHEN class.relkind = 'S'
+            THEN pg_catalog.acldefault('s', class.relowner)
+          ELSE pg_catalog.acldefault('r', class.relowner)
+        END)) AS acl
+      )
+      ELSE '[]'::jsonb
+    END AS value
   ) AS canonical_acl ON true
   WHERE namespace.nspname = 'build_control'
 ), columns AS (
@@ -341,7 +358,11 @@ WITH namespace_state AS (
   )), 'hex') AS fingerprint
   FROM combined
 ), output_rows AS (
-  SELECT 0 AS output_order, section,
+  SELECT -1 AS output_order, '' AS section,
+    'ctrl003-catalog-relkinds:' || value AS value
+  FROM relation_kinds
+  UNION ALL
+  SELECT 0, section,
     'ctrl003-catalog-section:' || section || ':' || fingerprint AS value
   FROM section_fingerprints
   UNION ALL
