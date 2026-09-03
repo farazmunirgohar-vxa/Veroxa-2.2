@@ -1134,10 +1134,22 @@ SELECT pg_temp.expect_failure($sql$
   ALTER TABLE build_control.control_owners
   DISABLE TRIGGER control_owners_reject_mutation
 $sql$, 'must be owner.*control_owners|permission denied');
+SELECT pg_temp.assert_true(
+  (SELECT status = 'active'
+   FROM build_control.control_owners
+   WHERE owner_id = 'OWNER-CTRL002-TEST'),
+  'owner mutation fixture must begin at the exact active owner_status'
+);
 SELECT pg_temp.expect_failure($sql$
-  UPDATE build_control.control_owners SET status = 'inactive'
+  UPDATE build_control.control_owners SET status = 'retired'
   WHERE owner_id = 'OWNER-CTRL002-TEST'
 $sql$, 'append-only|permission denied.*control_owners');
+SELECT pg_temp.assert_true(
+  (SELECT status = 'active'
+   FROM build_control.control_owners
+   WHERE owner_id = 'OWNER-CTRL002-TEST'),
+  'valid-enum owner mutation fixture must leave the owner active'
+);
 SELECT pg_temp.expect_failure($sql$
   ALTER TABLE build_control.record_identities
   DISABLE TRIGGER record_identities_require_version

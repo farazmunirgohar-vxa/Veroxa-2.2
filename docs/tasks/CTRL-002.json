@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-002",
   "record_type": "build_task",
-  "version": "1.0.9",
-  "status": "AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW",
+  "version": "1.0.10",
+  "status": "AUTH009_EXECUTION1_ENUM_FIXTURE_REPAIR_PENDING_EXECUTION2",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-02T03:03:02Z",
-  "updated_at": "2026-09-03T04:10:41Z",
-  "supersedes": ["CTRL-002@1.0.8"],
+  "updated_at": "2026-09-03T04:35:00Z",
+  "supersedes": ["CTRL-002@1.0.9"],
   "superseded_by": null,
   "task_id": "CTRL-002",
   "gate_id": "GATE-001",
@@ -93,6 +93,24 @@
     "failure_fingerprint": "Run CTRL-002 disposable PostgreSQL 17 proof / SQLSTATE 42501 / referenced-table owner lacked FOR KEY SHARE UPDATE privilege after ACL-reduced inherited relation ownership transfer",
     "repair": "Grant only veroxa_pass_guardian UPDATE on control_owners.created_at, record_identities.created_at, record_versions.effective_at, and control_events.event_type; prove no table-level guardian UPDATE and no table- or column-level ordinary-owner UPDATE."
   },
+  "authorization_009_execution_1_failure": {
+    "commit": "ce347134440690a1c036c0c5d458ac1fcf8c7b0d",
+    "tree": "909eae54060d4f8d1ca6d7df95f7977358807791",
+    "parent": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+    "source_bundle_sha256": "1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2",
+    "workflow_run_id": 33715294580,
+    "workflow_job_id": 100523089025,
+    "workflow_result": "FAILURE_INVALID_OWNER_STATUS_ENUM_FIXTURE_BEFORE_ACL_PROOF",
+    "source_checkpoint_comment_id": 5520374348,
+    "failure_checkpoint_comment_id": 5520384468,
+    "artifact_count": 0,
+    "classification": "ORDINARY_IN_SCOPE_TEST_FIXTURE_DEFECT",
+    "failure_fingerprint": "Run CTRL-002 disposable PostgreSQL 17 proof / db/tests/002_ctrl002.sql:1140 / invalid owner_status enum literal inactive failed coercion before the intended ACL or append-only denial",
+    "prior_failure_fingerprint_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "repair": "Use valid alternate owner_status retired, assert the owner is active immediately before and after the denied mutation, and statically reject the stale invalid-enum fixture; no migration, ACL, invariant, or architecture change."
+  },
   "active_wave": {
     "wave_id": "WAVE-G1-001",
     "control_epoch": 1,
@@ -121,8 +139,11 @@
     "maximum_job_minutes_per_run": 12,
     "correction_strategy": "guardian-owned-canonical-atomic-pass-integrity",
     "maximum_workflow_executions": 6,
-    "workflow_executions_used": 0,
+    "workflow_executions_used": 1,
+    "workflow_executions_remaining": 5,
     "normal_workflow_executions": 3,
+    "normal_workflow_executions_used": 1,
+    "normal_workflow_executions_remaining": 2,
     "audited_workflow_executions": 2,
     "reserved_final_workflow_executions": 1,
     "final_independent_verifier_count": 1,
@@ -148,8 +169,12 @@
     "execution_2_tree": "7952c72360994a6b44b8fc5c4ac7181bcce67493",
     "execution_2_parent": "5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b",
     "execution_2_source_bundle_sha256": "c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0",
-    "candidate_commit": "PENDING_AUTH009_REPAIRED_EXACT_HEAD",
-    "candidate_tree": "PENDING_AUTH009_REPAIRED_EXACT_TREE"
+    "authorization_009_execution_1_commit": "ce347134440690a1c036c0c5d458ac1fcf8c7b0d",
+    "authorization_009_execution_1_tree": "909eae54060d4f8d1ca6d7df95f7977358807791",
+    "authorization_009_execution_1_parent": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+    "authorization_009_execution_1_source_bundle_sha256": "1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2",
+    "candidate_commit": "PENDING_AUTH009_EXECUTION2_REPAIRED_EXACT_HEAD",
+    "candidate_tree": "PENDING_AUTH009_EXECUTION2_REPAIRED_EXACT_TREE"
   },
   "evidence_refs": [
     "EVD-CTRL002-CI-006",
@@ -162,7 +187,9 @@
     "EVD-CTRL002-CI-008",
     "EVD-CTRL002-BLOCK-004",
     "EVD-AUTH-G1A-009",
-    "EVD-CTRL002-REPAIR-005"
+    "EVD-CTRL002-REPAIR-005",
+    "EVD-CTRL002-CI-009",
+    "EVD-CTRL002-REPAIR-006"
   ],
   "mutable_surfaces": [
     "AGENTS.md",
@@ -223,7 +250,7 @@
     {
       "criterion_id": "CTRL-002-AC-003",
       "condition": "One authoritative eligible set and primary-next projection are deterministic and require every passed predecessor to have one complete canonical evidence-bound atomic-PASS bundle; incomplete, malformed, legacy, headless, or status-text-only PASS records fail closed and cannot make a successor eligible or alter deterministic primary-next.",
-      "state": "AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW"
+      "state": "AUTH009_EXECUTION1_ENUM_FIXTURE_REPAIR_PENDING_EXECUTION2"
     },
     {
       "criterion_id": "CTRL-002-AC-004",
@@ -238,12 +265,12 @@
     {
       "criterion_id": "CTRL-002-AC-006",
       "condition": "A guardian-owned canonical closeout structurally binds the exact admitted authorization identity and version, Current State identity, version, and hash, immutable evidence and candidate digest, task and successor heads, lock release, Current State invalidation, neutral transition event and pending outbox row, and the immutable exact successor-eligibility-at-closeout boolean in one transaction; false fan-in and future eligible-after results are valid closeout projections and remain historical on identical replay while live eligibility continues to require every complete dependency bundle; the guardian also owns the inherited owner, identity, record-version, event, outbox, enum, validator, and trusted-projection chain so a later authorization revocation or Current State cannot be blocked, erased, or hidden to revive an admitted binding; PASSED is otherwise unrepresentable, every omitted or contradictory component rolls back completely, and identical replay is idempotent.",
-      "state": "AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW"
+      "state": "AUTH009_EXECUTION1_ENUM_FIXTURE_REPAIR_PENDING_EXECUTION2"
     },
     {
       "criterion_id": "CTRL-002-AC-007",
       "condition": "Owner-role direct evidence insertion, direct PASSED-version insertion, partial or complete supporting-row forgery, and ordinary-task or reusable BOOT-* routes cannot manufacture or support PASS; all dependency-integrity, irreversible-freeze, priority-0, terminal non-reopening, newer-epoch, ordering, coverage, rollback, atomic-replay, and frozen CTRL-001 regressions remain passing with protected CTRL-001 surfaces byte-identical.",
-      "state": "AUTH009_FK_ACL_REPAIR_PENDING_WORKFLOW"
+      "state": "AUTH009_EXECUTION1_ENUM_FIXTURE_REPAIR_PENDING_EXECUTION2"
     },
     {
       "criterion_id": "CTRL-002-AC-008",
@@ -306,7 +333,7 @@
       "all existing dependency-integrity, irreversible-freeze, priority-0, terminal non-reopening, newer-epoch, ordering, coverage, rollback, atomic-replay, and CTRL-001 regressions"
     ],
     "executor_may_create_pass": false,
-    "workflow_state": "AUTHORIZATION_009_FK_ACL_REPAIR_PENDING_FIRST_ADDITIONAL_EXECUTION",
+    "workflow_state": "AUTH009_EXECUTION1_ENUM_FIXTURE_REPAIR_PENDING_EXECUTION2",
     "independent_verifier_state": "DENY_COMMENT_5518235862_FROZEN_PENDING_ONE_FINAL_ULTRA_VERIFIER_AFTER_WORKFLOW_SUCCESS"
   },
   "explicit_exclusions": [
@@ -327,8 +354,11 @@
     "atomic_pass_integrity_strategies_authorized": 1,
     "atomic_pass_integrity_strategies_used": 1,
     "maximum_workflow_executions_this_authorization": 6,
-    "workflow_executions_used_this_authorization": 0,
+    "workflow_executions_used_this_authorization": 1,
+    "workflow_executions_remaining_this_authorization": 5,
     "normal_workflow_executions": 3,
+    "normal_workflow_executions_used": 1,
+    "normal_workflow_executions_remaining": 2,
     "audited_workflow_executions": 2,
     "reserved_final_workflow_executions": 1,
     "attempts": [
@@ -434,6 +464,24 @@
         "source_checkpoint_comment_id": 5519866878,
         "terminal_blocking_comment_id": 5519890361,
         "artifact_count": 0
+      },
+      {
+        "run_id": 33715294580,
+        "job_id": 100523089025,
+        "head": "ce347134440690a1c036c0c5d458ac1fcf8c7b0d",
+        "tree": "909eae54060d4f8d1ca6d7df95f7977358807791",
+        "parent": "0504919d967472ec52fb43dffe42ab4e2d375e4f",
+        "source_bundle_sha256": "1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2",
+        "result": "FAILED_INVALID_OWNER_STATUS_ENUM_FIXTURE_BEFORE_ACL_PROOF",
+        "passed_before_failure": ["exact head", "dependency-free lockfile", "CTRL-002 static validation", "offline target guards", "full frozen CTRL-001 PostgreSQL 17 regression", "CTRL-002 failure rollback", "concurrent bootstrap", "matching-checksum no-op rerun", "bootstrap readback", "owner-role PostgreSQL 17 foreign-key FOR KEY SHARE append path"],
+        "failure": "The owner mutation negative fixture used nonexistent build_control.owner_status label inactive, so enum literal coercion failed before the intended ordinary-owner ACL or append-only denial could execute.",
+        "repair": "Use valid alternate owner_status retired, assert the owner is active immediately before and after the denied update, and statically reject the stale invalid-enum DML fixture.",
+        "source_checkpoint_comment_id": 5520374348,
+        "failure_checkpoint_comment_id": 5520384468,
+        "artifact_count": 0,
+        "prior_failure_fingerprint_absent": true,
+        "measurable_progress": true,
+        "consecutive_no_progress_cycles": 0
       }
     ],
     "repair_rule": "Authorization VXA-AUTH-G1A-2026-09-03-009 permits bounded recovery through ordinary in-scope defects with at most six additional automatic executions of the unchanged PR #2-bound workflow. Every run must target one named fingerprint with a concrete correction and regression; recurring fingerprints and no-progress cycles follow the authorization's anti-loop stop rules.",

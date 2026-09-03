@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.11
+Version: 1.0.12
 Status: current controlled candidate on `build/gate1-ctrl-002`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-03T04:10:41Z
-Supersedes: `REPO-POLICY-001@1.0.10`
+Updated: 2026-09-03T04:35:00Z
+Supersedes: `REPO-POLICY-001@1.0.11`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -61,7 +61,7 @@ Authorization `VXA-AUTH-G1A-2026-09-03-008` closed after its final workflow reac
 - at most six additional automatic executions of the existing unchanged PR #2-bound CTRL-002 workflow under its zero-cost, one-job, 12-minute, pinned PostgreSQL 17 restrictions and the authorization's failure-fingerprint, regression-before-run, one-batch/one-update, and measurable-progress controls; and
 - exactly one final GPT-5.6-sol Ultra independent verifier, preferring reactivation of the verifier that issued comment `5518235862` and permitting one replacement only if that identity is unavailable. The verifier may use no subagents and may mutate repository state only through its single verdict comment on PR #2.
 
-The current blocked CTRL-002 head is commit `0504919d967472ec52fb43dffe42ab4e2d375e4f`, tree `7952c72360994a6b44b8fc5c4ac7181bcce67493`, parent `5f2c08cabdc61b6735b5af9a716d2cc6ec775a2b`, and source bundle `c918a43b77f2faeda3badfce231d63d1467b9c00ca47b0d597d541db73b004e0`. Run/job `33711255320 / 100511023348` passed exact-head, static, target guards, frozen CTRL-001, rollback, bootstrap, checksum replay, and bootstrap readback, then failed at `db/tests/002_ctrl002.sql` line 142 with SQLSTATE `42501`: PostgreSQL foreign-key validation executed `FOR KEY SHARE` as referenced-table owner `veroxa_pass_guardian`, whose transferred ACL on inherited `control_owners` lacked the required UPDATE privilege. Source checkpoint `5519866878` and terminal checkpoint `5519890361` preserve that no-PASS, zero-artifact result. The authorization -009 repair grants only the unassumable guardian one exact column privilege on each of the four inherited referenced relations needed by the complete owner append path; it grants no UPDATE authority to `veroxa_build_owner`, preserves every append-only trigger and protected invariant, and adds exact ACL, fingerprint, and owner-role regressions. Zero of the six additional executions were used at authorization issuance.
+Authorization -009 execution 1 used commit `ce347134440690a1c036c0c5d458ac1fcf8c7b0d`, tree `909eae54060d4f8d1ca6d7df95f7977358807791`, parent `0504919d967472ec52fb43dffe42ab4e2d375e4f`, and source bundle `1a33bccc2b1c94a9e011d3ac2c0c967878eba22dfcb3799fc3c45c348b1e38a2`. Run/job `33715294580 / 100523089025` proved the prior owner-role FK SQLSTATE `42501` fingerprint absent and completed the inherited owner/identity/version/event/outbox foreign-key path. It then reached `db/tests/002_ctrl002.sql` line 1140, where negative owner-mutation fixture literal `inactive` was not a valid `owner_status` enum value and failed coercion before the intended ACL or append-only denial. Source checkpoint `5520374348` and failure checkpoint `5520384468` preserve that no-PASS, zero-artifact result. The consolidated next repair uses valid enum literal `retired`, asserts the exact active owner state immediately before and after the denied attempt, and statically rejects reintroduction of the invalid fixture. It changes no migration, bootstrap, workflow, runner, ACL, guardian ownership, or protected atomic-PASS invariant. One of six additional executions is used, five remain, measurable progress is recorded, and consecutive no-progress cycles remain zero.
 
 PR #1 must remain open, draft, unmerged, and source-frozen. Its existing `.github/workflows/ctrl001.yml` remains byte-identical and must remain unable to execute outside PR #1 and `build/gate1-ctrl-001`.
 
