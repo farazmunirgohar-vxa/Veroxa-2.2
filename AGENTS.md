@@ -1,11 +1,11 @@
 # Veroxa OS 2.2 Repository Operating Policy
 
 Record ID: `REPO-POLICY-001`  
-Version: 1.0.15
-Status: current controlled CTRL-003 authorization -011 recovery candidate on `build/gate1-ctrl-003`
+Version: 1.0.16
+Status: current controlled CTRL-003 authorization -016 detached reconciliation candidate on `build/gate1-ctrl-003`
 Created: 2026-09-01T03:35:02Z  
-Updated: 2026-09-03T15:57:02Z
-Supersedes: `REPO-POLICY-001@1.0.14`
+Updated: 2026-09-04T02:20:39Z
+Supersedes: `REPO-POLICY-001@1.0.15`
 Effective baseline: 2026-09-01 UTC  
 Repository: `farazmunirgohar-vxa/Veroxa-2.2`  
 Repository role: sole source-code and build-control authority for the new Veroxa OS 2.2 build
@@ -51,23 +51,30 @@ The legacy Supabase project, legacy Sites project and domains, legacy Linear wor
 
 ## Current CTRL-003 build authority
 
-Authorization `VXA-AUTH-G1A-2026-09-03-011@1.0.0` is the sole current execution envelope. Authorization -010 is closed after all six of its executions were consumed. The sixth execution used commit `ec7ae4fdd960d7939c92c1f195b04802f2b103de`, tree `bef27fc5bfd54482346b96b353d3114e3838652b`, source bundle `b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970`, and run/job `33739818093 / 100598845832`. It failed with `ACL arrays must be one-dimensional` in the catalog-fingerprint proof and retained zero artifacts. Exact source review proved that the ACL-inapplicable relation kind reaching the invalid fallback was index relkind `i`, not a view; view relkinds were already routed through the table/view default ACL. No CTRL-003 PASS is claimed.
+Authorization `VXA-AUTH-G1A-2026-09-03-016@1.0.0` is the sole current execution envelope. Its authenticated founder-command receipt is admitted by settled PR #3 comment `5534690762`, authored by `farazmunirgohar-vxa` at `2026-09-04T02:12:23Z`, after exact readback of the unchanged starting head `506c4fa4bb5a11e50c1226be4325ace08f21c0f2`, tree `a6b0bfcb1f2a08b646b8b798e5045de30c0e8c0c`, sole parent `ec7ae4fdd960d7939c92c1f195b04802f2b103de`, and 67-path source bundle `8c80cebb3ea805bb2218d9cdedb0c972b5a30e49673f96bb9e2d79e012542be4`. The carried portable release is `VXA-PROMPT-RELEASE-G1A-CTRL003-2026-09-04-018`; its canonical inner authorization is exactly 34,377 UTF-8 bytes with SHA-256 `376bdcea9de209b295d7ca8b5912d9eb3bf3beb867517b12a52c853ae19cfd4d`, activation nonce `9793f5c7c7dc54223ff9d133249034e4`, Prompt Steward attestation SHA-256 `b989a559a49c6730fd7f0eca3355ca4d66572c92c012af9ef70c78303b2919d7`, method commit `2fedeac322b6bafa9927d1c443f52c9635847641`, and method-bindings SHA-256 `7c62500a479444dc9accf4d02095397214ce0d4b299a4d3a2dfa9e6792f62fb9`.
 
-The forward-only repair 6 now enumerates every relation kind reached by the synthetic proof, gives ACL-bearing relation kinds their exact effective defaults, produces a deterministic empty JSON privilege set for ACL-inapplicable relation kinds, and prevents any zero-dimensional ACL fallback from reaching `aclexplode`. The repair is locally clear only. Its next exact detached candidate must receive a fresh independent, candidate-bound read-only audit before the branch is advanced and any hosted execution begins. Authorization -011 preserves `WAVE-G1-001` and `control_epoch` 1 unchanged and authorizes only:
+Authorization -011 is provenance-unverified, quarantined, non-current, and has zero authority and zero transferable capacity. Its source, commits, successful-but-unadmitted Run `33779565719` / job `100729607494`, complete 57,749-character / 706-line log, and technical results remain preserved as observations only. Its source/run checkpoint `5528905267`, success-freeze comment `5528926271`, self-described verifier PASS comment `5529123012`, and terminal-closeout PASS comment `5529140092` are preserved but provenance-quarantined, non-current, and incapable of establishing audit, verification, or PASS. Authorizations -012 and -013 were non-operative comparison drafts; -014 was released but never returned; and -015 ended in terminal read-only HOLD with zero mutations and zero execution-role capacity consumed. Each is non-current with zero authority and capacity. None is retroactively ratified.
+
+Authorization -010 remains closed after all six of its executions were consumed. Its sixth execution used commit `ec7ae4fdd960d7939c92c1f195b04802f2b103de`, tree `bef27fc5bfd54482346b96b353d3114e3838652b`, source bundle `b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970`, and run/job `33739818093 / 100598845832`. It failed with `ACL arrays must be one-dimensional` in the catalog-fingerprint proof and retained zero artifacts. Exact source review proved that the ACL-inapplicable relation kind reaching the invalid fallback was index relkind `i`, not a view; view relkinds were already routed through the table/view default ACL. No CTRL-003 PASS is claimed.
+
+The forward-only repair 6 enumerates every relation kind reached by the synthetic proof, gives ACL-bearing relation kinds their exact effective defaults, produces a deterministic empty JSON privilege set for ACL-inapplicable relation kinds, and prevents any zero-dimensional ACL fallback from reaching `aclexplode`. Authorization -016 preserves this technical surface, `WAVE-G1-001`, and `control_epoch` 1 unchanged. Its initial reconciliation candidate may change only the authorized governance, routing, policy, and validator paths; `README.md` is preserved byte-identical because no technical change is necessary. The exact detached candidate must receive a fresh independent, candidate-bound read-only audit before the branch is advanced or any hosted execution begins. Authorization -016 authorizes only:
 
 - exact read-only refresh and contradiction checks;
 - forward-only source commits only on `build/gate1-ctrl-003` through the existing open draft PR #3 stacked on `build/gate1-ctrl-002`;
-- correction of the newly exposed catalog-fingerprint defect, with an exact regression for the demonstrated index route and a static regression rejecting the invalid zero-dimensional ACL fallback;
-- the Gate 1 CTRL-003 Coordinator Safety SQL, tests, validation, governance, and evidence files in the authorization's exact mutable-path manifest;
-- a fresh independent read-only audit bound to the exact commit, tree, and source-bundle SHA-256 before every hosted execution;
-- at most three additional automatic executions of only the existing PR #3-bound workflow, each on the standard Ubuntu 24.04 runner with pinned PostgreSQL 17.11 for at most twelve minutes, with no paid overage, cache, upload, or retained artifact; the first successful exact head ends further execution authority; and
+- reconciliation of authorization and execution-role provenance without changing the proven catalog-fingerprint SQL, runner, migration, workflows, package files, predecessors, or coordinator runtime semantics;
+- a fresh independent read-only audit bound to the exact commit, tree, 67-path source-bundle SHA-256, validation output, and staff receipt before every hosted execution;
+- at most two automatic executions of only the existing PR #3-bound workflow, each on the standard Ubuntu 24.04 runner with pinned PostgreSQL 17.11 for at most twelve minutes, with no paid overage, cache, upload, or retained artifact; the first successful exact head ends further execution authority; and
 - exactly one independent GPT-5.6-sol Ultra final verifier after the first successful exact-head run is frozen. It remains unused until that freeze.
+
+At contemporaneous construction of the initial detached candidate, the actual -016 counters are: hosted workflows `0/2`; hosted job minutes `0/24`; candidate auditors `0/2`; final verifier `0/1`; fresh execution-role contexts `1/4`; execution-role model turns `1/6`; and executor turns `1/3`. The sole executor is `/root/ctrl003_executor_016`, platform agent ID `NOT EXPOSED`, dispatched under packet `VXA-STAFF-CTRL003-EXECUTOR-016-01`, dispatch nonce `4ac964cb22f977838137ea83989d5525`, input-manifest SHA-256 `66f735648889663d84cc7ca4e6ed47034805708797678c6cde1e93570c2cfef7`, and dedupe key `be22ebf6c51431538b4dddb484fa71a058ef0d1658ffd19a8a2db389454de8a2`; it may not delegate, audit, verify, activate, or self-PASS.
+
+The founder's standing handoff decision remains one Veroxa action prompt per new chat. Every terminal action-chat disposition other than explicit founder `STOP` or `REVOKE` requires exactly one independently Prompt-Steward-reviewed portable prompt for the nearest eligible next action, which is not executed in the closing chat. This is a handoff rule only: it creates no second controller, tracker, additional next-task pointer, peer network, persistent process, or background worker.
 
 Default concurrency remains one. Parallel proof is confined to a synthetic isolated wave with an explicit budget and disjoint canonical lock sets. Database time governs expiry, equality is expired, every successful acquisition mints a strictly newer fence, every mutation binds the exact task, attempt, lease, runtime generation, fence, admitted authorization, idempotency identity, and lock set, and old or contradictory workers fail closed. DRAIN and FENCE persist safe checkpoints; RESUME requires fresh evidence and a new generation, lease, and fence. No direct owner write may manufacture coordinator authority or PASS.
 
 This packet may extend guardian-owned Build-control objects only. It must not implement CTRL-004 through CTRL-008, change the frozen wave or epoch, create Product OS schema, activate a persistent coordinator or worker, merge, deploy, modify settings, spend money, retain a database or backup, upload an artifact, access production/tenant/restaurant data, or create any external consequence.
 
-Current external spend ceiling: **US$0**. Read-only repository inspection observed that default-branch protection is disabled. Authorization -011 permits no repository-setting or protection change; the billing ledger remains unverified, and neither fact authorizes paid execution.
+Current external spend ceiling: **US$0**. Read-only repository inspection observed that default-branch protection is disabled. Authorization -016 permits no repository-setting or protection change; the billing ledger remains unverified, and neither fact authorizes paid execution.
 
 ## Preserved prior CTRL-002 authority history
 
@@ -103,7 +110,7 @@ This authority does **not** permit:
 - access to or mutation of customer, restaurant, tenant, Momo, production, rights, or media data;
 - publishing, scheduling, outreach, paid advertising, deletion, credential or secret-value access, restaurant-truth changes, or any irreversible or externally consequential action.
 
-After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `VXA-AUTH-G1A-2026-09-03-010` are closed at their recorded terminal conditions. Authorization `VXA-AUTH-G1A-2026-09-03-011` authorizes only the bounded CTRL-003 recovery, automatic PR #3-bound workflow executions, one final verifier, and checkpointing described above. A separate exact authorization is required before CTRL-004, merge, any other hosted workflow, repository-protection change, deployment, production action, paid use, or any Level E consequence.
+After the bootstrap commit, all source mutations must occur on a bounded branch and be presented through a pull request. Authorizations `VXA-AUTH-G1A-2026-09-02-003` through `VXA-AUTH-G1A-2026-09-03-010` are closed at their recorded terminal conditions; -011 is provenance-quarantined and non-current; -012/-013 are non-operative drafts; -014 was unreturned; and -015 ended in read-only HOLD. Authorization `VXA-AUTH-G1A-2026-09-03-016` alone authorizes the bounded CTRL-003 provenance recovery, independent audit, automatic PR #3-bound workflow execution, one final verifier after success freeze, and checkpointing described above. A separate exact authorization is required before CTRL-004, merge, any other hosted workflow, repository-protection change, deployment, production action, paid use, or any Level E consequence.
 
 ## Execution rules
 

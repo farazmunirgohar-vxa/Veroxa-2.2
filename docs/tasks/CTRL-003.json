@@ -1,12 +1,12 @@
 {
   "record_id": "CTRL-003",
   "record_type": "build_task",
-  "version": "1.0.7",
-  "status": "REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1",
+  "version": "1.0.8",
+  "status": "AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED",
   "owner": "Veroxa Build Operator",
   "created_at": "2026-09-03T05:20:00Z",
-  "updated_at": "2026-09-03T15:57:02Z",
-  "supersedes": ["CTRL-003@1.0.6"],
+  "updated_at": "2026-09-04T02:20:39Z",
+  "supersedes": ["CTRL-003@1.0.7"],
   "superseded_by": null,
   "task_id": "CTRL-003",
   "gate_id": "GATE-001",
@@ -15,7 +15,7 @@
   "governing_source": {
     "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
     "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c",
-    "conflict_rule": "The direct founder authorization VXA-AUTH-G1A-2026-09-03-011 controls within its narrower scope over conflicting source narrative and supersedes VXA-AUTH-G1A-2026-09-03-010 only as CTRL-003 execution authority."
+    "conflict_rule": "The admitted founder authorization VXA-AUTH-G1A-2026-09-03-016 controls within its narrower scope. Authorization -011 is provenance-unverified, quarantined, non-current, and zero-capacity; it is preserved as technical observation and is not retroactively ratified."
   },
   "predecessor": {
     "task_id": "CTRL-002",
@@ -31,10 +31,12 @@
     "terminal_comment_id": 5520931677
   },
   "authorization": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-03-011",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-03-016",
     "authorization_version": "1.0.0",
-    "command_id": "CMD-G1A-CTRL003-2026-09-03-011",
-    "effective_date": "2026-09-03T00:00:00Z",
+    "command_id": "CMD-G1A-CTRL003-PORTABLE-PROVENANCE-RECOVERY-2026-09-03-016",
+    "activation_nonce": "9793f5c7c7dc54223ff9d133249034e4",
+    "effective_date": "2026-09-04T02:12:23Z",
+    "expires": "2026-09-08T23:59:59Z or earlier at the first authorization terminal condition",
     "action_classes": [
       "A_READ_ONLY",
       "B_LIMITED_CTRL003_SOURCE",
@@ -43,11 +45,22 @@
       "B_LIMITED_PR_COMMENT_ONLY"
     ],
     "maximum_external_spend_usd": 0,
-    "maximum_workflow_executions": 3,
+    "maximum_workflow_executions": 2,
     "maximum_job_minutes_per_execution": 12,
-    "maximum_hosted_job_minutes": 36,
+    "maximum_hosted_job_minutes": 24,
+    "hosted_workflow_executions_used": 0,
+    "hosted_workflow_executions_remaining": 2,
+    "hosted_job_minutes_used": 0,
+    "hosted_job_minutes_remaining": 24,
     "candidate_bound_audit_required_before_each_execution": true,
     "candidate_bound_audits_completed": 0,
+    "candidate_bound_audits_remaining": 2,
+    "fresh_execution_role_contexts_used": 1,
+    "fresh_execution_role_contexts_remaining": 3,
+    "execution_role_model_turns_used": 1,
+    "execution_role_model_turns_remaining": 5,
+    "executor_turns_used": 1,
+    "executor_turns_remaining": 2,
     "final_verifier_count": 1,
     "final_verifier_model": "GPT-5.6-sol",
     "final_verifier_reasoning": "Ultra",
@@ -72,6 +85,13 @@
     "workflow_binding": "exact PR #3, draft, same-repository head, build/gate1-ctrl-003 onto build/gate1-ctrl-002",
     "active_workflow_before_activation": false,
     "active_workflow_in_activation_candidate": true
+    ,"authorization_016_starting_head": "506c4fa4bb5a11e50c1226be4325ace08f21c0f2"
+    ,"authorization_016_starting_tree": "a6b0bfcb1f2a08b646b8b798e5045de30c0e8c0c"
+    ,"authorization_016_candidate_sole_parent": "506c4fa4bb5a11e50c1226be4325ace08f21c0f2"
+    ,"authorization_016_starting_parent": "ec7ae4fdd960d7939c92c1f195b04802f2b103de"
+    ,"authorization_016_starting_source_bundle_sha256": "8c80cebb3ea805bb2218d9cdedb0c972b5a30e49673f96bb9e2d79e012542be4"
+    ,"authorization_016_admission_comment_id": 5534690762
+    ,"authorization_016_post_admission_comment_count": 18
   },
   "immutable_compilation_identity": {
     "wave_id": "WAVE-G1-001",
@@ -339,6 +359,41 @@
     "complete_log_lines": 964,
     "repair": "Enumerate every encountered build_control pg_class relkind and positive object count deterministically; pass only ACL-bearing relation kinds through pg_catalog.aclexplode with the exact effective table or sequence ACL default; route ACL-inapplicable relation kinds, including the demonstrated index relkind i, directly to deterministic empty JSON without calling aclexplode; statically reject any zero-dimensional ACL-array fallback at an aclexplode boundary; require the demonstrated S/i/r/v inventory with a positive index count; and compare source and restored relkind inventories together with the deterministic catalog fingerprints."
   }],
+  "provenance_recovery": {
+    "authorization_011": {"status": "PROVENANCE_UNVERIFIED_QUARANTINED_NON_CURRENT", "authority_capacity": 0, "execution_role_capacity": 0, "technical_evidence_preserved": true, "source_run_checkpoint_comment_id": 5528905267, "success_freeze_comment_id": 5528926271, "self_described_verifier_pass_comment_id": 5529123012, "terminal_closeout_pass_comment_id": 5529140092, "audit_verification_and_pass_claims_current": false},
+    "authorization_012": {"status": "NON_OPERATIVE_COMPARISON_DRAFT", "authority_capacity": 0, "execution_role_capacity": 0},
+    "authorization_013": {"status": "NON_OPERATIVE_COMPARISON_DRAFT", "authority_capacity": 0, "execution_role_capacity": 0},
+    "authorization_014": {"status": "RELEASED_BUT_UNRETURNED", "authority_capacity": 0, "execution_role_capacity": 0},
+    "authorization_015": {"status": "TERMINAL_READ_ONLY_HOLD", "mutations": 0, "execution_role_capacity_consumed": 0, "authority_capacity": 0},
+    "authorization_016": {"status": "SOLE_CURRENT_EXECUTION_AUTHORITY", "admission_comment_id": 5534690762, "canonical_inner_prompt_sha256": "376bdcea9de209b295d7ca8b5912d9eb3bf3beb867517b12a52c853ae19cfd4d", "canonical_inner_prompt_utf8_bytes": 34377, "activation_nonce": "9793f5c7c7dc54223ff9d133249034e4"},
+    "founder_chat_handoff": {"one_action_prompt_per_new_chat": true, "mandatory_terminal_next_prompt": true, "successor_executes_in_closing_chat": false, "second_controller": false, "second_tracker": false, "additional_next_task_pointer": false, "persistent_process": false, "peer_network": false}
+  },
+  "staff_receipts": {
+    "executor_dispatch": {
+      "protocol_version": "STAFF-DISPATCH/v1",
+      "packet_id": "VXA-STAFF-CTRL003-EXECUTOR-016-01",
+      "dispatch_nonce": "4ac964cb22f977838137ea83989d5525",
+      "parent_command_id": "CMD-G1A-CTRL003-PORTABLE-PROVENANCE-RECOVERY-2026-09-03-016",
+      "authorization_id": "VXA-AUTH-G1A-2026-09-03-016",
+      "control_epoch": 1,
+      "controller": "/root",
+      "role_path": "/root/ctrl003_executor_016",
+      "platform_agent_id": "NOT EXPOSED",
+      "role": "EXECUTOR",
+      "requested_model": "GPT-5.6-sol",
+      "requested_reasoning": "Ultra",
+      "dispatched_at": "2026-09-04T02:14:03Z",
+      "input_manifest_sha256": "66f735648889663d84cc7ca4e6ed47034805708797678c6cde1e93570c2cfef7",
+      "dedupe_key": "be22ebf6c51431538b4dddb484fa71a058ef0d1658ffd19a8a2db389454de8a2",
+      "may_delegate": false,
+      "no_subagents_observed": true,
+      "candidate_audit_eligible": false,
+      "final_verifier_eligible": false,
+      "task_pass_claim_permitted": false
+    },
+    "later_staff_result_required_fields": ["protocol_version", "packet_id", "dispatch_nonce", "dedupe_key", "input_manifest_hash", "role_receipt", "evidence_read", "observations", "inferences", "findings", "adapter_disposition", "role_verdict", "task_state_claim", "verification_disposition", "recommendations", "changes_made", "validation_performed", "failed_attempts_and_strategy_revision", "uncertainties_and_limits", "budget_used_and_remaining", "rollback_or_containment", "next_handoff", "result_hash_and_supersedes"],
+    "future_result_state": "NOT_YET_RETURNED_DO_NOT_INVENT"
+  },
   "verification": {
     "required_commands": [
       "npm ci --ignore-scripts --offline --no-audit --no-fund",
@@ -348,14 +403,20 @@
       "npm run test:ctrl002-postgres",
       "npm run test:ctrl003-postgres"
     ],
-    "authorization_id": "VXA-AUTH-G1A-2026-09-03-011",
-    "workflow_state": "REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-03-016",
+    "workflow_state": "AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED",
     "historical_workflow_executions_under_superseded_authorization_010": 6,
     "workflow_executions_used": 0,
-    "workflow_executions_remaining": 3,
+    "workflow_executions_remaining": 2,
+    "hosted_job_minutes_used": 0,
+    "hosted_job_minutes_remaining": 24,
     "candidate_bound_audit_required_before_each_execution": true,
     "candidate_bound_audits_completed": 0,
-    "candidate_audit_state": "REQUIRED_BEFORE_AUTH011_RUN1",
+    "candidate_audit_state": "REQUIRED_BEFORE_ANY_AUTH016_ACTIVATION_OR_RUN",
+    "final_verifier_invocations": 0,
+    "fresh_execution_role_contexts_used": 1,
+    "execution_role_model_turns_used": 1,
+    "executor_turns_used": 1,
     "source_bundle_state": "COMPUTED_BY_STATIC_VALIDATOR_AFTER_ALL_FILES_ARE_FINAL",
     "pass_claim": false
   },

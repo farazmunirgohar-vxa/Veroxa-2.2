@@ -11,12 +11,34 @@ const pass = (condition, message) => {
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
 const governing = Object.freeze({
+  historicalSourceSha256: '9f5d7294b856f71a9770eea7ef9a1c0b911f8ac4902d96fcda00f31f496b608e',
+  canonicalSpecSha256: 'd23ab17e2b8cb4e70ecbd9bc02d29f9d90fa631b07ea700145c21e09f84eebaa',
   manualSha256: '09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c',
-  authorizationId: 'VXA-AUTH-G1A-2026-09-03-011',
+  authorizationId: 'VXA-AUTH-G1A-2026-09-03-016',
   authorizationVersion: '1.0.0',
-  commandId: 'CMD-G1A-CTRL003-2026-09-03-011',
+  commandId: 'CMD-G1A-CTRL003-PORTABLE-PROVENANCE-RECOVERY-2026-09-03-016',
+  activationNonce: '9793f5c7c7dc54223ff9d133249034e4',
+  portableReleaseId: 'VXA-PROMPT-RELEASE-G1A-CTRL003-2026-09-04-018',
+  innerPromptUtf8Bytes: 34377,
+  innerPromptSha256: '376bdcea9de209b295d7ca8b5912d9eb3bf3beb867517b12a52c853ae19cfd4d',
+  stewardAttestationSha256: 'b989a559a49c6730fd7f0eca3355ca4d66572c92c012af9ef70c78303b2919d7',
+  methodCommit: '2fedeac322b6bafa9927d1c443f52c9635847641',
+  methodBindingsSha256: '7c62500a479444dc9accf4d02095397214ce0d4b299a4d3a2dfa9e6792f62fb9',
+  admissionCommentId: 5534690762,
+  admissionCommentBodyUtf8Bytes: 44414,
+  staffPacketId: 'VXA-STAFF-CTRL003-EXECUTOR-016-01',
+  staffDispatchNonce: '4ac964cb22f977838137ea83989d5525',
+  staffInputManifestSha256: '66f735648889663d84cc7ca4e6ed47034805708797678c6cde1e93570c2cfef7',
+  staffDedupeKey: 'be22ebf6c51431538b4dddb484fa71a058ef0d1658ffd19a8a2db389454de8a2',
+  staffRolePath: '/root/ctrl003_executor_016',
   repositoryId: 1353041974,
   defaultHead: '3d1a45dc6801b4344a248e6a6f7d88692d725871',
+  startingHead: '506c4fa4bb5a11e50c1226be4325ace08f21c0f2',
+  startingTree: 'a6b0bfcb1f2a08b646b8b798e5045de30c0e8c0c',
+  startingParent: 'ec7ae4fdd960d7939c92c1f195b04802f2b103de',
+  startingBundle: '8c80cebb3ea805bb2218d9cdedb0c972b5a30e49673f96bb9e2d79e012542be4',
+  quarantinedRun: 33779565719,
+  quarantinedJob: 100729607494,
   ctrl001Commit: '4cedeace7ce9cf7e6bd92bab35c9ba30da0e558f',
   ctrl001Tree: 'fcb77bd2d32a22935201c9f3f27aec4017dbe532',
   ctrl002Commit: '20a8647a942d6a02aa2b99e506374f27da1b6d37',
@@ -30,6 +52,28 @@ const governing = Object.freeze({
   ctrl002VerifierComment: 5520921387,
   ctrl002TerminalComment: 5520931677
 });
+
+const synchronizedMethodBindings = Object.freeze({
+  continuity_reviewer_sha256: '852310335963ace11490a5b48addad039b4d507a3295bad5924a10566d938e27',
+  method_commit_oid: governing.methodCommit,
+  prompt_steward_metadata_sha256: '1de4d6b8942bc390ece2a3335493baa3506b2df33e04676cda41d62f8ea38ae1',
+  prompt_steward_skill_sha256: '8490ae84d5754ea8c4a1004ec23838e2e72738dbeb74936e6f7f1451c16ad4f9',
+  staff_network_metadata_sha256: '9265ce864db54f270b6513c545b247dfffe6af69a557aad5a498e5493ef0fd69',
+  staff_network_skill_sha256: '1cfd06d5d6572015df2e5e2cc1ee22151c95bcff30b4a4944e4d41ad131ddfd4',
+  staff_protocol_sha256: '594b4750c3f6ee3a5fff58cf765b974adf26c603ea5ea23fd06bef02614ae3b2',
+  workflow_control_metadata_sha256: '41ad5c83f0fa66b30b8e17f070f29fb25afacc06201f31eb2767262ea1c0615c',
+  workflow_control_skill_sha256: 'f6a67657b916592a51626b325c5386ee50b075c6b4fef087e17d47cb83e6dfa0'
+});
+
+const requiredStaffResultFields = Object.freeze([
+  'protocol_version', 'packet_id', 'dispatch_nonce', 'dedupe_key', 'input_manifest_hash',
+  'role_receipt', 'evidence_read', 'observations', 'inferences', 'findings',
+  'adapter_disposition', 'role_verdict', 'task_state_claim', 'verification_disposition',
+  'recommendations', 'changes_made', 'validation_performed',
+  'failed_attempts_and_strategy_revision', 'uncertainties_and_limits',
+  'budget_used_and_remaining', 'rollback_or_containment', 'next_handoff',
+  'result_hash_and_supersedes'
+]);
 
 // Authorization -010 section 12, frozen before the first source update.
 const mutableManifest = Object.freeze([
@@ -253,19 +297,31 @@ pass(ctrl002Evidence.record_id === 'CTRL-002-PASS-EVIDENCE'
 
 pass(ctrl003.record_id === 'CTRL-003' && ctrl003.task_id === 'CTRL-003'
   && ctrl003.program_id === 'PROGRAM-A' && ctrl003.gate_id === 'GATE-001'
-  && ctrl003.version === '1.0.7'
-  && ctrl003.status === 'REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1'
+  && ctrl003.version === '1.0.8'
+  && ctrl003.status === 'AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED'
   && ctrl003.pass_claim === false
   && ctrl003.gate_completion_claim === false
   && ctrl003.authorization?.authorization_id === governing.authorizationId
   && ctrl003.authorization?.authorization_version === governing.authorizationVersion
   && ctrl003.authorization?.command_id === governing.commandId
+  && ctrl003.authorization?.activation_nonce === governing.activationNonce
   && ctrl003.authorization?.maximum_external_spend_usd === 0
-  && ctrl003.authorization?.maximum_workflow_executions === 3
+  && ctrl003.authorization?.maximum_workflow_executions === 2
   && ctrl003.authorization?.maximum_job_minutes_per_execution === 12
-  && ctrl003.authorization?.maximum_hosted_job_minutes === 36
+  && ctrl003.authorization?.maximum_hosted_job_minutes === 24
+  && ctrl003.authorization?.hosted_workflow_executions_used === 0
+  && ctrl003.authorization?.hosted_workflow_executions_remaining === 2
+  && ctrl003.authorization?.hosted_job_minutes_used === 0
+  && ctrl003.authorization?.hosted_job_minutes_remaining === 24
   && ctrl003.authorization?.candidate_bound_audit_required_before_each_execution === true
   && ctrl003.authorization?.candidate_bound_audits_completed === 0
+  && ctrl003.authorization?.candidate_bound_audits_remaining === 2
+  && ctrl003.authorization?.fresh_execution_role_contexts_used === 1
+  && ctrl003.authorization?.fresh_execution_role_contexts_remaining === 3
+  && ctrl003.authorization?.execution_role_model_turns_used === 1
+  && ctrl003.authorization?.execution_role_model_turns_remaining === 5
+  && ctrl003.authorization?.executor_turns_used === 1
+  && ctrl003.authorization?.executor_turns_remaining === 2
   && ctrl003.authorization?.final_verifier_count === 1
   && ctrl003.authorization?.final_verifier_model === 'GPT-5.6-sol'
   && ctrl003.authorization?.final_verifier_reasoning === 'Ultra'
@@ -280,15 +336,31 @@ pass(ctrl003.record_id === 'CTRL-003' && ctrl003.task_id === 'CTRL-003'
     === 'bd907ae5af326fb331407241c2bbbc0684917774'
   && ctrl003.source_binding?.preactivation_source_bundle_sha256
     === 'c710539d85cb4874a4ec90815e210c3aaaae7d2115e560f6ca500e54106ffbf4'
+  && ctrl003.source_binding?.authorization_016_starting_head === governing.startingHead
+  && ctrl003.source_binding?.authorization_016_starting_tree === governing.startingTree
+  && ctrl003.source_binding?.authorization_016_candidate_sole_parent === governing.startingHead
+  && ctrl003.source_binding?.authorization_016_starting_parent === governing.startingParent
+  && ctrl003.source_binding?.authorization_016_starting_source_bundle_sha256
+    === governing.startingBundle
+  && ctrl003.source_binding?.authorization_016_admission_comment_id
+    === governing.admissionCommentId
+  && ctrl003.source_binding?.authorization_016_post_admission_comment_count === 18
   && ctrl003.source_binding?.workflow_copies_byte_identical === true
   && ctrl003.verification?.workflow_state
-    === 'REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1'
+    === 'AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED'
   && ctrl003.verification?.authorization_id === governing.authorizationId
   && ctrl003.verification?.historical_workflow_executions_under_superseded_authorization_010 === 6
   && ctrl003.verification?.workflow_executions_used === 0
-  && ctrl003.verification?.workflow_executions_remaining === 3
+  && ctrl003.verification?.workflow_executions_remaining === 2
+  && ctrl003.verification?.hosted_job_minutes_used === 0
+  && ctrl003.verification?.hosted_job_minutes_remaining === 24
   && ctrl003.verification?.candidate_bound_audit_required_before_each_execution === true
   && ctrl003.verification?.candidate_bound_audits_completed === 0
+  && ctrl003.verification?.candidate_audit_state
+    === 'REQUIRED_BEFORE_ANY_AUTH016_ACTIVATION_OR_RUN'
+  && ctrl003.verification?.fresh_execution_role_contexts_used === 1
+  && ctrl003.verification?.execution_role_model_turns_used === 1
+  && ctrl003.verification?.executor_turns_used === 1
   && ctrl003.execution_history?.[0]?.workflow_run_id === 33729175132
   && ctrl003.execution_history?.[0]?.workflow_job_id === 100564965675
   && ctrl003.execution_history?.[0]?.artifact_count === 0
@@ -357,6 +429,74 @@ pass(ctrl003.record_id === 'CTRL-003' && ctrl003.task_id === 'CTRL-003'
   && ctrl003.execution_history?.[5]?.complete_log_characters === 75750
   && ctrl003.execution_history?.[5]?.complete_log_lines === 964,
   'CTRL-003 task identity, no-PASS posture, or authorization budget is inconsistent');
+pass(ctrl003.provenance_recovery?.authorization_011?.status
+    === 'PROVENANCE_UNVERIFIED_QUARANTINED_NON_CURRENT'
+  && ctrl003.provenance_recovery?.authorization_011?.authority_capacity === 0
+  && ctrl003.provenance_recovery?.authorization_011?.execution_role_capacity === 0
+  && ctrl003.provenance_recovery?.authorization_011?.technical_evidence_preserved === true
+  && ctrl003.provenance_recovery?.authorization_011?.source_run_checkpoint_comment_id
+    === 5528905267
+  && ctrl003.provenance_recovery?.authorization_011?.success_freeze_comment_id === 5528926271
+  && ctrl003.provenance_recovery?.authorization_011?.self_described_verifier_pass_comment_id
+    === 5529123012
+  && ctrl003.provenance_recovery?.authorization_011?.terminal_closeout_pass_comment_id
+    === 5529140092
+  && ctrl003.provenance_recovery?.authorization_011?.audit_verification_and_pass_claims_current
+    === false
+  && ctrl003.provenance_recovery?.authorization_012?.status
+    === 'NON_OPERATIVE_COMPARISON_DRAFT'
+  && ctrl003.provenance_recovery?.authorization_013?.status
+    === 'NON_OPERATIVE_COMPARISON_DRAFT'
+  && ctrl003.provenance_recovery?.authorization_014?.status === 'RELEASED_BUT_UNRETURNED'
+  && ctrl003.provenance_recovery?.authorization_015?.status === 'TERMINAL_READ_ONLY_HOLD'
+  && ctrl003.provenance_recovery?.authorization_015?.mutations === 0
+  && ctrl003.provenance_recovery?.authorization_015?.execution_role_capacity_consumed === 0
+  && ctrl003.provenance_recovery?.authorization_016?.status
+    === 'SOLE_CURRENT_EXECUTION_AUTHORITY'
+  && ctrl003.provenance_recovery?.authorization_016?.admission_comment_id
+    === governing.admissionCommentId
+  && ctrl003.provenance_recovery?.authorization_016?.canonical_inner_prompt_sha256
+    === governing.innerPromptSha256
+  && ctrl003.provenance_recovery?.authorization_016?.canonical_inner_prompt_utf8_bytes
+    === governing.innerPromptUtf8Bytes
+  && ctrl003.provenance_recovery?.authorization_016?.activation_nonce
+    === governing.activationNonce
+  && ctrl003.provenance_recovery?.founder_chat_handoff?.one_action_prompt_per_new_chat
+    === true
+  && ctrl003.provenance_recovery?.founder_chat_handoff?.mandatory_terminal_next_prompt
+    === true
+  && ctrl003.provenance_recovery?.founder_chat_handoff?.successor_executes_in_closing_chat
+    === false
+  && ctrl003.provenance_recovery?.founder_chat_handoff?.second_controller === false
+  && ctrl003.provenance_recovery?.founder_chat_handoff?.second_tracker === false
+  && ctrl003.provenance_recovery?.founder_chat_handoff?.additional_next_task_pointer === false
+  && ctrl003.provenance_recovery?.founder_chat_handoff?.persistent_process === false
+  && ctrl003.provenance_recovery?.founder_chat_handoff?.peer_network === false,
+  'CTRL-003 provenance dispositions or founder next-chat handoff are incomplete');
+const taskDispatch = ctrl003.staff_receipts?.executor_dispatch;
+pass(taskDispatch?.protocol_version === 'STAFF-DISPATCH/v1'
+  && taskDispatch?.packet_id === governing.staffPacketId
+  && taskDispatch?.dispatch_nonce === governing.staffDispatchNonce
+  && taskDispatch?.parent_command_id === governing.commandId
+  && taskDispatch?.authorization_id === governing.authorizationId
+  && taskDispatch?.control_epoch === 1
+  && taskDispatch?.controller === '/root'
+  && taskDispatch?.role_path === governing.staffRolePath
+  && taskDispatch?.platform_agent_id === 'NOT EXPOSED'
+  && taskDispatch?.role === 'EXECUTOR'
+  && taskDispatch?.requested_model === 'GPT-5.6-sol'
+  && taskDispatch?.requested_reasoning === 'Ultra'
+  && taskDispatch?.input_manifest_sha256 === governing.staffInputManifestSha256
+  && taskDispatch?.dedupe_key === governing.staffDedupeKey
+  && taskDispatch?.may_delegate === false
+  && taskDispatch?.no_subagents_observed === true
+  && taskDispatch?.candidate_audit_eligible === false
+  && taskDispatch?.final_verifier_eligible === false
+  && taskDispatch?.task_pass_claim_permitted === false
+  && JSON.stringify(ctrl003.staff_receipts?.later_staff_result_required_fields)
+    === JSON.stringify(requiredStaffResultFields)
+  && ctrl003.staff_receipts?.future_result_state === 'NOT_YET_RETURNED_DO_NOT_INVENT',
+  'CTRL-003 lacks the exact executor dispatch receipt or future STAFF-RESULT manifest');
 pass(ctrl003.predecessor?.commit === governing.ctrl002Commit
   && ctrl003.predecessor?.tree === governing.ctrl002Tree
   && ctrl003.predecessor?.parent === governing.ctrl002Parent
@@ -388,9 +528,9 @@ pass(ctrl003.explicit_exclusions?.some((value) => String(value).includes('CTRL-0
   && ctrl003.explicit_exclusions?.some((value) => String(value).includes('Product OS')),
   'CTRL-003 exclusions must retain successor, persistent-runtime, and Product OS boundaries');
 
-pass(program.version === '1.0.17'
+pass(program.version === '1.0.18'
   && program.status
-    === 'ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL001_CTRL002_PASS_CTRL003_AUTH011_REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1'
+    === 'ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL001_CTRL002_PASS_CTRL003_AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED'
   && program.pass_claim === false
   && program.deterministic_order?.authoritative_primary_next === 'CTRL-003'
   && program.active_wave?.wave_id === 'WAVE-G1-001'
@@ -406,16 +546,33 @@ pass(program.version === '1.0.17'
   && program.active_source_packet?.pull_request_state
     === 'open draft unmerged same-repository head'
   && program.active_source_packet?.workflow_state
-    === 'AUTH011_REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1'
+    === 'AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED'
+  && program.active_source_packet?.authorization_016_starting_head === governing.startingHead
+  && program.active_source_packet?.authorization_016_starting_tree === governing.startingTree
+  && program.active_source_packet?.authorization_016_candidate_sole_parent
+    === governing.startingHead
+  && program.active_source_packet?.authorization_016_starting_source_bundle_sha256
+    === governing.startingBundle
   && program.active_source_packet?.separate_from_frozen_wave_identity === true
   && program.authority?.authorization_id === governing.authorizationId
-  && program.authority?.maximum_workflow_executions === 3
+  && program.authority?.command_id === governing.commandId
+  && program.authority?.activation_nonce === governing.activationNonce
+  && program.authority?.maximum_workflow_executions === 2
   && program.authority?.workflow_executions_used === 0
-  && program.authority?.workflow_executions_remaining === 3
+  && program.authority?.workflow_executions_remaining === 2
   && program.authority?.maximum_job_minutes_per_run === 12
-  && program.authority?.maximum_hosted_job_minutes === 36
+  && program.authority?.maximum_hosted_job_minutes === 24
+  && program.authority?.hosted_job_minutes_used === 0
+  && program.authority?.hosted_job_minutes_remaining === 24
   && program.authority?.candidate_bound_audit_required_before_each_execution === true
   && program.authority?.candidate_bound_audits_completed === 0
+  && program.authority?.candidate_bound_audits_remaining === 2
+  && program.authority?.fresh_execution_role_contexts_used === 1
+  && program.authority?.fresh_execution_role_contexts_remaining === 3
+  && program.authority?.execution_role_model_turns_used === 1
+  && program.authority?.execution_role_model_turns_remaining === 5
+  && program.authority?.executor_turns_used === 1
+  && program.authority?.executor_turns_remaining === 2
   && program.prior_authorization_010_closeout?.workflow_executions_used === 6
   && program.prior_authorization_010_closeout?.workflow_executions_remaining === 0
   && program.ctrl003_run_1_failure?.workflow_run_id === 33729175132
@@ -456,6 +613,43 @@ pass(program.version === '1.0.17'
   && program.ctrl003_run_6_failure?.failure_checkpoint_comment_id === 5523743861
   && program.ctrl003_run_6_failure?.measurable_progress === true,
   'PROGRAM-A must preserve frozen wave identity and route primary-next to bounded CTRL-003');
+pass(program.provenance_recovery?.authorization_011?.status
+    === 'PROVENANCE_UNVERIFIED_QUARANTINED_NON_CURRENT'
+  && program.provenance_recovery?.authorization_011?.authority_capacity === 0
+  && program.provenance_recovery?.authorization_011?.technical_evidence_preserved === true
+  && program.provenance_recovery?.authorization_011?.source_run_checkpoint_comment_id
+    === 5528905267
+  && program.provenance_recovery?.authorization_011?.success_freeze_comment_id === 5528926271
+  && program.provenance_recovery?.authorization_011?.self_described_verifier_pass_comment_id
+    === 5529123012
+  && program.provenance_recovery?.authorization_011?.terminal_closeout_pass_comment_id
+    === 5529140092
+  && program.provenance_recovery?.authorization_011?.audit_verification_and_pass_claims_current
+    === false
+  && program.provenance_recovery?.authorization_012?.status
+    === 'NON_OPERATIVE_COMPARISON_DRAFT'
+  && program.provenance_recovery?.authorization_013?.status
+    === 'NON_OPERATIVE_COMPARISON_DRAFT'
+  && program.provenance_recovery?.authorization_014?.status === 'RELEASED_BUT_UNRETURNED'
+  && program.provenance_recovery?.authorization_015?.status === 'TERMINAL_READ_ONLY_HOLD'
+  && program.provenance_recovery?.authorization_015?.mutations === 0
+  && program.provenance_recovery?.authorization_015?.execution_role_capacity_consumed === 0
+  && program.provenance_recovery?.authorization_016?.status
+    === 'SOLE_CURRENT_EXECUTION_AUTHORITY'
+  && program.provenance_recovery?.authorization_016?.admission_comment_id
+    === governing.admissionCommentId
+  && program.provenance_recovery?.authorization_016?.executor_dispatch_packet
+    === governing.staffPacketId
+  && program.provenance_recovery?.founder_chat_handoff?.one_action_prompt_per_new_chat
+    === true
+  && program.provenance_recovery?.founder_chat_handoff?.mandatory_terminal_next_prompt
+    === true
+  && program.provenance_recovery?.founder_chat_handoff?.second_controller === false
+  && program.provenance_recovery?.founder_chat_handoff?.second_tracker === false
+  && program.provenance_recovery?.founder_chat_handoff?.additional_next_task_pointer === false
+  && program.provenance_recovery?.founder_chat_handoff?.persistent_process === false
+  && program.provenance_recovery?.founder_chat_handoff?.peer_network === false,
+  'PROGRAM-A lacks exact provenance recovery or founder handoff controls');
 const finiteTasks = Array.from({ length: 8 }, (_, index) =>
   `CTRL-${String(index + 1).padStart(3, '0')}`);
 pass(JSON.stringify(program.active_wave?.task_ids) === JSON.stringify(finiteTasks)
@@ -466,26 +660,46 @@ pass(JSON.stringify(program.active_wave?.task_ids) === JSON.stringify(finiteTask
   && (program.gate_exit_coverage ?? []).length === 8,
   'frozen Gate 1 graph or exit coverage changed');
 
-pass(gate.version === '1.0.23'
+pass(gate.version === '1.0.24'
   && gate.status
-    === 'ACTIVE_CTRL001_CTRL002_PASS_CTRL003_AUTH011_REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1'
+    === 'ACTIVE_CTRL001_CTRL002_PASS_CTRL003_AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED'
   && gate.pass_claim === false && gate.completion_claim === false
   && gate.active_task === 'CTRL-003' && gate.next_task_pointer === 'CTRL-003'
   && gate.tasks?.find((task) => task.task_id === 'CTRL-001')?.status === 'PASSED'
   && gate.tasks?.find((task) => task.task_id === 'CTRL-002')?.status === 'PASSED'
   && gate.tasks?.find((task) => task.task_id === 'CTRL-003')?.status
-    === 'AUTH011_REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1'
+    === 'AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED'
   && gate.physical_architecture?.stacked_pull_request === 3
   && gate.budget?.active_ctrl003_workflows === 1
   && gate.authority?.authorization_id === governing.authorizationId
-  && gate.budget?.maximum_ctrl003_workflow_executions_this_authorization === 3
+  && gate.authority?.command_id === governing.commandId
+  && gate.authority?.activation_nonce === governing.activationNonce
+  && gate.budget?.maximum_ctrl003_workflow_executions_this_authorization === 2
   && gate.budget?.ctrl003_workflow_executions_used_this_authorization === 0
-  && gate.budget?.ctrl003_workflow_executions_remaining_this_authorization === 3
-  && gate.budget?.maximum_ctrl003_hosted_job_minutes === 36
+  && gate.budget?.ctrl003_workflow_executions_remaining_this_authorization === 2
+  && gate.budget?.maximum_ctrl003_hosted_job_minutes === 24
+  && gate.budget?.ctrl003_hosted_job_minutes_used_this_authorization === 0
+  && gate.budget?.ctrl003_hosted_job_minutes_remaining_this_authorization === 24
   && gate.budget?.candidate_bound_audit_required_before_each_execution === true
   && gate.budget?.candidate_bound_audits_completed_this_authorization === 0
+  && gate.budget?.candidate_bound_audits_remaining_this_authorization === 2
+  && gate.budget?.candidate_auditors_used_this_authorization === 0
+  && gate.budget?.candidate_auditors_remaining_this_authorization === 2
+  && gate.budget?.final_verifiers_used_this_authorization === 0
+  && gate.budget?.final_verifiers_remaining_this_authorization === 1
+  && gate.budget?.fresh_execution_role_contexts_used_this_authorization === 1
+  && gate.budget?.fresh_execution_role_contexts_remaining_this_authorization === 3
+  && gate.budget?.execution_role_model_turns_used_this_authorization === 1
+  && gate.budget?.execution_role_model_turns_remaining_this_authorization === 5
+  && gate.budget?.executor_turns_used_this_authorization === 1
+  && gate.budget?.executor_turns_remaining_this_authorization === 2
   && gate.prior_authorization_010_closeout?.workflow_executions_used === 6
   && gate.prior_authorization_010_closeout?.workflow_executions_remaining === 0
+  && gate.physical_architecture?.authorization_016_starting_head === governing.startingHead
+  && gate.physical_architecture?.authorization_016_starting_tree === governing.startingTree
+  && gate.physical_architecture?.authorization_016_candidate_sole_parent === governing.startingHead
+  && gate.physical_architecture?.authorization_016_starting_source_bundle_sha256
+    === governing.startingBundle
   && gate.budget?.real_wave_concurrency_budget === 1
   && gate.budget?.real_wave_concurrency_budget_raised === false
   && gate.ctrl003_run_1_failure?.workflow_job_id === 100564965675
@@ -520,14 +734,60 @@ pass(gate.version === '1.0.23'
   && gate.ctrl003_run_6_failure?.failure_checkpoint_comment_id === 5523743861
   && gate.ctrl003_run_6_failure?.measurable_progress === true,
   'GATE-001 must route CTRL-003 without claiming completion or changing the real wave budget');
+pass(gate.provenance_recovery?.portable_release_id === governing.portableReleaseId
+  && gate.provenance_recovery?.admission_comment_id === governing.admissionCommentId
+  && gate.provenance_recovery?.canonical_inner_prompt_utf8_bytes
+    === governing.innerPromptUtf8Bytes
+  && gate.provenance_recovery?.canonical_inner_prompt_sha256
+    === governing.innerPromptSha256
+  && gate.provenance_recovery?.method_commit_oid === governing.methodCommit
+  && gate.provenance_recovery?.method_bindings_sha256 === governing.methodBindingsSha256
+  && gate.provenance_recovery?.staff_dispatch_packet_id === governing.staffPacketId
+  && gate.provenance_recovery?.staff_dispatch_nonce === governing.staffDispatchNonce
+  && gate.provenance_recovery?.staff_dispatch_input_manifest_sha256
+    === governing.staffInputManifestSha256
+  && gate.provenance_recovery?.staff_dispatch_dedupe_key === governing.staffDedupeKey
+  && gate.provenance_recovery?.staff_role_path === governing.staffRolePath
+  && gate.provenance_recovery?.no_staff_result_invented === true
+  && gate.provenance_recovery?.prior_authorization_dispositions
+    ?.['VXA-AUTH-G1A-2026-09-03-011']
+    === 'PROVENANCE_UNVERIFIED_QUARANTINED_NON_CURRENT_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && gate.provenance_recovery?.prior_authorization_dispositions
+    ?.['VXA-AUTH-G1A-2026-09-03-015']
+    === 'TERMINAL_READ_ONLY_HOLD_ZERO_MUTATIONS_ZERO_EXECUTION_ROLE_CAPACITY'
+  && gate.provenance_recovery?.authorization_011_quarantined_comments
+    ?.source_run_checkpoint_comment_id === 5528905267
+  && gate.provenance_recovery?.authorization_011_quarantined_comments
+    ?.success_freeze_comment_id === 5528926271
+  && gate.provenance_recovery?.authorization_011_quarantined_comments
+    ?.self_described_verifier_pass_comment_id === 5529123012
+  && gate.provenance_recovery?.authorization_011_quarantined_comments
+    ?.terminal_closeout_pass_comment_id === 5529140092
+  && gate.provenance_recovery?.authorization_011_quarantined_comments
+    ?.audit_verification_and_pass_claims_current === false
+  && gate.provenance_recovery
+    ?.handoff_creates_second_controller_tracker_pointer_persistent_process_or_peer_network === false,
+  'GATE-001 lacks exact portable, admission, staff, provenance, or handoff receipts');
 
 const closed009 = authorizationRegister.authorizations?.find((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-009' && entry.version === '1.0.3');
 const closed010 = authorizationRegister.authorizations?.find((entry) =>
   entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-010' && entry.version === '1.0.7');
 const active011 = authorizationRegister.authorizations?.find((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-011' && entry.version === '1.0.0');
+const quarantined011 = authorizationRegister.authorizations?.find((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-011' && entry.version === '1.0.1');
+const draft012 = authorizationRegister.authorizations?.find((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-012');
+const draft013 = authorizationRegister.authorizations?.find((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-013');
+const unreturned014 = authorizationRegister.authorizations?.find((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-014');
+const held015 = authorizationRegister.authorizations?.find((entry) =>
+  entry.authorization_id === 'VXA-AUTH-G1A-2026-09-03-015');
+const active016 = authorizationRegister.authorizations?.find((entry) =>
   entry.authorization_id === governing.authorizationId && entry.version === '1.0.0');
-pass(authorizationRegister.version === '1.0.21'
+pass(authorizationRegister.version === '1.0.22'
   && closed009?.status === 'CLOSED_AT_VERIFIED_CTRL002_PASS'
   && closed009?.closed_at
   && closed009?.terminal_condition === 'VERIFIED_CTRL002_PASS_COMMENT_5520931677'
@@ -552,9 +812,9 @@ pass(authorizationRegister.version === '1.0.21'
   && closed010?.failure_control?.source_checkpoint_comment_id === 5523712379
   && closed010?.failure_control?.failure_checkpoint_comment_id === 5523743861
   && closed010?.failure_control?.measurable_progress === true
-  && active011?.authorization_version === governing.authorizationVersion
+  && active011?.authorization_version === '1.0.0'
   && active011?.status === 'ACTIVE_REPAIR6_LOCAL_CLEAR_CANDIDATE_AUDIT_REQUIRED_RUN1'
-  && active011?.command_id === governing.commandId
+  && active011?.command_id === 'CMD-G1A-CTRL003-2026-09-03-011'
   && active011?.systems?.[0]?.authorized_pull_request === 3
   && active011?.budget?.maximum_workflow_executions === 3
   && active011?.budget?.workflow_executions_used === 0
@@ -566,11 +826,171 @@ pass(authorizationRegister.version === '1.0.21'
   && active011?.candidate_audit?.completed_for_current_candidate === 0
   && active011?.final_verifier?.model === 'GPT-5.6-sol'
   && active011?.final_verifier?.reasoning === 'Ultra'
-  && active011?.final_verifier?.subagents_permitted === 0,
-  'Authorization Register must preserve -009, close -010, and bind the exact active -011 envelope');
+  && active011?.final_verifier?.subagents_permitted === 0
+  && quarantined011?.status
+    === 'PROVENANCE_UNVERIFIED_QUARANTINED_NON_CURRENT_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && quarantined011?.current_authority === false
+  && quarantined011?.pass_authority === false
+  && quarantined011?.capacity_used_or_transferable === 0
+  && quarantined011?.preserved_observations?.head === governing.startingHead
+  && quarantined011?.preserved_observations?.tree === governing.startingTree
+  && quarantined011?.preserved_observations?.parent === governing.startingParent
+  && quarantined011?.preserved_observations?.source_bundle_sha256 === governing.startingBundle
+  && quarantined011?.preserved_observations?.workflow_run_id === governing.quarantinedRun
+  && quarantined011?.preserved_observations?.workflow_job_id === governing.quarantinedJob
+  && quarantined011?.preserved_observations?.complete_log_characters === 57749
+  && quarantined011?.preserved_observations?.complete_log_lines === 706
+  && quarantined011?.preserved_observations?.source_run_checkpoint_comment?.id === 5528905267
+  && quarantined011?.preserved_observations?.success_freeze_comment?.id === 5528926271
+  && quarantined011?.preserved_observations?.self_described_verifier_pass_comment?.id
+    === 5529123012
+  && quarantined011?.preserved_observations?.terminal_closeout_pass_comment?.id
+    === 5529140092
+  && quarantined011?.preserved_observations?.audit_verification_and_pass_claims_current
+    === false
+  && draft012?.status === 'NON_OPERATIVE_COMPARISON_DRAFT_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && draft013?.status === 'NON_OPERATIVE_COMPARISON_DRAFT_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && unreturned014?.status === 'RELEASED_BUT_UNRETURNED_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && held015?.status === 'TERMINAL_READ_ONLY_HOLD_ZERO_MUTATIONS_ZERO_EXECUTION_ROLE_CAPACITY'
+  && held015?.mutations === 0
+  && held015?.execution_role_contexts_consumed === 0
+  && active016?.authorization_version === governing.authorizationVersion
+  && active016?.command_id === governing.commandId
+  && active016?.activation_nonce === governing.activationNonce
+  && active016?.status === 'ACTIVE_DETACHED_INITIAL_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED'
+  && active016?.current_authority === true,
+  'Authorization Register must preserve prior history, quarantine -011 through -015, and bind active -016');
+const portableReceipt = active016?.portable_release_receipt;
+const founderReceipt = active016?.founder_command_receipt;
+const admissionReceipt = active016?.admission_receipt;
+const authDispatch = active016?.executor_dispatch_receipt;
+pass(portableReceipt?.release_packet_id === governing.portableReleaseId
+  && portableReceipt?.release_version === 1
+  && portableReceipt?.inner_prompt_utf8_bytes === governing.innerPromptUtf8Bytes
+  && portableReceipt?.inner_prompt_sha256 === governing.innerPromptSha256
+  && portableReceipt?.steward_attestation_sha256 === governing.stewardAttestationSha256
+  && portableReceipt?.method_bindings_sha256 === governing.methodBindingsSha256
+  && JSON.stringify(portableReceipt?.method_bindings)
+    === JSON.stringify(synchronizedMethodBindings)
+  && portableReceipt?.steward_attestation?.decision === 'RELEASE_FINAL'
+  && portableReceipt?.steward_attestation?.role_receipt
+    === '/root/terminal_prompt_steward_018'
+  && portableReceipt?.steward_attestation?.steward_turn === 2
+  && portableReceipt?.steward_attestation?.dispatch_nonce
+    === 'd6736f892cb64a6b8b57f48383f7133e'
+  && portableReceipt?.steward_attestation?.model === 'GPT-5.6-sol'
+  && portableReceipt?.steward_attestation?.reasoning === 'Ultra'
+  && portableReceipt?.steward_attestation?.inner_prompt_sha256
+    === governing.innerPromptSha256
+  && portableReceipt?.steward_attestation?.method_bindings_sha256
+    === governing.methodBindingsSha256
+  && portableReceipt?.receipt_complete === true,
+  'Authorization -016 lacks the complete exact portable release and Prompt Steward receipt');
+pass(founderReceipt?.receipt_type === 'VXA-COMMAND-ADMISSION/v1'
+  && founderReceipt?.admission_disposition === 'PROSPECTIVE_COMMAND_ADMISSION_ONLY'
+  && founderReceipt?.authenticated_founder_login === 'farazmunirgohar-vxa'
+  && founderReceipt?.authenticated_founder_user_id === 287048686
+  && founderReceipt?.controller_handle === '/root'
+  && founderReceipt?.controller_agent_id === 'NOT EXPOSED'
+  && founderReceipt?.founder_message_id === 'NOT EXPOSED'
+  && founderReceipt?.platform_signature === 'NOT EXPOSED'
+  && admissionReceipt?.comment_id === governing.admissionCommentId
+  && admissionReceipt?.comment_author === 'farazmunirgohar-vxa'
+  && admissionReceipt?.comment_author_user_id === 287048686
+  && admissionReceipt?.comment_body_utf8_bytes === governing.admissionCommentBodyUtf8Bytes
+  && admissionReceipt?.embedded_inner_prompt_utf8_bytes === governing.innerPromptUtf8Bytes
+  && admissionReceipt?.embedded_inner_prompt_sha256 === governing.innerPromptSha256
+  && admissionReceipt?.post_admission_comment_count === 18
+  && admissionReceipt?.reviews === 0
+  && admissionReceipt?.review_threads === 0
+  && admissionReceipt?.settled === true,
+  'Authorization -016 founder-command or settled admission receipt is incomplete');
+pass(active016?.baseline?.head === governing.startingHead
+  && active016?.baseline?.tree === governing.startingTree
+  && active016?.baseline?.sole_parent === governing.startingParent
+  && active016?.baseline?.source_bundle_path_count === 67
+  && active016?.baseline?.source_bundle_sha256 === governing.startingBundle
+  && active016?.baseline?.mutable_manifest_path_count === 33
+  && active016?.baseline?.frozen_parent_path_count === 34
+  && JSON.stringify(active016?.baseline?.exact_head_workflow_runs)
+    === JSON.stringify([governing.quarantinedRun])
+  && active016?.authorized_initial_candidate?.sole_parent === governing.startingHead
+  && JSON.stringify(active016?.authorized_initial_candidate?.allowed_changed_paths)
+    === JSON.stringify([
+      'AGENTS.md', 'README.md', 'docs/ACTIVE_DOCS_INDEX.md',
+      'docs/current-state/CS-20260901-001.json',
+      'docs/governance/AUTHORIZATION_REGISTER.json',
+      'docs/governance/EVIDENCE_REGISTER.json', 'docs/programs/GATE-001.json',
+      'docs/programs/PROGRAM-A.json', 'docs/tasks/CTRL-003.json',
+      'scripts/validate-ctrl003.mjs'
+    ])
+  && active016?.authorized_initial_candidate?.activation_permitted_before_independent_audit
+    === false
+  && active016?.authorized_initial_candidate
+    ?.ref_branch_comment_workflow_pr_state_or_setting_mutation_permitted === false,
+  'Authorization -016 lacks the exact baseline or bounded detached-candidate surface');
+pass(authDispatch?.protocol === 'STAFF-DISPATCH/v1'
+  && authDispatch?.packet_id === governing.staffPacketId
+  && authDispatch?.dispatch_nonce === governing.staffDispatchNonce
+  && authDispatch?.parent_command_id === governing.commandId
+  && authDispatch?.parent_authorization_id === governing.authorizationId
+  && authDispatch?.activation_nonce === governing.activationNonce
+  && authDispatch?.control_epoch === 1
+  && authDispatch?.controller === '/root'
+  && authDispatch?.role_path === governing.staffRolePath
+  && authDispatch?.platform_agent_id === 'NOT EXPOSED'
+  && authDispatch?.role === 'EXECUTOR'
+  && authDispatch?.requested_model === 'GPT-5.6-sol'
+  && authDispatch?.requested_reasoning === 'Ultra'
+  && authDispatch?.input_manifest_sha256 === governing.staffInputManifestSha256
+  && authDispatch?.dedupe_key === governing.staffDedupeKey
+  && authDispatch?.may_delegate === false
+  && authDispatch?.no_subagents_observed === true
+  && authDispatch?.future_result_invented === false
+  && JSON.stringify(authDispatch?.later_staff_result_required_fields)
+    === JSON.stringify(requiredStaffResultFields),
+  'Authorization -016 lacks the exact executor dispatch or future result-field manifest');
+pass(active016?.budget?.hosted_workflow_executions_used === 0
+  && active016?.budget?.hosted_workflow_executions_ceiling === 2
+  && active016?.budget?.hosted_workflow_executions_remaining === 2
+  && active016?.budget?.hosted_job_minutes_used === 0
+  && active016?.budget?.hosted_job_minutes_ceiling === 24
+  && active016?.budget?.hosted_job_minutes_remaining === 24
+  && active016?.budget?.candidate_auditors_used === 0
+  && active016?.budget?.candidate_auditors_ceiling === 2
+  && active016?.budget?.candidate_auditors_remaining === 2
+  && active016?.budget?.final_verifiers_used === 0
+  && active016?.budget?.final_verifiers_ceiling === 1
+  && active016?.budget?.final_verifiers_remaining === 1
+  && active016?.budget?.fresh_execution_role_contexts_used === 1
+  && active016?.budget?.fresh_execution_role_contexts_ceiling === 4
+  && active016?.budget?.fresh_execution_role_contexts_remaining === 3
+  && active016?.budget?.execution_role_model_turns_used === 1
+  && active016?.budget?.execution_role_model_turns_ceiling === 6
+  && active016?.budget?.execution_role_model_turns_remaining === 5
+  && active016?.budget?.executor_turns_used === 1
+  && active016?.budget?.executor_turns_ceiling === 3
+  && active016?.budget?.executor_turns_remaining === 2
+  && active016?.budget?.external_incremental_paid_spend_usd === 0
+  && active016?.budget
+    ?.counters_must_be_recorded_on_every_later_candidate_comment_validation_and_closeout
+    === true,
+  'Authorization -016 actual used/ceiling/remaining counters are inconsistent');
+pass(active016?.founder_handoff_decision?.one_action_prompt_per_new_chat === true
+  && active016?.founder_handoff_decision
+    ?.terminal_next_prompt_required_unless_explicit_stop_or_revoke === true
+  && active016?.founder_handoff_decision?.independent_prompt_steward_review_required
+    === true
+  && active016?.founder_handoff_decision?.successor_executed_in_closing_chat === false
+  && active016?.founder_handoff_decision?.second_controller_created === false
+  && active016?.founder_handoff_decision?.tracker_created === false
+  && active016?.founder_handoff_decision?.additional_next_task_pointer_created === false
+  && active016?.founder_handoff_decision?.persistent_process_created === false
+  && active016?.founder_handoff_decision?.peer_network_created === false,
+  'Authorization -016 founder next-chat handoff would create unauthorized coordination state');
 
 const evidenceById = new Map((evidenceRegister.entries ?? []).map((entry) => [entry.evidence_id, entry]));
-pass(evidenceRegister.version === '1.0.30' && evidenceRegister.pass_claim === false
+pass(evidenceRegister.version === '1.0.31' && evidenceRegister.pass_claim === false
   && evidenceRegister.task_pass_claims?.['CTRL-001'] === true
   && evidenceRegister.task_pass_claims?.['CTRL-002'] === true
   && evidenceRegister.task_pass_claims?.['CTRL-003'] === false
@@ -637,7 +1057,7 @@ pass(evidenceRegister.version === '1.0.30' && evidenceRegister.pass_claim === fa
   && evidenceById.get('EVD-CTRL003-CI-006')?.failure_checkpoint_comment_id === 5523743861
   && evidenceById.get('EVD-CTRL003-CI-006')?.measurable_progress === true
   && evidenceById.get('EVD-AUTH-G1A-011')?.identity
-    === `authorization:${governing.authorizationId}@${governing.authorizationVersion}:command/${governing.commandId}`
+    === 'authorization:VXA-AUTH-G1A-2026-09-03-011@1.0.0:command/CMD-G1A-CTRL003-2026-09-03-011'
   && evidenceById.get('EVD-AUTH-G1A-011')?.workflow_budget?.maximum_executions === 3
   && evidenceById.get('EVD-AUTH-G1A-011')?.candidate_audit?.completed === 0
   && evidenceById.get('EVD-CTRL003-REPAIR-006')?.identity
@@ -653,7 +1073,117 @@ pass(evidenceRegister.version === '1.0.30' && evidenceRegister.pass_claim === fa
     ?.protection_enabled === false
   && JSON.stringify(evidenceById.get('EVD-GITHUB-PROTECTION-002')
     ?.observed_state?.required_status_checks) === JSON.stringify([]),
-  'Evidence Register lacks terminal predecessors, Run 6, authorization -011, repair 6, or protection readback');
+  'Evidence Register lacks terminal predecessors, Run 6, historical authorization -011, repair 6, or protection readback');
+const quarantineEvidence = evidenceById.get('EVD-AUTH-G1A-011-QUARANTINE');
+const auth016Evidence = evidenceById.get('EVD-AUTH-G1A-016');
+const dispatchEvidence = evidenceById.get('EVD-STAFF-CTRL003-EXECUTOR-016');
+const reconciliationEvidence = evidenceById.get('EVD-CTRL003-RECONCILIATION-016');
+pass(quarantineEvidence?.status
+    === 'PROVENANCE_UNVERIFIED_QUARANTINED_NON_CURRENT_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && quarantineEvidence?.technical_observation?.commit === governing.startingHead
+  && quarantineEvidence?.technical_observation?.tree === governing.startingTree
+  && quarantineEvidence?.technical_observation?.parent === governing.startingParent
+  && quarantineEvidence?.technical_observation?.source_bundle_path_count === 67
+  && quarantineEvidence?.technical_observation?.source_bundle_sha256 === governing.startingBundle
+  && quarantineEvidence?.technical_observation?.workflow_run_id === governing.quarantinedRun
+  && quarantineEvidence?.technical_observation?.workflow_job_id === governing.quarantinedJob
+  && quarantineEvidence?.technical_observation?.workflow_result === 'success'
+  && quarantineEvidence?.technical_observation?.catalog_data_sha256
+    === 'c9522815d39c0c5b49a51710f47f5ed7bc2862773523d1aed043ecc9a1f094a2'
+  && JSON.stringify(quarantineEvidence?.technical_observation?.source_relkind_counts)
+    === JSON.stringify({ S: 1, i: 85, r: 31, v: 11 })
+  && JSON.stringify(quarantineEvidence?.technical_observation?.restored_relkind_counts)
+    === JSON.stringify({ S: 1, i: 85, r: 31, v: 11 })
+  && quarantineEvidence?.technical_observation?.backup_bytes === 497401
+  && quarantineEvidence?.technical_observation?.backup_sha256
+    === '50f0e37e4b96c9c5fbc1d93f8e9c955ef5641c3b35a1d6e4913ebb0ec3bedd45'
+  && quarantineEvidence?.technical_observation?.artifact_count === 0
+  && quarantineEvidence?.technical_observation?.complete_log_characters === 57749
+  && quarantineEvidence?.technical_observation?.complete_log_lines === 706
+  && quarantineEvidence?.technical_observation?.source_run_checkpoint_comment?.id
+    === 5528905267
+  && quarantineEvidence?.technical_observation?.success_freeze_comment?.id === 5528926271
+  && quarantineEvidence?.technical_observation?.self_described_verifier_pass_comment?.id
+    === 5529123012
+  && quarantineEvidence?.technical_observation?.terminal_closeout_pass_comment?.id
+    === 5529140092
+  && quarantineEvidence?.technical_observation?.audit_verification_and_pass_claims_current
+    === false
+  && quarantineEvidence?.technical_observation?.retained_backup === false
+  && evidenceById.get('EVD-AUTH-G1A-012')?.status
+    === 'NON_OPERATIVE_COMPARISON_DRAFT_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && evidenceById.get('EVD-AUTH-G1A-013')?.status
+    === 'NON_OPERATIVE_COMPARISON_DRAFT_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && evidenceById.get('EVD-AUTH-G1A-014')?.status
+    === 'RELEASED_BUT_UNRETURNED_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && evidenceById.get('EVD-AUTH-G1A-015')?.status
+    === 'TERMINAL_READ_ONLY_HOLD_ZERO_MUTATIONS_ZERO_EXECUTION_ROLE_CAPACITY'
+  && evidenceById.get('EVD-AUTH-G1A-015')?.observed_counters?.mutations === 0
+  && evidenceById.get('EVD-AUTH-G1A-015')?.observed_counters
+    ?.execution_role_contexts === 0,
+  'Evidence Register lacks exact -011 quarantine or -012 through -015 dispositions');
+pass(auth016Evidence?.status
+    === 'PORTABLE_FOUNDER_COMMAND_AND_SETTLED_ADMISSION_CAPTURED_NO_PASS'
+  && auth016Evidence?.portable_release?.release_packet_id === governing.portableReleaseId
+  && auth016Evidence?.portable_release?.inner_prompt_utf8_bytes
+    === governing.innerPromptUtf8Bytes
+  && auth016Evidence?.portable_release?.inner_prompt_sha256 === governing.innerPromptSha256
+  && auth016Evidence?.portable_release?.steward_attestation_sha256
+    === governing.stewardAttestationSha256
+  && auth016Evidence?.portable_release?.method_bindings_sha256
+    === governing.methodBindingsSha256
+  && auth016Evidence?.portable_release?.method_commit_oid === governing.methodCommit
+  && auth016Evidence?.portable_release?.prompt_steward_decision === 'RELEASE_FINAL'
+  && auth016Evidence?.admission?.activation_nonce === governing.activationNonce
+  && auth016Evidence?.admission?.comment_id === governing.admissionCommentId
+  && auth016Evidence?.admission?.comment_body_utf8_bytes
+    === governing.admissionCommentBodyUtf8Bytes
+  && auth016Evidence?.admission?.post_admission_comment_count === 18
+  && auth016Evidence?.admission?.reviews === 0
+  && auth016Evidence?.admission?.review_threads === 0
+  && auth016Evidence?.admission?.settled === true
+  && auth016Evidence?.baseline?.commit === governing.startingHead
+  && auth016Evidence?.baseline?.tree === governing.startingTree
+  && auth016Evidence?.baseline?.parent === governing.startingParent
+  && auth016Evidence?.baseline?.source_bundle_sha256 === governing.startingBundle,
+  'Evidence Register lacks exact -016 portable, founder-command, admission, or baseline receipt');
+pass(dispatchEvidence?.status === 'EXECUTOR_DISPATCH_RECEIPT_CAPTURED_RESULT_PENDING_NO_PASS'
+  && dispatchEvidence?.dispatch?.packet_id === governing.staffPacketId
+  && dispatchEvidence?.dispatch?.dispatch_nonce === governing.staffDispatchNonce
+  && dispatchEvidence?.dispatch?.input_manifest_sha256 === governing.staffInputManifestSha256
+  && dispatchEvidence?.dispatch?.dedupe_key === governing.staffDedupeKey
+  && dispatchEvidence?.dispatch?.parent_command_id === governing.commandId
+  && dispatchEvidence?.dispatch?.parent_authorization_id === governing.authorizationId
+  && dispatchEvidence?.dispatch?.activation_nonce === governing.activationNonce
+  && dispatchEvidence?.dispatch?.control_epoch === 1
+  && dispatchEvidence?.dispatch?.role_path === governing.staffRolePath
+  && dispatchEvidence?.dispatch?.platform_agent_id === 'NOT EXPOSED'
+  && dispatchEvidence?.dispatch?.may_delegate === false
+  && dispatchEvidence?.dispatch?.no_subagents_observed === true
+  && dispatchEvidence?.dispatch?.future_staff_result_invented === false
+  && JSON.stringify(dispatchEvidence?.required_future_staff_result_fields)
+    === JSON.stringify(requiredStaffResultFields)
+  && dispatchEvidence?.counters?.hosted_runs_used === 0
+  && dispatchEvidence?.counters?.hosted_runs_ceiling === 2
+  && dispatchEvidence?.counters?.hosted_job_minutes_used === 0
+  && dispatchEvidence?.counters?.hosted_job_minutes_ceiling === 24
+  && dispatchEvidence?.counters?.candidate_auditors_used === 0
+  && dispatchEvidence?.counters?.candidate_auditors_ceiling === 2
+  && dispatchEvidence?.counters?.final_verifiers_used === 0
+  && dispatchEvidence?.counters?.final_verifiers_ceiling === 1
+  && dispatchEvidence?.counters?.fresh_execution_role_contexts_used === 1
+  && dispatchEvidence?.counters?.fresh_execution_role_contexts_ceiling === 4
+  && dispatchEvidence?.counters?.execution_role_model_turns_used === 1
+  && dispatchEvidence?.counters?.execution_role_model_turns_ceiling === 6
+  && dispatchEvidence?.counters?.executor_turns_used === 1
+  && dispatchEvidence?.counters?.executor_turns_ceiling === 3
+  && reconciliationEvidence?.status
+    === 'DETACHED_INITIAL_PROVENANCE_RECONCILIATION_CANDIDATE_CONSTRUCTED_AUDIT_REQUIRED_NO_PASS'
+  && reconciliationEvidence?.required_parent === governing.startingHead
+  && reconciliationEvidence?.readme_byte_identical === true
+  && reconciliationEvidence?.technical_surface_byte_identical === true
+  && reconciliationEvidence?.pass_claim === false,
+  'Evidence Register lacks exact executor dispatch counters or detached reconciliation evidence');
 
 const repoObservation = currentState.systems?.find((entry) =>
   entry.observation_id === 'OBS-GITHUB-REPO-001');
@@ -661,23 +1191,40 @@ const ciObservation = currentState.systems?.find((entry) =>
   entry.observation_id === 'OBS-GITHUB-CI-001');
 const protectionObservation = currentState.systems?.find((entry) =>
   entry.observation_id === 'OBS-GITHUB-PROTECTION-001');
-pass(currentState.version === '1.0.25'
+pass(currentState.version === '1.0.26'
   && currentState.status
-    === 'OBSERVED_CTRL001_CTRL002_PASS_CTRL003_AUTH011_REPAIR6_LOCAL_CLEAR_AUDIT_REQUIRED_RUN1'
+    === 'OBSERVED_CTRL001_CTRL002_PASS_CTRL003_AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED'
+  && currentState.pass_claim === false
   && currentState.task_pass_claims?.['CTRL-001'] === true
   && currentState.task_pass_claims?.['CTRL-002'] === true
   && currentState.task_pass_claims?.['CTRL-003'] === false
   && currentState.active_execution_authority === governing.authorizationId
-  && currentState.authorization?.maximum_workflow_executions === 3
+  && currentState.authorization?.authorization_id === governing.authorizationId
+  && currentState.authorization?.command_id === governing.commandId
+  && currentState.authorization?.activation_nonce === governing.activationNonce
+  && currentState.authorization?.maximum_workflow_executions === 2
   && currentState.authorization?.workflow_executions_used === 0
-  && currentState.authorization?.workflow_executions_remaining === 3
-  && currentState.authorization?.maximum_total_job_minutes === 36
+  && currentState.authorization?.workflow_executions_remaining === 2
+  && currentState.authorization?.maximum_total_job_minutes === 24
+  && currentState.authorization?.hosted_job_minutes_used === 0
+  && currentState.authorization?.hosted_job_minutes_remaining === 24
   && currentState.authorization?.candidate_bound_audit_required_before_each_execution === true
   && currentState.authorization?.candidate_bound_audits_completed === 0
+  && currentState.authorization?.candidate_bound_audits_remaining === 2
+  && currentState.authorization?.candidate_auditors_used === 0
+  && currentState.authorization?.candidate_auditors_remaining === 2
+  && currentState.authorization?.final_independent_verifier_invocations === 0
+  && currentState.authorization?.final_independent_verifiers_remaining === 1
+  && currentState.authorization?.fresh_execution_role_contexts_used === 1
+  && currentState.authorization?.fresh_execution_role_contexts_remaining === 3
+  && currentState.authorization?.execution_role_model_turns_used === 1
+  && currentState.authorization?.execution_role_model_turns_remaining === 5
+  && currentState.authorization?.executor_turns_used === 1
+  && currentState.authorization?.executor_turns_remaining === 2
   && currentState.authorization?.authorization_010_workflow_executions_used_at_close === 6
   && currentState.authorization?.authorization_010_workflow_executions_remaining_at_close === 0
   && currentState.authorization?.active_ctrl003_workflow_count === 1
-  && repoObservation?.version === '1.20.0'
+  && repoObservation?.version === '1.21.0'
   && repoObservation?.observed_identity?.ctrl003_branch?.start_sha === governing.ctrl002Commit
   && repoObservation?.observed_identity?.ctrl003_branch?.pull_request === 3
   && repoObservation?.observed_identity?.ctrl003_branch?.active_workflow_present === true
@@ -688,13 +1235,42 @@ pass(currentState.version === '1.0.25'
     ?.actual_relkind === 'i'
   && repoObservation?.observed_identity?.ctrl003_branch?.last_completed_candidate
     ?.artifact_count === 0
+  && repoObservation?.observed_identity?.ctrl003_branch?.authorization_011_provenance_disposition
+    === 'PROVENANCE_UNVERIFIED_QUARANTINED_NON_CURRENT_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && repoObservation?.observed_identity?.ctrl003_branch
+    ?.authorization_011_successful_historical_observation?.commit === governing.startingHead
+  && repoObservation?.observed_identity?.ctrl003_branch
+    ?.authorization_011_successful_historical_observation?.tree === governing.startingTree
+  && repoObservation?.observed_identity?.ctrl003_branch
+    ?.authorization_011_successful_historical_observation?.workflow_run_id
+    === governing.quarantinedRun
+  && repoObservation?.observed_identity?.ctrl003_branch
+    ?.authorization_011_successful_historical_observation?.source_run_checkpoint_comment_id
+    === 5528905267
+  && repoObservation?.observed_identity?.ctrl003_branch
+    ?.authorization_011_successful_historical_observation?.success_freeze_comment_id
+    === 5528926271
+  && repoObservation?.observed_identity?.ctrl003_branch
+    ?.authorization_011_successful_historical_observation
+    ?.self_described_verifier_pass_comment_id === 5529123012
+  && repoObservation?.observed_identity?.ctrl003_branch
+    ?.authorization_011_successful_historical_observation?.terminal_closeout_pass_comment_id
+    === 5529140092
+  && repoObservation?.observed_identity?.ctrl003_branch
+    ?.authorization_011_successful_historical_observation
+    ?.audit_verification_and_pass_claims_current === false
+  && repoObservation?.observed_identity?.ctrl003_branch?.current_head === governing.startingHead
+  && repoObservation?.observed_identity?.ctrl003_branch?.current_tree === governing.startingTree
+  && repoObservation?.observed_identity?.ctrl003_branch?.current_parent === governing.startingParent
+  && repoObservation?.observed_identity?.ctrl003_branch?.current_source_bundle_sha256
+    === governing.startingBundle
   && protectionObservation?.version === '1.0.1'
   && protectionObservation?.status === 'RECORDED_DISABLED'
   && protectionObservation?.observed_identity?.protected === false
   && protectionObservation?.observed_identity?.protection_enabled === false
   && JSON.stringify(protectionObservation?.observed_identity?.required_status_checks)
     === JSON.stringify([])
-  && ciObservation?.version === '1.23.0'
+  && ciObservation?.version === '1.24.0'
   && ciObservation?.observed_identity?.authorized_ctrl003_pull_request === 3
   && ciObservation?.observed_identity?.ctrl003_run_1_job_id === 100564965675
   && ciObservation?.observed_identity?.ctrl003_run_1_artifact_count === 0
@@ -729,8 +1305,72 @@ pass(currentState.version === '1.0.25'
   && ciObservation?.observed_identity?.ctrl003_run_6_terminal_failure_checkpoint
     === 'comment_5523743861'
   && ciObservation?.observed_identity?.ctrl003_workflow_executions_used === 0
-  && ciObservation?.observed_identity?.ctrl003_workflow_executions_remaining === 3,
-  'Current State must bind runs 1-6, authorization -011, repair 6, and disabled protection without PASS');
+  && ciObservation?.observed_identity?.ctrl003_workflow_executions_remaining === 2
+  && ciObservation?.observed_identity?.authorization_011_provenance_disposition
+    === 'provenance_unverified_quarantined_non_current_zero_authority_zero_capacity'
+  && ciObservation?.observed_identity?.authorization_011_successful_historical_run_id
+    === governing.quarantinedRun
+  && ciObservation?.observed_identity?.authorization_011_successful_historical_job_id
+    === governing.quarantinedJob
+  && ciObservation?.observed_identity?.authorization_011_successful_historical_head
+    === governing.startingHead
+  && ciObservation?.observed_identity?.authorization_011_successful_historical_tree
+    === governing.startingTree
+  && ciObservation?.observed_identity?.authorization_011_successful_historical_source_bundle_sha256
+    === governing.startingBundle
+  && ciObservation?.observed_identity?.authorization_016_maximum_workflow_executions === 2
+  && ciObservation?.observed_identity?.authorization_016_workflow_executions_used === 0
+  && ciObservation?.observed_identity?.authorization_016_workflow_executions_remaining === 2
+  && ciObservation?.observed_identity?.authorization_016_maximum_total_job_minutes === 24
+  && ciObservation?.observed_identity?.authorization_016_hosted_job_minutes_used === 0
+  && ciObservation?.observed_identity?.authorization_016_hosted_job_minutes_remaining === 24
+  && ciObservation?.observed_identity?.authorization_016_candidate_bound_audits_completed === 0
+  && ciObservation?.observed_identity?.authorization_016_candidate_bound_audits_remaining === 2
+  && ciObservation?.observed_identity?.authorization_016_final_verifier_invocations === 0
+  && ciObservation?.observed_identity?.authorization_016_final_verifiers_remaining === 1
+  && ciObservation?.observed_identity?.authorization_016_fresh_execution_role_contexts_used === 1
+  && ciObservation?.observed_identity?.authorization_016_execution_role_model_turns_used === 1
+  && ciObservation?.observed_identity?.authorization_016_executor_turns_used === 1,
+  'Current State must preserve runs 1-6 and quarantined success, bind active -016 counters, and retain disabled protection without PASS');
+pass(repoObservation?.active_authority === governing.authorizationId
+  && ciObservation?.active_authority === governing.authorizationId
+  && protectionObservation?.active_authority === governing.authorizationId
+  && currentState.provenance_recovery?.portable_release_id === governing.portableReleaseId
+  && currentState.provenance_recovery?.canonical_inner_prompt_utf8_bytes
+    === governing.innerPromptUtf8Bytes
+  && currentState.provenance_recovery?.canonical_inner_prompt_sha256
+    === governing.innerPromptSha256
+  && currentState.provenance_recovery?.method_commit_oid === governing.methodCommit
+  && currentState.provenance_recovery?.method_bindings_sha256
+    === governing.methodBindingsSha256
+  && currentState.provenance_recovery?.admission_comment_id === governing.admissionCommentId
+  && currentState.provenance_recovery?.admission_status === 'SETTLED'
+  && currentState.provenance_recovery?.post_admission_comment_count === 18
+  && currentState.provenance_recovery?.staff_dispatch_packet_id === governing.staffPacketId
+  && currentState.provenance_recovery?.staff_dispatch_nonce === governing.staffDispatchNonce
+  && currentState.provenance_recovery?.staff_dispatch_input_manifest_sha256
+    === governing.staffInputManifestSha256
+  && currentState.provenance_recovery?.staff_dispatch_dedupe_key
+    === governing.staffDedupeKey
+  && currentState.provenance_recovery?.staff_role_path === governing.staffRolePath
+  && currentState.provenance_recovery?.starting_head === governing.startingHead
+  && currentState.provenance_recovery?.starting_tree === governing.startingTree
+  && currentState.provenance_recovery?.candidate_sole_parent === governing.startingHead
+  && currentState.provenance_recovery?.starting_source_bundle_sha256
+    === governing.startingBundle
+  && currentState.provenance_recovery?.prior_authorization_dispositions
+    ?.['VXA-AUTH-G1A-2026-09-03-011']
+    === 'PROVENANCE_UNVERIFIED_QUARANTINED_NON_CURRENT_ZERO_AUTHORITY_ZERO_CAPACITY'
+  && currentState.provenance_recovery?.prior_authorization_dispositions
+    ?.['VXA-AUTH-G1A-2026-09-03-015']
+    === 'TERMINAL_READ_ONLY_HOLD_ZERO_MUTATIONS_ZERO_EXECUTION_ROLE_CAPACITY'
+  && JSON.stringify(currentState.provenance_recovery?.authorization_011_quarantined_comment_ids)
+    === JSON.stringify([5528905267, 5528926271, 5529123012, 5529140092])
+  && currentState.provenance_recovery
+    ?.second_controller_tracker_next_task_pointer_persistent_process_or_peer_network_created
+    === false
+  && currentState.provenance_recovery?.future_staff_result_invented === false,
+  'Current State lacks live -016 authority pointers, provenance receipts, or handoff limits');
 
 const migration = text('db/migrations/003_build_control_coordinator_safety.sql');
 pass(sha256(migration) === '8ff160a712f3e5b9e9203babfc35f6f7d9b0d714e1c0f01b810e2233b3a55631',
@@ -1007,19 +1647,39 @@ pass(packageJson.version === '0.3.0' && packageLock.version === '0.3.0'
 
 const activeDocs = text('docs/ACTIVE_DOCS_INDEX.md');
 for (const fragment of [
-  '| Version | 1.0.30 |', governing.authorizationId, governing.ctrl002Commit,
+  '| Version | 1.0.31 |', governing.authorizationId, governing.ctrl002Commit,
   'tasks/CTRL-003.json', 'evidence/CTRL-002-PASS.json',
   'No record listed here claims that CTRL-003',
-  'default-branch protection disabled', 'candidate-bound audit'
+  'default-branch protection disabled', 'candidate-bound audit',
+  String(governing.admissionCommentId), governing.activationNonce,
+  governing.innerPromptSha256, governing.portableReleaseId,
+  'one-action-prompt-per-new-chat', 'no second controller'
 ]) pass(activeDocs.includes(fragment), `Active Documents Index lacks ${fragment}`);
-pass(text('AGENTS.md').includes('Version: 1.0.15')
+pass(text('AGENTS.md').includes('Version: 1.0.16')
   && text('AGENTS.md').includes(governing.authorizationId)
   && text('AGENTS.md').includes('Current CTRL-003 build authority')
   && text('AGENTS.md').includes('default-branch protection is disabled')
   && text('AGENTS.md').includes('candidate-bound read-only audit')
+  && text('AGENTS.md').includes(governing.portableReleaseId)
+  && text('AGENTS.md').includes(governing.innerPromptSha256)
+  && text('AGENTS.md').includes(governing.activationNonce)
+  && text('AGENTS.md').includes(governing.staffPacketId)
+  && text('AGENTS.md').includes(governing.staffDispatchNonce)
+  && text('AGENTS.md').includes(governing.staffInputManifestSha256)
+  && text('AGENTS.md').includes(governing.staffDedupeKey)
+  && text('AGENTS.md').includes('5528905267')
+  && text('AGENTS.md').includes('5528926271')
+  && text('AGENTS.md').includes('5529123012')
+  && text('AGENTS.md').includes('5529140092')
+  && text('AGENTS.md').includes('hosted workflows `0/2`')
+  && text('AGENTS.md').includes('fresh execution-role contexts `1/4`')
+  && text('AGENTS.md').includes('one Veroxa action prompt per new chat')
+  && text('AGENTS.md').includes('creates no second controller')
   && text('README.md').includes('authorization -011 recovery candidate')
   && text('README.md').includes('index relkind `i`')
-  && text('README.md').includes('CTRL-003 outcome'),
+  && text('README.md').includes('CTRL-003 outcome')
+  && sha256(files.get('README.md') ?? '')
+    === 'dc2e10a439e9247da07c345597b007f69ca48acdb290f4f5b485e5b86d03475e',
   'repository policy or README does not route the current CTRL-003 authority');
 
 const highConfidenceSecretPatterns = [
@@ -1073,5 +1733,5 @@ console.log(JSON.stringify({
   frozen_parent_paths: Object.keys(frozenParentFiles).length,
   source_bundle_paths: bundleRows.length,
   ctrl003_source_bundle_sha256: sourceBundleSha256,
-  ctrl003_acceptance: 'CANDIDATE ONLY: hosted PostgreSQL 17.11 proof and one independent exact-head verifier remain required'
+  ctrl003_acceptance: 'CANDIDATE ONLY: independent candidate audit, guarded activation, hosted PostgreSQL 17.11 proof, and one independent exact-head verifier remain required'
 }, null, 2));
