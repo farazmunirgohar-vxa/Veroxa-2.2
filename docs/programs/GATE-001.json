@@ -1,21 +1,21 @@
 {
   "record_id": "GATE-001",
   "record_type": "build_gate",
-  "version": "1.0.15",
-  "status": "ACTIVE_CTRL001_PASS_CTRL002_AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3",
+  "version": "1.0.24",
+  "status": "ACTIVE_CTRL001_CTRL002_PASS_CTRL003_AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED",
   "owner": "Veroxa Build Program",
   "created_at": "2026-09-01T03:40:27Z",
-  "updated_at": "2026-09-03T04:55:00Z",
-  "supersedes": ["GATE-001@1.0.14"],
+  "updated_at": "2026-09-04T02:20:39Z",
+  "supersedes": ["GATE-001@1.0.23"],
   "superseded_by": null,
   "program": {
     "program_id": "PROGRAM-A",
-    "version": "1.0.9",
+    "version": "1.0.18",
     "name": "Minimal Auto-Build Control Plane",
-    "status": "ACTIVE_FINITE_GATE1_WAVE_CTRL002_AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3",
+    "status": "ACTIVE_FINITE_GATE1_FROZEN_WAVE_CTRL001_CTRL002_PASS_CTRL003_AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED",
     "owner": "Veroxa Build Program",
     "created_at": "2026-09-01T03:40:27Z",
-    "updated_at": "2026-09-03T04:55:00Z",
+    "updated_at": "2026-09-04T02:20:39Z",
     "start_condition": "Adopted Operations Manual v2.0, recorded Gate 0 Current State and placement, and FD-004 authority",
     "terminal_condition": "CTRL-001 through CTRL-008 independently verified; terminal evidence and Current State recorded; runner and guard disabled cleanly",
     "supersedes": [],
@@ -31,29 +31,82 @@
     {"dependency": "BOOT-000", "state": "SOURCE_IDENTITY_RECORDED_NOT_INDEPENDENTLY_VERIFIED_HERE"}
   ],
   "authority": {
-    "authorization_id": "VXA-AUTH-G1A-2026-09-03-009",
+    "authorization_id": "VXA-AUTH-G1A-2026-09-03-016",
     "authorization_version": "1.0.0",
-    "scope": "one bounded CTRL-002 recovery envelope, at most six additional automatic executions of only the unchanged PR #2-bound PostgreSQL 17 workflow under anti-loop controls, and exactly one final GPT-5.6-sol Ultra verifier preferring the verifier that issued comment 5518235862 and otherwise one replacement only if unavailable, under zero paid spend",
-    "correction_strategy": "guardian-owned-canonical-atomic-pass-integrity",
+    "command_id": "CMD-G1A-CTRL003-PORTABLE-PROVENANCE-RECOVERY-2026-09-03-016",
+    "activation_nonce": "9793f5c7c7dc54223ff9d133249034e4",
+    "scope": "one bounded portable-provenance recovery for CTRL-003 on existing stacked draft PR #3: one detached initial reconciliation candidate from exact head 506c4fa4bb5a11e50c1226be4325ace08f21c0f2, independent candidate audit before activation, at most two new zero-cost 12-minute automatic workflow executions after fresh exact-candidate audits, and exactly one final GPT-5.6-sol Ultra verifier after successful-head freeze",
+    "correction_strategy": "portable-provenance-recovery-preserving-proven-technical-source",
     "correction_strategies_authorized": 1,
     "correction_strategies_used": 1,
-    "maximum_workflow_executions": 6,
-    "workflow_executions_used": 2,
-    "workflow_executions_remaining": 4,
-    "normal_workflow_executions": 3,
-    "normal_workflow_executions_used": 2,
-    "normal_workflow_executions_remaining": 1,
-    "audited_workflow_executions": 2,
-    "reserved_final_workflow_executions": 1,
+    "maximum_workflow_executions": 2,
+    "workflow_executions_used": 0,
+    "workflow_executions_remaining": 2,
+    "maximum_job_minutes_per_run": 12,
+    "maximum_hosted_job_minutes": 24,
+    "hosted_job_minutes_used": 0,
+    "hosted_job_minutes_remaining": 24,
+    "candidate_bound_audit_required_before_each_execution": true,
+    "candidate_bound_audits_completed": 0,
+    "candidate_bound_audits_remaining": 2,
+    "fresh_execution_role_contexts_used": 1,
+    "fresh_execution_role_contexts_remaining": 3,
+    "execution_role_model_turns_used": 1,
+    "execution_role_model_turns_remaining": 5,
+    "executor_turns_used": 1,
+    "executor_turns_remaining": 2,
+    "maximum_external_spend_usd": 0,
     "final_independent_verifier_count": 1,
     "preferred_verifier_model": "GPT-5.6-sol",
     "preferred_verifier_reasoning": "Ultra",
-    "preferred_verifier_comment_to_reuse": 5518235862,
-    "replacement_verifier_permitted_only_if_preferred_unavailable": true,
+    "prior_ctrl002_verifier_addressable": false,
+    "replacement_verifier_count_permitted": 1,
+    "candidate_auditors_used": 0,
+    "candidate_auditors_remaining": 2,
+    "final_verifiers_used": 0,
+    "final_verifiers_remaining": 1,
     "full_proposed_levels_a_through_c_active": false,
     "level_c_active": false,
     "level_d_active": false,
     "level_e_active": false
+  },
+  "provenance_recovery": {
+    "portable_release_id": "VXA-PROMPT-RELEASE-G1A-CTRL003-2026-09-04-018",
+    "admission_comment_id": 5534690762,
+    "admission_comment_author": "farazmunirgohar-vxa",
+    "admission_comment_created_at": "2026-09-04T02:12:23Z",
+    "canonical_inner_prompt_utf8_bytes": 34377,
+    "canonical_inner_prompt_sha256": "376bdcea9de209b295d7ca8b5912d9eb3bf3beb867517b12a52c853ae19cfd4d",
+    "method_commit_oid": "2fedeac322b6bafa9927d1c443f52c9635847641",
+    "method_bindings_sha256": "7c62500a479444dc9accf4d02095397214ce0d4b299a4d3a2dfa9e6792f62fb9",
+    "staff_dispatch_packet_id": "VXA-STAFF-CTRL003-EXECUTOR-016-01",
+    "staff_dispatch_nonce": "4ac964cb22f977838137ea83989d5525",
+    "staff_dispatch_input_manifest_sha256": "66f735648889663d84cc7ca4e6ed47034805708797678c6cde1e93570c2cfef7",
+    "staff_dispatch_dedupe_key": "be22ebf6c51431538b4dddb484fa71a058ef0d1658ffd19a8a2db389454de8a2",
+    "staff_role_path": "/root/ctrl003_executor_016",
+    "no_staff_result_invented": true,
+    "prior_authorization_dispositions": {
+      "VXA-AUTH-G1A-2026-09-03-011": "PROVENANCE_UNVERIFIED_QUARANTINED_NON_CURRENT_ZERO_AUTHORITY_ZERO_CAPACITY",
+      "VXA-AUTH-G1A-2026-09-03-012": "NON_OPERATIVE_COMPARISON_DRAFT_ZERO_AUTHORITY_ZERO_CAPACITY",
+      "VXA-AUTH-G1A-2026-09-03-013": "NON_OPERATIVE_COMPARISON_DRAFT_ZERO_AUTHORITY_ZERO_CAPACITY",
+      "VXA-AUTH-G1A-2026-09-03-014": "RELEASED_UNRETURNED_ZERO_AUTHORITY_ZERO_CAPACITY",
+      "VXA-AUTH-G1A-2026-09-03-015": "TERMINAL_READ_ONLY_HOLD_ZERO_MUTATIONS_ZERO_EXECUTION_ROLE_CAPACITY"
+    },
+    "authorization_011_quarantined_comments": {"source_run_checkpoint_comment_id": 5528905267, "success_freeze_comment_id": 5528926271, "self_described_verifier_pass_comment_id": 5529123012, "terminal_closeout_pass_comment_id": 5529140092, "audit_verification_and_pass_claims_current": false},
+    "founder_handoff_decision": "one Veroxa action prompt per new chat; every terminal disposition except explicit founder STOP or REVOKE requires exactly one independently Prompt-Steward-reviewed portable next-action prompt, not executed in the closing chat",
+    "handoff_creates_second_controller_tracker_pointer_persistent_process_or_peer_network": false
+  },
+  "prior_authorization_010_closeout": {
+    "authorization_id": "VXA-AUTH-G1A-2026-09-03-010",
+    "status": "CLOSED_WORKFLOW_BUDGET_EXHAUSTED_RUN6_FAILURE",
+    "maximum_workflow_executions": 6,
+    "workflow_executions_used": 6,
+    "workflow_executions_remaining": 0,
+    "terminal_workflow_run_id": 33739818093,
+    "terminal_workflow_job_id": 100598845832,
+    "terminal_failure_checkpoint_comment_id": 5523743861,
+    "unused_capacity_transferable": false,
+    "superseded_as_ctrl003_execution_authority_by": "VXA-AUTH-G1A-2026-09-03-011"
   },
   "atomic_pass_integrity_blocked_predecessor": {
     "commit": "577e7cdb5adc05321e7f37ec15b259265563a05f",
@@ -130,31 +183,157 @@
     "consecutive_no_progress_cycles": 0,
     "complete_log_fetch_count": 1
   },
+  "ctrl003_run_1_failure": {
+    "commit": "a1ecc491f40e73606fcdc75b7999a6312eefc1ec",
+    "tree": "0f30b3be8a8d529be17cecfb8dac9d5e8826733c",
+    "parent": "d80294100278f047e4b2674d8d778bb95c7635e1",
+    "source_bundle_sha256": "220564eca2b42ca4e12c0c70a78fce87f3394294f895eb65244f696e13b2d637",
+    "workflow_run_id": 33729175132,
+    "workflow_job_id": 100564965675,
+    "workflow_result": "FAILURE_CLIENT_VERSION_GUARD_BEFORE_CTRL003_MIGRATION",
+    "artifact_count": 0,
+    "failure_checkpoint_comment_id": 5522318309,
+    "failure_fingerprint": "Run complete CTRL-003 PostgreSQL 17.11 proof / client-version precondition / runner compatibility guard, no SQLSTATE / compatible host psql 16.15 rejected before migration 003",
+    "measurable_progress": true,
+    "strategy_revision": 0,
+    "repair": "Add explicit compatible-client regression and query exact server_version 17.11 before migration 003; preserve every SQL and coordinator invariant."
+  },
+  "ctrl003_run_2_failure": {
+    "commit": "4a3515882759d5347ade3ea0d67abf9542e19e2b",
+    "tree": "bf489964d9e08d22238bf430f0ca8cf297078c3b",
+    "parent": "a1ecc491f40e73606fcdc75b7999a6312eefc1ec",
+    "source_bundle_sha256": "24299decab9d7a68b1462b13c73d14f5cd392dbfa2a49edbfc16fde685c93aa0",
+    "workflow_run_id": 33730012470,
+    "workflow_job_id": 100567549563,
+    "workflow_result": "FAILURE_BOOTSTRAP_READBACK_PSQL_SUBSTITUTION_SQLSTATE_42601",
+    "artifact_count": 0,
+    "failure_checkpoint_comment_id": 5522426768,
+    "failure_fingerprint": "Run complete CTRL-003 PostgreSQL 17.11 proof / db/tests/ctrl003_bootstrap_readback.sql:22 / PostgreSQL syntax error SQLSTATE 42601 / psql substitution token remained literal inside a dollar-quoted DO body",
+    "prior_failure_fingerprint_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "strategy_revision": 0,
+    "complete_log_retrieval_attempts": 1,
+    "repair": "Move checksum substitution into top-level psql flow and statically forbid substitution tokens inside the variable-free readback DO body; preserve migration and coordinator invariants."
+  },
+  "ctrl003_run_3_failure": {
+    "commit": "a468f2e32cf5f514b7745b2c444c8271b892def0",
+    "tree": "de74020ca15b87391ed67b7ba6ef3ef9e58f3802",
+    "parent": "4a3515882759d5347ade3ea0d67abf9542e19e2b",
+    "source_bundle_sha256": "d191f7aad52e720216f7d859961f2a1a376a597c95daddf40ff9b5b97f84e8e1",
+    "workflow_run_id": 33731229847,
+    "workflow_job_id": 100571400518,
+    "workflow_result": "FAILURE_AMBIGUOUS_PLPGSQL_LOCK_CLAIM_SQLSTATE_42702",
+    "artifact_count": 0,
+    "failure_checkpoint_comment_id": 5522584188,
+    "failure_fingerprint": "Run complete CTRL-003 PostgreSQL 17.11 proof / db/tests/003_ctrl003.sql:299 / ambiguous PL/pgSQL column reference SQLSTATE 42702 / local claim variable collided with unqualified unnest claim aliases",
+    "prior_failure_fingerprints_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "strategy_revision": 0,
+    "complete_log_retrieval_attempts": 1,
+    "repair": "Qualify both lock serialization aliases and add positive behavioral plus static collision regressions; preserve the serialization predicate."
+  },
+  "ctrl003_run_4_failure": {
+    "commit": "4120d85a4fc79b86a7b991ecc5ea5ee75e88368a",
+    "tree": "a4d93fbff56527d364e538948458725f84d35e27",
+    "parent": "a468f2e32cf5f514b7745b2c444c8271b892def0",
+    "source_bundle_sha256": "aca8607626e540e59dc7e1b9aa1e4bce0b34e2824e918df17929374918423cae",
+    "workflow_run_id": 33733447003,
+    "workflow_job_id": 100578437456,
+    "workflow_result": "FAILURE_TASK_ATTEMPT_GENERATION_HISTORY_UNIQUE_SQLSTATE_23505",
+    "artifact_count": 0,
+    "source_checkpoint_comment_id": 5522866251,
+    "failure_checkpoint_comment_id": 5522882670,
+    "failure_fingerprint": "Run complete CTRL-003 PostgreSQL 17.11 proof / disjoint contender phase / unique violation SQLSTATE 23505 / conflicting task-attempt-generation uniqueness prevented same-attempt append-only takeover history",
+    "prior_failure_fingerprints_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "strategy_revision": 0,
+    "complete_log_retrieval_attempts": 1,
+    "repair": "Replace the conflicting unique index with a non-unique history index and prove same-attempt supersession plus a newer fence."
+  },
+  "ctrl003_run_5_failure": {
+    "commit": "18d67223059b88204bd7e7be59b973175f200ca2",
+    "tree": "1c2808aa5b8671b1b3d4567d395a9cc0cfeec56c",
+    "parent": "4120d85a4fc79b86a7b991ecc5ea5ee75e88368a",
+    "source_bundle_sha256": "d486a1d0fc4d46d9db982ae7837b9db157eeccc2189f3662ebd142e46f031a23",
+    "workflow_run_id": 33735298452,
+    "workflow_job_id": 100584319558,
+    "workflow_result": "FAILURE_RESTORE_EQUIVALENT_ACL_PHYSICAL_SERIALIZATION",
+    "artifact_count": 0,
+    "source_checkpoint_comment_id": 5523115658,
+    "failure_checkpoint_comment_id": 5523226376,
+    "failure_fingerprint": "Run complete CTRL-003 PostgreSQL 17.11 proof / backup-restore exact catalog-data comparison / no SQLSTATE / raw ACL-array text made equivalent restored privilege sets order-sensitive",
+    "prior_failure_fingerprints_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "strategy_revision": 0,
+    "complete_log_retrieval_attempts": 1,
+    "complete_log_characters": 51849,
+    "complete_log_lines": 641,
+    "repair": "Canonicalize effective ACL privilege tuples and adjacent set-valued catalog inputs; bind the build_control schema ACL/owner and logical fence-sequence state/configuration; establish and prove global PUBLIC-free defaults for future guardian functions and types; use a full disposable-database archive so database-local default ACLs round-trip; and add complete per-section and static regressions without changing the coordinator architecture or persistent-runtime boundary."
+  },
+  "ctrl003_run_6_failure": {
+    "commit": "ec7ae4fdd960d7939c92c1f195b04802f2b103de",
+    "tree": "bef27fc5bfd54482346b96b353d3114e3838652b",
+    "parent": "18d67223059b88204bd7e7be59b973175f200ca2",
+    "source_bundle_sha256": "b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970",
+    "workflow_run_id": 33739818093,
+    "workflow_job_id": 100598845832,
+    "workflow_result": "FAILURE_ACL_ARRAY_DIMENSION_INDEX_RELKIND",
+    "artifact_count": 0,
+    "source_checkpoint_comment_id": 5523712379,
+    "failure_checkpoint_comment_id": 5523743861,
+    "failure_fingerprint": "Run complete CTRL-003 PostgreSQL 17.11 proof / db/tests/ctrl003_catalog_fingerprint.sql:353 / psql exit 3 / ACL arrays must be one-dimensional / ACL-inapplicable pg_class relkind i index reached the invalid zero-dimensional ACL fallback",
+    "actual_acl_inapplicable_relkind": "i",
+    "actual_object_type": "index",
+    "actual_build_control_relkinds": ["S", "i", "r", "v"],
+    "terminal_comment_view_diagnosis_rejected": true,
+    "prior_failure_fingerprints_absent": true,
+    "measurable_progress": true,
+    "consecutive_no_progress_cycles": 0,
+    "strategy_revision": 0,
+    "complete_log_retrieval_attempts": 1,
+    "complete_log_characters": 75750,
+    "complete_log_lines": 964,
+    "repair": "Enumerate every build_control relkind in the synthetic proof, route ACL-bearing relation kinds through their exact effective PostgreSQL defaults, route ACL-inapplicable kinds including index relkind i directly to deterministic empty JSON without calling aclexplode on a zero-dimensional array, and compare the source and restored inventories and fingerprints; no migration, coordinator invariant, or architecture change."
+  },
   "physical_architecture": {
     "canonical_repository": "farazmunirgohar-vxa/Veroxa-2.2",
     "repository_id": "1353041974",
     "default_branch": "Veroxa",
     "baseline_sha": "3d1a45dc6801b4344a248e6a6f7d88692d725871",
-    "active_work_branch": "build/gate1-ctrl-002",
-    "stacked_base": "build/gate1-ctrl-001",
-    "stacked_pull_request": 2,
-    "source_layout": ["docs/", "db/", "scripts/", "ci/drafts/", ".github/workflows/ctrl001.yml", ".github/workflows/ctrl002.yml"],
-    "build_test_database": "one disposable PostgreSQL 17 GitHub Actions service for the bound CTRL-002 draft PR; no persistent or external database mutation",
+    "active_work_branch": "build/gate1-ctrl-003",
+    "stacked_base": "build/gate1-ctrl-002",
+    "stacked_pull_request": 3,
+    "pull_request_state": "open draft unmerged same-repository head",
+    "substantive_commit": "d80294100278f047e4b2674d8d778bb95c7635e1",
+    "substantive_tree": "bd907ae5af326fb331407241c2bbbc0684917774",
+    "last_failed_candidate_commit": "ec7ae4fdd960d7939c92c1f195b04802f2b103de",
+    "last_failed_candidate_tree": "bef27fc5bfd54482346b96b353d3114e3838652b",
+    "last_failed_source_bundle_sha256": "b88997c33bde8e3af022ffe59dfde3214ff48d87c999b6072d71b67e76d38970",
+    "authorization_016_starting_head": "506c4fa4bb5a11e50c1226be4325ace08f21c0f2",
+    "authorization_016_starting_tree": "a6b0bfcb1f2a08b646b8b798e5045de30c0e8c0c",
+    "authorization_016_candidate_sole_parent": "506c4fa4bb5a11e50c1226be4325ace08f21c0f2",
+    "authorization_016_starting_source_bundle_sha256": "8c80cebb3ea805bb2218d9cdedb0c972b5a30e49673f96bb9e2d79e012542be4",
+    "source_layout": ["docs/", "db/", "scripts/", "ci/drafts/", ".github/workflows/ctrl001.yml", ".github/workflows/ctrl002.yml", "byte-identical PR #3-bound CTRL-003 active and inactive workflows"],
+    "build_test_database": "one pristine disposable PostgreSQL 17.11 GitHub Actions service for the exact PR #3-bound CTRL-003 workflow; no persistent or external database mutation",
     "deployed_runtime": null,
     "product_infrastructure": null
   },
   "tasks": [
     {"task_id": "CTRL-001", "status": "PASSED", "depends_on": []},
-    {"task_id": "CTRL-002", "status": "AUTH009_EXECUTION2_PENDING_TRIGGER_FIXTURE_REPAIR_PENDING_EXECUTION3", "depends_on": ["CTRL-001 PASSED"]},
-    {"task_id": "CTRL-003", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-002 independently verified"]},
+    {"task_id": "CTRL-002", "status": "PASSED", "depends_on": ["CTRL-001 PASSED"]},
+    {"task_id": "CTRL-003", "status": "AUTH016_DETACHED_RECONCILIATION_CANDIDATE_AUDIT_REQUIRED", "depends_on": ["CTRL-002 independently verified PASS"]},
     {"task_id": "CTRL-004", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-003 independently verified"]},
     {"task_id": "CTRL-005", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-004 independently verified"]},
     {"task_id": "CTRL-006", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-005 independently verified"]},
     {"task_id": "CTRL-007", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-006 independently verified"]},
     {"task_id": "CTRL-008", "status": "BLOCKED_DEPENDENCY", "depends_on": ["CTRL-007 independently verified"]}
   ],
-  "active_task": "CTRL-002",
-  "next_task_pointer": "CTRL-002",
+  "active_task": "CTRL-003",
+  "next_task_pointer": "CTRL-003",
   "explicit_boundary": [
     "No Product feature work",
     "No old-code import or old-task resumption",
@@ -191,6 +370,7 @@
     "hosted_paid_runs": 0,
     "preserved_ctrl001_workflows": 1,
     "active_ctrl002_workflows": 1,
+    "active_ctrl003_workflows": 1,
     "maximum_job_minutes_per_run": 12,
     "observed_standard_runner_attempts_before_correction": 3,
     "ctrl002_materially_distinct_repair_strategy_ceiling": 2,
@@ -201,31 +381,58 @@
     "historical_separate_ctrl002_verifier_agents_before_this_authorization": 1,
     "additional_historical_verifier_agents_authorized_before_this_authorization": 0
     ,"observed_ctrl002_workflow_executions_before_this_authorization": 8
-    ,"observed_ctrl002_workflow_executions_total": 10
+    ,"observed_ctrl002_workflow_executions_total": 11
     ,"atomic_pass_integrity_correction_strategies_authorized": 1
     ,"atomic_pass_integrity_correction_strategies_used": 1
     ,"maximum_ctrl002_workflow_executions_this_authorization": 6
-    ,"ctrl002_workflow_executions_used_this_authorization": 2
-    ,"ctrl002_workflow_executions_remaining_this_authorization": 4
-    ,"normal_workflow_executions": 3
-    ,"normal_workflow_executions_used": 2
-    ,"normal_workflow_executions_remaining": 1
-    ,"audited_workflow_executions": 2
-    ,"reserved_final_workflow_executions": 1
+    ,"ctrl002_workflow_executions_used_this_authorization": 3
+    ,"ctrl002_workflow_executions_remaining_this_authorization": 0
+    ,"authorization_010_maximum_ctrl003_workflow_executions": 6
+    ,"authorization_010_ctrl003_workflow_executions_used": 6
+    ,"authorization_010_ctrl003_workflow_executions_remaining": 0
     ,"final_independent_verifier_count": 1
     ,"final_independent_verifier_model": "GPT-5.6-sol"
     ,"final_independent_verifier_reasoning": "Ultra"
-    ,"preferred_verifier_prior_comment_id": 5518235862
+    ,"preferred_verifier_prior_comment_id": 5520921387
     ,"replacement_verifier_permitted_only_if_preferred_unavailable": true
+    ,"maximum_ctrl003_workflow_executions_this_authorization": 2
+    ,"ctrl003_workflow_executions_used_this_authorization": 0
+    ,"ctrl003_workflow_executions_remaining_this_authorization": 2
+    ,"maximum_ctrl003_hosted_job_minutes": 24
+    ,"ctrl003_hosted_job_minutes_used_this_authorization": 0
+    ,"ctrl003_hosted_job_minutes_remaining_this_authorization": 24
+    ,"candidate_bound_audit_required_before_each_execution": true
+    ,"candidate_bound_audits_completed_this_authorization": 0
+    ,"candidate_bound_audits_remaining_this_authorization": 2
+    ,"candidate_auditors_used_this_authorization": 0
+    ,"candidate_auditors_remaining_this_authorization": 2
+    ,"final_verifiers_used_this_authorization": 0
+    ,"final_verifiers_remaining_this_authorization": 1
+    ,"fresh_execution_role_contexts_used_this_authorization": 1
+    ,"fresh_execution_role_contexts_remaining_this_authorization": 3
+    ,"execution_role_model_turns_used_this_authorization": 1
+    ,"execution_role_model_turns_remaining_this_authorization": 5
+    ,"executor_turns_used_this_authorization": 1
+    ,"executor_turns_remaining_this_authorization": 2
+    ,"real_wave_concurrency_budget": 1
+    ,"real_wave_concurrency_budget_raised": false
   },
   "material_holds": [
     "CTRL-001 is exact-head PASS; PR #1 must remain open, draft, unmerged, and source-frozen.",
-    "The CTRL-001 workflow remains byte-identical and PR #1-bound; exactly one separate CTRL-002 workflow may execute only on the new stacked draft PR and build/gate1-ctrl-002.",
+    "CTRL-002 is exact-head verified PASS on commit 20a8647a942d6a02aa2b99e506374f27da1b6d37; PR #2 remains open, draft, unmerged, correctly stacked, and source-frozen.",
     "CTRL-002 execution 1 under authorization -007, run/job 33696236524 / 100465590531 on exact head be8a36a4f0278890d246c3372269f5c049ddd6ca, passed exact-head, static, guard, and full frozen CTRL-001 proofs but failed only because a stale-epoch negative fixture expected the prior error wording.",
     "The authorization -007 final workflow run/job 33697035388 / 100468032950 succeeded at exact head 577e7cdb5adc05321e7f37ec15b259265563a05f, tree 368cb562c15baa99a0eb8454ccb56f23933072d2, parent be8a36a4f0278890d246c3372269f5c049ddd6ca, and source bundle 74e32a5e4f03061ebaa968502ac019ecb60446ef574cc690aba70c379a047208, but verifier DENY comment 5518235862 and terminal blocker 5518241743 froze it without PASS.",
-    "Authorization -009 execution 1 removed the owner-role FK SQLSTATE 42501 fingerprint. Execution 2, run/job 33716507923 / 100526708378 at exact head d14c55b5709827d812ca8c05f6ff41d7fdf1c455, removed the invalid-enum fingerprint and advanced to line 1408, where ALTER TABLE encountered valid earlier deferred constraint-trigger events before the legacy malformed-PASS fixture. The localized drain-and-restore repair is pending execution 3; two of six runs are used and four remain.",
-    "After a successful final exact-head workflow, exactly one GPT-5.6-sol Ultra verifier may act, preferring reactivation of the verifier that issued comment 5518235862 and permitting exactly one replacement only if that identity is unavailable.",
-    "CTRL-003 through CTRL-008 remain dependency-blocked and cannot be advanced under this authority.",
+    "Authorization -009 closed at terminal CTRL-002 VERIFIED PASS; its three unused executions expired and are non-transferable.",
+    "Authorization -010 closed after its sixth and final workflow execution failed at the PostgreSQL catalog fingerprint; all six executions are consumed and its capacity is non-transferable.",
+    "Run 33739818093 / job 100598845832 failed with zero artifacts at db/tests/ctrl003_catalog_fingerprint.sql:353 because index relkind i reached an invalid zero-dimensional ACL fallback; comments 5523712379 and 5523743861 preserve the source and terminal failure evidence.",
+    "Authorization -011 is provenance-unverified, quarantined, non-current, and zero-capacity. Its source, commits, complete logs, comments, successful historical run, and technical results remain preserved as observations only and are not retroactively ratified.",
+    "Authorizations -012 and -013 are non-operative comparison drafts; -014 was released but unreturned; and -015 ended in terminal read-only HOLD with zero mutations and zero execution-role capacity. All are non-current with zero authority and zero capacity.",
+    "Authorization -016 is the sole current execution authority. It permits only the detached initial provenance-reconciliation candidate from exact parent 506c4fa4bb5a11e50c1226be4325ace08f21c0f2, independent candidate audit before activation, at most two new zero-cost 12-minute workflow executions after fresh exact-candidate audits, and exactly one GPT-5.6-sol Ultra verifier after successful-head freeze.",
+    "The -016 reconciliation candidate preserves the locally clear index-relkind repair and every technical assertion, but no candidate-bound audit or authorization -016 hosted execution has completed; CTRL-003 remains without PASS and CTRL-004 remains blocked.",
+    "At initial-candidate construction the exact used/ceiling counters are hosted runs 0/2, hosted job minutes 0/24, candidate auditors 0/2, final verifiers 0/1, fresh execution-role contexts 1/4, execution-role model turns 1/6, and executor turns 1/3; every later candidate, comment, validation, and closeout must record actual used and remaining values.",
+    "The founder's standing handoff decision is one action prompt per new chat with one independently Prompt-Steward-reviewed portable next-action prompt at terminal disposition other than explicit STOP or REVOKE; it creates no second controller, tracker, next-task pointer, persistent process, or peer network.",
+    "WAVE-G1-001 and control_epoch 1 remain immutable, its real concurrency budget remains one, and parallel proof is isolated to a synthetic wave.",
+    "CTRL-004 through CTRL-008 remain dependency-blocked and cannot be advanced under this authority.",
     "Any need for Level C, D, or E action requires a new exact authorization.",
     "The Build OS runtime placement remains undecided beyond source and disposable local test definition."
   ],

@@ -1,20 +1,23 @@
 {
   "name": "veroxa-2-2-gate1-build-control",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Controlled PostgreSQL 17 verification candidate for Veroxa Gate 1 CTRL-001 and CTRL-002",
+  "description": "Controlled PostgreSQL 17 verification candidate for Veroxa Gate 1 CTRL-001 through CTRL-003",
   "type": "module",
   "engines": {
     "node": ">=24 <25"
   },
   "scripts": {
-    "test": "npm run test:ctrl002-static && npm run test:ctrl002-runner-guard",
+    "test": "npm run test:ctrl003-static && npm run test:ctrl003-runner-guard",
     "test:static": "node scripts/validate.mjs",
     "test:runner-guard": "node scripts/test-postgres.mjs --self-test-target-safety",
     "test:postgres": "node scripts/test-postgres.mjs",
     "test:ctrl002-static": "node scripts/validate-ctrl002.mjs",
     "test:ctrl002-runner-guard": "node scripts/test-ctrl002-postgres.mjs --self-test-target-safety",
     "test:ctrl002-postgres": "node scripts/test-ctrl002-postgres.mjs",
-    "test:all": "npm test && npm run test:postgres && npm run test:ctrl002-postgres"
+    "test:ctrl003-static": "node scripts/validate-ctrl003.mjs",
+    "test:ctrl003-runner-guard": "node scripts/test-ctrl003-postgres.mjs --self-test-target-safety",
+    "test:ctrl003-postgres": "node scripts/test-ctrl003-postgres.mjs",
+    "test:all": "npm test && npm run test:postgres && npm run test:ctrl002-postgres && npm run test:ctrl003-postgres"
   }
 }

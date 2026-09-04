@@ -1,0 +1,179 @@
+\set ON_ERROR_STOP on
+\set VERBOSITY verbose
+
+\if :{?ctrl001_migration_sha256}
+\else
+  \echo 'ERROR: ctrl001_migration_sha256 is required'
+  \quit 3
+\endif
+\if :{?ctrl002_migration_sha256}
+\else
+  \echo 'ERROR: ctrl002_migration_sha256 is required'
+  \quit 3
+\endif
+\if :{?ctrl003_migration_sha256}
+\else
+  \echo 'ERROR: ctrl003_migration_sha256 is required'
+  \quit 3
+\endif
+
+BEGIN;
+
+SELECT pg_advisory_xact_lock(hashtextextended(
+  'veroxa-2.2/build-control/CTRL-003', 0
+));
+
+DO $preconditions$
+BEGIN
+  IF to_regclass('build_control.schema_migrations') IS NULL
+    OR to_regclass('build_control.task_pass_closeouts') IS NULL
+    OR to_regprocedure('build_control.task_pass_bundle_is_complete(text,integer)')
+      IS NULL
+  THEN
+    RAISE EXCEPTION 'CTRL-001 or CTRL-002 prerequisite objects are missing';
+  END IF;
+END;
+$preconditions$;
+
+SELECT count(*) FILTER (
+         WHERE migration_id = '001_build_control_ctrl001'
+           AND checksum_sha256 = :'ctrl001_migration_sha256'
+       )::integer AS matching_ctrl001,
+       count(*) FILTER (
+         WHERE migration_id = '001_build_control_ctrl001'
+           AND checksum_sha256 <> :'ctrl001_migration_sha256'
+       )::integer AS conflicting_ctrl001,
+       count(*) FILTER (
+         WHERE migration_id = '002_build_control_program_dag'
+           AND checksum_sha256 = :'ctrl002_migration_sha256'
+       )::integer AS matching_ctrl002,
+       count(*) FILTER (
+         WHERE migration_id = '002_build_control_program_dag'
+           AND checksum_sha256 <> :'ctrl002_migration_sha256'
+       )::integer AS conflicting_ctrl002,
+       count(*) FILTER (
+         WHERE migration_id = '003_build_control_coordinator_safety'
+           AND checksum_sha256 = :'ctrl003_migration_sha256'
+       )::integer AS matching_ctrl003,
+       count(*) FILTER (
+         WHERE migration_id = '003_build_control_coordinator_safety'
+           AND checksum_sha256 <> :'ctrl003_migration_sha256'
+       )::integer AS conflicting_ctrl003
+FROM build_control.schema_migrations
+\gset
+
+\if :conflicting_ctrl001
+  \echo 'ERROR: CTRL-001 prerequisite checksum conflicts'
+  ROLLBACK;
+  \quit 4
+\endif
+\if :matching_ctrl001
+\else
+  \echo 'ERROR: exact CTRL-001 prerequisite migration is not admitted'
+  ROLLBACK;
+  \quit 5
+\endif
+\if :conflicting_ctrl002
+  \echo 'ERROR: CTRL-002 prerequisite checksum conflicts'
+  ROLLBACK;
+  \quit 6
+\endif
+\if :matching_ctrl002
+\else
+  \echo 'ERROR: exact CTRL-002 prerequisite migration is not admitted'
+  ROLLBACK;
+  \quit 7
+\endif
+\if :conflicting_ctrl003
+  \echo 'ERROR: CTRL-003 migration ID already exists with a different checksum'
+  ROLLBACK;
+  \quit 8
+\endif
+
+\if :matching_ctrl003
+  \echo 'CTRL-003 migration already applied with matching checksum; verified no-op'
+\else
+  \ir ../migrations/003_build_control_coordinator_safety.sql
+
+  \if :{?ctrl003_test_fail_after_migration}
+    \if :ctrl003_test_fail_after_migration
+      SELECT 1 / 0 AS intentional_ctrl003_bootstrap_failure;
+    \endif
+  \endif
+
+  INSERT INTO build_control.schema_migrations (
+    migration_id, checksum_sha256, source_path
+  ) VALUES (
+    '003_build_control_coordinator_safety',
+    :'ctrl003_migration_sha256',
+    'db/migrations/003_build_control_coordinator_safety.sql'
+  );
+\endif
+
+DO $postconditions$
+BEGIN
+  IF to_regclass('build_control.coordinator_wave_policies') IS NULL
+    OR to_regclass('build_control.coordinator_authority_admissions') IS NULL
+    OR to_regclass('build_control.coordinator_authority_revocations') IS NULL
+    OR to_regclass('build_control.coordinator_leases') IS NULL
+    OR to_regclass('build_control.coordinator_lock_claims') IS NULL
+    OR to_regclass('build_control.coordinator_lease_events') IS NULL
+    OR to_regclass('build_control.coordinator_lease_heads') IS NULL
+    OR to_regclass('build_control.coordinator_runtime_state') IS NULL
+    OR to_regprocedure('build_control.canonical_lock_set(text[])') IS NULL
+    OR to_regprocedure('build_control.lock_set_sha256(text[])') IS NULL
+    OR to_regprocedure(
+      'build_control.acquire_coordinator_leader(text,text,text,bigint,text,integer,text,text,bigint,text,text[],integer,text,text)'
+    ) IS NULL
+    OR to_regprocedure(
+      'build_control.acquire_coordinator_task_lease(text,text,text,text,bigint,text,integer,text,text,bigint,bigint,text,text[],integer,text,text)'
+    ) IS NULL
+    OR to_regprocedure(
+      'build_control.heartbeat_coordinator_lease(text,text,text,bigint,bigint,bigint,text,integer,text,text,integer,text,text)'
+    ) IS NULL
+    OR to_regprocedure(
+      'build_control.checkpoint_coordinator_lease(text,text,text,bigint,bigint,bigint,text,integer,text,text,text,text,integer,boolean,text,text)'
+    ) IS NULL
+    OR to_regprocedure(
+      'build_control.pause_coordinator(text,text,text,bigint,bigint,bigint,text,integer,text,text,build_control.coordinator_pause_mode,text,text,integer,boolean,text,text)'
+    ) IS NULL
+    OR to_regprocedure(
+      'build_control.resume_coordinator(text,text,text,bigint,bigint,bigint,text,integer,text,text,text,text,bigint,text[],integer,text,boolean,text,text)'
+    ) IS NULL
+    OR to_regprocedure(
+      'build_control.release_coordinator_lease(text,text,text,bigint,bigint,bigint,text,integer,text,text,text,text)'
+    ) IS NULL
+    OR NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles AS role
+      WHERE role.rolname = 'veroxa_coordinator_guardian'
+        AND NOT role.rolcanlogin AND NOT role.rolsuper
+        AND NOT role.rolcreatedb AND NOT role.rolcreaterole
+        AND NOT role.rolinherit AND NOT role.rolreplication
+        AND NOT role.rolbypassrls
+    )
+    OR EXISTS (
+      SELECT 1 FROM pg_catalog.pg_auth_members AS membership
+      JOIN pg_catalog.pg_roles AS role
+        ON role.oid = membership.roleid OR role.oid = membership.member
+      WHERE role.rolname = 'veroxa_coordinator_guardian'
+    )
+    OR EXISTS (
+      SELECT 1 FROM pg_catalog.pg_class AS class
+      JOIN pg_catalog.pg_namespace AS namespace
+        ON namespace.oid = class.relnamespace
+      JOIN pg_catalog.pg_roles AS owner ON owner.oid = class.relowner
+      WHERE namespace.nspname = 'build_control'
+        AND class.relname LIKE 'coordinator_%'
+        AND class.relkind IN ('r', 'S', 'v')
+        AND owner.rolname <> 'veroxa_coordinator_guardian'
+    )
+  THEN
+    RAISE EXCEPTION 'CTRL-003 ledger exists but required objects are missing';
+  END IF;
+END;
+$postconditions$;
+
+\ir ../tests/ctrl003_bootstrap_readback.sql
+
+COMMIT;
+SELECT 'ctrl003-bootstrap-ok' AS ctrl003_bootstrap_result;

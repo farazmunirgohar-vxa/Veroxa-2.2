@@ -1,0 +1,64 @@
+{
+  "record_id": "CTRL-002-PASS-EVIDENCE",
+  "record_type": "immutable_task_pass_evidence",
+  "version": "1.0.0",
+  "status": "VERIFIED_PASS",
+  "owner": "Veroxa Verification",
+  "created_at": "2026-09-03T05:20:00Z",
+  "updated_at": "2026-09-03T05:20:00Z",
+  "supersedes": [],
+  "superseded_by": null,
+  "task_id": "CTRL-002",
+  "program_id": "PROGRAM-A",
+  "gate_id": "GATE-001",
+  "wave_id": "WAVE-G1-001",
+  "control_epoch": 1,
+  "source": {
+    "repository": "farazmunirgohar-vxa/Veroxa-2.2",
+    "repository_id": 1353041974,
+    "branch": "build/gate1-ctrl-002",
+    "pull_request": 2,
+    "commit": "20a8647a942d6a02aa2b99e506374f27da1b6d37",
+    "tree": "ff485db6272507fba89ab452bde9102d23fa0b4d",
+    "parent": "d14c55b5709827d812ca8c05f6ff41d7fdf1c455",
+    "source_bundle_sha256": "dc262db6d69b47f54c74e1be71586081d5b8b95053caf183119053aa3e6307ae"
+  },
+  "execution": {
+    "workflow_run_id": 33717824464,
+    "workflow_job_id": 100530612835,
+    "workflow_attempt": 1,
+    "workflow_result": "success",
+    "artifact_count": 0,
+    "source_checkpoint_comment_id": 5520824629,
+    "successful_workflow_checkpoint_comment_id": 5520840508
+  },
+  "independent_verification": {
+    "model": "GPT-5.6-sol",
+    "reasoning": "Ultra",
+    "decision": "PASS",
+    "verifier_comment_id": 5520921387,
+    "terminal_verified_pass_comment_id": 5520931677
+  },
+  "governing_source": {
+    "document_id": "VEROXA-OPERATIONS-MANUAL-2.0",
+    "sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c"
+  },
+  "preserved_history": {
+    "failed_or_denied_candidate_count": 10,
+    "history_is_forward_only": true,
+    "all_prior_failures_denials_candidates_checkpoints_and_comments_preserved": true
+  },
+  "claims": {
+    "ctrl002_pass": true,
+    "gate1_pass": false,
+    "merge": false,
+    "release": false,
+    "deployment": false,
+    "product_os": false
+  },
+  "limitations": [
+    "This evidence incorporates already verified terminal CTRL-002 evidence without modifying the frozen CTRL-002 branch.",
+    "It authorizes no merge, release, deployment, persistent runtime, Product OS work, or later task.",
+    "CTRL-003 remains independently unverified until its exact-head workflow and separate verifier pass."
+  ]
+}
