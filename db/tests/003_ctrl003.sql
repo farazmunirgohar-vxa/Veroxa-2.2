@@ -502,6 +502,25 @@ SELECT pg_temp.assert_true(
   'committed checkpoint replay must be idempotent'
 );
 
+-- R1 baseline-portable regression: only original public API and original fixture.
+SELECT pg_temp.expect_failure(format($sql$
+  SELECT build_control.checkpoint_coordinator_lease(
+    %L, 'CTRL-811', 'ATTEMPT-CTRL-811-A', 1, %s, %s,
+    'TEST-AUTH-COORD-B', 1, 'A_COORDINATOR_MUTATION', %L,
+    'BOUNDARY-AFTER-WRITE', repeat('7',64), 6, false,
+    'coord-event:checkpoint-commit', repeat('8',64))
+$sql$, :'child_a_lease_id', :leader_fence, :child_a_fence,
+  :'child_a_lock_sha'), '23514:.*contradictory');
+SELECT pg_temp.expect_failure(format($sql$
+  SELECT build_control.checkpoint_coordinator_lease(
+    %L, 'CTRL-811', 'ATTEMPT-CTRL-811-A', 1, %s, %s,
+    'TEST-AUTH-COORD-B', 1, 'A_COORDINATOR_MUTATION', %L,
+    'BOUNDARY-AFTER-WRITE', repeat('6',64), 7, false,
+    'coord-event:checkpoint-commit', repeat('8',64))
+$sql$, :'child_a_lease_id', :leader_fence, :child_a_fence,
+  :'child_a_lock_sha'), '23514:.*contradictory');
+
+
 SAVEPOINT crash_during_release;
 SELECT build_control.release_coordinator_lease(
   :'child_a_lease_id', 'CTRL-811', 'ATTEMPT-CTRL-811-A', 1,
@@ -621,6 +640,113 @@ SELECT pg_temp.assert_true(
   ) = :'drain_event',
   'identical DRAIN must be idempotent'
 );
+
+-- R1 semantic replay: direct owner SQL calls must bind actual arguments,
+-- even when the caller repeats its declared request hash unchanged.
+DO $r1_semantic_replay$
+DECLARE
+  event_row build_control.coordinator_lease_events;
+  args text[];
+  changed text[];
+  function_name text;
+  actual_receipt text;
+  snapshot_before jsonb;
+  field_index integer;
+  replacement text;
+BEGIN
+  PERFORM pg_temp.assert_true((SELECT heartbeat_extend_seconds = 120
+    FROM build_control.coordinator_lease_events
+    WHERE idempotency_key = 'coord-event:heartbeat-child-a'),
+    'R1 original heartbeat extension is persisted independent of clipped expiry');
+  SELECT jsonb_agg(to_jsonb(e) ORDER BY event_id) INTO snapshot_before
+  FROM build_control.coordinator_lease_events e;
+  FOR event_row IN SELECT * FROM build_control.coordinator_lease_events
+    WHERE idempotency_key IN ('coord-event:heartbeat-child-a',
+      'coord-event:checkpoint-commit', 'coord-event:release-child-a',
+      'coord-event:drain-leader-a')
+  LOOP
+    args := ARRAY[quote_literal(event_row.lease_id), quote_literal(event_row.task_id),
+      quote_literal(event_row.attempt_id), event_row.runtime_generation::text,
+      event_row.leader_fence_token::text, event_row.fence_token::text,
+      quote_literal(event_row.authorization_record_id), event_row.authorization_version::text,
+      quote_literal(event_row.action_class), quote_literal(event_row.lock_set_sha256)];
+    CASE event_row.event_kind
+      WHEN 'heartbeat' THEN
+        function_name := 'heartbeat_coordinator_lease';
+        args := args || ARRAY['120'];
+      WHEN 'checkpoint' THEN
+        function_name := 'checkpoint_coordinator_lease';
+        args := args || ARRAY[quote_literal(event_row.checkpoint_boundary),
+          quote_literal(event_row.checkpoint_payload_sha256),
+          event_row.remaining_budget::text, event_row.ambiguous_effect::text];
+      WHEN 'drain' THEN
+        function_name := 'pause_coordinator';
+        args := args || ARRAY[quote_literal(event_row.pause_mode),
+          quote_literal(event_row.checkpoint_boundary),
+          quote_literal(event_row.checkpoint_payload_sha256),
+          event_row.remaining_budget::text, event_row.ambiguous_effect::text];
+      ELSE function_name := 'release_coordinator_lease';
+    END CASE;
+    args := args || ARRAY[quote_literal(event_row.idempotency_key),
+      quote_literal(event_row.request_sha256)];
+    EXECUTE format('SELECT build_control.%I(%s)', function_name,
+      array_to_string(args, ',')) INTO actual_receipt;
+    PERFORM pg_temp.assert_true(actual_receipt = event_row.event_id,
+      'R1 valid historic receipt including released child and paused leader');
+    -- Every null context/behavior/key/hash input must fail; no SQL NULL bypass.
+    FOR field_index IN 1..cardinality(args) LOOP
+      changed := args; changed[field_index] := 'NULL';
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+        function_name, array_to_string(changed, ',')), '(22023|23514|55000):');
+      IF field_index >= 11 AND field_index <= cardinality(args)-2 THEN
+        changed[cardinality(args)-1] := quote_literal('coord-event:r1-invalid-new');
+        PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+          function_name, array_to_string(changed, ',')), '22023:');
+      END IF;
+    END LOOP;
+    -- Same key/hash, changed fence for every public caller including release.
+    changed := args; changed[6] := (event_row.fence_token + 1)::text;
+    PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+      function_name, array_to_string(changed, ',')), '23514:.*contradictory');
+    FOR field_index IN 11..cardinality(args)-2 LOOP
+      changed := args;
+      IF function_name = 'heartbeat_coordinator_lease' THEN replacement := '119';
+      ELSIF function_name = 'pause_coordinator' AND field_index = 11 THEN replacement := quote_literal('FENCE');
+      ELSIF field_index = cardinality(args)-2 THEN replacement := (NOT event_row.ambiguous_effect)::text;
+      ELSIF field_index = cardinality(args)-3 THEN replacement := (event_row.remaining_budget-1)::text;
+      ELSIF field_index = cardinality(args)-4 THEN replacement := quote_literal(repeat('6',64));
+      ELSE replacement := quote_literal('BOUNDARY-CHANGED'); END IF;
+      changed[field_index] := replacement;
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+        function_name, array_to_string(changed, ',')), '23514:.*contradictory');
+    END LOOP;
+    IF function_name = 'heartbeat_coordinator_lease' THEN
+      FOREACH replacement IN ARRAY ARRAY['0','-1','2147483647'] LOOP
+        changed := args; changed[11] := replacement;
+        PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+          function_name, array_to_string(changed, ',')), '(22023|23514):');
+      END LOOP;
+    ELSIF function_name IN ('checkpoint_coordinator_lease','pause_coordinator') THEN
+      changed := args; changed[cardinality(args)-5] := quote_literal('bad-boundary');
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+        function_name, array_to_string(changed, ',')), '22023:');
+      changed := args; changed[cardinality(args)-4] := quote_literal('bad-hash');
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+        function_name, array_to_string(changed, ',')), '22023:');
+      changed := args; changed[cardinality(args)-3] := '-1';
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+        function_name, array_to_string(changed, ',')), '22023:');
+    END IF;
+  END LOOP;
+  PERFORM pg_temp.assert_true((SELECT count(*) = 4 FROM build_control.coordinator_lease_events
+    WHERE idempotency_key IN ('coord-event:heartbeat-child-a',
+      'coord-event:checkpoint-commit', 'coord-event:release-child-a',
+      'coord-event:drain-leader-a')), 'R1 requires all four replay fixtures');
+  PERFORM pg_temp.assert_true(snapshot_before = (SELECT jsonb_agg(to_jsonb(e) ORDER BY event_id)
+    FROM build_control.coordinator_lease_events e), 'R1 valid and rejected replays leave no event residue');
+END;
+$r1_semantic_replay$;
+
 SELECT pg_temp.expect_failure(format($sql$
   SELECT build_control.heartbeat_coordinator_lease(
     %L, 'CTRL-810', 'ATTEMPT-CTRL-810-A', 1, %s, %s,
@@ -985,6 +1111,34 @@ SELECT build_control.checkpoint_coordinator_lease(
   'coord-event:orphan-checkpoint', repeat('c',64)
 );
 SELECT pg_sleep(1.1);
+-- SR-N1: snapshot durable events, including stored expiry, before expired replay.
+SELECT jsonb_agg(to_jsonb(event) ORDER BY event_id)::text AS r1_expiry_event_snapshot
+FROM build_control.coordinator_lease_events AS event \gset
+
+SELECT pg_temp.assert_true(
+  build_control.heartbeat_coordinator_lease(
+    :'leader_b_lease_1', 'CTRL-820', 'ATTEMPT-CTRL-820-A', 1,
+    :leader_b_fence_1, :leader_b_fence_1, 'TEST-AUTH-COORD-E', 1,
+    'A_COORDINATOR_MUTATION', :'leader_b_lock_sha', 1,
+    'coord-event:heartbeat-before-expiry', repeat('a',64)) =
+    (SELECT event_id FROM build_control.coordinator_lease_events
+      WHERE idempotency_key = 'coord-event:heartbeat-before-expiry')
+  AND build_control.checkpoint_coordinator_lease(
+    :'leader_b_lease_1', 'CTRL-820', 'ATTEMPT-CTRL-820-A', 1,
+    :leader_b_fence_1, :leader_b_fence_1, 'TEST-AUTH-COORD-E', 1,
+    'A_COORDINATOR_MUTATION', :'leader_b_lock_sha',
+    'BOUNDARY-ORPHAN-SAFE', repeat('b',64), 4, false,
+    'coord-event:orphan-checkpoint', repeat('c',64)) =
+    (SELECT event_id FROM build_control.coordinator_lease_events
+      WHERE idempotency_key = 'coord-event:orphan-checkpoint'),
+  'R1 identical heartbeat/checkpoint receipt survives expiry without new expiry');
+SELECT pg_temp.assert_true(
+  (SELECT jsonb_agg(to_jsonb(event) ORDER BY event_id)
+   FROM build_control.coordinator_lease_events AS event)
+    = :'r1_expiry_event_snapshot'::jsonb,
+  'SR-N1 expired receipt replay preserves every event and stored expiry without residue');
+
+
 SELECT pg_temp.expect_failure(format($sql$
   SELECT build_control.heartbeat_coordinator_lease(
     %L, 'CTRL-820', 'ATTEMPT-CTRL-820-A', 1, %s, %s,

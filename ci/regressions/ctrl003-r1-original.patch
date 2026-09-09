@@ -1,0 +1,28 @@
+--- a/db/tests/003_ctrl003.sql
++++ b/db/tests/003_ctrl003.sql
+@@ -501,6 +501,25 @@
+   ) = :'checkpoint_event',
+   'committed checkpoint replay must be idempotent'
+ );
++
++-- R1 baseline-portable regression: only original public API and original fixture.
++SELECT pg_temp.expect_failure(format($sql$
++  SELECT build_control.checkpoint_coordinator_lease(
++    %L, 'CTRL-811', 'ATTEMPT-CTRL-811-A', 1, %s, %s,
++    'TEST-AUTH-COORD-B', 1, 'A_COORDINATOR_MUTATION', %L,
++    'BOUNDARY-AFTER-WRITE', repeat('7',64), 6, false,
++    'coord-event:checkpoint-commit', repeat('8',64))
++$sql$, :'child_a_lease_id', :leader_fence, :child_a_fence,
++  :'child_a_lock_sha'), '23514:.*contradictory');
++SELECT pg_temp.expect_failure(format($sql$
++  SELECT build_control.checkpoint_coordinator_lease(
++    %L, 'CTRL-811', 'ATTEMPT-CTRL-811-A', 1, %s, %s,
++    'TEST-AUTH-COORD-B', 1, 'A_COORDINATOR_MUTATION', %L,
++    'BOUNDARY-AFTER-WRITE', repeat('6',64), 7, false,
++    'coord-event:checkpoint-commit', repeat('8',64))
++$sql$, :'child_a_lease_id', :leader_fence, :child_a_fence,
++  :'child_a_lock_sha'), '23514:.*contradictory');
++
+ 
+ SAVEPOINT crash_during_release;
+ SELECT build_control.release_coordinator_lease(

@@ -288,6 +288,7 @@ CREATE TABLE build_control.coordinator_lease_events (
   remaining_budget integer,
   ambiguous_effect boolean,
   pause_mode build_control.coordinator_pause_mode,
+  heartbeat_extend_seconds integer,
   CONSTRAINT coordinator_lease_events_lease_fk
     FOREIGN KEY (lease_id)
     REFERENCES build_control.coordinator_leases (lease_id)
@@ -312,7 +313,8 @@ CREATE TABLE build_control.coordinator_lease_events (
   CONSTRAINT coordinator_lease_events_checkpoint_shape CHECK (
     CASE
       WHEN event_kind IN ('checkpoint', 'drain', 'fence') THEN
-        checkpoint_boundary ~ '^BOUNDARY-[A-Z0-9-]{3,120}$'
+        checkpoint_boundary IS NOT NULL
+        AND checkpoint_boundary ~ '^BOUNDARY-[A-Z0-9-]{3,120}$'
         AND checkpoint_payload_sha256 IS NOT NULL
         AND remaining_budget IS NOT NULL AND remaining_budget >= 0
         AND ambiguous_effect IS NOT NULL
@@ -323,9 +325,14 @@ CREATE TABLE build_control.coordinator_lease_events (
     END
   ),
   CONSTRAINT coordinator_lease_events_pause_shape CHECK (
-    (event_kind = 'drain' AND pause_mode = 'DRAIN')
-    OR (event_kind = 'fence' AND pause_mode = 'FENCE')
+    (event_kind = 'drain' AND pause_mode IS NOT NULL AND pause_mode = 'DRAIN')
+    OR (event_kind = 'fence' AND pause_mode IS NOT NULL AND pause_mode = 'FENCE')
     OR (event_kind NOT IN ('drain', 'fence') AND pause_mode IS NULL)
+  ),
+  CONSTRAINT coordinator_lease_events_heartbeat_shape CHECK (
+    CASE WHEN event_kind = 'heartbeat' THEN
+      heartbeat_extend_seconds IS NOT NULL AND heartbeat_extend_seconds > 0
+    ELSE heartbeat_extend_seconds IS NULL END
   )
 );
 
@@ -716,7 +723,8 @@ CREATE FUNCTION build_control.coordinator_append_event(
   p_checkpoint_payload_sha256 text DEFAULT NULL,
   p_remaining_budget integer DEFAULT NULL,
   p_ambiguous_effect boolean DEFAULT NULL,
-  p_pause_mode build_control.coordinator_pause_mode DEFAULT NULL
+  p_pause_mode build_control.coordinator_pause_mode DEFAULT NULL,
+  p_heartbeat_extend_seconds integer DEFAULT NULL
 )
 RETURNS text
 LANGUAGE plpgsql
@@ -745,6 +753,7 @@ BEGIN
       OR existing.remaining_budget IS DISTINCT FROM p_remaining_budget
       OR existing.ambiguous_effect IS DISTINCT FROM p_ambiguous_effect
       OR existing.pause_mode IS DISTINCT FROM p_pause_mode
+      OR existing.heartbeat_extend_seconds IS DISTINCT FROM p_heartbeat_extend_seconds
     THEN
       RAISE EXCEPTION 'contradictory coordinator event replay'
         USING ERRCODE = '23514';
@@ -769,7 +778,8 @@ BEGIN
   SELECT coalesce(max(sequence), 0) + 1 INTO next_sequence
   FROM build_control.coordinator_lease_events WHERE lease_id = p_lease_id;
   event_id_value := 'COORD-EVENT-' || encode(sha256(convert_to(
-    p_lease_id || ':' || next_sequence::text || ':' || p_request_sha256,
+    p_lease_id || ':' || next_sequence::text || ':' || p_request_sha256 ||
+    ':' || coalesce(p_heartbeat_extend_seconds::text, 'none'),
     'UTF8'
   )), 'hex');
   INSERT INTO build_control.coordinator_lease_events (
@@ -778,7 +788,7 @@ BEGIN
     authorization_record_id, authorization_version, action_class,
     lock_set_sha256, idempotency_key, request_sha256, database_time,
     expires_at, checkpoint_boundary, checkpoint_payload_sha256,
-    remaining_budget, ambiguous_effect, pause_mode
+    remaining_budget, ambiguous_effect, pause_mode, heartbeat_extend_seconds
   ) VALUES (
     event_id_value, p_lease_id, next_sequence, p_event_kind,
     lease_row.task_id, lease_row.attempt_id, lease_row.runtime_generation,
@@ -787,7 +797,7 @@ BEGIN
     lease_row.action_class, lease_row.lock_set_sha256,
     p_idempotency_key, p_request_sha256, database_now, p_expires_at,
     p_checkpoint_boundary, p_checkpoint_payload_sha256,
-    p_remaining_budget, p_ambiguous_effect, p_pause_mode
+    p_remaining_budget, p_ambiguous_effect, p_pause_mode, p_heartbeat_extend_seconds
   );
   RETURN event_id_value;
 END;
@@ -1313,12 +1323,17 @@ CREATE FUNCTION build_control.coordinator_find_event_replay(
   p_authorization_record_id text,
   p_authorization_version integer,
   p_action_class text,
-  p_lock_set_sha256 text
+  p_lock_set_sha256 text,
+  p_checkpoint_boundary text DEFAULT NULL,
+  p_checkpoint_payload_sha256 text DEFAULT NULL,
+  p_remaining_budget integer DEFAULT NULL,
+  p_ambiguous_effect boolean DEFAULT NULL,
+  p_pause_mode build_control.coordinator_pause_mode DEFAULT NULL,
+  p_heartbeat_extend_seconds integer DEFAULT NULL
 )
 RETURNS text
 LANGUAGE plpgsql
 STABLE
-STRICT
 SECURITY DEFINER
 SET search_path = pg_catalog, build_control
 SET row_security = off
@@ -1326,23 +1341,56 @@ AS $function$
 DECLARE
   existing build_control.coordinator_lease_events;
 BEGIN
+  -- Validate behavior before a historic receipt can bypass live-state checks.
+  -- Identity never depends on the current clock or a recomputed expiry.
+  IF array_position(ARRAY[p_lease_id, p_event_kind::text, p_task_id, p_attempt_id,
+      p_runtime_generation::text, p_leader_fence_token::text, p_fence_token::text,
+      p_authorization_record_id, p_authorization_version::text, p_action_class,
+      p_lock_set_sha256, p_idempotency_key, p_request_sha256], NULL) IS NOT NULL
+    OR p_idempotency_key !~ '^coord-event:[a-zA-Z0-9:_-]{3,180}$'
+    OR p_request_sha256 !~ '^[0-9a-f]{64}$'
+    OR p_lock_set_sha256 !~ '^[0-9a-f]{64}$'
+  THEN
+    RAISE EXCEPTION 'invalid coordinator replay identity' USING ERRCODE = '22023';
+  END IF;
+  IF p_event_kind IN ('checkpoint', 'drain', 'fence') AND (
+      p_checkpoint_boundary IS NULL
+      OR p_checkpoint_boundary !~ '^BOUNDARY-[A-Z0-9-]{3,120}$'
+      OR p_checkpoint_payload_sha256 IS NULL
+      OR p_checkpoint_payload_sha256 !~ '^[0-9a-f]{64}$'
+      OR p_remaining_budget IS NULL OR p_remaining_budget < 0
+      OR p_ambiguous_effect IS NULL)
+    OR p_event_kind IN ('drain', 'fence') AND (
+      p_pause_mode IS NULL
+      OR p_pause_mode::text <> upper(p_event_kind::text))
+    OR p_event_kind = 'heartbeat' AND (
+      p_heartbeat_extend_seconds IS NULL OR p_heartbeat_extend_seconds < 1)
+  THEN
+    RAISE EXCEPTION 'invalid coordinator replay behavior' USING ERRCODE = '22023';
+  END IF;
   SELECT * INTO existing FROM build_control.coordinator_lease_events
   WHERE idempotency_key = p_idempotency_key;
   IF NOT FOUND THEN
     RETURN NULL;
   END IF;
-  IF existing.lease_id <> p_lease_id
-    OR existing.event_kind <> p_event_kind
-    OR existing.request_sha256 <> p_request_sha256
-    OR existing.task_id <> p_task_id
-    OR existing.attempt_id <> p_attempt_id
-    OR existing.runtime_generation <> p_runtime_generation
-    OR existing.leader_fence_token <> p_leader_fence_token
-    OR existing.fence_token <> p_fence_token
-    OR existing.authorization_record_id <> p_authorization_record_id
-    OR existing.authorization_version <> p_authorization_version
-    OR existing.action_class <> p_action_class
-    OR existing.lock_set_sha256 <> p_lock_set_sha256
+  IF existing.lease_id IS DISTINCT FROM p_lease_id
+    OR existing.event_kind IS DISTINCT FROM p_event_kind
+    OR existing.request_sha256 IS DISTINCT FROM p_request_sha256
+    OR existing.task_id IS DISTINCT FROM p_task_id
+    OR existing.attempt_id IS DISTINCT FROM p_attempt_id
+    OR existing.runtime_generation IS DISTINCT FROM p_runtime_generation
+    OR existing.leader_fence_token IS DISTINCT FROM p_leader_fence_token
+    OR existing.fence_token IS DISTINCT FROM p_fence_token
+    OR existing.authorization_record_id IS DISTINCT FROM p_authorization_record_id
+    OR existing.authorization_version IS DISTINCT FROM p_authorization_version
+    OR existing.action_class IS DISTINCT FROM p_action_class
+    OR existing.lock_set_sha256 IS DISTINCT FROM p_lock_set_sha256
+    OR existing.checkpoint_boundary IS DISTINCT FROM p_checkpoint_boundary
+    OR existing.checkpoint_payload_sha256 IS DISTINCT FROM p_checkpoint_payload_sha256
+    OR existing.remaining_budget IS DISTINCT FROM p_remaining_budget
+    OR existing.ambiguous_effect IS DISTINCT FROM p_ambiguous_effect
+    OR existing.pause_mode IS DISTINCT FROM p_pause_mode
+    OR existing.heartbeat_extend_seconds IS DISTINCT FROM p_heartbeat_extend_seconds
   THEN
     RAISE EXCEPTION 'contradictory coordinator mutation replay'
       USING ERRCODE = '23514';
@@ -1521,7 +1569,8 @@ BEGIN
     p_lease_id, 'heartbeat', p_idempotency_key, p_request_sha256,
     p_task_id, p_attempt_id, p_runtime_generation,
     p_leader_fence_token, p_fence_token, p_authorization_record_id,
-    p_authorization_version, p_action_class, p_lock_set_sha256
+    p_authorization_version, p_action_class, p_lock_set_sha256,
+    NULL, NULL, NULL, NULL, NULL, p_extend_seconds
   );
   IF replay IS NOT NULL THEN RETURN replay; END IF;
   state := build_control.coordinator_assert_mutation_context(
@@ -1548,7 +1597,7 @@ BEGIN
   );
   RETURN build_control.coordinator_append_event(
     p_lease_id, 'heartbeat', p_idempotency_key, p_request_sha256,
-    expires_value
+    expires_value, NULL, NULL, NULL, NULL, NULL, p_extend_seconds
   );
 END;
 $function$;
@@ -1586,7 +1635,9 @@ BEGIN
     p_lease_id, 'checkpoint', p_idempotency_key, p_request_sha256,
     p_task_id, p_attempt_id, p_runtime_generation,
     p_leader_fence_token, p_fence_token, p_authorization_record_id,
-    p_authorization_version, p_action_class, p_lock_set_sha256
+    p_authorization_version, p_action_class, p_lock_set_sha256,
+    p_checkpoint_boundary, p_checkpoint_payload_sha256,
+    p_remaining_budget, p_ambiguous_effect, NULL, NULL
   );
   IF replay IS NOT NULL THEN RETURN replay; END IF;
   state := build_control.coordinator_assert_mutation_context(
@@ -1656,7 +1707,9 @@ BEGIN
     p_lease_id, event_kind_value, p_idempotency_key, p_request_sha256,
     p_task_id, p_attempt_id, p_runtime_generation,
     p_leader_fence_token, p_fence_token, p_authorization_record_id,
-    p_authorization_version, p_action_class, p_lock_set_sha256
+    p_authorization_version, p_action_class, p_lock_set_sha256,
+    p_checkpoint_boundary, p_checkpoint_payload_sha256,
+    p_remaining_budget, p_ambiguous_effect, p_pause_mode, NULL
   );
   IF replay IS NOT NULL THEN RETURN replay; END IF;
   state := build_control.coordinator_assert_mutation_context(
@@ -1997,7 +2050,7 @@ REVOKE ALL ON FUNCTION
   build_control.coordinator_append_event(
     text, build_control.coordinator_event_kind, text, text,
     timestamp with time zone, text, text, integer, boolean,
-    build_control.coordinator_pause_mode
+    build_control.coordinator_pause_mode, integer
   ),
   build_control.coordinator_assert_admission(
     text, text, text, bigint, text, integer, text, text,
@@ -2013,7 +2066,8 @@ REVOKE ALL ON FUNCTION
   ),
   build_control.coordinator_find_event_replay(
     text, build_control.coordinator_event_kind, text, text,
-    text, text, bigint, bigint, bigint, text, integer, text, text
+    text, text, bigint, bigint, bigint, text, integer, text, text,
+    text, text, integer, boolean, build_control.coordinator_pause_mode, integer
   ),
   build_control.coordinator_assert_mutation_context(
     text, text, text, bigint, bigint, bigint, text, integer, text, text, boolean
@@ -2198,7 +2252,7 @@ ALTER FUNCTION build_control.revoke_coordinator_authority(text, integer, text, t
 ALTER FUNCTION build_control.coordinator_append_event(
   text, build_control.coordinator_event_kind, text, text,
   timestamp with time zone, text, text, integer, boolean,
-  build_control.coordinator_pause_mode
+  build_control.coordinator_pause_mode, integer
 ) OWNER TO veroxa_coordinator_guardian;
 ALTER FUNCTION build_control.coordinator_assert_admission(
   text, text, text, bigint, text, integer, text, text,
@@ -2214,7 +2268,8 @@ ALTER FUNCTION build_control.acquire_coordinator_task_lease(
 ) OWNER TO veroxa_coordinator_guardian;
 ALTER FUNCTION build_control.coordinator_find_event_replay(
   text, build_control.coordinator_event_kind, text, text,
-  text, text, bigint, bigint, bigint, text, integer, text, text
+  text, text, bigint, bigint, bigint, text, integer, text, text,
+  text, text, integer, boolean, build_control.coordinator_pause_mode, integer
 ) OWNER TO veroxa_coordinator_guardian;
 ALTER FUNCTION build_control.coordinator_assert_mutation_context(
   text, text, text, bigint, bigint, bigint, text, integer, text, text, boolean

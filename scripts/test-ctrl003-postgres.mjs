@@ -1,8 +1,116 @@
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, openSync, closeSync, fsyncSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Direct file descriptors avoid child_process maxBuffer and pipe buffering limits.
+// Each call owns an exclusive directory, including concurrent calls and retries.
+export const createProcessEvidence = (directory) => {
+  const root = resolve(directory);
+  mkdirSync(root, { recursive: true });
+  const prepare = (command, args, options) => {
+    const dir = mkdtempSync(join(root, 'process-'));
+    const stdoutPath = join(dir, 'stdout.bin');
+    const stderrPath = join(dir, 'stderr.bin');
+    const metadataPath = join(dir, 'metadata.json');
+    const metadata = {
+      schema: 'CTRL003_PROCESS_EVIDENCE/v1', command, args,
+      cwd: options.cwd ?? process.cwd(), started_at: new Date().toISOString(),
+      timeout_ms: options.timeout ?? null,
+      capture_complete: false, state: 'STARTING', stdout_path: stdoutPath,
+      stderr_path: stderrPath
+    };
+    const save = () => writeFileSync(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`);
+    save();
+    const descriptors = [];
+    try {
+      descriptors.push(openSync(stdoutPath, 'wx', 0o600));
+      descriptors.push(openSync(stderrPath, 'wx', 0o600));
+    } catch (error) {
+      for (const fd of descriptors) closeSync(fd);
+      metadata.state = 'CAPTURE_SETUP_FAILED';
+      metadata.capture_error = { code: error.code ?? null, message: error.message };
+      save();
+      throw error;
+    }
+    const finish = (result) => {
+      let captureError;
+      for (const fd of descriptors) {
+        try { fsyncSync(fd); } catch (error) { captureError ??= error; }
+        try { closeSync(fd); } catch (error) { captureError ??= error; }
+      }
+      let stdout = Buffer.alloc(0);
+      let stderr = Buffer.alloc(0);
+      try {
+        stdout = readFileSync(stdoutPath);
+        stderr = readFileSync(stderrPath);
+      } catch (error) { captureError ??= error; }
+      Object.assign(metadata, {
+        state: 'CLOSED', finished_at: new Date().toISOString(),
+        pid: result.pid ?? null, exit_status: result.status ?? null,
+        signal: result.signal ?? null,
+        error: result.error ? { code: result.error.code ?? null, message: result.error.message } : null,
+        capture_error: captureError ? { code: captureError.code ?? null, message: captureError.message } : null,
+        capture_complete: !captureError && !result.error && !result.signal,
+        stdout_bytes: stdout.length, stderr_bytes: stderr.length,
+        stdout_sha256: createHash('sha256').update(stdout).digest('hex'),
+        stderr_sha256: createHash('sha256').update(stderr).digest('hex')
+      });
+      save();
+      if (captureError) throw new Error(`Child output capture failed; evidence=${metadataPath}`, { cause: captureError });
+      return {
+        ...result, stdout: stdout.toString('utf8'), stderr: stderr.toString('utf8'),
+        evidence: metadataPath, captureComplete: metadata.capture_complete
+      };
+    };
+    return { descriptors, finish };
+  };
+  return {
+    root,
+    runSync(command, args, options = {}) {
+      const capture = prepare(command, args, options);
+      let result;
+      try {
+        result = spawnSync(command, args, {
+          ...options, stdio: ['ignore', ...capture.descriptors], killSignal: 'SIGKILL'
+        });
+      } catch (error) { result = { error, status: null, signal: null }; }
+      return capture.finish(result);
+    },
+    runAsync(command, args, options = {}) {
+      const capture = prepare(command, args, options);
+      return new Promise((resolvePromise, rejectPromise) => {
+        let child;
+        let timer;
+        let processError;
+        try {
+          const { timeout, ...spawnOptions } = options;
+          child = spawn(command, args, {
+            ...spawnOptions, stdio: ['ignore', ...capture.descriptors]
+          });
+          if (timeout) timer = setTimeout(() => {
+            processError = Object.assign(new Error(`Child timed out after ${timeout}ms`), { code: 'ETIMEDOUT' });
+            child.kill('SIGKILL');
+          }, timeout);
+        } catch (error) {
+          try { resolvePromise(capture.finish({ error, status: null, signal: null })); }
+          catch (captureError) { rejectPromise(captureError); }
+          return;
+        }
+        child.on('error', (error) => { processError ??= error; });
+        // Wait for close even on timeout/spawn failure, so evidence precedes rejection.
+        child.on('close', (status, signal) => {
+          clearTimeout(timer);
+          try {
+            resolvePromise(capture.finish({ status, signal, error: processError, pid: child.pid }));
+          } catch (error) { rejectPromise(error); }
+        });
+      });
+    }
+  };
+};
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const allowedHosts = new Set(['127.0.0.1', '[::1]']);
@@ -222,6 +330,9 @@ const runGuardSelfTest = () => {
   }, null, 2));
 };
 
+// Importing the capture helper never starts database checks or child processes.
+// The original runtime and safety guards execute only when this is the entrypoint.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 if (Number.parseInt(process.versions.node.split('.')[0], 10) !== 24) {
   throw new Error(`Node 24 is required; observed ${process.versions.node}`);
 }
@@ -249,12 +360,17 @@ assertSafeTarget({
 });
 const childEnv = buildChildEnv(process.env);
 
-const psqlVersion = spawnSync('psql', ['--version'], {
+const processEvidence = createProcessEvidence(
+  process.env.CTRL003_PROCESS_EVIDENCE_DIR ?? resolve(root, 'artifacts/ctrl003-process-output')
+);
+console.error(`CTRL-003 raw child output: ${processEvidence.root}`);
+
+const psqlVersion = processEvidence.runSync('psql', ['--version'], {
   encoding: 'utf8', env: childEnv, timeout: 5000
 });
 const psqlClientVersion = requireAvailablePsqlClient(psqlVersion);
 
-const serverVersionResult = spawnSync('psql', [
+const serverVersionResult = processEvidence.runSync('psql', [
   '-X', '--dbname', databaseUrl, '--tuples-only', '--no-align',
   '--command', 'SHOW server_version;'
 ], {
@@ -286,11 +402,12 @@ const psqlArgs = (file, variables = {}, targetUrl = databaseUrl) => {
 const runSync = (file, {
   variables = {}, marker, expectFailure, targetUrl = databaseUrl, timeout = 30000
 } = {}) => {
-  const result = spawnSync('psql', psqlArgs(file, variables, targetUrl), {
-    cwd: root, encoding: 'utf8', env: childEnv, timeout,
-    maxBuffer: 4 * 1024 * 1024
+  const result = processEvidence.runSync('psql', psqlArgs(file, variables, targetUrl), {
+    cwd: root, env: childEnv, timeout
   });
-  if (result.error?.code === 'ETIMEDOUT') throw new Error(`psql timed out: ${file}`);
+  if (result.error || !result.captureComplete) {
+    throw new Error(`psql process/capture failed: ${file}; evidence=${result.evidence}; error=${result.error?.code ?? result.signal ?? 'incomplete'}`);
+  }
   const succeeded = !result.error && result.status === 0;
   if (expectFailure) {
     if (succeeded || !expectFailure.test(result.stderr ?? '')) {
@@ -302,35 +419,21 @@ const runSync = (file, {
   return result;
 };
 
-const runAsync = (file, variables = {}) => new Promise((resolvePromise, rejectPromise) => {
-  const child = spawn('psql', psqlArgs(file, variables), {
-    cwd: root, env: childEnv, stdio: ['ignore', 'pipe', 'pipe']
+const runAsync = async (file, variables = {}) => {
+  const result = await processEvidence.runAsync('psql', psqlArgs(file, variables), {
+    cwd: root, env: childEnv, timeout: 30000
   });
-  const stdout = [];
-  const stderr = [];
-  const timer = setTimeout(() => {
-    child.kill('SIGTERM');
-    rejectPromise(new Error(`psql timed out: ${file}`));
-  }, 30000);
-  child.stdout.on('data', (chunk) => stdout.push(chunk));
-  child.stderr.on('data', (chunk) => stderr.push(chunk));
-  child.on('error', (error) => { clearTimeout(timer); rejectPromise(error); });
-  child.on('close', (code) => {
-    clearTimeout(timer);
-    resolvePromise({
-      code,
-      stdout: Buffer.concat(stdout).toString('utf8'),
-      stderr: Buffer.concat(stderr).toString('utf8')
-    });
-  });
-});
+  if (result.error || !result.captureComplete) {
+    throw new Error(`psql process/capture failed: ${file}; evidence=${result.evidence}; error=${result.error?.code ?? result.signal ?? 'incomplete'}`);
+  }
+  return { ...result, code: result.status };
+};
 
 const dockerExec = (args, timeout = 30000) => {
-  const result = spawnSync('docker', ['exec', serviceContainerId, ...args], {
-    cwd: root, encoding: 'utf8', env: childEnv, timeout,
-    maxBuffer: 4 * 1024 * 1024
+  const result = processEvidence.runSync('docker', ['exec', serviceContainerId, ...args], {
+    cwd: root, env: childEnv, timeout
   });
-  if (result.error || result.status !== 0) {
+  if (result.error || !result.captureComplete || result.status !== 0) {
     throw new Error(`PostgreSQL service command failed: ${args[0]}; exit=${result.status}; stderr=${result.stderr?.slice(-2500)}`);
   }
   return result;
@@ -521,6 +624,7 @@ dockerExec(['rm', '-f', backupPath], 5000);
 
 console.log(JSON.stringify({
   status: 'CTRL003_POSTGRES_TESTS_PASS_CANDIDATE_ONLY',
+  process_evidence_directory: processEvidence.root,
   postgres_client: psqlClientVersion,
   postgres_server: postgresServerVersion,
   migrations: migrationHashes,
@@ -551,3 +655,5 @@ console.log(JSON.stringify({
   restored_catalog_relkinds: restoredFingerprintDetails.relkinds,
   ctrl003_acceptance: 'CANDIDATE ONLY: independent exact-head verification remains required'
 }, null, 2));
+
+}
