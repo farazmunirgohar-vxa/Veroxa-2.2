@@ -231,6 +231,16 @@ RESET ROLE;
 
 \ir ctrl003_completion_nulls.sql
 
+-- Independent normalization, same-set collision and public-overlap controls.
+SELECT pg_temp.assert_true(
+  build_control.canonical_lock_set(ARRAY['file:synthetic/././././bravo']) = ARRAY['file:synthetic/bravo']
+  AND build_control.canonical_lock_set(build_control.canonical_lock_set(ARRAY['file:./synthetic//././././bravo/./'])) = ARRAY['file:synthetic/bravo'],
+  'consecutive current-directory segments normalize completely and idempotently');
+SELECT pg_temp.expect_failure($sql$SELECT build_control.canonical_lock_set(ARRAY['file:synthetic/bravo','file:synthetic/././././bravo'])$sql$, '23505:.*alias');
+SELECT pg_temp.assert_true(build_control.lock_sets_overlap(ARRAY['file:synthetic/././bravo'],ARRAY['file:synthetic/bravo']), 'repeated-dot public overlap');
+SELECT pg_temp.assert_true(build_control.lock_sets_overlap(ARRAY['file:synthetic/././bravo'],ARRAY['file:synthetic/bravo/child']), 'repeated-dot hierarchical overlap');
+SELECT pg_temp.assert_true(NOT build_control.lock_sets_overlap(ARRAY['file:synthetic/././bravo'],ARRAY['file:synthetic/charlie']), 'distinct normalized paths remain disjoint');
+
 SELECT pg_temp.assert_true(build_control.canonical_lock_set(ARRAY['file:a_/']) = ARRAY['file:a_'], 'trailing-slash alias normalizes');
 SELECT pg_temp.expect_failure($sql$SELECT build_control.canonical_lock_set(ARRAY['file:a_/','file:a_'])$sql$, '23505:.*alias');
 SELECT pg_temp.assert_true(NOT build_control.lock_sets_overlap(ARRAY['file:a_'],ARRAY['file:ab/child']), 'underscore is literal in hierarchy');
@@ -355,6 +365,28 @@ SELECT pg_temp.expect_failure(format($sql$SELECT build_control.heartbeat_coordin
 ROLLBACK TO SAVEPOINT completion_parent_revoke_mutation;
 
 SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],121,'coord-acquire:child-a-1',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence),'23514:.*contradictory');
+
+-- A live first child holds bravo. Budget 3 permits another child only if disjoint.
+SAVEPOINT completion_repeated_dot_child_overlap;
+RESET ROLE;
+SET ROLE veroxa_build_identity_admin;
+SELECT build_control.admit_coordinator_authority(
+  'COORD-ADMISSION-CTRL-812-DOTS','TEST-AUTH-COORD-C',2,'1.0.1',
+  'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-812',1,'A_COORDINATOR_MUTATION',
+  :'source_commit',:'source_tree',:'baseline_sha',:'empty_dependency_sha',:'compatibility_sha',
+  ARRAY['task:ctrl-812','file:synthetic/././././bravo'],
+  clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',120);
+SET ROLE veroxa_build_owner;
+SELECT encode(sha256(convert_to(jsonb_build_object('leases',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id) FROM build_control.coordinator_leases x),'events',(SELECT jsonb_agg(to_jsonb(x) ORDER BY event_id) FROM build_control.coordinator_lease_events x),'locks',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id,lock_identity) FROM build_control.coordinator_lock_claims x))::text,'UTF8')),'hex') AS completion_alias_before \gset
+SELECT pg_temp.expect_failure(format($sql$
+  SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-812-DOTS',%L,
+    'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-812',1,'ATTEMPT-CTRL-812-A','COORDINATOR-TEST-A',1,%s,
+    'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-812','file:synthetic/././././bravo'],120,
+    'coord-acquire:completion-repeated-dot-child',repeat('b',64))
+$sql$, :'leader_lease_id', :leader_fence),'23P01:.*overlap');
+SELECT pg_temp.assert_true(encode(sha256(convert_to(jsonb_build_object('leases',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id) FROM build_control.coordinator_leases x),'events',(SELECT jsonb_agg(to_jsonb(x) ORDER BY event_id) FROM build_control.coordinator_lease_events x),'locks',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id,lock_identity) FROM build_control.coordinator_lock_claims x))::text,'UTF8')),'hex')=:'completion_alias_before',
+  'rejected alias acquisition adds no persisted lease, lock, event, fence, generation, budget or expiry change');
+ROLLBACK TO SAVEPOINT completion_repeated_dot_child_overlap;
 
 SELECT acquired.lease_id AS child_b_lease_id,
        acquired.fence_token AS child_b_fence

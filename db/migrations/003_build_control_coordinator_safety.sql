@@ -375,10 +375,16 @@ BEGIN
       RAISE EXCEPTION 'canonical lock identity is missing' USING ERRCODE = '22023';
     END IF;
     normalized := lower(btrim(replace(raw_claim, E'\\\\', '/')));
-    normalized := regexp_replace(normalized, '/+', '/', 'g');
-    normalized := regexp_replace(normalized, '/\./', '/', 'g');
-    normalized := regexp_replace(normalized, '/\.$', '');
-    normalized := regexp_replace(normalized, '/+$', '');
+    -- Normalize complete segments once. Consecutive ./ segments must not survive
+    -- a non-overlapping regex pass or change on a second canonicalization.
+    IF normalized ~ '^[a-z][a-z0-9_-]{1,31}:'
+      AND normalized NOT LIKE '%:%:%' THEN
+      normalized := split_part(normalized, ':', 1) || ':' || array_to_string(ARRAY(
+        SELECT part FROM unnest(string_to_array(split_part(normalized, ':', 2), '/'))
+          WITH ORDINALITY AS segments(part, ordinal)
+        WHERE part NOT IN ('', '.') ORDER BY ordinal
+      ), '/');
+    END IF;
     IF normalized !~ '^[a-z][a-z0-9_-]{1,31}:[a-z0-9][a-z0-9._/-]{0,220}$'
       OR normalized ~ '(^|/)\.\.(/|$)'
       OR normalized LIKE '%:%:%'

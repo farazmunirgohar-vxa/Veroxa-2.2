@@ -1405,7 +1405,7 @@ pass(repoObservation?.active_authority === governing.authorizationId
   'Current State lacks live -016 authority pointers, provenance receipts, or handoff limits');
 
 const migration = text('db/migrations/003_build_control_coordinator_safety.sql');
-pass(sha256(migration) === '292b5e107b2f75da99129b22f843702c7f09941dbd757c6778bfce7f8985e090',
+pass(sha256(migration) === 'c3dc9d57549c75b83cf5065223244a4d498f97c788b55d1f7b78f75178d48b9d',
   'Migration 003 must match the bounded completion candidate; source integrity is not runtime acceptance');
 // R1 local candidate guard: SQL behavior still requires independent PostgreSQL proof.
 const replayHelper = migration.split('CREATE FUNCTION build_control.coordinator_find_event_replay(')[1]

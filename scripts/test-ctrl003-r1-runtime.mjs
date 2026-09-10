@@ -1,5 +1,6 @@
 // Task-local instrumentation only. Original runners and SQL remain byte-preserved.
 import {readGrant,validateLiveGrant,createDeadline,EXPECTED_GRANT_SHA256} from '../ci/regressions/ctrl003-completion-contract.mjs';
+import {OPERATION_CONTRACT,PINNED_IMAGE,runtimeBindings,verifyPhaseOperations} from '../ci/regressions/ctrl003-completion-phase-contract.mjs';
 import cp from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import * as fs from 'node:fs';
@@ -234,6 +235,7 @@ export function decodeEvidence(log, destination) {
   for(const [name,b] of decoded){const p=join(destination,name);fs.mkdirSync(dirname(p),{recursive:true});fs.writeFileSync(p,b,{flag:'wx'});}
   verifyCaptureTree(resolve(destination));
   if(fs.existsSync(join(destination,'runtime-result.json')))verifyRuntimePhases(destination);
+  else if(fs.existsSync(join(destination,'runtime-plan.json'))&&!fs.existsSync(join(destination,'runtime-failure.json')))throw new Error('Missing terminal runtime record');
   return manifest;
 }
 
@@ -292,11 +294,12 @@ export function validateCleanup(cleanup){
   if(cleanup.status!=='COMPLETE'||cleanup.containers_remaining!==0||cleanup.process_tree_policy!=='KILL_PROCESS_GROUPS')throw new Error('Incomplete cleanup proof');
   return true;
 }
-export function cleanupDisposable({container,run,check}){
+export function cleanupDisposable({container,run,check,requirePresent=false}){
   check();
   const filter=/^[a-f0-9]{64}$/.test(container)?'id='+container:'name=^/'+container+'$';
-  const inspect=()=>{check();return run(['ps','--all','--quiet','--filter',filter]);};
+  const inspect=()=>{check();return run(['ps','--all','--quiet','--no-trunc','--filter',filter]);};
   const present=inspect();if(!present.captureComplete||present.status!==0)throw new Error('Disposable container cleanup inspection failed');
+  if(requirePresent&&present.stdout.trim()!==container)throw new Error('Expected running container missing before successful cleanup');
   if(present.stdout.trim()){
     check();const removed=run(['rm','--force',container]);
     if(!removed.captureComplete||removed.status!==0)throw new Error('Disposable container cleanup failed');
@@ -311,13 +314,25 @@ export async function pollReadiness({check,run,pause=()=>new Promise(r=>setTimeo
   }
   check();throw new Error('Disposable PostgreSQL did not start');
 }
-export function verifyRuntimePhases(directory){
+export function verifyRuntimePhases(directory,{allowPendingResult=false}={}){
   const plan=strictJSON(fs.readFileSync(join(directory,'runtime-plan.json'))),phases=strictJSON(fs.readFileSync(join(directory,'runtime-phases.json')));
-  if(canonical(plan.phases)!==canonical(EXPECTED_PHASES)||canonical(plan.expected_sql_inventory)!==canonical(EXPECTED_SQL_INVENTORY)||phases.length!==EXPECTED_PHASES.length)throw new Error('Incomplete expected runtime stages');
-  const all=listFiles(directory),claimed=new Set();
+  if(plan.schema!=='CTRL003_RUNTIME_PLAN/v1'||canonical(plan.phases)!==canonical(EXPECTED_PHASES)||canonical(plan.expected_sql_inventory)!==canonical(EXPECTED_SQL_INVENTORY)||phases.length!==EXPECTED_PHASES.length)throw new Error('Incomplete expected runtime stages');
+  const identity=strictJSON(fs.readFileSync(join(directory,'identity.json'))),bindings=runtimeBindings(identity);
+  if(canonical(plan.required_operations)!==canonical(OPERATION_CONTRACT))throw new Error('Missing exact required operation contract');
+  const all=listFiles(directory),claimed=new Set();let precedingEnd=Date.parse(bindings.grant.admitted_at);
+  const read=(m,stream)=>fs.readFileSync(join(dirname(m.evidence_path),stream+'.bin'),'utf8');
   for(let i=0;i<phases.length;i++){
-    const phase=phases[i];if(phase.name!==EXPECTED_PHASES[i]||phase.status!=='COMPLETE'||!phase.capture_paths.length||new Set(phase.capture_paths).size!==phase.capture_paths.length)throw new Error('Missing, duplicate or failed runtime phase');
+    const phase=phases[i];if(Object.keys(phase).sort().join(',')!=='capture_paths,name,status'||phase.name!==EXPECTED_PHASES[i]||phase.status!=='COMPLETE'||!phase.capture_paths.length||new Set(phase.capture_paths).size!==phase.capture_paths.length)throw new Error('Missing, duplicate or failed runtime phase');
     for(const p of phase.capture_paths){if(!safeRelative(p)||!p.endsWith('/metadata.json')||!all.includes(join(directory,p))||claimed.has(p))throw new Error('Missing or duplicate phase subprocess evidence');claimed.add(p);}
+    const ordered=phase.capture_paths.map(p=>({...strictJSON(fs.readFileSync(join(directory,p))),evidence_path:join(directory,p)}));
+    const first=Math.min(...ordered.map(m=>Date.parse(m.started_at))),last=Math.max(...ordered.map(m=>Date.parse(m.finished_at)));
+    if(i===0&&identity.job_deadline_epoch_ms>first+18*60000)throw new Error('Job allowance exceeds its conservative bound');
+    if(first<precedingEnd||last>Math.min(Date.parse(bindings.grant.expires_at),phase.name.endsWith('-cleanup')?identity.job_deadline_epoch_ms:identity.work_deadline_epoch_ms))throw new Error('Phase order or admitted deadline mismatch');
+    precedingEnd=last;verifyPhaseOperations(phase.name,ordered,read,bindings);
+    if(phase.name==='original/test-ctrl003-postgres.mjs'){
+      const receipt=strictJSON(fs.readFileSync(join(directory,'original-r1.json'))),sql=ordered.at(-1),diagnostic=read(sql,'stderr').split(/\r?\n/).find(l=>l.startsWith('psql:'+join(identity.original_root,'db/tests/003_ctrl003.sql')+':513:')&&l.includes('statement unexpectedly succeeded; expected /23514:.*contradictory/'));
+      if(receipt.original_head!==bindings.grant.base||receipt.runner_status!==1||receipt.counterexample?.line!==513||receipt.counterexample?.diagnostic!==diagnostic||receipt.counterexample?.marker!=='statement unexpectedly succeeded; expected /23514:.*contradictory/')throw new Error('Original counterexample receipt mismatch');
+    }
     if(phase.name.includes('/test-')){
       const [generation,script]=phase.name.split('/');
       const metadata=phase.capture_paths.map(p=>strictJSON(fs.readFileSync(join(directory,p))));
@@ -332,6 +347,9 @@ export function verifyRuntimePhases(directory){
   if(claimed.size!==all.filter(p=>p.endsWith('/metadata.json')).length||all.filter(p=>p.endsWith('/metadata.json')).some(p=>!claimed.has(relative(directory,p))))throw new Error('Unexpected subprocess outside phase inventory');
   const cleanup=strictJSON(fs.readFileSync(join(directory,'cleanup.json')));
   validateCleanup(cleanup);
+  if(fs.existsSync(join(directory,'runtime-failure.json')))throw new Error('Runtime failure cannot coexist with complete proof');
+  if(!allowPendingResult&&!fs.existsSync(join(directory,'runtime-result.json')))throw new Error('Missing terminal runtime result');
+  if(fs.existsSync(join(directory,'runtime-result.json'))){const result=strictJSON(fs.readFileSync(join(directory,'runtime-result.json')));if(result.status!=='RUNTIME_COMPLETE_AWAITING_INDEPENDENT_VERIFICATION'||result.task_state_claim!=='NONE'||Object.entries(identity).some(([k,v])=>canonical(result[k])!==canonical(v)))throw new Error('Runtime result identity mismatch');}
   return true;
 }
 async function main() {
@@ -342,15 +360,15 @@ async function main() {
   let container,baseline,deadline,identity;let failure;
   const grant=readGrant(root);
   const exactHead=process.env.EXPECTED_HEAD_SHA;
-  const image='postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4';
-  const capturePaths=()=>listFiles(evidence).filter(p=>p.endsWith('/metadata.json')).map(p=>relative(evidence,p));
+  const image=PINNED_IMAGE;
+  const capturePaths=()=>listFiles(evidence).filter(p=>p.endsWith('/capture-inventory.json')).flatMap(registry=>strictJSON(fs.readFileSync(registry)).captures.map((c,i)=>({path:join(dirname(registry),c.path,'metadata.json'),registry,index:i}))).map(v=>({...v,time:Date.parse(strictJSON(fs.readFileSync(v.path)).started_at)})).sort((a,b)=>a.time-b.time||(a.registry===b.registry?a.index-b.index:a.registry.localeCompare(b.registry))).map(v=>relative(evidence,v.path));
   const phase=async(name,action)=>{const before=new Set(capturePaths());const record={name,status:'STARTED',capture_paths:[]};phases.push(record);fs.writeFileSync(join(evidence,'runtime-phases.json'),canonical(phases));await action();record.capture_paths=capturePaths().filter(p=>!before.has(p));record.status='COMPLETE';fs.writeFileSync(join(evidence,'runtime-phases.json'),canonical(phases));};
   let sourceIdentity;
   const boundary=()=>{deadline.check();readGrant(root);validateLiveGrant(grant,sourceIdentity);};
   const checked=(cmd,args,options={})=>{boundary();const r=overall.spawnSync(cmd,args,{cwd:root,encoding:'utf8',...options,timeout:deadline.timeout(options.timeout??30000),killSignal:'SIGKILL'});if(!r.captureComplete||r.status!==0)throw new Error(`Command failed ${cmd}; status ${r.status}; ${r.stderr.slice(-3000)}`);return r;};
-  const cleanup=()=>{
+  const cleanup=(requirePresent=false)=>{
     if(!container)return;
-    cleanupDisposable({container,check:()=>deadline.check(true),run:args=>overall.spawnSync('docker',args,{encoding:'utf8',timeout:deadline.timeout(args[0]==='rm'?30000:10000,true),killSignal:'SIGKILL'})});
+    cleanupDisposable({container,requirePresent,check:()=>deadline.check(true),run:args=>overall.spawnSync('docker',args,{encoding:'utf8',timeout:deadline.timeout(args[0]==='rm'?30000:10000,true),killSignal:'SIGKILL'})});
     container=null;
   };
   try {
@@ -361,22 +379,23 @@ async function main() {
     if(!Number.isSafeInteger(jobDeadline)||jobDeadline>Date.now()+18*60000)throw new Error('Missing or invalid conservative job deadline');
     deadline=createDeadline({expiresAt:grant.expires_at,jobDeadline});
     // Monotonic origin is fixed once, bounded by grant and conservative job allowance, with 120s cleanup/transport reserve.
-    const inheritedWorkEnd=Math.floor(Date.now()+deadline.remaining(false));
+    const inheritedWorkEnd=Math.floor(Math.min(Date.parse(grant.expires_at),jobDeadline)-120000);
     sourceIdentity={repository:process.env.GITHUB_REPOSITORY,repositoryId:1353041974,pr:Number(process.env.RUNTIME_PR_NUMBER),base:grant.base,descendsFromStartingHead:true};
-    identity={head:exactHead,run_id:process.env.GITHUB_RUN_ID,run_attempt:process.env.GITHUB_RUN_ATTEMPT,job:process.env.GITHUB_JOB,repository:process.env.GITHUB_REPOSITORY,grant_sha256:EXPECTED_GRANT_SHA256,job_deadline_epoch_ms:jobDeadline,work_deadline_epoch_ms:inheritedWorkEnd,cleanup_transport_reserve_ms:120000};
+    baseline=fs.mkdtempSync(join(tmpdir(),'ctrl003-original-'));
+    identity={source_root:root,original_root:baseline,node_version:process.versions.node,head:exactHead,run_id:process.env.GITHUB_RUN_ID,run_attempt:process.env.GITHUB_RUN_ATTEMPT,job:process.env.GITHUB_JOB,repository:process.env.GITHUB_REPOSITORY,grant_sha256:EXPECTED_GRANT_SHA256,job_deadline_epoch_ms:jobDeadline,work_deadline_epoch_ms:inheritedWorkEnd,cleanup_transport_reserve_ms:120000};
     fs.writeFileSync(join(evidence,'identity.json'),canonical(identity));
-    fs.writeFileSync(join(evidence,'runtime-plan.json'),canonical({schema:'CTRL003_RUNTIME_PLAN/v1',phases:EXPECTED_PHASES,expected_sql_inventory:EXPECTED_SQL_INVENTORY,capture_inventory:'Every attempted subprocess registered before spawn; mandatory SQL suite stages required; direct-child output only; process groups killed after close/timeout.'}));
+    fs.writeFileSync(join(evidence,'runtime-plan.json'),canonical({schema:'CTRL003_RUNTIME_PLAN/v1',phases:EXPECTED_PHASES,expected_sql_inventory:EXPECTED_SQL_INVENTORY,required_operations:OPERATION_CONTRACT,capture_inventory:'Every attempted subprocess registered before spawn; mandatory SQL suite stages required; direct-child output only; process groups killed after close/timeout.'}));
     await phase('preflight',()=>{
       if(checked('git',['rev-parse','HEAD']).stdout.trim()!==exactHead||checked('git',['status','--porcelain']).stdout.trim())throw new Error('Checked-out source mismatch or dirty tree');
       checked('git',['merge-base','--is-ancestor',grant.starting_head,exactHead]);
       if(checked('git',['rev-parse',grant.base+'^{tree}']).stdout.trim()!==grant.base_tree)throw new Error('Original tree mismatch');
-      checked('docker',['version']);checked('docker',['pull',image],{timeout:90000});
+      checked('docker',['version','--format','{{json .}}']);checked('docker',['pull',image],{timeout:90000});
       checked('psql',['--version']);
     });
-    await phase('original-source',()=>{baseline=fs.mkdtempSync(join(tmpdir(),'ctrl003-original-'));checked('git',['archive',grant.base,'-o',join(baseline,'original.tar')]);checked('tar',['-xf',join(baseline,'original.tar'),'-C',baseline]);checked('git',['apply',join(root,'ci/regressions/ctrl003-r1-original.patch')],{cwd:baseline});});
+    await phase('original-source',()=>{checked('git',['archive',grant.base,'-o',join(baseline,'original.tar')]);checked('tar',['-xf',join(baseline,'original.tar'),'-C',baseline]);checked('git',['apply',join(root,'ci/regressions/ctrl003-r1-original.patch')],{cwd:baseline});});
     await phase('deterministic',()=>{
       checked('node',['scripts/validate-ctrl003.mjs']);
-      checked('node',['--test','--test-timeout=20000','ci/regressions/test-ctrl003-r1-boundary.mjs','ci/regressions/ctrl003-completion-regressions.mjs']);
+      checked('node',['--test','--test-timeout=20000','ci/regressions/test-ctrl003-r1-boundary.mjs','ci/regressions/ctrl003-completion-regressions.mjs','ci/regressions/ctrl003-completion-phase-regressions.mjs']);
       checked('node',['ci/regressions/test-ctrl003-process-evidence.mjs']);
       for(const script of ['test-postgres.mjs','test-ctrl002-postgres.mjs','test-ctrl003-postgres.mjs'])checked('node',[`scripts/${script}`,'--self-test-target-safety']);
     });
@@ -401,14 +420,14 @@ async function main() {
           fs.writeFileSync(join(evidence,'original-r1.json'),canonical({counterexample,runner_status:r.status,original_head:grant.base,instrumentation:'Original immutable SQL plus exact immutable changed-budget patch; subprocess hook only.'}));
         }else if(r.status!==0)throw new Error(`Suite failed ${generation}/${script}: ${r.stderr.slice(-4000)}`);
       });
-      await phase(generation+'-cleanup',cleanup);
+      await phase(generation+'-cleanup',()=>cleanup(true));
     }
     boundary();verifyCaptureTree(evidence);
   }catch(error){failure=error;}
   finally{
     try{if(container)cleanup();fs.writeFileSync(join(evidence,'cleanup.json'),canonical({status:'COMPLETE',containers_remaining:0,process_tree_policy:'KILL_PROCESS_GROUPS'}));}
     catch(error){failure??=error;fs.writeFileSync(join(evidence,'cleanup.json'),canonical({status:'FAILED',message:error.message,containers_remaining:container?1:0,process_tree_policy:'KILL_PROCESS_GROUPS'}));}
-    if(!failure){try{boundary();verifyRuntimePhases(evidence);verifyCaptureTree(evidence);}catch(error){failure=error;}}
+    if(!failure){try{boundary();verifyRuntimePhases(evidence,{allowPendingResult:true});verifyCaptureTree(evidence);}catch(error){failure=error;}}
     if(failure)fs.writeFileSync(join(evidence,'runtime-failure.json'),canonical({status:'RUNTIME_FAILED',message:failure.message,stack:failure.stack,task_state_claim:'NONE'}));
     else fs.writeFileSync(join(evidence,'runtime-result.json'),canonical({status:'RUNTIME_COMPLETE_AWAITING_INDEPENDENT_VERIFICATION',task_state_claim:'NONE',...identity}));
     if(deadline)deadline.check(true);transportEvidence(evidence,line=>{if(deadline)deadline.check(true);fs.writeSync(1,line+'\n');});

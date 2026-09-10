@@ -39,6 +39,8 @@ export async function validateCompletionSource(root){
   for(const [p,f] of originals){if(!names.includes(p))throw new Error('Deleted original source '+p);if(!grant.allowed_paths.some(g=>matches(p,g))&&sha(fs.readFileSync(join(root,p)))!==f.sha256)throw new Error('Immutable predecessor changed '+p);}
   const history=JSON.parse(fs.readFileSync(join(root,'docs/evidence/ctrl003-completion-20260909/HISTORY_MANIFEST.json')));
   for(const item of Object.values(history))if(sha(fs.readFileSync(join(root,item.path)))!==item.sha256)throw new Error('Forward history changed');
+  const repairHistory=JSON.parse(fs.readFileSync(join(root,'docs/evidence/ctrl003-completion-20260909/AUDIT_001_REPAIR_HISTORY.json')));
+  for(const item of Object.values(repairHistory))if(sha(fs.readFileSync(join(root,item.path)))!==item.sha256)throw new Error('Rejected candidate evidence history changed');
   if(sha(fs.readFileSync(join(root,'docs/evidence/ctrl003-completion-20260909/RETURNED_RELEASE.txt')))!==grant.source_release_raw_sha256)throw new Error('Founder return mismatch');
   return grant;
 }
