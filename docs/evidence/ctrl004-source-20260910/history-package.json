@@ -1,0 +1,24 @@
+{
+  "name": "veroxa-2-2-gate1-build-control",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Controlled PostgreSQL 17 verification candidate for Veroxa Gate 1 CTRL-001 through CTRL-003",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "test": "npm run test:ctrl003-static && npm run test:ctrl003-runner-guard && npm run test:ctrl003-completion",
+    "test:static": "node scripts/validate.mjs",
+    "test:runner-guard": "node scripts/test-postgres.mjs --self-test-target-safety",
+    "test:postgres": "node scripts/test-postgres.mjs",
+    "test:ctrl002-static": "node scripts/validate-ctrl002.mjs",
+    "test:ctrl002-runner-guard": "node scripts/test-ctrl002-postgres.mjs --self-test-target-safety",
+    "test:ctrl002-postgres": "node scripts/test-ctrl002-postgres.mjs",
+    "test:ctrl003-static": "node scripts/validate-ctrl003.mjs",
+    "test:ctrl003-runner-guard": "node scripts/test-ctrl003-postgres.mjs --self-test-target-safety",
+    "test:ctrl003-postgres": "node scripts/test-ctrl003-postgres.mjs",
+    "test:all": "npm test && npm run test:postgres && npm run test:ctrl002-postgres && npm run test:ctrl003-postgres",
+    "test:ctrl003-completion": "node --test --test-timeout=20000 ci/regressions/test-ctrl003-r1-boundary.mjs ci/regressions/ctrl003-completion-regressions.mjs ci/regressions/ctrl003-completion-phase-regressions.mjs && node ci/regressions/test-ctrl003-process-evidence.mjs"
+  }
+}
