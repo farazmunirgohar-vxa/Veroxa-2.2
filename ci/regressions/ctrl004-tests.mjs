@@ -105,3 +105,30 @@ test('both consumers preserve exact no-op and backup/restore digest inequality',
  assert.ok(runnerSource.includes("fingerprint(ok('psql',sql('ctrl004_fingerprint.sql',{},'ctrl004_ci_restore')))!==fp"));
  assert.ok(evidenceSource.includes("fp('fingerprint-before-noop')!==fp('fingerprint-after-noop')||fp('fingerprint-before-backup')!==fp('fingerprint-after-restore')"));
 });
+
+test('every marker split position rejects alone and beside a valid marker in either order',()=>{
+ const malformed='ctrl004-fingerprint:'+'a'.repeat(64),valid='ctrl004-fingerprint:'+'b'.repeat(64);
+ let cases=0;
+ for(let split=1;split<malformed.length;split++)for(const separator of ['\n','\r\n'])for(const padding of ['', ' ', '\t', ' \t']){
+  const fragmented=malformed.slice(0,split)+padding+separator+padding+malformed.slice(split);
+  for(const stdout of [fragmented,valid+'\n'+fragmented,fragmented+'\n'+valid]){
+   assert.throws(()=>parseCtrl004Fingerprint(stdout),undefined,'parser split '+split);
+   assert.throws(()=>liveFingerprint({stdout}),undefined,'runner split '+split);
+   for(const phase of fingerprintPhases)assert.throws(()=>savedFingerprint(stdout,phase),undefined,phase+' split '+split);
+   cases++;
+  }
+ }
+ assert.equal(cases,1992);
+});
+test('multiple and non-ASCII whitespace fragments cannot hide a second marker name',()=>{
+ const name='ctrl004-fingerprint',digest=':'+'a'.repeat(64),valid='ctrl004-fingerprint:'+'b'.repeat(64);
+ for(const gap of ['\n','\r\n',' \n\t','\n\n','\r\n \t\r\n','\u00a0\n\u2003','\u2028','\u2029','\t','\v','\f','\ufeff']){
+  for(const fragment of [name.split('').join(gap)+digest,'prefix '+name.split('').join(gap)+digest,name.toUpperCase().split('').join(gap)+digest]){
+   for(const stdout of [fragment,valid+'\n'+fragment,fragment+'\n'+valid]){
+    assert.throws(()=>parseCtrl004Fingerprint(stdout));
+    assert.throws(()=>liveFingerprint({stdout}));
+    for(const phase of fingerprintPhases)assert.throws(()=>savedFingerprint(stdout,phase));
+   }
+  }
+ }
+});

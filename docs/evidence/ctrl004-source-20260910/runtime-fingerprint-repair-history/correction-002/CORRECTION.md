@@ -1,0 +1,9 @@
+# Second and final bounded fingerprint candidate
+
+Candidate 001, commit 44d58b04acb2b0940b0a25b1da79edfc6ad6a0c1 / tree c14c7658fb6c3e75019d76dac06f1f9684b48dec, was independently REJECTED by CTRL004-FINGERPRINT-AUDIT-001-SPLIT-MARKER. Its source, first worker result and source-only audit rejection remain preserved unchanged. The independent 6,102-check matrix had 864 unexpected accepts; the worker replayed every case against the frozen first candidate before this correction and reproduced those counts.
+
+This sole corrected child changes only the shared pure parser, related output regressions and exact fingerprint format contract. A denial-only whitespace-compacted view detects split marker names, including multiple splits and ASCII-aligned continuation. It cannot make invalid output acceptable: the original line must still pass the complete-line, ASCII-only padding and exact lowercase 64-hex rule. Original stdout bytes and digest values are untouched. The runner and evidence-reader adapters and exact equality checks need no further changes.
+
+Before-images of all three replaced first-candidate files and the complete actual independent rejection are retained here. REJECTION_REFERENCES.json binds the rejected candidate, saved specimen creation receipt, actual source-auditor helper result, full case matrix and reproduced counterexamples. Earlier history is byte-identical. New local regression outputs, command captures and final source manifest are external packet records to avoid self-referential source identities.
+
+No SQL, Docker, psql, hosted job or provider action was executed. The original runtime remains FAILED and both parser candidates remain unexecuted runtime source. Gate 1 remains 3/8; CTRL-004 remains IMPLEMENTED_AWAITING_ACCEPTANCE. This correction must receive independent source audit; it establishes no task acceptance. No third implementation turn or third candidate is authorized.

@@ -11,6 +11,10 @@ export const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array
 // Parse aligned psql output without changing saved bytes or digest identity.
 export function parseCtrl004Fingerprint(stdout){
  if(typeof stdout!=='string'||/\r(?!\n)/.test(stdout))throw Error('fingerprint output requires text with LF or CRLF lines');
+ // Denial-only scan: fragmented marker names cannot hide beside a valid line.
+ // Whitespace removal never supplies an accepted value or alters captured stdout.
+ const fragments=stdout.replace(/\s/g,'').toLowerCase().match(/ctrl004-fingerprint/g);
+ if(fragments?.length!==1)throw Error('one exact fingerprint required');
  const candidates=stdout.split(/\r?\n/).filter(line=>line.toLowerCase().includes('ctrl004-fingerprint'));
  if(candidates.length!==1)throw Error('one exact fingerprint required');
  const line=candidates[0],match=/^[ \t]*(ctrl004-fingerprint:[a-f0-9]{64})[ \t]*$/.exec(line);
