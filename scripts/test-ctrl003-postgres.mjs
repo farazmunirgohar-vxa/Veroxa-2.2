@@ -1,8 +1,26 @@
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, openSync, closeSync, fsyncSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { createBoundaryCapture } from './test-ctrl003-r1-runtime.mjs';
+
+// File-backed complete subprocess streams; the common capture inventory detects omissions.
+export const createProcessEvidence = directory => {
+  const capture=createBoundaryCapture(directory,{fatalOnIncomplete:false,directOutput:true});
+  return {root:resolve(directory),
+    runSync:(command,args,options={})=>capture.spawnSync(command,args,{...options,encoding:'utf8',killSignal:'SIGKILL'}),
+    runAsync:(command,args,options={})=>new Promise((done,reject)=>{
+      const child=capture.spawn(command,args,{...options,encoding:undefined,killSignal:'SIGKILL'});
+      let error;child.on('error',e=>{error=e;});child.stdin?.end();
+      child.on('close',(status,signal)=>{try{
+        const m=JSON.parse(readFileSync(child.captureEvidence,'utf8'));
+        done({status,signal,error:error??m.error,pid:child.pid,stdout:readFileSync(m.stdout_path,'utf8'),stderr:readFileSync(m.stderr_path,'utf8'),evidence:child.captureEvidence,captureComplete:m.capture_complete});
+      }catch(e){reject(e);}});
+    })};
+};
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const allowedHosts = new Set(['127.0.0.1', '[::1]']);
@@ -60,7 +78,7 @@ const extractFingerprint = (stdout, prefix) => {
 };
 
 const expectedCatalogSections = Object.freeze([
-  'columns', 'constraints', 'data_state', 'default_acls', 'functions',
+  'columns', 'constraints', 'data_state', 'default_acls', 'functions', 'policies',
   'relations', 'roles', 'triggers', 'types'
 ]);
 const expectedRelationKinds = Object.freeze(['S', 'i', 'r', 'v']);
@@ -222,6 +240,9 @@ const runGuardSelfTest = () => {
   }, null, 2));
 };
 
+// Importing the capture helper never starts database checks or child processes.
+// The original runtime and safety guards execute only when this is the entrypoint.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 if (Number.parseInt(process.versions.node.split('.')[0], 10) !== 24) {
   throw new Error(`Node 24 is required; observed ${process.versions.node}`);
 }
@@ -249,12 +270,17 @@ assertSafeTarget({
 });
 const childEnv = buildChildEnv(process.env);
 
-const psqlVersion = spawnSync('psql', ['--version'], {
+const processEvidence = createProcessEvidence(
+  process.env.CTRL003_PROCESS_EVIDENCE_DIR ?? resolve(root, 'artifacts/ctrl003-process-output')
+);
+console.error(`CTRL-003 raw child output: ${processEvidence.root}`);
+
+const psqlVersion = processEvidence.runSync('psql', ['--version'], {
   encoding: 'utf8', env: childEnv, timeout: 5000
 });
 const psqlClientVersion = requireAvailablePsqlClient(psqlVersion);
 
-const serverVersionResult = spawnSync('psql', [
+const serverVersionResult = processEvidence.runSync('psql', [
   '-X', '--dbname', databaseUrl, '--tuples-only', '--no-align',
   '--command', 'SHOW server_version;'
 ], {
@@ -286,11 +312,12 @@ const psqlArgs = (file, variables = {}, targetUrl = databaseUrl) => {
 const runSync = (file, {
   variables = {}, marker, expectFailure, targetUrl = databaseUrl, timeout = 30000
 } = {}) => {
-  const result = spawnSync('psql', psqlArgs(file, variables, targetUrl), {
-    cwd: root, encoding: 'utf8', env: childEnv, timeout,
-    maxBuffer: 4 * 1024 * 1024
+  const result = processEvidence.runSync('psql', psqlArgs(file, variables, targetUrl), {
+    cwd: root, env: childEnv, timeout
   });
-  if (result.error?.code === 'ETIMEDOUT') throw new Error(`psql timed out: ${file}`);
+  if (result.error || !result.captureComplete) {
+    throw new Error(`psql process/capture failed: ${file}; evidence=${result.evidence}; error=${result.error?.code ?? result.signal ?? 'incomplete'}`);
+  }
   const succeeded = !result.error && result.status === 0;
   if (expectFailure) {
     if (succeeded || !expectFailure.test(result.stderr ?? '')) {
@@ -302,35 +329,21 @@ const runSync = (file, {
   return result;
 };
 
-const runAsync = (file, variables = {}) => new Promise((resolvePromise, rejectPromise) => {
-  const child = spawn('psql', psqlArgs(file, variables), {
-    cwd: root, env: childEnv, stdio: ['ignore', 'pipe', 'pipe']
+const runAsync = async (file, variables = {}) => {
+  const result = await processEvidence.runAsync('psql', psqlArgs(file, variables), {
+    cwd: root, env: childEnv, timeout: 30000
   });
-  const stdout = [];
-  const stderr = [];
-  const timer = setTimeout(() => {
-    child.kill('SIGTERM');
-    rejectPromise(new Error(`psql timed out: ${file}`));
-  }, 30000);
-  child.stdout.on('data', (chunk) => stdout.push(chunk));
-  child.stderr.on('data', (chunk) => stderr.push(chunk));
-  child.on('error', (error) => { clearTimeout(timer); rejectPromise(error); });
-  child.on('close', (code) => {
-    clearTimeout(timer);
-    resolvePromise({
-      code,
-      stdout: Buffer.concat(stdout).toString('utf8'),
-      stderr: Buffer.concat(stderr).toString('utf8')
-    });
-  });
-});
+  if (result.error || !result.captureComplete) {
+    throw new Error(`psql process/capture failed: ${file}; evidence=${result.evidence}; error=${result.error?.code ?? result.signal ?? 'incomplete'}`);
+  }
+  return { ...result, code: result.status };
+};
 
 const dockerExec = (args, timeout = 30000) => {
-  const result = spawnSync('docker', ['exec', serviceContainerId, ...args], {
-    cwd: root, encoding: 'utf8', env: childEnv, timeout,
-    maxBuffer: 4 * 1024 * 1024
+  const result = processEvidence.runSync('docker', ['exec', serviceContainerId, ...args], {
+    cwd: root, env: childEnv, timeout
   });
-  if (result.error || result.status !== 0) {
+  if (result.error || !result.captureComplete || result.status !== 0) {
     throw new Error(`PostgreSQL service command failed: ${args[0]}; exit=${result.status}; stderr=${result.stderr?.slice(-2500)}`);
   }
   return result;
@@ -387,6 +400,11 @@ runSync(resolve(root, 'db/tests/ctrl003_bootstrap_readback.sql'), {
 runSync(resolve(root, 'db/tests/003_ctrl003.sql'), {
   marker: 'ctrl003-sql-tests-ok', timeout: 45000
 });
+
+runSync(resolve(root,'db/tests/ctrl003_completion_isolation.sql'),{marker:'ctrl003-completion-isolation-ok'});
+const tamper=runSync(resolve(root,'db/tests/ctrl003_completion_catalog_tamper.sql'),{marker:'ctrl003-completion-catalog-tamper-ok'});
+const tamperFingerprints=[...tamper.stdout.matchAll(/ctrl003-catalog-fingerprint:([a-f0-9]{64})/g)].map(m=>m[1]);
+if(tamperFingerprints.length!==9||tamperFingerprints.some((v,i)=>i%2===0?v!==tamperFingerprints[0]:v===tamperFingerprints[0]))throw new Error('RLS/policy catalog tamper was not detected or rollback was not exact');
 
 runSync(resolve(root, 'db/tests/ctrl003_race_setup.sql'), {
   marker: 'ctrl003-race-setup-ok'
@@ -521,6 +539,7 @@ dockerExec(['rm', '-f', backupPath], 5000);
 
 console.log(JSON.stringify({
   status: 'CTRL003_POSTGRES_TESTS_PASS_CANDIDATE_ONLY',
+  process_evidence_directory: processEvidence.root,
   postgres_client: psqlClientVersion,
   postgres_server: postgresServerVersion,
   migrations: migrationHashes,
@@ -551,3 +570,5 @@ console.log(JSON.stringify({
   restored_catalog_relkinds: restoredFingerprintDetails.relkinds,
   ctrl003_acceptance: 'CANDIDATE ONLY: independent exact-head verification remains required'
 }, null, 2));
+
+}

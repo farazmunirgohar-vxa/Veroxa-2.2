@@ -1,0 +1,70 @@
+# Exact PR #5 binding read back before activation; no self-authorization.
+# Initial source had no runnable ctrl003-r1 workflow. Audit final commit/tree/diff before ref advance.
+name: CTRL-003 R1 bounded manual PostgreSQL proof
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [build/gate1-ctrl-003]
+    paths:
+      - db/migrations/003_build_control_coordinator_safety.sql
+      - db/tests/003_ctrl003.sql
+      - db/tests/ctrl003_catalog_fingerprint.sql
+      - scripts/validate-ctrl003.mjs
+      - scripts/test-ctrl003-postgres.mjs
+      - scripts/test-ctrl003-r1-runtime.mjs
+      - db/bootstrap/bootstrap_ctrl003.psql
+      - db/tests/ctrl003_*.sql
+      - db/tests/pre_ctrl003_absent.sql
+      - db/tests/post_ctrl003_failure_absent.sql
+      - ci/regressions/ctrl003-completion-*
+      - ci/regressions/test-ctrl003-process-evidence.mjs
+      - ci/regressions/test-ctrl003-r1-boundary.mjs
+      - .github/workflows/ctrl003-r1.yml
+permissions:
+  contents: read
+concurrency:
+  group: ctrl003-r1-manual-runtime-20260909
+  cancel-in-progress: false
+jobs:
+  runtime:
+    if: >-
+      github.event.action == 'synchronize' &&
+      github.run_attempt == 1 &&
+      github.event.pull_request.number == 5 &&
+      github.event.pull_request.draft == true &&
+      github.event.pull_request.state == 'open' &&
+      github.repository == 'farazmunirgohar-vxa/Veroxa-2.2' &&
+      github.event.pull_request.head.repo.id == 1353041974 &&
+      github.event.pull_request.base.repo.id == 1353041974 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.repo.full_name == github.repository &&
+      github.head_ref == 'fix/ctrl003-r1-manual-runtime-20260909' &&
+      github.base_ref == 'build/gate1-ctrl-003' &&
+      github.event.pull_request.base.sha == 'd3b85935878bb884185bc01234ed92aeaf8f9621' &&
+      github.event.after == github.event.pull_request.head.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      RUNTIME_PR_NUMBER: '5'
+    steps:
+      - name: Establish conservative job deadline
+        run: echo "CTRL003_JOB_DEADLINE_EPOCH_MS=$(($(date +%s) * 1000 + 1080000))" >> "$GITHUB_ENV"
+      - name: Check out exact event head and original baseline history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Use exact Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.19.0
+      - name: Run bounded original/repaired proof and lossless log transport
+        env:
+          CTRL003_RUNTIME_EVIDENCE_DIR: ${{ runner.temp }}/ctrl003-completion-evidence
+        run: node scripts/test-ctrl003-r1-runtime.mjs
+# PR path filtering is cumulative three-dot diff. It does NOT prove docs-only nonconsumption.
+# All records are committed before this file. No later records-only push is permitted.
+# Only distinct independently audited repair heads may run within the new three-invocation grant. Freeze first success.
+# No artifact upload, caches, services, paid runners, manual dispatch, or writable token permissions.

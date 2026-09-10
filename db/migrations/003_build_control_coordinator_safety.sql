@@ -199,6 +199,8 @@ CREATE TABLE build_control.coordinator_leases (
   lock_set_sha256 text NOT NULL,
   acquisition_idempotency_key text NOT NULL UNIQUE,
   acquisition_request_sha256 text NOT NULL,
+  acquisition_kind text NOT NULL,
+  acquisition_behavior_sha256 text NOT NULL,
   acquired_at timestamptz NOT NULL,
   initial_expires_at timestamptz NOT NULL,
   CONSTRAINT coordinator_leases_leader_fk
@@ -239,6 +241,11 @@ CREATE TABLE build_control.coordinator_leases (
   CONSTRAINT coordinator_leases_hashes CHECK (
     lock_set_sha256 ~ '^[0-9a-f]{64}$'
     AND acquisition_request_sha256 ~ '^[0-9a-f]{64}$'
+    AND acquisition_behavior_sha256 ~ '^[0-9a-f]{64}$'
+    AND acquisition_kind IN ('leader', 'task', 'resume')
+    AND ((acquisition_kind = 'leader' AND leader_lease_id IS NULL AND resume_from_lease_id IS NULL)
+      OR (acquisition_kind = 'task' AND leader_lease_id IS NOT NULL AND resume_from_lease_id IS NULL)
+      OR (acquisition_kind = 'resume' AND leader_lease_id IS NULL AND resume_from_lease_id IS NOT NULL))
   ),
   CONSTRAINT coordinator_leases_time CHECK (
     isfinite(acquired_at) AND isfinite(initial_expires_at)
@@ -288,6 +295,7 @@ CREATE TABLE build_control.coordinator_lease_events (
   remaining_budget integer,
   ambiguous_effect boolean,
   pause_mode build_control.coordinator_pause_mode,
+  heartbeat_extend_seconds integer,
   CONSTRAINT coordinator_lease_events_lease_fk
     FOREIGN KEY (lease_id)
     REFERENCES build_control.coordinator_leases (lease_id)
@@ -312,7 +320,8 @@ CREATE TABLE build_control.coordinator_lease_events (
   CONSTRAINT coordinator_lease_events_checkpoint_shape CHECK (
     CASE
       WHEN event_kind IN ('checkpoint', 'drain', 'fence') THEN
-        checkpoint_boundary ~ '^BOUNDARY-[A-Z0-9-]{3,120}$'
+        checkpoint_boundary IS NOT NULL
+        AND checkpoint_boundary ~ '^BOUNDARY-[A-Z0-9-]{3,120}$'
         AND checkpoint_payload_sha256 IS NOT NULL
         AND remaining_budget IS NOT NULL AND remaining_budget >= 0
         AND ambiguous_effect IS NOT NULL
@@ -323,9 +332,14 @@ CREATE TABLE build_control.coordinator_lease_events (
     END
   ),
   CONSTRAINT coordinator_lease_events_pause_shape CHECK (
-    (event_kind = 'drain' AND pause_mode = 'DRAIN')
-    OR (event_kind = 'fence' AND pause_mode = 'FENCE')
+    (event_kind = 'drain' AND pause_mode IS NOT NULL AND pause_mode = 'DRAIN')
+    OR (event_kind = 'fence' AND pause_mode IS NOT NULL AND pause_mode = 'FENCE')
     OR (event_kind NOT IN ('drain', 'fence') AND pause_mode IS NULL)
+  ),
+  CONSTRAINT coordinator_lease_events_heartbeat_shape CHECK (
+    CASE WHEN event_kind = 'heartbeat' THEN
+      heartbeat_extend_seconds IS NOT NULL AND heartbeat_extend_seconds > 0
+    ELSE heartbeat_extend_seconds IS NULL END
   )
 );
 
@@ -336,48 +350,6 @@ SELECT DISTINCT ON (event.lease_id)
   event.*
 FROM build_control.coordinator_lease_events AS event
 ORDER BY event.lease_id, event.sequence DESC;
-
-CREATE VIEW build_control.coordinator_runtime_state
-WITH (security_barrier = true)
-AS
-SELECT
-  lease.*,
-  head.event_kind,
-  head.sequence AS event_sequence,
-  head.database_time AS last_database_time,
-  head.expires_at,
-  head.checkpoint_boundary,
-  head.checkpoint_payload_sha256,
-  head.remaining_budget,
-  head.ambiguous_effect,
-  head.pause_mode,
-  clock_timestamp() >= head.expires_at AS expired,
-  head.event_kind NOT IN ('released', 'superseded', 'drain', 'fence')
-    AND clock_timestamp() < head.expires_at
-    AND NOT EXISTS (
-      SELECT 1 FROM build_control.coordinator_leases AS newer_leader
-      WHERE newer_leader.program_id = lease.program_id
-        AND newer_leader.wave_id = lease.wave_id
-        AND newer_leader.control_epoch = lease.control_epoch
-        AND newer_leader.leader_lease_id IS NULL
-        AND newer_leader.runtime_generation > lease.runtime_generation
-    )
-    AND (
-      lease.leader_lease_id IS NULL OR EXISTS (
-        SELECT 1
-        FROM build_control.coordinator_leases AS leader
-        JOIN build_control.coordinator_lease_heads AS leader_head USING (lease_id)
-        WHERE leader.lease_id = lease.leader_lease_id
-          AND leader.runtime_generation = lease.runtime_generation
-          AND leader.leader_fence_token = lease.leader_fence_token
-          AND leader_head.event_kind NOT IN (
-            'released', 'superseded', 'drain', 'fence'
-          )
-          AND clock_timestamp() < leader_head.expires_at
-      )
-    ) AS live
-FROM build_control.coordinator_leases AS lease
-JOIN build_control.coordinator_lease_heads AS head USING (lease_id);
 
 CREATE FUNCTION build_control.canonical_lock_set(p_claims text[])
 RETURNS text[]
@@ -403,9 +375,16 @@ BEGIN
       RAISE EXCEPTION 'canonical lock identity is missing' USING ERRCODE = '22023';
     END IF;
     normalized := lower(btrim(replace(raw_claim, E'\\\\', '/')));
-    normalized := regexp_replace(normalized, '/+', '/', 'g');
-    normalized := regexp_replace(normalized, '/\./', '/', 'g');
-    normalized := regexp_replace(normalized, '/\.$', '');
+    -- Normalize complete segments once. Consecutive ./ segments must not survive
+    -- a non-overlapping regex pass or change on a second canonicalization.
+    IF normalized ~ '^[a-z][a-z0-9_-]{1,31}:'
+      AND normalized NOT LIKE '%:%:%' THEN
+      normalized := split_part(normalized, ':', 1) || ':' || array_to_string(ARRAY(
+        SELECT part FROM unnest(string_to_array(split_part(normalized, ':', 2), '/'))
+          WITH ORDINALITY AS segments(part, ordinal)
+        WHERE part NOT IN ('', '.') ORDER BY ordinal
+      ), '/');
+    END IF;
     IF normalized !~ '^[a-z][a-z0-9_-]{1,31}:[a-z0-9][a-z0-9._/-]{0,220}$'
       OR normalized ~ '(^|/)\.\.(/|$)'
       OR normalized LIKE '%:%:%'
@@ -424,8 +403,8 @@ BEGIN
   FOREACH left_claim IN ARRAY canonical LOOP
     FOREACH right_claim IN ARRAY canonical LOOP
       IF left_claim <> right_claim
-        AND (left_claim LIKE right_claim || '/%'
-          OR right_claim LIKE left_claim || '/%')
+        AND (starts_with(left_claim, right_claim || '/')
+          OR starts_with(right_claim, left_claim || '/'))
       THEN
         RAISE EXCEPTION 'hierarchical-overlap lock claims % and %',
           left_claim, right_claim USING ERRCODE = '23P01';
@@ -466,8 +445,8 @@ AS $function$
     FROM unnest(build_control.canonical_lock_set(p_left)) AS left_set(claim)
     CROSS JOIN unnest(build_control.canonical_lock_set(p_right)) AS right_set(claim)
     WHERE left_set.claim = right_set.claim
-       OR left_set.claim LIKE right_set.claim || '/%'
-       OR right_set.claim LIKE left_set.claim || '/%'
+       OR starts_with(left_set.claim, right_set.claim || '/')
+       OR starts_with(right_set.claim, left_set.claim || '/')
   );
 $function$;
 
@@ -495,6 +474,95 @@ AS $function$
     ON predecessor.task_id = dependency.depends_on_task_id
   WHERE dependency.task_id = p_task_id;
 $function$;
+
+-- Public read capability: only the same live bit already exposed by the view.
+-- A view does not confer EXECUTE on its protected function dependencies.
+-- Resolve the complete predicate as its existing guardian without exposing
+-- dependency digests, mutation helpers, caller SQL or privileged row writes.
+CREATE FUNCTION build_control.coordinator_runtime_live(p_lease_id text)
+RETURNS boolean
+LANGUAGE sql
+VOLATILE
+STRICT
+SECURITY DEFINER
+SET search_path = pg_catalog, build_control
+SET row_security = off
+AS $function$
+SELECT
+  head.event_kind NOT IN ('released', 'superseded', 'drain', 'fence')
+    AND clock_timestamp() < head.expires_at
+    AND EXISTS (
+      SELECT 1 FROM build_control.coordinator_authority_admissions AS admitted
+      JOIN build_control.coordinator_wave_policies AS policy USING (program_id,wave_id,control_epoch)
+      JOIN build_control.task_heads AS current_task ON current_task.task_id=admitted.task_id
+      JOIN build_control.wave_heads AS current_wave ON current_wave.wave_id=admitted.wave_id
+      WHERE admitted.admission_id=lease.admission_id
+        AND clock_timestamp() >= admitted.valid_from AND clock_timestamp() < admitted.expires_at
+        AND current_task.version=admitted.task_version AND current_task.status='planned'
+        AND current_wave.status='active' AND current_wave.frozen
+        AND admitted.source_commit=policy.source_commit AND admitted.source_tree=policy.source_tree
+        AND admitted.baseline_sha256=policy.baseline_sha256 AND admitted.compatibility_sha256=policy.compatibility_sha256
+        AND admitted.dependency_sha256=build_control.coordinator_dependency_sha256(admitted.task_id)
+        AND NOT EXISTS (SELECT 1 FROM build_control.coordinator_authority_revocations AS revoked
+          WHERE revoked.authorization_record_id=admitted.authorization_record_id
+          AND revoked.authorization_version=admitted.authorization_version AND revoked.task_id=admitted.task_id
+          AND revoked.effective_at <= clock_timestamp())
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM build_control.coordinator_leases AS newer_leader
+      WHERE newer_leader.program_id = lease.program_id
+        AND newer_leader.wave_id = lease.wave_id
+        AND newer_leader.control_epoch = lease.control_epoch
+        AND newer_leader.leader_lease_id IS NULL
+        AND newer_leader.runtime_generation > lease.runtime_generation
+    )
+    AND (
+      lease.leader_lease_id IS NULL OR EXISTS (
+        SELECT 1
+        FROM build_control.coordinator_leases AS leader
+        JOIN build_control.coordinator_lease_heads AS leader_head USING (lease_id)
+        WHERE leader.lease_id = lease.leader_lease_id
+          AND leader.runtime_generation = lease.runtime_generation
+          AND leader.leader_fence_token = lease.leader_fence_token
+          AND leader_head.event_kind NOT IN (
+            'released', 'superseded', 'drain', 'fence'
+          )
+          AND clock_timestamp() < leader_head.expires_at
+          AND EXISTS (SELECT 1 FROM build_control.coordinator_authority_admissions AS leader_admission
+            JOIN build_control.task_heads AS leader_task ON leader_task.task_id=leader_admission.task_id
+            WHERE leader_admission.admission_id=leader.admission_id
+              AND clock_timestamp() >= leader_admission.valid_from AND clock_timestamp() < leader_admission.expires_at
+              AND leader_task.version=leader_admission.task_version AND leader_task.status='planned'
+              AND leader_admission.dependency_sha256=build_control.coordinator_dependency_sha256(leader.task_id)
+              AND NOT EXISTS (SELECT 1 FROM build_control.coordinator_authority_revocations AS revoked
+                WHERE revoked.authorization_record_id=leader_admission.authorization_record_id
+                  AND revoked.authorization_version=leader_admission.authorization_version AND revoked.task_id=leader.task_id
+                  AND revoked.effective_at <= clock_timestamp()))
+      )
+    )
+FROM build_control.coordinator_leases AS lease
+JOIN build_control.coordinator_lease_heads AS head USING (lease_id)
+WHERE lease.lease_id = p_lease_id;
+$function$;
+
+CREATE VIEW build_control.coordinator_runtime_state
+WITH (security_barrier = true)
+AS
+SELECT
+  lease.*,
+  head.event_kind,
+  head.sequence AS event_sequence,
+  head.database_time AS last_database_time,
+  head.expires_at,
+  head.checkpoint_boundary,
+  head.checkpoint_payload_sha256,
+  head.remaining_budget,
+  head.ambiguous_effect,
+  head.pause_mode,
+  clock_timestamp() >= head.expires_at AS expired,
+  build_control.coordinator_runtime_live(lease.lease_id) AS live
+FROM build_control.coordinator_leases AS lease
+JOIN build_control.coordinator_lease_heads AS head USING (lease_id);
 
 CREATE FUNCTION build_control.coordinator_lease_live_at(
   p_expires_at timestamptz,
@@ -530,6 +598,30 @@ DECLARE
   expected_sha text;
   existing build_control.coordinator_wave_policies;
 BEGIN
+  -- Advisory locks require fresh command snapshots; stronger isolation is rejected.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'coordinator operations require READ COMMITTED isolation' USING ERRCODE = '0A000';
+  END IF;
+  IF p_program_id IS NULL OR
+    p_wave_id IS NULL OR
+    p_control_epoch IS NULL OR
+    p_concurrency_budget IS NULL OR
+    p_source_commit IS NULL OR
+    p_source_tree IS NULL OR
+    p_baseline_sha256 IS NULL OR
+    p_compatibility_sha256 IS NULL THEN
+    RAISE EXCEPTION 'required coordinator argument is NULL' USING ERRCODE = '22023';
+  END IF;
+  IF p_program_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_wave_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_control_epoch < 1 OR
+    p_concurrency_budget NOT BETWEEN 1 AND 16 OR
+    p_source_commit !~ '^[0-9a-f]{40}$' OR
+    p_source_tree !~ '^[0-9a-f]{40}$' OR
+    p_baseline_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_compatibility_sha256 !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid coordinator argument range or format' USING ERRCODE = '22023';
+  END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(p_program_id || ':' || p_wave_id, 0));
   IF NOT EXISTS (
     SELECT 1 FROM build_control.wave_identities
@@ -552,7 +644,7 @@ BEGIN
   WHERE program_id = p_program_id AND wave_id = p_wave_id
     AND control_epoch = p_control_epoch;
   IF FOUND THEN
-    IF existing.policy_sha256 <> expected_sha THEN
+    IF existing.policy_sha256 IS DISTINCT FROM expected_sha THEN
       RAISE EXCEPTION 'contradictory coordinator wave policy replay'
         USING ERRCODE = '23514';
     END IF;
@@ -604,6 +696,54 @@ DECLARE
   expected_sha text;
   existing build_control.coordinator_authority_admissions;
 BEGIN
+  -- Advisory locks require fresh command snapshots; stronger isolation is rejected.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'coordinator operations require READ COMMITTED isolation' USING ERRCODE = '0A000';
+  END IF;
+  IF p_admission_id IS NULL OR
+    p_authorization_record_id IS NULL OR
+    p_authorization_version IS NULL OR
+    p_authorization_semantic_version IS NULL OR
+    p_program_id IS NULL OR
+    p_wave_id IS NULL OR
+    p_control_epoch IS NULL OR
+    p_task_id IS NULL OR
+    p_task_version IS NULL OR
+    p_action_class IS NULL OR
+    p_source_commit IS NULL OR
+    p_source_tree IS NULL OR
+    p_baseline_sha256 IS NULL OR
+    p_dependency_sha256 IS NULL OR
+    p_compatibility_sha256 IS NULL OR
+    p_lock_claims IS NULL OR
+    p_valid_from IS NULL OR
+    p_expires_at IS NULL OR
+    p_maximum_lease_seconds IS NULL THEN
+    RAISE EXCEPTION 'required coordinator argument is NULL' USING ERRCODE = '22023';
+  END IF;
+  IF p_admission_id !~ '^COORD-ADMISSION-[A-Z0-9-]{3,120}$' OR
+    p_authorization_record_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_authorization_version < 1 OR
+    p_authorization_semantic_version !~ '^[0-9]+\.[0-9]+\.[0-9]+$' OR
+    p_program_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_wave_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_control_epoch < 1 OR
+    p_task_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_task_version < 1 OR
+    p_action_class !~ '^A_[A-Z0-9_]{2,80}$' OR
+    p_source_commit !~ '^[0-9a-f]{40}$' OR
+    p_source_tree !~ '^[0-9a-f]{40}$' OR
+    p_baseline_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_dependency_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_compatibility_sha256 !~ '^[0-9a-f]{64}$' OR
+    NOT isfinite(p_valid_from) OR
+    NOT isfinite(p_expires_at) OR
+    p_maximum_lease_seconds NOT BETWEEN 1 AND 720 THEN
+    RAISE EXCEPTION 'invalid coordinator argument range or format' USING ERRCODE = '22023';
+  END IF;
+  IF p_valid_from >= p_expires_at THEN
+    RAISE EXCEPTION 'invalid coordinator authority interval' USING ERRCODE = '22023';
+  END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(p_program_id || ':' || p_wave_id, 0));
   canonical_locks := build_control.canonical_lock_set(p_lock_claims);
   IF NOT ('task:' || lower(p_task_id) = ANY(canonical_locks)) THEN
@@ -611,10 +751,6 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
   lock_sha := build_control.lock_set_sha256(canonical_locks);
-  IF build_control.coordinator_dependency_sha256(p_task_id) <> p_dependency_sha256 THEN
-    RAISE EXCEPTION 'authorization dependency state is stale'
-      USING ERRCODE = '55000';
-  END IF;
   expected_sha := encode(sha256(convert_to(jsonb_build_object(
     'admission_id', p_admission_id,
     'authorization_record_id', p_authorization_record_id,
@@ -643,11 +779,15 @@ BEGIN
   SELECT * INTO existing FROM build_control.coordinator_authority_admissions
   WHERE admission_id = p_admission_id;
   IF FOUND THEN
-    IF existing.admission_sha256 <> expected_sha THEN
+    IF existing.admission_sha256 IS DISTINCT FROM expected_sha THEN
       RAISE EXCEPTION 'contradictory coordinator authority replay'
         USING ERRCODE = '23514';
     END IF;
     RETURN existing.admission_sha256;
+  END IF;
+  IF build_control.coordinator_dependency_sha256(p_task_id) IS DISTINCT FROM p_dependency_sha256 THEN
+    RAISE EXCEPTION 'authorization dependency state is stale'
+      USING ERRCODE = '55000';
   END IF;
   INSERT INTO build_control.coordinator_authority_admissions (
     admission_id, authorization_record_id, authorization_version,
@@ -684,12 +824,33 @@ DECLARE
   existing build_control.coordinator_authority_revocations;
   database_now timestamptz := clock_timestamp();
 BEGIN
+  -- Advisory locks require fresh command snapshots; stronger isolation is rejected.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'coordinator operations require READ COMMITTED isolation' USING ERRCODE = '0A000';
+  END IF;
+  IF p_authorization_record_id IS NULL OR
+    p_authorization_version IS NULL OR
+    p_task_id IS NULL OR
+    p_reason_sha256 IS NULL THEN
+    RAISE EXCEPTION 'required coordinator argument is NULL' USING ERRCODE = '22023';
+  END IF;
+  IF p_authorization_record_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_authorization_version < 1 OR
+    p_task_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_reason_sha256 !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid coordinator argument range or format' USING ERRCODE = '22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    (SELECT program_id || ':' || wave_id FROM build_control.coordinator_authority_admissions
+      WHERE authorization_record_id = p_authorization_record_id
+        AND authorization_version = p_authorization_version AND task_id = p_task_id), 0));
+  database_now := clock_timestamp();
   SELECT * INTO existing FROM build_control.coordinator_authority_revocations
   WHERE authorization_record_id = p_authorization_record_id
     AND authorization_version = p_authorization_version
     AND task_id = p_task_id;
   IF FOUND THEN
-    IF existing.reason_sha256 <> p_reason_sha256 THEN
+    IF existing.reason_sha256 IS DISTINCT FROM p_reason_sha256 THEN
       RAISE EXCEPTION 'contradictory coordinator revocation replay'
         USING ERRCODE = '23514';
     END IF;
@@ -716,7 +877,8 @@ CREATE FUNCTION build_control.coordinator_append_event(
   p_checkpoint_payload_sha256 text DEFAULT NULL,
   p_remaining_budget integer DEFAULT NULL,
   p_ambiguous_effect boolean DEFAULT NULL,
-  p_pause_mode build_control.coordinator_pause_mode DEFAULT NULL
+  p_pause_mode build_control.coordinator_pause_mode DEFAULT NULL,
+  p_heartbeat_extend_seconds integer DEFAULT NULL
 )
 RETURNS text
 LANGUAGE plpgsql
@@ -745,6 +907,7 @@ BEGIN
       OR existing.remaining_budget IS DISTINCT FROM p_remaining_budget
       OR existing.ambiguous_effect IS DISTINCT FROM p_ambiguous_effect
       OR existing.pause_mode IS DISTINCT FROM p_pause_mode
+      OR existing.heartbeat_extend_seconds IS DISTINCT FROM p_heartbeat_extend_seconds
     THEN
       RAISE EXCEPTION 'contradictory coordinator event replay'
         USING ERRCODE = '23514';
@@ -769,7 +932,8 @@ BEGIN
   SELECT coalesce(max(sequence), 0) + 1 INTO next_sequence
   FROM build_control.coordinator_lease_events WHERE lease_id = p_lease_id;
   event_id_value := 'COORD-EVENT-' || encode(sha256(convert_to(
-    p_lease_id || ':' || next_sequence::text || ':' || p_request_sha256,
+    p_lease_id || ':' || next_sequence::text || ':' || p_request_sha256 ||
+    ':' || coalesce(p_heartbeat_extend_seconds::text, 'none'),
     'UTF8'
   )), 'hex');
   INSERT INTO build_control.coordinator_lease_events (
@@ -778,7 +942,7 @@ BEGIN
     authorization_record_id, authorization_version, action_class,
     lock_set_sha256, idempotency_key, request_sha256, database_time,
     expires_at, checkpoint_boundary, checkpoint_payload_sha256,
-    remaining_budget, ambiguous_effect, pause_mode
+    remaining_budget, ambiguous_effect, pause_mode, heartbeat_extend_seconds
   ) VALUES (
     event_id_value, p_lease_id, next_sequence, p_event_kind,
     lease_row.task_id, lease_row.attempt_id, lease_row.runtime_generation,
@@ -787,7 +951,7 @@ BEGIN
     lease_row.action_class, lease_row.lock_set_sha256,
     p_idempotency_key, p_request_sha256, database_now, p_expires_at,
     p_checkpoint_boundary, p_checkpoint_payload_sha256,
-    p_remaining_budget, p_ambiguous_effect, p_pause_mode
+    p_remaining_budget, p_ambiguous_effect, p_pause_mode, p_heartbeat_extend_seconds
   );
   RETURN event_id_value;
 END;
@@ -913,6 +1077,7 @@ AS $function$
 DECLARE
   database_now timestamptz;
   canonical_locks text[];
+  behavior_sha text;
   lock_sha text;
   admission build_control.coordinator_authority_admissions;
   existing build_control.coordinator_leases;
@@ -923,6 +1088,41 @@ DECLARE
   expires_value timestamptz;
   claim text;
 BEGIN
+  -- Advisory locks require fresh command snapshots; stronger isolation is rejected.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'coordinator operations require READ COMMITTED isolation' USING ERRCODE = '0A000';
+  END IF;
+  IF p_admission_id IS NULL OR
+    p_program_id IS NULL OR
+    p_wave_id IS NULL OR
+    p_control_epoch IS NULL OR
+    p_task_id IS NULL OR
+    p_task_version IS NULL OR
+    p_attempt_id IS NULL OR
+    p_coordinator_id IS NULL OR
+    p_runtime_generation IS NULL OR
+    p_action_class IS NULL OR
+    p_lock_claims IS NULL OR
+    p_lease_seconds IS NULL OR
+    p_idempotency_key IS NULL OR
+    p_request_sha256 IS NULL THEN
+    RAISE EXCEPTION 'required coordinator argument is NULL' USING ERRCODE = '22023';
+  END IF;
+  IF p_admission_id !~ '^COORD-ADMISSION-[A-Z0-9-]{3,120}$' OR
+    p_program_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_wave_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_control_epoch < 1 OR
+    p_task_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_task_version < 1 OR
+    p_attempt_id !~ '^ATTEMPT-[A-Z0-9-]{3,120}$' OR
+    p_coordinator_id !~ '^COORDINATOR-[A-Z0-9-]{3,120}$' OR
+    p_runtime_generation < 1 OR
+    p_action_class !~ '^A_[A-Z0-9_]{2,80}$' OR
+    p_lease_seconds NOT BETWEEN 1 AND 720 OR
+    p_idempotency_key !~ '^coord-acquire:[a-zA-Z0-9:_-]{3,180}$' OR
+    p_request_sha256 !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid coordinator argument range or format' USING ERRCODE = '22023';
+  END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(p_program_id || ':' || p_wave_id, 0));
   canonical_locks := build_control.canonical_lock_set(p_lock_claims);
   IF NOT ('task:' || lower(p_task_id) = ANY(canonical_locks)) THEN
@@ -930,19 +1130,23 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
   lock_sha := build_control.lock_set_sha256(canonical_locks);
+  behavior_sha := encode(sha256(convert_to(jsonb_build_array(
+    'leader', p_admission_id, p_program_id, p_wave_id, p_control_epoch, p_task_id, p_task_version, p_attempt_id, p_coordinator_id, p_runtime_generation, p_action_class, canonical_locks, p_lease_seconds, p_idempotency_key, p_request_sha256)::text, 'UTF8')), 'hex');
   SELECT * INTO existing FROM build_control.coordinator_leases
   WHERE acquisition_idempotency_key = p_idempotency_key;
   IF FOUND THEN
-    IF existing.acquisition_request_sha256 <> p_request_sha256
-      OR existing.program_id <> p_program_id OR existing.wave_id <> p_wave_id
-      OR existing.control_epoch <> p_control_epoch OR existing.task_id <> p_task_id
-      OR existing.task_version <> p_task_version
-      OR existing.attempt_id <> p_attempt_id
-      OR existing.coordinator_id <> p_coordinator_id
-      OR existing.runtime_generation <> p_runtime_generation
-      OR existing.admission_id <> p_admission_id
-      OR existing.action_class <> p_action_class
-      OR existing.lock_set_sha256 <> lock_sha
+    IF existing.acquisition_kind IS DISTINCT FROM 'leader'
+      OR existing.acquisition_behavior_sha256 IS DISTINCT FROM behavior_sha
+      OR existing.acquisition_request_sha256 IS DISTINCT FROM p_request_sha256
+      OR existing.program_id IS DISTINCT FROM p_program_id OR existing.wave_id IS DISTINCT FROM p_wave_id
+      OR existing.control_epoch IS DISTINCT FROM p_control_epoch OR existing.task_id IS DISTINCT FROM p_task_id
+      OR existing.task_version IS DISTINCT FROM p_task_version
+      OR existing.attempt_id IS DISTINCT FROM p_attempt_id
+      OR existing.coordinator_id IS DISTINCT FROM p_coordinator_id
+      OR existing.runtime_generation IS DISTINCT FROM p_runtime_generation
+      OR existing.admission_id IS DISTINCT FROM p_admission_id
+      OR existing.action_class IS DISTINCT FROM p_action_class
+      OR existing.lock_set_sha256 IS DISTINCT FROM lock_sha
     THEN
       RAISE EXCEPTION 'contradictory leader acquisition replay'
         USING ERRCODE = '23514';
@@ -1031,7 +1235,7 @@ BEGIN
     admission_id, authorization_record_id, authorization_version,
     authorization_semantic_version, action_class, lock_set_sha256,
     acquisition_idempotency_key, acquisition_request_sha256,
-    acquired_at, initial_expires_at
+    acquired_at, initial_expires_at, acquisition_kind, acquisition_behavior_sha256
   ) VALUES (
     lease_id_value, NULL, NULL,
     p_program_id, p_wave_id, p_control_epoch, p_task_id, p_task_version,
@@ -1039,7 +1243,7 @@ BEGIN
     p_admission_id, admission.authorization_record_id,
     admission.authorization_version, admission.authorization_semantic_version,
     p_action_class, lock_sha, p_idempotency_key, p_request_sha256,
-    database_now, expires_value
+    database_now, expires_value, 'leader', behavior_sha
   ) RETURNING * INTO existing;
   FOREACH claim IN ARRAY canonical_locks LOOP
     INSERT INTO build_control.coordinator_lock_claims (
@@ -1082,6 +1286,7 @@ AS $function$
 DECLARE
   database_now timestamptz;
   canonical_locks text[];
+  behavior_sha text;
   lock_sha text;
   admission build_control.coordinator_authority_admissions;
   policy build_control.coordinator_wave_policies;
@@ -1095,6 +1300,45 @@ DECLARE
   expires_value timestamptz;
   claim text;
 BEGIN
+  -- Advisory locks require fresh command snapshots; stronger isolation is rejected.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'coordinator operations require READ COMMITTED isolation' USING ERRCODE = '0A000';
+  END IF;
+  IF p_admission_id IS NULL OR
+    p_leader_lease_id IS NULL OR
+    p_program_id IS NULL OR
+    p_wave_id IS NULL OR
+    p_control_epoch IS NULL OR
+    p_task_id IS NULL OR
+    p_task_version IS NULL OR
+    p_attempt_id IS NULL OR
+    p_coordinator_id IS NULL OR
+    p_runtime_generation IS NULL OR
+    p_leader_fence_token IS NULL OR
+    p_action_class IS NULL OR
+    p_lock_claims IS NULL OR
+    p_lease_seconds IS NULL OR
+    p_idempotency_key IS NULL OR
+    p_request_sha256 IS NULL THEN
+    RAISE EXCEPTION 'required coordinator argument is NULL' USING ERRCODE = '22023';
+  END IF;
+  IF p_admission_id !~ '^COORD-ADMISSION-[A-Z0-9-]{3,120}$' OR
+    p_leader_lease_id !~ '^COORD-LEASE-[0-9a-f]{64}$' OR
+    p_program_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_wave_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_control_epoch < 1 OR
+    p_task_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_task_version < 1 OR
+    p_attempt_id !~ '^ATTEMPT-[A-Z0-9-]{3,120}$' OR
+    p_coordinator_id !~ '^COORDINATOR-[A-Z0-9-]{3,120}$' OR
+    p_runtime_generation < 1 OR
+    p_leader_fence_token < 1 OR
+    p_action_class !~ '^A_[A-Z0-9_]{2,80}$' OR
+    p_lease_seconds NOT BETWEEN 1 AND 720 OR
+    p_idempotency_key !~ '^coord-acquire:[a-zA-Z0-9:_-]{3,180}$' OR
+    p_request_sha256 !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid coordinator argument range or format' USING ERRCODE = '22023';
+  END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(p_program_id || ':' || p_wave_id, 0));
   canonical_locks := build_control.canonical_lock_set(p_lock_claims);
   IF NOT ('task:' || lower(p_task_id) = ANY(canonical_locks)) THEN
@@ -1102,21 +1346,25 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
   lock_sha := build_control.lock_set_sha256(canonical_locks);
+  behavior_sha := encode(sha256(convert_to(jsonb_build_array(
+    'task', p_admission_id, p_leader_lease_id, p_program_id, p_wave_id, p_control_epoch, p_task_id, p_task_version, p_attempt_id, p_coordinator_id, p_runtime_generation, p_leader_fence_token, p_action_class, canonical_locks, p_lease_seconds, p_idempotency_key, p_request_sha256)::text, 'UTF8')), 'hex');
   SELECT * INTO existing FROM build_control.coordinator_leases
   WHERE acquisition_idempotency_key = p_idempotency_key;
   IF FOUND THEN
-    IF existing.acquisition_request_sha256 <> p_request_sha256
-      OR existing.leader_lease_id <> p_leader_lease_id
-      OR existing.task_id <> p_task_id OR existing.attempt_id <> p_attempt_id
-      OR existing.runtime_generation <> p_runtime_generation
-      OR existing.leader_fence_token <> p_leader_fence_token
-      OR existing.admission_id <> p_admission_id
-      OR existing.program_id <> p_program_id OR existing.wave_id <> p_wave_id
-      OR existing.control_epoch <> p_control_epoch
-      OR existing.task_version <> p_task_version
-      OR existing.coordinator_id <> p_coordinator_id
-      OR existing.action_class <> p_action_class
-      OR existing.lock_set_sha256 <> lock_sha
+    IF existing.acquisition_kind IS DISTINCT FROM 'task'
+      OR existing.acquisition_behavior_sha256 IS DISTINCT FROM behavior_sha
+      OR existing.acquisition_request_sha256 IS DISTINCT FROM p_request_sha256
+      OR existing.leader_lease_id IS DISTINCT FROM p_leader_lease_id
+      OR existing.task_id IS DISTINCT FROM p_task_id OR existing.attempt_id IS DISTINCT FROM p_attempt_id
+      OR existing.runtime_generation IS DISTINCT FROM p_runtime_generation
+      OR existing.leader_fence_token IS DISTINCT FROM p_leader_fence_token
+      OR existing.admission_id IS DISTINCT FROM p_admission_id
+      OR existing.program_id IS DISTINCT FROM p_program_id OR existing.wave_id IS DISTINCT FROM p_wave_id
+      OR existing.control_epoch IS DISTINCT FROM p_control_epoch
+      OR existing.task_version IS DISTINCT FROM p_task_version
+      OR existing.coordinator_id IS DISTINCT FROM p_coordinator_id
+      OR existing.action_class IS DISTINCT FROM p_action_class
+      OR existing.lock_set_sha256 IS DISTINCT FROM lock_sha
     THEN
       RAISE EXCEPTION 'contradictory task-lease acquisition replay'
         USING ERRCODE = '23514';
@@ -1258,6 +1506,17 @@ BEGIN
         USING ERRCODE = '23P01';
     END IF;
   END LOOP;
+  -- Re-read both authorities after all acquisition locks and before writes.
+  database_now := clock_timestamp();
+  PERFORM build_control.coordinator_assert_admission(
+    leader.admission_id, leader.program_id, leader.wave_id, leader.control_epoch,
+    leader.task_id, leader.task_version, leader.action_class, leader.lock_set_sha256, database_now);
+  PERFORM build_control.coordinator_assert_admission(
+    p_admission_id, p_program_id, p_wave_id, p_control_epoch, p_task_id, p_task_version,
+    p_action_class, lock_sha, database_now);
+  IF database_now >= leader.expires_at THEN
+    RAISE EXCEPTION 'leader expired before child acquisition' USING ERRCODE = '55000';
+  END IF;
   new_fence := nextval('build_control.coordinator_fence_tokens');
   expires_value := least(
     database_now + make_interval(secs => p_lease_seconds),
@@ -1276,7 +1535,7 @@ BEGIN
     admission_id, authorization_record_id, authorization_version,
     authorization_semantic_version, action_class, lock_set_sha256,
     acquisition_idempotency_key, acquisition_request_sha256,
-    acquired_at, initial_expires_at
+    acquired_at, initial_expires_at, acquisition_kind, acquisition_behavior_sha256
   ) VALUES (
     lease_id_value, p_leader_lease_id, NULL,
     p_program_id, p_wave_id, p_control_epoch, p_task_id, p_task_version,
@@ -1284,7 +1543,7 @@ BEGIN
     p_leader_fence_token, new_fence, p_admission_id,
     admission.authorization_record_id, admission.authorization_version,
     admission.authorization_semantic_version, p_action_class, lock_sha,
-    p_idempotency_key, p_request_sha256, database_now, expires_value
+    p_idempotency_key, p_request_sha256, database_now, expires_value, 'task', behavior_sha
   ) RETURNING * INTO existing;
   FOREACH claim IN ARRAY canonical_locks LOOP
     INSERT INTO build_control.coordinator_lock_claims (
@@ -1313,12 +1572,17 @@ CREATE FUNCTION build_control.coordinator_find_event_replay(
   p_authorization_record_id text,
   p_authorization_version integer,
   p_action_class text,
-  p_lock_set_sha256 text
+  p_lock_set_sha256 text,
+  p_checkpoint_boundary text DEFAULT NULL,
+  p_checkpoint_payload_sha256 text DEFAULT NULL,
+  p_remaining_budget integer DEFAULT NULL,
+  p_ambiguous_effect boolean DEFAULT NULL,
+  p_pause_mode build_control.coordinator_pause_mode DEFAULT NULL,
+  p_heartbeat_extend_seconds integer DEFAULT NULL
 )
 RETURNS text
 LANGUAGE plpgsql
 STABLE
-STRICT
 SECURITY DEFINER
 SET search_path = pg_catalog, build_control
 SET row_security = off
@@ -1326,23 +1590,56 @@ AS $function$
 DECLARE
   existing build_control.coordinator_lease_events;
 BEGIN
+  -- Validate behavior before a historic receipt can bypass live-state checks.
+  -- Identity never depends on the current clock or a recomputed expiry.
+  IF array_position(ARRAY[p_lease_id, p_event_kind::text, p_task_id, p_attempt_id,
+      p_runtime_generation::text, p_leader_fence_token::text, p_fence_token::text,
+      p_authorization_record_id, p_authorization_version::text, p_action_class,
+      p_lock_set_sha256, p_idempotency_key, p_request_sha256], NULL) IS NOT NULL
+    OR p_idempotency_key !~ '^coord-event:[a-zA-Z0-9:_-]{3,180}$'
+    OR p_request_sha256 !~ '^[0-9a-f]{64}$'
+    OR p_lock_set_sha256 !~ '^[0-9a-f]{64}$'
+  THEN
+    RAISE EXCEPTION 'invalid coordinator replay identity' USING ERRCODE = '22023';
+  END IF;
+  IF p_event_kind IN ('checkpoint', 'drain', 'fence') AND (
+      p_checkpoint_boundary IS NULL
+      OR p_checkpoint_boundary !~ '^BOUNDARY-[A-Z0-9-]{3,120}$'
+      OR p_checkpoint_payload_sha256 IS NULL
+      OR p_checkpoint_payload_sha256 !~ '^[0-9a-f]{64}$'
+      OR p_remaining_budget IS NULL OR p_remaining_budget < 0
+      OR p_ambiguous_effect IS NULL)
+    OR p_event_kind IN ('drain', 'fence') AND (
+      p_pause_mode IS NULL
+      OR p_pause_mode::text <> upper(p_event_kind::text))
+    OR p_event_kind = 'heartbeat' AND (
+      p_heartbeat_extend_seconds IS NULL OR p_heartbeat_extend_seconds < 1)
+  THEN
+    RAISE EXCEPTION 'invalid coordinator replay behavior' USING ERRCODE = '22023';
+  END IF;
   SELECT * INTO existing FROM build_control.coordinator_lease_events
   WHERE idempotency_key = p_idempotency_key;
   IF NOT FOUND THEN
     RETURN NULL;
   END IF;
-  IF existing.lease_id <> p_lease_id
-    OR existing.event_kind <> p_event_kind
-    OR existing.request_sha256 <> p_request_sha256
-    OR existing.task_id <> p_task_id
-    OR existing.attempt_id <> p_attempt_id
-    OR existing.runtime_generation <> p_runtime_generation
-    OR existing.leader_fence_token <> p_leader_fence_token
-    OR existing.fence_token <> p_fence_token
-    OR existing.authorization_record_id <> p_authorization_record_id
-    OR existing.authorization_version <> p_authorization_version
-    OR existing.action_class <> p_action_class
-    OR existing.lock_set_sha256 <> p_lock_set_sha256
+  IF existing.lease_id IS DISTINCT FROM p_lease_id
+    OR existing.event_kind IS DISTINCT FROM p_event_kind
+    OR existing.request_sha256 IS DISTINCT FROM p_request_sha256
+    OR existing.task_id IS DISTINCT FROM p_task_id
+    OR existing.attempt_id IS DISTINCT FROM p_attempt_id
+    OR existing.runtime_generation IS DISTINCT FROM p_runtime_generation
+    OR existing.leader_fence_token IS DISTINCT FROM p_leader_fence_token
+    OR existing.fence_token IS DISTINCT FROM p_fence_token
+    OR existing.authorization_record_id IS DISTINCT FROM p_authorization_record_id
+    OR existing.authorization_version IS DISTINCT FROM p_authorization_version
+    OR existing.action_class IS DISTINCT FROM p_action_class
+    OR existing.lock_set_sha256 IS DISTINCT FROM p_lock_set_sha256
+    OR existing.checkpoint_boundary IS DISTINCT FROM p_checkpoint_boundary
+    OR existing.checkpoint_payload_sha256 IS DISTINCT FROM p_checkpoint_payload_sha256
+    OR existing.remaining_budget IS DISTINCT FROM p_remaining_budget
+    OR existing.ambiguous_effect IS DISTINCT FROM p_ambiguous_effect
+    OR existing.pause_mode IS DISTINCT FROM p_pause_mode
+    OR existing.heartbeat_extend_seconds IS DISTINCT FROM p_heartbeat_extend_seconds
   THEN
     RAISE EXCEPTION 'contradictory coordinator mutation replay'
       USING ERRCODE = '23514';
@@ -1446,6 +1743,9 @@ BEGIN
     RAISE EXCEPTION 'task head changed after lease acquisition'
       USING ERRCODE = '55000';
   END IF;
+  PERFORM build_control.coordinator_assert_admission(
+    state.admission_id, state.program_id, state.wave_id, state.control_epoch,
+    state.task_id, state.task_version, state.action_class, state.lock_set_sha256, database_now);
   IF state.leader_lease_id IS NULL THEN
     IF EXISTS (
       SELECT 1 FROM build_control.coordinator_leases AS newer
@@ -1482,6 +1782,9 @@ BEGIN
       RAISE EXCEPTION 'authoritative leader no longer permits this mutation'
         USING ERRCODE = '55000';
     END IF;
+    PERFORM build_control.coordinator_assert_admission(
+      leader_state.admission_id, leader_state.program_id, leader_state.wave_id, leader_state.control_epoch,
+      leader_state.task_id, leader_state.task_version, leader_state.action_class, leader_state.lock_set_sha256, database_now);
   END IF;
   RETURN state;
 END;
@@ -1516,12 +1819,50 @@ DECLARE
   database_now timestamptz;
   expires_value timestamptz;
 BEGIN
+  -- Advisory locks require fresh command snapshots; stronger isolation is rejected.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'coordinator operations require READ COMMITTED isolation' USING ERRCODE = '0A000';
+  END IF;
+  IF p_lease_id IS NULL OR
+    p_task_id IS NULL OR
+    p_attempt_id IS NULL OR
+    p_runtime_generation IS NULL OR
+    p_leader_fence_token IS NULL OR
+    p_fence_token IS NULL OR
+    p_authorization_record_id IS NULL OR
+    p_authorization_version IS NULL OR
+    p_action_class IS NULL OR
+    p_lock_set_sha256 IS NULL OR
+    p_extend_seconds IS NULL OR
+    p_idempotency_key IS NULL OR
+    p_request_sha256 IS NULL THEN
+    RAISE EXCEPTION 'required coordinator argument is NULL' USING ERRCODE = '22023';
+  END IF;
+  IF p_lease_id !~ '^COORD-LEASE-[0-9a-f]{64}$' OR
+    p_task_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_attempt_id !~ '^ATTEMPT-[A-Z0-9-]{3,120}$' OR
+    p_runtime_generation < 1 OR
+    p_leader_fence_token < 1 OR
+    p_fence_token < 1 OR
+    p_authorization_record_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_authorization_version < 1 OR
+    p_action_class !~ '^A_[A-Z0-9_]{2,80}$' OR
+    p_lock_set_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_extend_seconds NOT BETWEEN 1 AND 720 OR
+    p_idempotency_key !~ '^coord-event:[a-zA-Z0-9:_-]{3,180}$' OR
+    p_request_sha256 !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid coordinator argument range or format' USING ERRCODE = '22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    (SELECT program_id || ':' || wave_id FROM build_control.coordinator_leases
+      WHERE lease_id = p_lease_id), 0));
   PERFORM pg_advisory_xact_lock(hashtextextended(p_lease_id, 0));
   replay := build_control.coordinator_find_event_replay(
     p_lease_id, 'heartbeat', p_idempotency_key, p_request_sha256,
     p_task_id, p_attempt_id, p_runtime_generation,
     p_leader_fence_token, p_fence_token, p_authorization_record_id,
-    p_authorization_version, p_action_class, p_lock_set_sha256
+    p_authorization_version, p_action_class, p_lock_set_sha256,
+    NULL, NULL, NULL, NULL, NULL, p_extend_seconds
   );
   IF replay IS NOT NULL THEN RETURN replay; END IF;
   state := build_control.coordinator_assert_mutation_context(
@@ -1548,7 +1889,7 @@ BEGIN
   );
   RETURN build_control.coordinator_append_event(
     p_lease_id, 'heartbeat', p_idempotency_key, p_request_sha256,
-    expires_value
+    expires_value, NULL, NULL, NULL, NULL, NULL, p_extend_seconds
   );
 END;
 $function$;
@@ -1581,12 +1922,56 @@ DECLARE
   replay text;
   state build_control.coordinator_runtime_state;
 BEGIN
+  -- Advisory locks require fresh command snapshots; stronger isolation is rejected.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'coordinator operations require READ COMMITTED isolation' USING ERRCODE = '0A000';
+  END IF;
+  IF p_lease_id IS NULL OR
+    p_task_id IS NULL OR
+    p_attempt_id IS NULL OR
+    p_runtime_generation IS NULL OR
+    p_leader_fence_token IS NULL OR
+    p_fence_token IS NULL OR
+    p_authorization_record_id IS NULL OR
+    p_authorization_version IS NULL OR
+    p_action_class IS NULL OR
+    p_lock_set_sha256 IS NULL OR
+    p_checkpoint_boundary IS NULL OR
+    p_checkpoint_payload_sha256 IS NULL OR
+    p_remaining_budget IS NULL OR
+    p_ambiguous_effect IS NULL OR
+    p_idempotency_key IS NULL OR
+    p_request_sha256 IS NULL THEN
+    RAISE EXCEPTION 'required coordinator argument is NULL' USING ERRCODE = '22023';
+  END IF;
+  IF p_lease_id !~ '^COORD-LEASE-[0-9a-f]{64}$' OR
+    p_task_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_attempt_id !~ '^ATTEMPT-[A-Z0-9-]{3,120}$' OR
+    p_runtime_generation < 1 OR
+    p_leader_fence_token < 1 OR
+    p_fence_token < 1 OR
+    p_authorization_record_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_authorization_version < 1 OR
+    p_action_class !~ '^A_[A-Z0-9_]{2,80}$' OR
+    p_lock_set_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_checkpoint_boundary !~ '^BOUNDARY-[A-Z0-9-]{3,120}$' OR
+    p_checkpoint_payload_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_remaining_budget < 0 OR
+    p_idempotency_key !~ '^coord-event:[a-zA-Z0-9:_-]{3,180}$' OR
+    p_request_sha256 !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid coordinator argument range or format' USING ERRCODE = '22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    (SELECT program_id || ':' || wave_id FROM build_control.coordinator_leases
+      WHERE lease_id = p_lease_id), 0));
   PERFORM pg_advisory_xact_lock(hashtextextended(p_lease_id, 0));
   replay := build_control.coordinator_find_event_replay(
     p_lease_id, 'checkpoint', p_idempotency_key, p_request_sha256,
     p_task_id, p_attempt_id, p_runtime_generation,
     p_leader_fence_token, p_fence_token, p_authorization_record_id,
-    p_authorization_version, p_action_class, p_lock_set_sha256
+    p_authorization_version, p_action_class, p_lock_set_sha256,
+    p_checkpoint_boundary, p_checkpoint_payload_sha256,
+    p_remaining_budget, p_ambiguous_effect, NULL, NULL
   );
   IF replay IS NOT NULL THEN RETURN replay; END IF;
   state := build_control.coordinator_assert_mutation_context(
@@ -1633,6 +2018,46 @@ DECLARE
   event_kind_value build_control.coordinator_event_kind;
   child_lease_id text;
 BEGIN
+  -- Advisory locks require fresh command snapshots; stronger isolation is rejected.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'coordinator operations require READ COMMITTED isolation' USING ERRCODE = '0A000';
+  END IF;
+  IF p_lease_id IS NULL OR
+    p_task_id IS NULL OR
+    p_attempt_id IS NULL OR
+    p_runtime_generation IS NULL OR
+    p_leader_fence_token IS NULL OR
+    p_fence_token IS NULL OR
+    p_authorization_record_id IS NULL OR
+    p_authorization_version IS NULL OR
+    p_action_class IS NULL OR
+    p_lock_set_sha256 IS NULL OR
+    p_pause_mode IS NULL OR
+    p_checkpoint_boundary IS NULL OR
+    p_checkpoint_payload_sha256 IS NULL OR
+    p_remaining_budget IS NULL OR
+    p_ambiguous_effect IS NULL OR
+    p_idempotency_key IS NULL OR
+    p_request_sha256 IS NULL THEN
+    RAISE EXCEPTION 'required coordinator argument is NULL' USING ERRCODE = '22023';
+  END IF;
+  IF p_lease_id !~ '^COORD-LEASE-[0-9a-f]{64}$' OR
+    p_task_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_attempt_id !~ '^ATTEMPT-[A-Z0-9-]{3,120}$' OR
+    p_runtime_generation < 1 OR
+    p_leader_fence_token < 1 OR
+    p_fence_token < 1 OR
+    p_authorization_record_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_authorization_version < 1 OR
+    p_action_class !~ '^A_[A-Z0-9_]{2,80}$' OR
+    p_lock_set_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_checkpoint_boundary !~ '^BOUNDARY-[A-Z0-9-]{3,120}$' OR
+    p_checkpoint_payload_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_remaining_budget < 0 OR
+    p_idempotency_key !~ '^coord-event:[a-zA-Z0-9:_-]{3,180}$' OR
+    p_request_sha256 !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid coordinator argument range or format' USING ERRCODE = '22023';
+  END IF;
   event_kind_value := CASE WHEN p_pause_mode = 'DRAIN'
     THEN 'drain'::build_control.coordinator_event_kind
     ELSE 'fence'::build_control.coordinator_event_kind END;
@@ -1656,7 +2081,9 @@ BEGIN
     p_lease_id, event_kind_value, p_idempotency_key, p_request_sha256,
     p_task_id, p_attempt_id, p_runtime_generation,
     p_leader_fence_token, p_fence_token, p_authorization_record_id,
-    p_authorization_version, p_action_class, p_lock_set_sha256
+    p_authorization_version, p_action_class, p_lock_set_sha256,
+    p_checkpoint_boundary, p_checkpoint_payload_sha256,
+    p_remaining_budget, p_ambiguous_effect, p_pause_mode, NULL
   );
   IF replay IS NOT NULL THEN RETURN replay; END IF;
   state := build_control.coordinator_assert_mutation_context(
@@ -1701,6 +2128,38 @@ DECLARE
   state build_control.coordinator_runtime_state;
   lease_scope record;
 BEGIN
+  -- Advisory locks require fresh command snapshots; stronger isolation is rejected.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'coordinator operations require READ COMMITTED isolation' USING ERRCODE = '0A000';
+  END IF;
+  IF p_lease_id IS NULL OR
+    p_task_id IS NULL OR
+    p_attempt_id IS NULL OR
+    p_runtime_generation IS NULL OR
+    p_leader_fence_token IS NULL OR
+    p_fence_token IS NULL OR
+    p_authorization_record_id IS NULL OR
+    p_authorization_version IS NULL OR
+    p_action_class IS NULL OR
+    p_lock_set_sha256 IS NULL OR
+    p_idempotency_key IS NULL OR
+    p_request_sha256 IS NULL THEN
+    RAISE EXCEPTION 'required coordinator argument is NULL' USING ERRCODE = '22023';
+  END IF;
+  IF p_lease_id !~ '^COORD-LEASE-[0-9a-f]{64}$' OR
+    p_task_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_attempt_id !~ '^ATTEMPT-[A-Z0-9-]{3,120}$' OR
+    p_runtime_generation < 1 OR
+    p_leader_fence_token < 1 OR
+    p_fence_token < 1 OR
+    p_authorization_record_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_authorization_version < 1 OR
+    p_action_class !~ '^A_[A-Z0-9_]{2,80}$' OR
+    p_lock_set_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_idempotency_key !~ '^coord-event:[a-zA-Z0-9:_-]{3,180}$' OR
+    p_request_sha256 !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid coordinator argument range or format' USING ERRCODE = '22023';
+  END IF;
   SELECT program_id, wave_id INTO lease_scope
   FROM build_control.coordinator_leases WHERE lease_id = p_lease_id;
   IF NOT FOUND THEN
@@ -1771,6 +2230,7 @@ DECLARE
   new_admission build_control.coordinator_authority_admissions;
   existing build_control.coordinator_leases;
   canonical_locks text[];
+  behavior_sha text;
   lock_sha text;
   database_now timestamptz;
   expected_generation bigint;
@@ -1779,6 +2239,50 @@ DECLARE
   expires_value timestamptz;
   claim text;
 BEGIN
+  -- Advisory locks require fresh command snapshots; stronger isolation is rejected.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'coordinator operations require READ COMMITTED isolation' USING ERRCODE = '0A000';
+  END IF;
+  IF p_paused_lease_id IS NULL OR
+    p_task_id IS NULL OR
+    p_attempt_id IS NULL OR
+    p_old_runtime_generation IS NULL OR
+    p_old_leader_fence_token IS NULL OR
+    p_old_fence_token IS NULL OR
+    p_old_authorization_record_id IS NULL OR
+    p_old_authorization_version IS NULL OR
+    p_old_action_class IS NULL OR
+    p_old_lock_set_sha256 IS NULL OR
+    p_new_admission_id IS NULL OR
+    p_coordinator_id IS NULL OR
+    p_new_runtime_generation IS NULL OR
+    p_new_lock_claims IS NULL OR
+    p_lease_seconds IS NULL OR
+    p_resolved_hold_evidence_sha256 IS NULL OR
+    p_ambiguous_effect_reconciled IS NULL OR
+    p_idempotency_key IS NULL OR
+    p_request_sha256 IS NULL THEN
+    RAISE EXCEPTION 'required coordinator argument is NULL' USING ERRCODE = '22023';
+  END IF;
+  IF p_paused_lease_id !~ '^COORD-LEASE-[0-9a-f]{64}$' OR
+    p_task_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_attempt_id !~ '^ATTEMPT-[A-Z0-9-]{3,120}$' OR
+    p_old_runtime_generation < 1 OR
+    p_old_leader_fence_token < 1 OR
+    p_old_fence_token < 1 OR
+    p_old_authorization_record_id !~ '^[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*$' OR
+    p_old_authorization_version < 1 OR
+    p_old_action_class !~ '^A_[A-Z0-9_]{2,80}$' OR
+    p_old_lock_set_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_new_admission_id !~ '^COORD-ADMISSION-[A-Z0-9-]{3,120}$' OR
+    p_coordinator_id !~ '^COORDINATOR-[A-Z0-9-]{3,120}$' OR
+    p_new_runtime_generation < 1 OR
+    p_lease_seconds NOT BETWEEN 1 AND 720 OR
+    p_resolved_hold_evidence_sha256 !~ '^[0-9a-f]{64}$' OR
+    p_idempotency_key !~ '^coord-acquire:[a-zA-Z0-9:_-]{3,180}$' OR
+    p_request_sha256 !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid coordinator argument range or format' USING ERRCODE = '22023';
+  END IF;
   canonical_locks := build_control.canonical_lock_set(p_new_lock_claims);
   lock_sha := build_control.lock_set_sha256(canonical_locks);
   SELECT * INTO old_lease FROM build_control.coordinator_leases
@@ -1790,26 +2294,30 @@ BEGIN
     old_lease.program_id || ':' || old_lease.wave_id, 0
   ));
   PERFORM pg_advisory_xact_lock(hashtextextended(p_paused_lease_id, 0));
+  behavior_sha := encode(sha256(convert_to(jsonb_build_array(
+    'resume', p_paused_lease_id, p_task_id, p_attempt_id, p_old_runtime_generation, p_old_leader_fence_token, p_old_fence_token, p_old_authorization_record_id, p_old_authorization_version, p_old_action_class, p_old_lock_set_sha256, p_new_admission_id, p_coordinator_id, p_new_runtime_generation, canonical_locks, p_lease_seconds, p_resolved_hold_evidence_sha256, p_ambiguous_effect_reconciled, p_idempotency_key, p_request_sha256)::text, 'UTF8')), 'hex');
   SELECT * INTO existing FROM build_control.coordinator_leases
   WHERE acquisition_idempotency_key = p_idempotency_key;
   IF FOUND THEN
-    IF existing.acquisition_request_sha256 <> p_request_sha256
-      OR existing.resume_from_lease_id <> p_paused_lease_id
-      OR existing.task_id <> p_task_id OR existing.attempt_id <> p_attempt_id
-      OR existing.coordinator_id <> p_coordinator_id
-      OR existing.runtime_generation <> p_new_runtime_generation
-      OR existing.admission_id <> p_new_admission_id
-      OR existing.action_class <> p_old_action_class
-      OR existing.lock_set_sha256 <> lock_sha
-      OR old_lease.task_id <> p_task_id
-      OR old_lease.attempt_id <> p_attempt_id
-      OR old_lease.runtime_generation <> p_old_runtime_generation
-      OR old_lease.leader_fence_token <> p_old_leader_fence_token
-      OR old_lease.fence_token <> p_old_fence_token
-      OR old_lease.authorization_record_id <> p_old_authorization_record_id
-      OR old_lease.authorization_version <> p_old_authorization_version
-      OR old_lease.action_class <> p_old_action_class
-      OR old_lease.lock_set_sha256 <> p_old_lock_set_sha256
+    IF existing.acquisition_kind IS DISTINCT FROM 'resume'
+      OR existing.acquisition_behavior_sha256 IS DISTINCT FROM behavior_sha
+      OR existing.acquisition_request_sha256 IS DISTINCT FROM p_request_sha256
+      OR existing.resume_from_lease_id IS DISTINCT FROM p_paused_lease_id
+      OR existing.task_id IS DISTINCT FROM p_task_id OR existing.attempt_id IS DISTINCT FROM p_attempt_id
+      OR existing.coordinator_id IS DISTINCT FROM p_coordinator_id
+      OR existing.runtime_generation IS DISTINCT FROM p_new_runtime_generation
+      OR existing.admission_id IS DISTINCT FROM p_new_admission_id
+      OR existing.action_class IS DISTINCT FROM p_old_action_class
+      OR existing.lock_set_sha256 IS DISTINCT FROM lock_sha
+      OR old_lease.task_id IS DISTINCT FROM p_task_id
+      OR old_lease.attempt_id IS DISTINCT FROM p_attempt_id
+      OR old_lease.runtime_generation IS DISTINCT FROM p_old_runtime_generation
+      OR old_lease.leader_fence_token IS DISTINCT FROM p_old_leader_fence_token
+      OR old_lease.fence_token IS DISTINCT FROM p_old_fence_token
+      OR old_lease.authorization_record_id IS DISTINCT FROM p_old_authorization_record_id
+      OR old_lease.authorization_version IS DISTINCT FROM p_old_authorization_version
+      OR old_lease.action_class IS DISTINCT FROM p_old_action_class
+      OR old_lease.lock_set_sha256 IS DISTINCT FROM p_old_lock_set_sha256
     THEN
       RAISE EXCEPTION 'contradictory coordinator RESUME replay'
         USING ERRCODE = '23514';
@@ -1819,21 +2327,21 @@ BEGIN
   SELECT * INTO paused_head FROM build_control.coordinator_lease_heads
   WHERE lease_id = p_paused_lease_id;
   IF old_lease.leader_lease_id IS NOT NULL
-    OR old_lease.task_id <> p_task_id OR old_lease.attempt_id <> p_attempt_id
-    OR old_lease.runtime_generation <> p_old_runtime_generation
-    OR old_lease.leader_fence_token <> p_old_leader_fence_token
-    OR old_lease.fence_token <> p_old_fence_token
-    OR old_lease.authorization_record_id <> p_old_authorization_record_id
-    OR old_lease.authorization_version <> p_old_authorization_version
-    OR old_lease.action_class <> p_old_action_class
-    OR old_lease.lock_set_sha256 <> p_old_lock_set_sha256
+    OR old_lease.task_id IS DISTINCT FROM p_task_id OR old_lease.attempt_id IS DISTINCT FROM p_attempt_id
+    OR old_lease.runtime_generation IS DISTINCT FROM p_old_runtime_generation
+    OR old_lease.leader_fence_token IS DISTINCT FROM p_old_leader_fence_token
+    OR old_lease.fence_token IS DISTINCT FROM p_old_fence_token
+    OR old_lease.authorization_record_id IS DISTINCT FROM p_old_authorization_record_id
+    OR old_lease.authorization_version IS DISTINCT FROM p_old_authorization_version
+    OR old_lease.action_class IS DISTINCT FROM p_old_action_class
+    OR old_lease.lock_set_sha256 IS DISTINCT FROM p_old_lock_set_sha256
     OR paused_head.event_kind NOT IN ('drain', 'fence')
   THEN
     RAISE EXCEPTION 'RESUME context is stale, wrong-generation, or not paused'
       USING ERRCODE = '55000';
   END IF;
   IF p_resolved_hold_evidence_sha256 !~ '^[0-9a-f]{64}$'
-    OR (paused_head.ambiguous_effect AND NOT p_ambiguous_effect_reconciled)
+    OR p_ambiguous_effect_reconciled IS DISTINCT FROM true
   THEN
     RAISE EXCEPTION 'RESUME requires resolved hold and reconciled ambiguous effect evidence'
       USING ERRCODE = '55000';
@@ -1903,7 +2411,7 @@ BEGIN
     admission_id, authorization_record_id, authorization_version,
     authorization_semantic_version, action_class, lock_set_sha256,
     acquisition_idempotency_key, acquisition_request_sha256,
-    acquired_at, initial_expires_at
+    acquired_at, initial_expires_at, acquisition_kind, acquisition_behavior_sha256
   ) VALUES (
     new_lease_id, NULL, p_paused_lease_id,
     old_lease.program_id, old_lease.wave_id, old_lease.control_epoch,
@@ -1911,7 +2419,7 @@ BEGIN
     p_new_runtime_generation, new_fence, new_fence, p_new_admission_id,
     new_admission.authorization_record_id, new_admission.authorization_version,
     new_admission.authorization_semantic_version, p_old_action_class, lock_sha,
-    p_idempotency_key, p_request_sha256, database_now, expires_value
+    p_idempotency_key, p_request_sha256, database_now, expires_value, 'resume', behavior_sha
   ) RETURNING * INTO existing;
   FOREACH claim IN ARRAY canonical_locks LOOP
     INSERT INTO build_control.coordinator_lock_claims (
@@ -1984,6 +2492,7 @@ REVOKE ALL ON FUNCTION
   build_control.lock_set_sha256(text[]),
   build_control.lock_sets_overlap(text[], text[]),
   build_control.coordinator_dependency_sha256(text),
+  build_control.coordinator_runtime_live(text),
   build_control.coordinator_lease_live_at(timestamp with time zone, timestamp with time zone),
   build_control.admit_coordinator_wave_policy(
     text, text, bigint, integer, text, text, text, text
@@ -1997,7 +2506,7 @@ REVOKE ALL ON FUNCTION
   build_control.coordinator_append_event(
     text, build_control.coordinator_event_kind, text, text,
     timestamp with time zone, text, text, integer, boolean,
-    build_control.coordinator_pause_mode
+    build_control.coordinator_pause_mode, integer
   ),
   build_control.coordinator_assert_admission(
     text, text, text, bigint, text, integer, text, text,
@@ -2013,7 +2522,8 @@ REVOKE ALL ON FUNCTION
   ),
   build_control.coordinator_find_event_replay(
     text, build_control.coordinator_event_kind, text, text,
-    text, text, bigint, bigint, bigint, text, integer, text, text
+    text, text, bigint, bigint, bigint, text, integer, text, text,
+    text, text, integer, boolean, build_control.coordinator_pause_mode, integer
   ),
   build_control.coordinator_assert_mutation_context(
     text, text, text, bigint, bigint, bigint, text, integer, text, text, boolean
@@ -2087,6 +2597,9 @@ GRANT SELECT ON
   build_control.coordinator_lease_events,
   build_control.coordinator_lease_heads,
   build_control.coordinator_runtime_state
+TO veroxa_build_reader, veroxa_build_writer, veroxa_build_owner;
+
+GRANT EXECUTE ON FUNCTION build_control.coordinator_runtime_live(text)
 TO veroxa_build_reader, veroxa_build_writer, veroxa_build_owner;
 
 GRANT EXECUTE ON FUNCTION
@@ -2182,6 +2695,8 @@ ALTER FUNCTION build_control.lock_sets_overlap(text[], text[])
   OWNER TO veroxa_coordinator_guardian;
 ALTER FUNCTION build_control.coordinator_dependency_sha256(text)
   OWNER TO veroxa_coordinator_guardian;
+ALTER FUNCTION build_control.coordinator_runtime_live(text)
+  OWNER TO veroxa_coordinator_guardian;
 ALTER FUNCTION build_control.coordinator_lease_live_at(
   timestamp with time zone, timestamp with time zone
 ) OWNER TO veroxa_coordinator_guardian;
@@ -2198,7 +2713,7 @@ ALTER FUNCTION build_control.revoke_coordinator_authority(text, integer, text, t
 ALTER FUNCTION build_control.coordinator_append_event(
   text, build_control.coordinator_event_kind, text, text,
   timestamp with time zone, text, text, integer, boolean,
-  build_control.coordinator_pause_mode
+  build_control.coordinator_pause_mode, integer
 ) OWNER TO veroxa_coordinator_guardian;
 ALTER FUNCTION build_control.coordinator_assert_admission(
   text, text, text, bigint, text, integer, text, text,
@@ -2214,7 +2729,8 @@ ALTER FUNCTION build_control.acquire_coordinator_task_lease(
 ) OWNER TO veroxa_coordinator_guardian;
 ALTER FUNCTION build_control.coordinator_find_event_replay(
   text, build_control.coordinator_event_kind, text, text,
-  text, text, bigint, bigint, bigint, text, integer, text, text
+  text, text, bigint, bigint, bigint, text, integer, text, text,
+  text, text, integer, boolean, build_control.coordinator_pause_mode, integer
 ) OWNER TO veroxa_coordinator_guardian;
 ALTER FUNCTION build_control.coordinator_assert_mutation_context(
   text, text, text, bigint, bigint, bigint, text, integer, text, text, boolean

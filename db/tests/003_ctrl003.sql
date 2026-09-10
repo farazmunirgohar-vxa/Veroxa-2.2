@@ -229,6 +229,23 @@ SELECT build_control.admit_coordinator_authority(
 );
 RESET ROLE;
 
+\ir ctrl003_completion_nulls.sql
+
+-- Independent normalization, same-set collision and public-overlap controls.
+SELECT pg_temp.assert_true(
+  build_control.canonical_lock_set(ARRAY['file:synthetic/././././bravo']) = ARRAY['file:synthetic/bravo']
+  AND build_control.canonical_lock_set(build_control.canonical_lock_set(ARRAY['file:./synthetic//././././bravo/./'])) = ARRAY['file:synthetic/bravo'],
+  'consecutive current-directory segments normalize completely and idempotently');
+SELECT pg_temp.expect_failure($sql$SELECT build_control.canonical_lock_set(ARRAY['file:synthetic/bravo','file:synthetic/././././bravo'])$sql$, '23505:.*alias');
+SELECT pg_temp.assert_true(build_control.lock_sets_overlap(ARRAY['file:synthetic/././bravo'],ARRAY['file:synthetic/bravo']), 'repeated-dot public overlap');
+SELECT pg_temp.assert_true(build_control.lock_sets_overlap(ARRAY['file:synthetic/././bravo'],ARRAY['file:synthetic/bravo/child']), 'repeated-dot hierarchical overlap');
+SELECT pg_temp.assert_true(NOT build_control.lock_sets_overlap(ARRAY['file:synthetic/././bravo'],ARRAY['file:synthetic/charlie']), 'distinct normalized paths remain disjoint');
+
+SELECT pg_temp.assert_true(build_control.canonical_lock_set(ARRAY['file:a_/']) = ARRAY['file:a_'], 'trailing-slash alias normalizes');
+SELECT pg_temp.expect_failure($sql$SELECT build_control.canonical_lock_set(ARRAY['file:a_/','file:a_'])$sql$, '23505:.*alias');
+SELECT pg_temp.assert_true(NOT build_control.lock_sets_overlap(ARRAY['file:a_'],ARRAY['file:ab/child']), 'underscore is literal in hierarchy');
+SELECT pg_temp.assert_true(build_control.lock_sets_overlap(ARRAY['file:a_'],ARRAY['file:a_/child']), 'literal hierarchy still overlaps');
+
 SELECT build_control.lock_set_sha256(
   ARRAY['task:ctrl-810', 'file:synthetic/alpha']
 ) AS leader_lock_sha,
@@ -287,6 +304,34 @@ SELECT pg_temp.expect_failure(format($sql$
     120, 'coord-acquire:leader-a-1', repeat('b',64))
 $sql$), '23514:.*contradictory');
 
+SELECT pg_temp.expect_failure($sql$SELECT build_control.acquire_coordinator_leader('COORD-ADMISSION-CTRL-810','PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-810',1,'ATTEMPT-CTRL-810-A','COORDINATOR-TEST-A',1,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-810','file:synthetic/alpha'],121,'coord-acquire:leader-a-1',repeat('a',64))$sql$, '23514:.*contradictory');
+
+SAVEPOINT completion_leader_revocation;
+RESET ROLE; SET ROLE veroxa_build_identity_admin; SELECT build_control.revoke_coordinator_authority('TEST-AUTH-COORD-A',1,'CTRL-810',repeat('c',64)); SET ROLE veroxa_build_owner;
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],120,'coord-acquire:completion-child-blocked',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence), '55000:.*authorization');
+ROLLBACK TO SAVEPOINT completion_leader_revocation;
+
+SAVEPOINT completion_leader_task_head;
+INSERT INTO build_control.task_versions(task_id,version,status,supersedes_version,supersession_reason,recorded_at) VALUES('CTRL-810',2,'implementing',1,'completion leader head denial',clock_timestamp());
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],120,'coord-acquire:completion-child-blocked',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence), '55000:.*task head');
+ROLLBACK TO SAVEPOINT completion_leader_task_head;
+
+SAVEPOINT completion_wave_state;
+INSERT INTO build_control.wave_versions(wave_id,version,status,frozen,supersedes_version,supersession_reason,recorded_at) VALUES('WAVE-COORD-A-001',3,'completed',true,2,'completion wave denial',clock_timestamp());
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],120,'coord-acquire:completion-child-blocked',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence), '55000:.*wave');
+ROLLBACK TO SAVEPOINT completion_wave_state;
+
+SAVEPOINT completion_acquisition_stale_dependency;
+RESET ROLE;
+ALTER TABLE build_control.task_dependencies DISABLE TRIGGER USER;
+INSERT INTO build_control.task_dependencies(task_id,depends_on_task_id,created_at) VALUES('CTRL-811','CTRL-815',clock_timestamp());
+ALTER TABLE build_control.task_dependencies ENABLE TRIGGER USER;
+SET ROLE veroxa_build_owner;
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],120,'coord-acquire:completion-child-dep',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence),'55000:.*dependency');
+ROLLBACK TO SAVEPOINT completion_acquisition_stale_dependency;
+
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-810',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-810',1,'ATTEMPT-CTRL-810-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-810','file:synthetic/alpha'],120,'coord-acquire:leader-a-1',repeat('a',64))$sql$, :'leader_lease_id', :leader_fence),'23514:.*contradictory');
+
 SELECT acquired.lease_id AS child_a_lease_id,
        acquired.fence_token AS child_a_fence
 FROM build_control.acquire_coordinator_task_lease(
@@ -312,6 +357,37 @@ SELECT pg_temp.assert_true(
   )) = :'child_a_lease_id',
   'identical task-lease acquisition must be idempotent'
 );
+SAVEPOINT completion_parent_revoke_mutation;
+RESET ROLE; SET ROLE veroxa_build_identity_admin;
+SELECT build_control.revoke_coordinator_authority('TEST-AUTH-COORD-A',1,'CTRL-810',repeat('c',64));
+SET ROLE veroxa_build_owner;
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.heartbeat_coordinator_lease(%L,'CTRL-811','ATTEMPT-CTRL-811-A',1,%s,%s,'TEST-AUTH-COORD-B',1,'A_COORDINATOR_MUTATION',%L,120,'coord-event:completion-revoked-parent',repeat('c',64))$sql$, :'child_a_lease_id', :leader_fence, :child_a_fence, :'child_a_lock_sha'),'55000:.*authorization');
+ROLLBACK TO SAVEPOINT completion_parent_revoke_mutation;
+
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],121,'coord-acquire:child-a-1',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence),'23514:.*contradictory');
+
+-- A live first child holds bravo. Budget 3 permits another child only if disjoint.
+SAVEPOINT completion_repeated_dot_child_overlap;
+RESET ROLE;
+SET ROLE veroxa_build_identity_admin;
+SELECT build_control.admit_coordinator_authority(
+  'COORD-ADMISSION-CTRL-812-DOTS','TEST-AUTH-COORD-C',2,'1.0.1',
+  'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-812',1,'A_COORDINATOR_MUTATION',
+  :'source_commit',:'source_tree',:'baseline_sha',:'empty_dependency_sha',:'compatibility_sha',
+  ARRAY['task:ctrl-812','file:synthetic/././././bravo'],
+  clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',120);
+SET ROLE veroxa_build_owner;
+SELECT encode(sha256(convert_to(jsonb_build_object('leases',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id) FROM build_control.coordinator_leases x),'events',(SELECT jsonb_agg(to_jsonb(x) ORDER BY event_id) FROM build_control.coordinator_lease_events x),'locks',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id,lock_identity) FROM build_control.coordinator_lock_claims x))::text,'UTF8')),'hex') AS completion_alias_before \gset
+SELECT pg_temp.expect_failure(format($sql$
+  SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-812-DOTS',%L,
+    'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-812',1,'ATTEMPT-CTRL-812-A','COORDINATOR-TEST-A',1,%s,
+    'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-812','file:synthetic/././././bravo'],120,
+    'coord-acquire:completion-repeated-dot-child',repeat('b',64))
+$sql$, :'leader_lease_id', :leader_fence),'23P01:.*overlap');
+SELECT pg_temp.assert_true(encode(sha256(convert_to(jsonb_build_object('leases',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id) FROM build_control.coordinator_leases x),'events',(SELECT jsonb_agg(to_jsonb(x) ORDER BY event_id) FROM build_control.coordinator_lease_events x),'locks',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id,lock_identity) FROM build_control.coordinator_lock_claims x))::text,'UTF8')),'hex')=:'completion_alias_before',
+  'rejected alias acquisition adds no persisted lease, lock, event, fence, generation, budget or expiry change');
+ROLLBACK TO SAVEPOINT completion_repeated_dot_child_overlap;
+
 SELECT acquired.lease_id AS child_b_lease_id,
        acquired.fence_token AS child_b_fence
 FROM build_control.acquire_coordinator_task_lease(
@@ -329,6 +405,7 @@ SELECT pg_temp.assert_true(
          AND live) = 3,
   'explicit synthetic budget >=2 must allow only disjoint concurrent lock sets'
 );
+\ir ctrl003_completion_view_roles.sql
 SELECT pg_temp.expect_failure(format($sql$
   SELECT build_control.acquire_coordinator_task_lease(
     'COORD-ADMISSION-CTRL-813', %L,
@@ -502,6 +579,25 @@ SELECT pg_temp.assert_true(
   'committed checkpoint replay must be idempotent'
 );
 
+-- R1 baseline-portable regression: only original public API and original fixture.
+SELECT pg_temp.expect_failure(format($sql$
+  SELECT build_control.checkpoint_coordinator_lease(
+    %L, 'CTRL-811', 'ATTEMPT-CTRL-811-A', 1, %s, %s,
+    'TEST-AUTH-COORD-B', 1, 'A_COORDINATOR_MUTATION', %L,
+    'BOUNDARY-AFTER-WRITE', repeat('7',64), 6, false,
+    'coord-event:checkpoint-commit', repeat('8',64))
+$sql$, :'child_a_lease_id', :leader_fence, :child_a_fence,
+  :'child_a_lock_sha'), '23514:.*contradictory');
+SELECT pg_temp.expect_failure(format($sql$
+  SELECT build_control.checkpoint_coordinator_lease(
+    %L, 'CTRL-811', 'ATTEMPT-CTRL-811-A', 1, %s, %s,
+    'TEST-AUTH-COORD-B', 1, 'A_COORDINATOR_MUTATION', %L,
+    'BOUNDARY-AFTER-WRITE', repeat('6',64), 7, false,
+    'coord-event:checkpoint-commit', repeat('8',64))
+$sql$, :'child_a_lease_id', :leader_fence, :child_a_fence,
+  :'child_a_lock_sha'), '23514:.*contradictory');
+
+
 SAVEPOINT crash_during_release;
 SELECT build_control.release_coordinator_lease(
   :'child_a_lease_id', 'CTRL-811', 'ATTEMPT-CTRL-811-A', 1,
@@ -621,6 +717,113 @@ SELECT pg_temp.assert_true(
   ) = :'drain_event',
   'identical DRAIN must be idempotent'
 );
+
+-- R1 semantic replay: direct owner SQL calls must bind actual arguments,
+-- even when the caller repeats its declared request hash unchanged.
+DO $r1_semantic_replay$
+DECLARE
+  event_row build_control.coordinator_lease_events;
+  args text[];
+  changed text[];
+  function_name text;
+  actual_receipt text;
+  snapshot_before jsonb;
+  field_index integer;
+  replacement text;
+BEGIN
+  PERFORM pg_temp.assert_true((SELECT heartbeat_extend_seconds = 120
+    FROM build_control.coordinator_lease_events
+    WHERE idempotency_key = 'coord-event:heartbeat-child-a'),
+    'R1 original heartbeat extension is persisted independent of clipped expiry');
+  SELECT jsonb_agg(to_jsonb(e) ORDER BY event_id) INTO snapshot_before
+  FROM build_control.coordinator_lease_events e;
+  FOR event_row IN SELECT * FROM build_control.coordinator_lease_events
+    WHERE idempotency_key IN ('coord-event:heartbeat-child-a',
+      'coord-event:checkpoint-commit', 'coord-event:release-child-a',
+      'coord-event:drain-leader-a')
+  LOOP
+    args := ARRAY[quote_literal(event_row.lease_id), quote_literal(event_row.task_id),
+      quote_literal(event_row.attempt_id), event_row.runtime_generation::text,
+      event_row.leader_fence_token::text, event_row.fence_token::text,
+      quote_literal(event_row.authorization_record_id), event_row.authorization_version::text,
+      quote_literal(event_row.action_class), quote_literal(event_row.lock_set_sha256)];
+    CASE event_row.event_kind
+      WHEN 'heartbeat' THEN
+        function_name := 'heartbeat_coordinator_lease';
+        args := args || ARRAY['120'];
+      WHEN 'checkpoint' THEN
+        function_name := 'checkpoint_coordinator_lease';
+        args := args || ARRAY[quote_literal(event_row.checkpoint_boundary),
+          quote_literal(event_row.checkpoint_payload_sha256),
+          event_row.remaining_budget::text, event_row.ambiguous_effect::text];
+      WHEN 'drain' THEN
+        function_name := 'pause_coordinator';
+        args := args || ARRAY[quote_literal(event_row.pause_mode),
+          quote_literal(event_row.checkpoint_boundary),
+          quote_literal(event_row.checkpoint_payload_sha256),
+          event_row.remaining_budget::text, event_row.ambiguous_effect::text];
+      ELSE function_name := 'release_coordinator_lease';
+    END CASE;
+    args := args || ARRAY[quote_literal(event_row.idempotency_key),
+      quote_literal(event_row.request_sha256)];
+    EXECUTE format('SELECT build_control.%I(%s)', function_name,
+      array_to_string(args, ',')) INTO actual_receipt;
+    PERFORM pg_temp.assert_true(actual_receipt = event_row.event_id,
+      'R1 valid historic receipt including released child and paused leader');
+    -- Every null context/behavior/key/hash input must fail; no SQL NULL bypass.
+    FOR field_index IN 1..cardinality(args) LOOP
+      changed := args; changed[field_index] := 'NULL';
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+        function_name, array_to_string(changed, ',')), '(22023|23514|55000):');
+      IF field_index >= 11 AND field_index <= cardinality(args)-2 THEN
+        changed[cardinality(args)-1] := quote_literal('coord-event:r1-invalid-new');
+        PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+          function_name, array_to_string(changed, ',')), '22023:');
+      END IF;
+    END LOOP;
+    -- Same key/hash, changed fence for every public caller including release.
+    changed := args; changed[6] := (event_row.fence_token + 1)::text;
+    PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+      function_name, array_to_string(changed, ',')), '23514:.*contradictory');
+    FOR field_index IN 11..cardinality(args)-2 LOOP
+      changed := args;
+      IF function_name = 'heartbeat_coordinator_lease' THEN replacement := '119';
+      ELSIF function_name = 'pause_coordinator' AND field_index = 11 THEN replacement := quote_literal('FENCE');
+      ELSIF field_index = cardinality(args)-2 THEN replacement := (NOT event_row.ambiguous_effect)::text;
+      ELSIF field_index = cardinality(args)-3 THEN replacement := (event_row.remaining_budget-1)::text;
+      ELSIF field_index = cardinality(args)-4 THEN replacement := quote_literal(repeat('6',64));
+      ELSE replacement := quote_literal('BOUNDARY-CHANGED'); END IF;
+      changed[field_index] := replacement;
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+        function_name, array_to_string(changed, ',')), '23514:.*contradictory');
+    END LOOP;
+    IF function_name = 'heartbeat_coordinator_lease' THEN
+      FOREACH replacement IN ARRAY ARRAY['0','-1','2147483647'] LOOP
+        changed := args; changed[11] := replacement;
+        PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+          function_name, array_to_string(changed, ',')), '(22023|23514):');
+      END LOOP;
+    ELSIF function_name IN ('checkpoint_coordinator_lease','pause_coordinator') THEN
+      changed := args; changed[cardinality(args)-5] := quote_literal('bad-boundary');
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+        function_name, array_to_string(changed, ',')), '22023:');
+      changed := args; changed[cardinality(args)-4] := quote_literal('bad-hash');
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+        function_name, array_to_string(changed, ',')), '22023:');
+      changed := args; changed[cardinality(args)-3] := '-1';
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',
+        function_name, array_to_string(changed, ',')), '22023:');
+    END IF;
+  END LOOP;
+  PERFORM pg_temp.assert_true((SELECT count(*) = 4 FROM build_control.coordinator_lease_events
+    WHERE idempotency_key IN ('coord-event:heartbeat-child-a',
+      'coord-event:checkpoint-commit', 'coord-event:release-child-a',
+      'coord-event:drain-leader-a')), 'R1 requires all four replay fixtures');
+  PERFORM pg_temp.assert_true(snapshot_before = (SELECT jsonb_agg(to_jsonb(e) ORDER BY event_id)
+    FROM build_control.coordinator_lease_events e), 'R1 valid and rejected replays leave no event residue');
+END;
+$r1_semantic_replay$;
+
 SELECT pg_temp.expect_failure(format($sql$
   SELECT build_control.heartbeat_coordinator_lease(
     %L, 'CTRL-810', 'ATTEMPT-CTRL-810-A', 1, %s, %s,
@@ -655,6 +858,15 @@ SELECT pg_temp.expect_failure(format($sql$
 $sql$, :'leader_lease_id', :leader_fence, :leader_fence,
   :'leader_lock_sha'), '55000:.*task head');
 ROLLBACK TO SAVEPOINT resume_stale_task_head;
+
+SAVEPOINT completion_resume_stale_dependency;
+RESET ROLE;
+ALTER TABLE build_control.task_dependencies DISABLE TRIGGER USER;
+INSERT INTO build_control.task_dependencies(task_id,depends_on_task_id,created_at) VALUES('CTRL-810','CTRL-815',clock_timestamp());
+ALTER TABLE build_control.task_dependencies ENABLE TRIGGER USER;
+SET ROLE veroxa_build_owner;
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.resume_coordinator(%L,'CTRL-810','ATTEMPT-CTRL-810-A',1,%s,%s,'TEST-AUTH-COORD-A',1,'A_COORDINATOR_MUTATION',%L,'COORD-ADMISSION-CTRL-810','COORDINATOR-TEST-A',2,ARRAY['task:ctrl-810','file:synthetic/alpha'],120,repeat('e',64),true,'coord-acquire:completion-stale-dep',repeat('1',64))$sql$, :'leader_lease_id', :leader_fence, :leader_fence, :'leader_lock_sha'),'55000:.*dependency');
+ROLLBACK TO SAVEPOINT completion_resume_stale_dependency;
 
 SAVEPOINT crash_during_resume;
 SELECT (build_control.resume_coordinator(
@@ -985,6 +1197,34 @@ SELECT build_control.checkpoint_coordinator_lease(
   'coord-event:orphan-checkpoint', repeat('c',64)
 );
 SELECT pg_sleep(1.1);
+-- SR-N1: snapshot durable events, including stored expiry, before expired replay.
+SELECT jsonb_agg(to_jsonb(event) ORDER BY event_id)::text AS r1_expiry_event_snapshot
+FROM build_control.coordinator_lease_events AS event \gset
+
+SELECT pg_temp.assert_true(
+  build_control.heartbeat_coordinator_lease(
+    :'leader_b_lease_1', 'CTRL-820', 'ATTEMPT-CTRL-820-A', 1,
+    :leader_b_fence_1, :leader_b_fence_1, 'TEST-AUTH-COORD-E', 1,
+    'A_COORDINATOR_MUTATION', :'leader_b_lock_sha', 1,
+    'coord-event:heartbeat-before-expiry', repeat('a',64)) =
+    (SELECT event_id FROM build_control.coordinator_lease_events
+      WHERE idempotency_key = 'coord-event:heartbeat-before-expiry')
+  AND build_control.checkpoint_coordinator_lease(
+    :'leader_b_lease_1', 'CTRL-820', 'ATTEMPT-CTRL-820-A', 1,
+    :leader_b_fence_1, :leader_b_fence_1, 'TEST-AUTH-COORD-E', 1,
+    'A_COORDINATOR_MUTATION', :'leader_b_lock_sha',
+    'BOUNDARY-ORPHAN-SAFE', repeat('b',64), 4, false,
+    'coord-event:orphan-checkpoint', repeat('c',64)) =
+    (SELECT event_id FROM build_control.coordinator_lease_events
+      WHERE idempotency_key = 'coord-event:orphan-checkpoint'),
+  'R1 identical heartbeat/checkpoint receipt survives expiry without new expiry');
+SELECT pg_temp.assert_true(
+  (SELECT jsonb_agg(to_jsonb(event) ORDER BY event_id)
+   FROM build_control.coordinator_lease_events AS event)
+    = :'r1_expiry_event_snapshot'::jsonb,
+  'SR-N1 expired receipt replay preserves every event and stored expiry without residue');
+
+
 SELECT pg_temp.expect_failure(format($sql$
   SELECT build_control.heartbeat_coordinator_lease(
     %L, 'CTRL-820', 'ATTEMPT-CTRL-820-A', 1, %s, %s,
@@ -1088,6 +1328,61 @@ SELECT pg_temp.assert_true(
        WHERE lease_id = :'leader_b_lease_4'),
   'heartbeat at and after expiry must fail while takeover issues a newer fence'
 );
+
+-- Exact acquisition and RESUME receipt replays survive terminal state; every behavior field is bound.
+DO $completion_replays$
+DECLARE lease build_control.coordinator_leases; admission build_control.coordinator_authority_admissions; old build_control.coordinator_leases;
+  args text[]; changed text[]; function_name text; i integer; replay_count integer := 0; actual_id text; before_state jsonb; after_state jsonb;
+BEGIN
+  SELECT jsonb_build_object('leases',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id) FROM build_control.coordinator_leases x),'events',(SELECT jsonb_agg(to_jsonb(x) ORDER BY event_id) FROM build_control.coordinator_lease_events x),'locks',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id,lock_identity) FROM build_control.coordinator_lock_claims x)) INTO before_state;
+  FOR lease IN SELECT * FROM build_control.coordinator_leases WHERE acquisition_idempotency_key IN ('coord-acquire:leader-a-1','coord-acquire:child-a-1','coord-acquire:resume-leader-a-2') LOOP
+    replay_count := replay_count + 1;
+    SELECT * INTO admission FROM build_control.coordinator_authority_admissions WHERE admission_id=lease.admission_id;
+    IF lease.acquisition_kind='resume' THEN
+      SELECT * INTO old FROM build_control.coordinator_leases WHERE lease_id=lease.resume_from_lease_id;
+      function_name:='resume_coordinator';
+      args:=ARRAY[quote_literal(old.lease_id),quote_literal(old.task_id),quote_literal(old.attempt_id),old.runtime_generation::text,old.leader_fence_token::text,old.fence_token::text,quote_literal(old.authorization_record_id),old.authorization_version::text,quote_literal(old.action_class),quote_literal(old.lock_set_sha256),quote_literal(lease.admission_id),quote_literal(lease.coordinator_id),lease.runtime_generation::text,quote_literal(ARRAY['file:synthetic/alpha','task:ctrl-810'])||'::text[]','120',quote_literal(repeat('e',64)),'true',quote_literal(lease.acquisition_idempotency_key),quote_literal(lease.acquisition_request_sha256)];
+    ELSE
+      function_name:=CASE WHEN lease.acquisition_kind='leader' THEN 'acquire_coordinator_leader' ELSE 'acquire_coordinator_task_lease' END;
+      args:=ARRAY[quote_literal(lease.admission_id)];
+      IF lease.acquisition_kind='task' THEN args:=args||quote_literal(lease.leader_lease_id); END IF;
+      args:=args||ARRAY[quote_literal(lease.program_id),quote_literal(lease.wave_id),lease.control_epoch::text,quote_literal(lease.task_id),lease.task_version::text,quote_literal(lease.attempt_id),quote_literal(lease.coordinator_id),lease.runtime_generation::text];
+      IF lease.acquisition_kind='task' THEN args:=args||lease.leader_fence_token::text; END IF;
+      args:=args||ARRAY[quote_literal(lease.action_class),(SELECT quote_literal(array_agg(lock_identity ORDER BY lock_identity))||'::text[]' FROM build_control.coordinator_lock_claims WHERE lease_id=lease.lease_id),'120',quote_literal(lease.acquisition_idempotency_key),quote_literal(lease.acquisition_request_sha256)];
+    END IF;
+    EXECUTE format('SELECT (build_control.%I(%s)).lease_id',function_name,array_to_string(args,',')) INTO actual_id;
+    PERFORM pg_temp.assert_true(actual_id=lease.lease_id,'exact historical acquisition replay');
+    FOR i IN 1..array_length(args,1) LOOP
+      changed:=args;changed[i]:='NULL';
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',function_name,array_to_string(changed,',')),'22023:');
+      IF i <> array_length(args,1)-1 THEN
+        changed:=args;
+        IF args[i] ~ '^[0-9]+$' THEN changed[i]:=(args[i]::bigint+1)::text;
+        ELSIF args[i]='true' THEN changed[i]:='false';
+        ELSIF args[i] LIKE '%::text[]' THEN changed[i]:=replace(args[i],'file:synthetic/','file:changed/');
+        ELSIF args[i] ~ '^''[a-f0-9]{64}''$' THEN changed[i]:=quote_literal(repeat('f',64));
+        ELSE changed[i]:=quote_literal('CHANGED-IDENTITY'); END IF;
+        IF changed[i] IS DISTINCT FROM args[i] THEN
+          PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',function_name,array_to_string(changed,',')),'(22023|23514|55000):');
+        END IF;
+      END IF;
+    END LOOP;
+    changed:=args;changed[CASE WHEN lease.acquisition_kind='resume' THEN 15 ELSE array_length(args,1)-2 END]:='119';
+    PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',function_name,array_to_string(changed,',')),'23514:.*contradictory');
+    IF lease.acquisition_kind='resume' THEN
+      changed:=args;changed[16]:=quote_literal(repeat('d',64));
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',function_name,array_to_string(changed,',')),'23514:.*contradictory');
+      changed:=args;changed[17]:='false';
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',function_name,array_to_string(changed,',')),'23514:.*contradictory');
+    END IF;
+  END LOOP;
+  SELECT jsonb_build_object('leases',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id) FROM build_control.coordinator_leases x),'events',(SELECT jsonb_agg(to_jsonb(x) ORDER BY event_id) FROM build_control.coordinator_lease_events x),'locks',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id,lock_identity) FROM build_control.coordinator_lock_claims x)) INTO after_state;
+  PERFORM pg_temp.assert_true(replay_count=3,'leader, child and RESUME exact receipts all exercised');
+  PERFORM pg_temp.assert_true(before_state=after_state,'completion replays leave no persisted lease/event/lock/budget/generation/expiry changes');
+END;
+$completion_replays$;
+SELECT 'ctrl003-completion-replay-matrix-ok' AS result;
+
 RESET ROLE;
 
 SELECT pg_temp.assert_true(

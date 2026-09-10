@@ -41,6 +41,8 @@ WITH namespace_state AS (
     'kind', 'relation',
     'name', class.oid::regclass::text,
     'relkind', class.relkind,
+    'rls_enabled', class.relrowsecurity,
+    'rls_forced', class.relforcerowsecurity,
     'owner', owner.rolname,
     'acl', canonical_acl.value,
     'definition', CASE
@@ -74,6 +76,12 @@ WITH namespace_state AS (
     END AS value
   ) AS canonical_acl ON true
   WHERE namespace.nspname = 'build_control'
+), policies AS (
+  SELECT jsonb_build_object('kind','policy','relation',pol.polrelid::regclass::text,
+    'name',pol.polname,'command',pol.polcmd,'permissive',pol.polpermissive,
+    'roles',(SELECT jsonb_agg(CASE WHEN roleid=0 THEN 'PUBLIC' ELSE pg_get_userbyid(roleid) END ORDER BY CASE WHEN roleid=0 THEN 'PUBLIC' ELSE pg_get_userbyid(roleid) END) FROM unnest(pol.polroles) AS r(roleid)),
+    'using',pg_get_expr(pol.polqual,pol.polrelid),'check',pg_get_expr(pol.polwithcheck,pol.polrelid)) AS value
+  FROM pg_policy pol JOIN pg_class c ON c.oid=pol.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='build_control'
 ), columns AS (
   SELECT jsonb_build_object(
     'kind', 'column',
@@ -320,6 +328,7 @@ WITH namespace_state AS (
 ), combined AS (
   SELECT 'relations'::text AS section, value FROM namespace_state
   UNION ALL SELECT 'relations', value FROM namespace_objects
+  UNION ALL SELECT 'policies', value FROM policies
   UNION ALL SELECT 'columns', value FROM columns
   UNION ALL SELECT 'constraints', value FROM constraints
   UNION ALL SELECT 'triggers', value FROM triggers
@@ -331,6 +340,7 @@ WITH namespace_state AS (
 ), expected_sections(section) AS (
   VALUES
     ('relations'::text),
+    ('policies'),
     ('columns'),
     ('constraints'),
     ('triggers'),

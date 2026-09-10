@@ -1,0 +1,11 @@
+# Completion runtime evidence contract
+
+All planned stages and per-suite SQL subprocess counts are closed before execution in EXPECTED_PHASES and EXPECTED_SQL_INVENTORY. Each attempted subprocess registers its unique capture identity before spawn. Metadata binds command, arguments, original working directory, timestamps, status/signal/error, environment digest, output byte counts and SHA-256. Original absolute output paths are provenance only; readback resolves stdout.bin and stderr.bin beside verified metadata in the fresh destination. Any missing, duplicate, unexpected, symlink, invalid or incomplete capture fails completeness.
+
+The fixed monotonic work deadline is bounded by the fresh grant and a conservative job deadline established in the first step at 18 minutes (inside the 20-minute hard job allowance). It reserves 120 seconds for cleanup and lossless log transport. Real wall expiry is also checked; readiness polling, each command and success must remain admitted. The job hard timeout or missing transport end means evidence is incomplete. Fixture clock injection never reaches live main(). No SQL can be authorized by a deterministic fixture.
+
+Parent runner subprocesses use a dedicated process group. Preloaded SQL/Docker clients remain within that group, so parent timeout cleanup kills descendants. Docker runs use a deterministic name before creation and a loopback-only port. Cleanup removes each exact container and verifies it is absent. Direct-child streams do not prove daemon internals; exact server/tool version queries, retained SQL assertions and independent review establish the required proof.
+
+Transport manifests bind both original raw bytes and gzip-encoded bytes; canonical base64 chunks carry encoded offsets. Decoding checks all compressed and raw lengths/digests, strict unique sorted paths, exact ordering, completion, destination safety and the complete capture inventory. A runtime-result marker alone is insufficient. The actual job log must be retrieved losslessly, decoded, durably saved and directly read by the final verifier. The preflight historical log specimen does not promise future provider size or retention limits.
+
+Only independent final acceptance and the Controller's helper-validated append-only PR5 terminal comment can admit CTRL-003 PASS. No runtime or source self-test claims task PASS.
