@@ -1,0 +1,8 @@
+SET
+DO
+CREATE FUNCTION
+                                       ?column?                                       
+--------------------------------------------------------------------------------------
+ ctrl004-fingerprint:389f22baff3f6b387ea9aa966d7d0f2be675a5740a1fdb1fbb11dff0c4b8b2e9
+(1 row)
+

@@ -8,6 +8,15 @@ export const MAX_PAGES=10;
 export const MAX_READS=2000;
 export const sha=b=>createHash('sha256').update(b).digest('hex');
 export const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+// Parse aligned psql output without changing saved bytes or digest identity.
+export function parseCtrl004Fingerprint(stdout){
+ if(typeof stdout!=='string'||/\r(?!\n)/.test(stdout))throw Error('fingerprint output requires text with LF or CRLF lines');
+ const candidates=stdout.split(/\r?\n/).filter(line=>line.toLowerCase().includes('ctrl004-fingerprint'));
+ if(candidates.length!==1)throw Error('one exact fingerprint required');
+ const line=candidates[0],match=/^[ \t]*(ctrl004-fingerprint:[a-f0-9]{64})[ \t]*$/.exec(line);
+ if(!match||match[0]!==line)throw Error('one exact fingerprint required');
+ return match[1];
+}
 export function strictJSON(raw){const x=JSON.parse(raw);if(canonical(x)!==raw)throw Error('noncanonical or duplicate-key JSON');return x;}
 export function exact(x,keys){if(!x||Array.isArray(x)||typeof x!=='object'||Object.keys(x).sort().join('\0')!==[...keys].sort().join('\0'))throw Error('closed schema mismatch');}
 export const GRANT_KEYS=['schema','authorization_id','version','command_id','repository','repository_id','pr','head','tree','source_commit','source_tree','source_manifest_sha256','workflow_sha256','base_ref','base_sha','head_ref','event','run_attempt','admitted_at','expires_at','max_job_ms','max_command_ms','max_github_reads','sql_allowed','hosted_invocations','external_spend_usd','postgres_image','node_version','status'];

@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import {join,dirname,resolve,relative,isAbsolute} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {verifyCaptureTree} from '../../scripts/test-ctrl003-r1-runtime.mjs';
-import {PHASES,SQL_PHASES,verifyPhaseOrder,selectAuthority,canonical,sha} from './ctrl004-runtime-contract.mjs';
+import {PHASES,SQL_PHASES,verifyPhaseOrder,selectAuthority,canonical,sha,parseCtrl004Fingerprint} from './ctrl004-runtime-contract.mjs';
 import {verifyRequiredOperations,orderRecords} from './ctrl004-operations.mjs';
 const listFiles=directory=>{const out=[];if(fs.lstatSync(directory).isSymbolicLink())throw Error('symlink evidence');for(const e of fs.readdirSync(directory,{withFileTypes:true})){const p=join(directory,e.name);if(e.isSymbolicLink())throw Error('symlink evidence');if(e.isDirectory())out.push(...listFiles(p));else if(e.isFile())out.push(p);else throw Error('non-file evidence');}return out.sort();};
 const safeRelative=p=>typeof p==='string'&&/^[A-Za-z0-9._/-]+$/.test(p)&&!isAbsolute(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
@@ -47,7 +47,7 @@ export function verifyCtrl004Evidence(directory,{allowFailure=false}={}){
  }
  if(['budget-race','consent-race','revocation-race'].includes(p.name)){if(core.length!==2||core.some(m=>m.exit_status!==0)||Math.max(...core.map(m=>Date.parse(m.started_at)))>=Math.min(...core.map(m=>Date.parse(m.finished_at))))throw Error('race overlap or result missing');}
  }
- const fp=name=>{const m=phaseRecords(phases.find(p=>p.name===name)).find(m=>m.command==='psql'),text=fs.readFileSync(join(dirname(m.path),'stdout.bin'),'utf8'),hits=text.match(/^ctrl004-fingerprint:([a-f0-9]{64})\s*$/gm);if(hits?.length!==1)throw Error('fingerprint missing');return hits[0].trim();};
+ const fp=name=>{const m=phaseRecords(phases.find(p=>p.name===name)).find(m=>m.command==='psql');return parseCtrl004Fingerprint(fs.readFileSync(join(dirname(m.path),'stdout.bin'),'utf8'));};
  if(fp('fingerprint-before-noop')!==fp('fingerprint-after-noop')||fp('fingerprint-before-backup')!==fp('fingerprint-after-restore'))throw Error('no-op or restore fingerprint changed');
  const receipts=all.filter(p=>relative(directory,p).startsWith('authority-reads/')).map(read),batches=new Map();
  if(!receipts.length||receipts.length>grant.max_github_reads)throw Error('authority request allocation');

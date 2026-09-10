@@ -43,3 +43,65 @@ test('new runtime operations reject omitted, altered, unsuccessful, and incomple
 });
 
 import './ctrl004-time-tests.mjs';
+
+import vm from 'node:vm';
+import {join,dirname} from 'node:path';
+import {parseCtrl004Fingerprint,sha} from './ctrl004-runtime-contract.mjs';
+const fingerprintFixture=fs.readFileSync(new URL('../../docs/evidence/ctrl004-source-20260910/runtime-fingerprint-repair-history/failed-fingerprint-stdout.bin',import.meta.url));
+const fingerprintMarker='ctrl004-fingerprint:389f22baff3f6b387ea9aa966d7d0f2be675a5740a1fdb1fbb11dff0c4b8b2e9';
+const fingerprintPhases=['fingerprint-before-noop','fingerprint-after-noop','fingerprint-before-backup','fingerprint-after-restore'];
+// Execute the actual isolated consumer declarations, without entering either runtime adapter.
+const runnerSource=fs.readFileSync(new URL('../../scripts/test-ctrl004-postgres.mjs',import.meta.url),'utf8');
+const evidenceSource=fs.readFileSync(new URL('./ctrl004-evidence.mjs',import.meta.url),'utf8');
+const runnerFingerprintDeclaration=runnerSource.split('\n').find(l=>l.startsWith(' const fingerprint='));
+const evidenceFingerprintDeclaration=evidenceSource.split('\n').find(l=>l.startsWith(' const fp='));
+const liveFingerprint=vm.runInNewContext(runnerFingerprintDeclaration+'\nfingerprint',{parseCtrl004Fingerprint});
+function savedFingerprint(stdout,name){
+ const phases=fingerprintPhases.map(name=>({name}));
+ const fp=vm.runInNewContext(evidenceFingerprintDeclaration+'\nfp',{
+  parseCtrl004Fingerprint,phases,phaseRecords:p=>{assert.ok(p);return [{command:'psql',path:'/fixture/'+p.name+'/metadata.json'}];},
+  fs:{readFileSync:(path,encoding)=>{assert.equal(path,'/fixture/'+name+'/stdout.bin');assert.equal(encoding,'utf8');return stdout;}},join,dirname
+ });
+ return fp(name);
+}
+test('exact failed aligned stdout is accepted identically by all four operations and both consumers',()=>{
+ assert.equal(fingerprintFixture.length,292);
+ assert.equal(sha(fingerprintFixture),'c05b68db12e43d09f5219a31d8a77a7cf11c5ac15dbeff9eae9cbb9543253a2f');
+ const before=Buffer.from(fingerprintFixture),stdout=fingerprintFixture.toString();
+ const b={root:'/source',hashes:['a','b','c','d'].map(x=>x.repeat(64)),container:'a'.repeat(64),run_id:'1'};
+ for(const name of fingerprintPhases){
+  const expected=expectedOperations(name,b,[],()=>''),records=expected.map(e=>({...e,started_at:'2026-01-01T00:00:00.000Z',finished_at:'2026-01-01T00:00:00.001Z',exit_status:e.status,capture_complete:true,signal:null,error:null,capture_error:null,timeout_ms:1000,kill_signal:e.killSignal,out:stdout,err:''}));
+  assert.equal(verifyRequiredOperations(name,b,records,(m,s)=>s==='stdout'?m.out:m.err),true);
+  assert.equal(liveFingerprint({stdout}),fingerprintMarker,name);
+  assert.equal(savedFingerprint(stdout,name),fingerprintMarker,name);
+ }
+ assert.deepEqual(fingerprintFixture,before);
+});
+test('fingerprint format permits only ASCII horizontal padding and LF/CRLF alignment',()=>{
+ for(const stdout of [fingerprintMarker,fingerprintMarker+'\n',' '+fingerprintMarker+' \n','\t'+fingerprintMarker+'\t\r\n',fingerprintFixture.toString().replaceAll('\n','\r\n')]){
+  assert.equal(parseCtrl004Fingerprint(stdout),fingerprintMarker);
+  assert.equal(liveFingerprint({stdout}),fingerprintMarker);
+  for(const name of fingerprintPhases)assert.equal(savedFingerprint(stdout,name),fingerprintMarker);
+ }
+});
+test('all malformed marker-bearing lines deny even when accompanied by a valid marker',()=>{
+ const p='ctrl004-fingerprint:',h='a'.repeat(64),m=p+h;
+ const malformed=[p+'a'.repeat(63),p+'a'.repeat(65),p+'A'.repeat(64),p+'g'.repeat(64),p,p+'short','ctrl004-fingerprint'+h,'CTRL004-FINGERPRINT:'+h,'x'+m,m+'x','prefix '+m,m+' suffix',p+'a'.repeat(32)+'\n'+'a'.repeat(32),p+'a'.repeat(32)+'\r\n'+'a'.repeat(32),'\u00a0'+m,m+'\u00a0','\u2003'+m,m+'\u2003','\ufeff'+m,m+'\ufeff',m+'\v',m+'\f',m+'\r',m+'\u2028',m+'\u2029','\u2028'+m,'\u2029'+m,'\0'+m,m+'\0',m+m];
+ const bad=[null,{},42,'','SET\n(0 rows)\n',m+'\n'+m,m+'\r\n\t'+p+'b'.repeat(64),...malformed,...malformed.flatMap(x=>[m+'\n'+x,x+'\n'+m])];
+ for(const stdout of bad){
+  assert.throws(()=>parseCtrl004Fingerprint(stdout),undefined,JSON.stringify(stdout));
+  assert.throws(()=>liveFingerprint({stdout}),undefined,JSON.stringify(stdout));
+  for(const name of fingerprintPhases)assert.throws(()=>savedFingerprint(stdout,name),undefined,name+' '+JSON.stringify(stdout));
+ }
+});
+test('both consumers preserve exact no-op and backup/restore digest inequality',()=>{
+ const other='ctrl004-fingerprint:'+'f'.repeat(64);
+ for(const [before,after]of [[fingerprintPhases[0],fingerprintPhases[1]],[fingerprintPhases[2],fingerprintPhases[3]]]){
+  assert.equal(savedFingerprint(' '+fingerprintMarker+'\n',before),savedFingerprint('\t'+fingerprintMarker+'\t\r\n',after));
+  assert.notEqual(savedFingerprint(fingerprintMarker,before),savedFingerprint(other,after));
+  assert.notEqual(liveFingerprint({stdout:fingerprintMarker}),liveFingerprint({stdout:other}));
+ }
+ assert.ok(runnerSource.includes("fingerprint(r)!==fp"));
+ assert.ok(runnerSource.includes("fingerprint(ok('psql',sql('ctrl004_fingerprint.sql',{},'ctrl004_ci_restore')))!==fp"));
+ assert.ok(evidenceSource.includes("fp('fingerprint-before-noop')!==fp('fingerprint-after-noop')||fp('fingerprint-before-backup')!==fp('fingerprint-after-restore')"));
+});

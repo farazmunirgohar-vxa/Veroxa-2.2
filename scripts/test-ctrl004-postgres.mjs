@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {performance} from 'node:perf_hooks';
 import {createBoundaryCapture,transportEvidence,cleanupDisposable,verifySuiteInventory} from './test-ctrl003-r1-runtime.mjs';
 import {suiteOperations,verifyOperations} from '../ci/regressions/ctrl003-completion-phase-contract.mjs';
-import {IMAGE,PHASES,SQL_PHASES,canonical,sha,validateGrant,verifyPhaseOrder,validateSourceTree} from '../ci/regressions/ctrl004-runtime-contract.mjs';
+import {IMAGE,PHASES,SQL_PHASES,canonical,sha,parseCtrl004Fingerprint,validateGrant,verifyPhaseOrder,validateSourceTree} from '../ci/regressions/ctrl004-runtime-contract.mjs';
 import {verifyCtrl004Evidence,decodeCtrl004Evidence} from '../ci/regressions/ctrl004-evidence.mjs';
 import {orderRecords} from '../ci/regressions/ctrl004-operations.mjs';
 const self=fileURLToPath(import.meta.url),root=resolve(dirname(self),'..');
@@ -36,7 +36,7 @@ export async function main(){
  const phase=async(name,fn)=>{const before=new Set(files(evidence).filter(p=>p.endsWith('/metadata.json')));const p={name,status:'STARTED',started_at:new Date().toISOString(),capture_paths:[]};phases.push(p);save('phases.json',phases);await fn();p.capture_paths=files(evidence).filter(p=>p.endsWith('/metadata.json')&&!before.has(p)).map(p=>relative(evidence,p));p.finished_at=new Date().toISOString();p.status='COMPLETE';save('phases.json',phases);};
  const sql=(name,vars={},target='ctrl003_ci',user='postgres')=>['-X','--set','ON_ERROR_STOP=1','--dbname',`postgresql://${user}@127.0.0.1:5432/${target}`,...Object.entries(vars).flatMap(([k,v])=>['--set',`${k}=${v}`]),'--file',join(root,name.endsWith('.psql')?'db/bootstrap':'db/tests',name)];
  const marker=(r,m)=>{if(!r.stdout.split(/\r?\n/).map(x=>x.trim()).includes(m))throw Error('required SQL assertion completion absent: '+m);};
- const fingerprint=r=>{const hit=r.stdout.match(/^ctrl004-fingerprint:([a-f0-9]{64})\s*$/gm);if(hit?.length!==1)throw Error('one exact fingerprint required');return hit[0].trim();};
+ const fingerprint=r=>parseCtrl004Fingerprint(r.stdout);
  const directRecords=()=>files(evidence).filter(p=>p.endsWith('/metadata.json')).map(p=>({...json(p),record_path:p}));
  try{
   await phase('admission',()=>{receipt=authority();grant=receipt.grant;const now=Date.now();hardEnd=Math.min(Date.parse(grant.expires_at),now+grant.max_job_ms,Number(process.env.CTRL004_JOB_DEADLINE_EPOCH_MS));if(!Number.isSafeInteger(hardEnd)||hardEnd>now+1200000)throw Error('missing conservative job deadline');workEnd=hardEnd-120000;monotonicEnd=performance.now()+(workEnd-now);if(workEnd<=now)throw Error('insufficient admitted runtime');process.env.CTRL004_ADMITTED_GRANT_SHA256=receipt.body_sha256;process.env.CTRL004_WORK_DEADLINE_EPOCH_MS=String(workEnd);save('identity.json',{receipt,run_id:process.env.GITHUB_RUN_ID,run_attempt:process.env.GITHUB_RUN_ATTEMPT,root,hard_end:hardEnd,work_end:workEnd,task_state_claim:'NONE'});save('plan.json',{phases:PHASES,sql_phases:SQL_PHASES,task_state_claim:'NONE'});});
