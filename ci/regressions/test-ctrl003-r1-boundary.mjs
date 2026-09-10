@@ -31,7 +31,7 @@ test('sync child timeout preserves caller SIGTERM semantics',()=>{const d=temp()
 for(const scenario of ['async-spawn','async-timeout','async-unlinked'])test(`${scenario}: async incomplete capture forces nonzero exit`,()=>{
  const d=temp(),module=new URL('../../scripts/test-ctrl003-r1-runtime.mjs',import.meta.url).href;
  const launch=scenario==='async-spawn'?"c.spawn('/definitely-missing-ctrl003',[])":"c.spawn(process.execPath,['-e',`process.stdout.write('partial');setTimeout(()=>{},500)`],{timeout:"+(scenario==='async-timeout'?50:2000)+"})";
- const unlink=scenario==='async-unlinked'?"setTimeout(()=>{for(const n of fs.readdirSync(d))fs.unlinkSync(d+'/'+n+'/stdout.bin')},20);":"";
+ const unlink=scenario==='async-unlinked'?"setTimeout(()=>{for(const n of fs.readdirSync(d))if(fs.statSync(d+'/'+n).isDirectory())fs.unlinkSync(d+'/'+n+'/stdout.bin')},20);":"";
  const code=`import * as fs from 'node:fs';import {createBoundaryCapture,installBoundaryCapture} from ${JSON.stringify(module)};const d=${JSON.stringify(d)};installBoundaryCapture(d);const c=createBoundaryCapture(d);const r=${launch};r.on('error',()=>{});${unlink}`;
  const r=process.getBuiltinModule('child_process').spawnSync(process.execPath,['--input-type=module','-e',code],{encoding:'utf8',timeout:5000});assert.equal(r.status,86);assert.throws(()=>verifyCaptureTree(d));
 });

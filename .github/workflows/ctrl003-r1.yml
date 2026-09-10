@@ -12,7 +12,11 @@ on:
       - scripts/validate-ctrl003.mjs
       - scripts/test-ctrl003-postgres.mjs
       - scripts/test-ctrl003-r1-runtime.mjs
-      - ci/regressions/ctrl003-r1-original.patch
+      - db/bootstrap/bootstrap_ctrl003.psql
+      - db/tests/ctrl003_*.sql
+      - db/tests/pre_ctrl003_absent.sql
+      - db/tests/post_ctrl003_failure_absent.sql
+      - ci/regressions/ctrl003-completion-*
       - ci/regressions/test-ctrl003-process-evidence.mjs
       - ci/regressions/test-ctrl003-r1-boundary.mjs
       - .github/workflows/ctrl003-r1.yml
@@ -39,12 +43,13 @@ jobs:
       github.event.pull_request.base.sha == 'd3b85935878bb884185bc01234ed92aeaf8f9621' &&
       github.event.after == github.event.pull_request.head.sha
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     env:
       EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       RUNTIME_PR_NUMBER: '5'
-      CTRL003_RUNTIME_EVIDENCE_DIR: ${{ runner.temp }}/ctrl003-r1-runtime-evidence
     steps:
+      - name: Establish conservative job deadline
+        run: echo "CTRL003_JOB_DEADLINE_EPOCH_MS=$(($(date +%s) * 1000 + 1080000))" >> "$GITHUB_ENV"
       - name: Check out exact event head and original baseline history
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -56,8 +61,10 @@ jobs:
         with:
           node-version: 24.19.0
       - name: Run bounded original/repaired proof and lossless log transport
+        env:
+          CTRL003_RUNTIME_EVIDENCE_DIR: ${{ runner.temp }}/ctrl003-completion-evidence
         run: node scripts/test-ctrl003-r1-runtime.mjs
 # PR path filtering is cumulative three-dot diff. It does NOT prove docs-only nonconsumption.
 # All records are committed before this file. No later records-only push is permitted.
-# After activation only one independently audited technical repair may be pushed. Freeze first success.
+# Only distinct independently audited repair heads may run within the new three-invocation grant. Freeze first success.
 # No artifact upload, caches, services, paid runners, manual dispatch, or writable token permissions.

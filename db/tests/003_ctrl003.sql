@@ -229,6 +229,13 @@ SELECT build_control.admit_coordinator_authority(
 );
 RESET ROLE;
 
+\ir ctrl003_completion_nulls.sql
+
+SELECT pg_temp.assert_true(build_control.canonical_lock_set(ARRAY['file:a_/']) = ARRAY['file:a_'], 'trailing-slash alias normalizes');
+SELECT pg_temp.expect_failure($sql$SELECT build_control.canonical_lock_set(ARRAY['file:a_/','file:a_'])$sql$, '23505:.*alias');
+SELECT pg_temp.assert_true(NOT build_control.lock_sets_overlap(ARRAY['file:a_'],ARRAY['file:ab/child']), 'underscore is literal in hierarchy');
+SELECT pg_temp.assert_true(build_control.lock_sets_overlap(ARRAY['file:a_'],ARRAY['file:a_/child']), 'literal hierarchy still overlaps');
+
 SELECT build_control.lock_set_sha256(
   ARRAY['task:ctrl-810', 'file:synthetic/alpha']
 ) AS leader_lock_sha,
@@ -287,6 +294,34 @@ SELECT pg_temp.expect_failure(format($sql$
     120, 'coord-acquire:leader-a-1', repeat('b',64))
 $sql$), '23514:.*contradictory');
 
+SELECT pg_temp.expect_failure($sql$SELECT build_control.acquire_coordinator_leader('COORD-ADMISSION-CTRL-810','PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-810',1,'ATTEMPT-CTRL-810-A','COORDINATOR-TEST-A',1,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-810','file:synthetic/alpha'],121,'coord-acquire:leader-a-1',repeat('a',64))$sql$, '23514:.*contradictory');
+
+SAVEPOINT completion_leader_revocation;
+RESET ROLE; SET ROLE veroxa_build_identity_admin; SELECT build_control.revoke_coordinator_authority('TEST-AUTH-COORD-A',1,'CTRL-810',repeat('c',64)); SET ROLE veroxa_build_owner;
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],120,'coord-acquire:completion-child-blocked',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence), '55000:.*authorization');
+ROLLBACK TO SAVEPOINT completion_leader_revocation;
+
+SAVEPOINT completion_leader_task_head;
+INSERT INTO build_control.task_versions(task_id,version,status,supersedes_version,supersession_reason,recorded_at) VALUES('CTRL-810',2,'implementing',1,'completion leader head denial',clock_timestamp());
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],120,'coord-acquire:completion-child-blocked',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence), '55000:.*task head');
+ROLLBACK TO SAVEPOINT completion_leader_task_head;
+
+SAVEPOINT completion_wave_state;
+INSERT INTO build_control.wave_versions(wave_id,version,status,frozen,supersedes_version,supersession_reason,recorded_at) VALUES('WAVE-COORD-A-001',3,'completed',true,2,'completion wave denial',clock_timestamp());
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],120,'coord-acquire:completion-child-blocked',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence), '55000:.*wave');
+ROLLBACK TO SAVEPOINT completion_wave_state;
+
+SAVEPOINT completion_acquisition_stale_dependency;
+RESET ROLE;
+ALTER TABLE build_control.task_dependencies DISABLE TRIGGER USER;
+INSERT INTO build_control.task_dependencies(task_id,depends_on_task_id,created_at) VALUES('CTRL-811','CTRL-815',clock_timestamp());
+ALTER TABLE build_control.task_dependencies ENABLE TRIGGER USER;
+SET ROLE veroxa_build_owner;
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],120,'coord-acquire:completion-child-dep',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence),'55000:.*dependency');
+ROLLBACK TO SAVEPOINT completion_acquisition_stale_dependency;
+
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-810',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-810',1,'ATTEMPT-CTRL-810-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-810','file:synthetic/alpha'],120,'coord-acquire:leader-a-1',repeat('a',64))$sql$, :'leader_lease_id', :leader_fence),'23514:.*contradictory');
+
 SELECT acquired.lease_id AS child_a_lease_id,
        acquired.fence_token AS child_a_fence
 FROM build_control.acquire_coordinator_task_lease(
@@ -312,6 +347,15 @@ SELECT pg_temp.assert_true(
   )) = :'child_a_lease_id',
   'identical task-lease acquisition must be idempotent'
 );
+SAVEPOINT completion_parent_revoke_mutation;
+RESET ROLE; SET ROLE veroxa_build_identity_admin;
+SELECT build_control.revoke_coordinator_authority('TEST-AUTH-COORD-A',1,'CTRL-810',repeat('c',64));
+SET ROLE veroxa_build_owner;
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.heartbeat_coordinator_lease(%L,'CTRL-811','ATTEMPT-CTRL-811-A',1,%s,%s,'TEST-AUTH-COORD-B',1,'A_COORDINATOR_MUTATION',%L,120,'coord-event:completion-revoked-parent',repeat('c',64))$sql$, :'child_a_lease_id', :leader_fence, :child_a_fence, :'child_a_lock_sha'),'55000:.*authorization');
+ROLLBACK TO SAVEPOINT completion_parent_revoke_mutation;
+
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.acquire_coordinator_task_lease('COORD-ADMISSION-CTRL-811',%L,'PROGRAM-COORD-A','WAVE-COORD-A-001',1,'CTRL-811',1,'ATTEMPT-CTRL-811-A','COORDINATOR-TEST-A',1,%s,'A_COORDINATOR_MUTATION',ARRAY['task:ctrl-811','file:synthetic/bravo'],121,'coord-acquire:child-a-1',repeat('b',64))$sql$, :'leader_lease_id', :leader_fence),'23514:.*contradictory');
+
 SELECT acquired.lease_id AS child_b_lease_id,
        acquired.fence_token AS child_b_fence
 FROM build_control.acquire_coordinator_task_lease(
@@ -782,6 +826,15 @@ $sql$, :'leader_lease_id', :leader_fence, :leader_fence,
   :'leader_lock_sha'), '55000:.*task head');
 ROLLBACK TO SAVEPOINT resume_stale_task_head;
 
+SAVEPOINT completion_resume_stale_dependency;
+RESET ROLE;
+ALTER TABLE build_control.task_dependencies DISABLE TRIGGER USER;
+INSERT INTO build_control.task_dependencies(task_id,depends_on_task_id,created_at) VALUES('CTRL-810','CTRL-815',clock_timestamp());
+ALTER TABLE build_control.task_dependencies ENABLE TRIGGER USER;
+SET ROLE veroxa_build_owner;
+SELECT pg_temp.expect_failure(format($sql$SELECT build_control.resume_coordinator(%L,'CTRL-810','ATTEMPT-CTRL-810-A',1,%s,%s,'TEST-AUTH-COORD-A',1,'A_COORDINATOR_MUTATION',%L,'COORD-ADMISSION-CTRL-810','COORDINATOR-TEST-A',2,ARRAY['task:ctrl-810','file:synthetic/alpha'],120,repeat('e',64),true,'coord-acquire:completion-stale-dep',repeat('1',64))$sql$, :'leader_lease_id', :leader_fence, :leader_fence, :'leader_lock_sha'),'55000:.*dependency');
+ROLLBACK TO SAVEPOINT completion_resume_stale_dependency;
+
 SAVEPOINT crash_during_resume;
 SELECT (build_control.resume_coordinator(
   :'leader_lease_id', 'CTRL-810', 'ATTEMPT-CTRL-810-A', 1,
@@ -1242,6 +1295,61 @@ SELECT pg_temp.assert_true(
        WHERE lease_id = :'leader_b_lease_4'),
   'heartbeat at and after expiry must fail while takeover issues a newer fence'
 );
+
+-- Exact acquisition and RESUME receipt replays survive terminal state; every behavior field is bound.
+DO $completion_replays$
+DECLARE lease build_control.coordinator_leases; admission build_control.coordinator_authority_admissions; old build_control.coordinator_leases;
+  args text[]; changed text[]; function_name text; i integer; replay_count integer := 0; actual_id text; before_state jsonb; after_state jsonb;
+BEGIN
+  SELECT jsonb_build_object('leases',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id) FROM build_control.coordinator_leases x),'events',(SELECT jsonb_agg(to_jsonb(x) ORDER BY event_id) FROM build_control.coordinator_lease_events x),'locks',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id,lock_identity) FROM build_control.coordinator_lock_claims x)) INTO before_state;
+  FOR lease IN SELECT * FROM build_control.coordinator_leases WHERE acquisition_idempotency_key IN ('coord-acquire:leader-a-1','coord-acquire:child-a-1','coord-acquire:resume-leader-a-2') LOOP
+    replay_count := replay_count + 1;
+    SELECT * INTO admission FROM build_control.coordinator_authority_admissions WHERE admission_id=lease.admission_id;
+    IF lease.acquisition_kind='resume' THEN
+      SELECT * INTO old FROM build_control.coordinator_leases WHERE lease_id=lease.resume_from_lease_id;
+      function_name:='resume_coordinator';
+      args:=ARRAY[quote_literal(old.lease_id),quote_literal(old.task_id),quote_literal(old.attempt_id),old.runtime_generation::text,old.leader_fence_token::text,old.fence_token::text,quote_literal(old.authorization_record_id),old.authorization_version::text,quote_literal(old.action_class),quote_literal(old.lock_set_sha256),quote_literal(lease.admission_id),quote_literal(lease.coordinator_id),lease.runtime_generation::text,quote_literal(ARRAY['file:synthetic/alpha','task:ctrl-810'])||'::text[]','120',quote_literal(repeat('e',64)),'true',quote_literal(lease.acquisition_idempotency_key),quote_literal(lease.acquisition_request_sha256)];
+    ELSE
+      function_name:=CASE WHEN lease.acquisition_kind='leader' THEN 'acquire_coordinator_leader' ELSE 'acquire_coordinator_task_lease' END;
+      args:=ARRAY[quote_literal(lease.admission_id)];
+      IF lease.acquisition_kind='task' THEN args:=args||quote_literal(lease.leader_lease_id); END IF;
+      args:=args||ARRAY[quote_literal(lease.program_id),quote_literal(lease.wave_id),lease.control_epoch::text,quote_literal(lease.task_id),lease.task_version::text,quote_literal(lease.attempt_id),quote_literal(lease.coordinator_id),lease.runtime_generation::text];
+      IF lease.acquisition_kind='task' THEN args:=args||lease.leader_fence_token::text; END IF;
+      args:=args||ARRAY[quote_literal(lease.action_class),(SELECT quote_literal(array_agg(lock_identity ORDER BY lock_identity))||'::text[]' FROM build_control.coordinator_lock_claims WHERE lease_id=lease.lease_id),'120',quote_literal(lease.acquisition_idempotency_key),quote_literal(lease.acquisition_request_sha256)];
+    END IF;
+    EXECUTE format('SELECT (build_control.%I(%s)).lease_id',function_name,array_to_string(args,',')) INTO actual_id;
+    PERFORM pg_temp.assert_true(actual_id=lease.lease_id,'exact historical acquisition replay');
+    FOR i IN 1..array_length(args,1) LOOP
+      changed:=args;changed[i]:='NULL';
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',function_name,array_to_string(changed,',')),'22023:');
+      IF i <> array_length(args,1)-1 THEN
+        changed:=args;
+        IF args[i] ~ '^[0-9]+$' THEN changed[i]:=(args[i]::bigint+1)::text;
+        ELSIF args[i]='true' THEN changed[i]:='false';
+        ELSIF args[i] LIKE '%::text[]' THEN changed[i]:=replace(args[i],'file:synthetic/','file:changed/');
+        ELSIF args[i] ~ '^''[a-f0-9]{64}''$' THEN changed[i]:=quote_literal(repeat('f',64));
+        ELSE changed[i]:=quote_literal('CHANGED-IDENTITY'); END IF;
+        IF changed[i] IS DISTINCT FROM args[i] THEN
+          PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',function_name,array_to_string(changed,',')),'(22023|23514|55000):');
+        END IF;
+      END IF;
+    END LOOP;
+    changed:=args;changed[CASE WHEN lease.acquisition_kind='resume' THEN 15 ELSE array_length(args,1)-2 END]:='119';
+    PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',function_name,array_to_string(changed,',')),'23514:.*contradictory');
+    IF lease.acquisition_kind='resume' THEN
+      changed:=args;changed[16]:=quote_literal(repeat('d',64));
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',function_name,array_to_string(changed,',')),'23514:.*contradictory');
+      changed:=args;changed[17]:='false';
+      PERFORM pg_temp.expect_failure(format('SELECT build_control.%I(%s)',function_name,array_to_string(changed,',')),'23514:.*contradictory');
+    END IF;
+  END LOOP;
+  SELECT jsonb_build_object('leases',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id) FROM build_control.coordinator_leases x),'events',(SELECT jsonb_agg(to_jsonb(x) ORDER BY event_id) FROM build_control.coordinator_lease_events x),'locks',(SELECT jsonb_agg(to_jsonb(x) ORDER BY lease_id,lock_identity) FROM build_control.coordinator_lock_claims x)) INTO after_state;
+  PERFORM pg_temp.assert_true(replay_count=3,'leader, child and RESUME exact receipts all exercised');
+  PERFORM pg_temp.assert_true(before_state=after_state,'completion replays leave no persisted lease/event/lock/budget/generation/expiry changes');
+END;
+$completion_replays$;
+SELECT 'ctrl003-completion-replay-matrix-ok' AS result;
+
 RESET ROLE;
 
 SELECT pg_temp.assert_true(

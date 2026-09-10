@@ -5,111 +5,21 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Direct file descriptors avoid child_process maxBuffer and pipe buffering limits.
-// Each call owns an exclusive directory, including concurrent calls and retries.
-export const createProcessEvidence = (directory) => {
-  const root = resolve(directory);
-  mkdirSync(root, { recursive: true });
-  const prepare = (command, args, options) => {
-    const dir = mkdtempSync(join(root, 'process-'));
-    const stdoutPath = join(dir, 'stdout.bin');
-    const stderrPath = join(dir, 'stderr.bin');
-    const metadataPath = join(dir, 'metadata.json');
-    const metadata = {
-      schema: 'CTRL003_PROCESS_EVIDENCE/v1', command, args,
-      cwd: options.cwd ?? process.cwd(), started_at: new Date().toISOString(),
-      timeout_ms: options.timeout ?? null,
-      capture_complete: false, state: 'STARTING', stdout_path: stdoutPath,
-      stderr_path: stderrPath
-    };
-    const save = () => writeFileSync(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`);
-    save();
-    const descriptors = [];
-    try {
-      descriptors.push(openSync(stdoutPath, 'wx', 0o600));
-      descriptors.push(openSync(stderrPath, 'wx', 0o600));
-    } catch (error) {
-      for (const fd of descriptors) closeSync(fd);
-      metadata.state = 'CAPTURE_SETUP_FAILED';
-      metadata.capture_error = { code: error.code ?? null, message: error.message };
-      save();
-      throw error;
-    }
-    const finish = (result) => {
-      let captureError;
-      for (const fd of descriptors) {
-        try { fsyncSync(fd); } catch (error) { captureError ??= error; }
-        try { closeSync(fd); } catch (error) { captureError ??= error; }
-      }
-      let stdout = Buffer.alloc(0);
-      let stderr = Buffer.alloc(0);
-      try {
-        stdout = readFileSync(stdoutPath);
-        stderr = readFileSync(stderrPath);
-      } catch (error) { captureError ??= error; }
-      Object.assign(metadata, {
-        state: 'CLOSED', finished_at: new Date().toISOString(),
-        pid: result.pid ?? null, exit_status: result.status ?? null,
-        signal: result.signal ?? null,
-        error: result.error ? { code: result.error.code ?? null, message: result.error.message } : null,
-        capture_error: captureError ? { code: captureError.code ?? null, message: captureError.message } : null,
-        capture_complete: !captureError && !result.error && !result.signal,
-        stdout_bytes: stdout.length, stderr_bytes: stderr.length,
-        stdout_sha256: createHash('sha256').update(stdout).digest('hex'),
-        stderr_sha256: createHash('sha256').update(stderr).digest('hex')
-      });
-      save();
-      if (captureError) throw new Error(`Child output capture failed; evidence=${metadataPath}`, { cause: captureError });
-      return {
-        ...result, stdout: stdout.toString('utf8'), stderr: stderr.toString('utf8'),
-        evidence: metadataPath, captureComplete: metadata.capture_complete
-      };
-    };
-    return { descriptors, finish };
-  };
-  return {
-    root,
-    runSync(command, args, options = {}) {
-      const capture = prepare(command, args, options);
-      let result;
-      try {
-        result = spawnSync(command, args, {
-          ...options, stdio: ['ignore', ...capture.descriptors], killSignal: 'SIGKILL'
-        });
-      } catch (error) { result = { error, status: null, signal: null }; }
-      return capture.finish(result);
-    },
-    runAsync(command, args, options = {}) {
-      const capture = prepare(command, args, options);
-      return new Promise((resolvePromise, rejectPromise) => {
-        let child;
-        let timer;
-        let processError;
-        try {
-          const { timeout, ...spawnOptions } = options;
-          child = spawn(command, args, {
-            ...spawnOptions, stdio: ['ignore', ...capture.descriptors]
-          });
-          if (timeout) timer = setTimeout(() => {
-            processError = Object.assign(new Error(`Child timed out after ${timeout}ms`), { code: 'ETIMEDOUT' });
-            child.kill('SIGKILL');
-          }, timeout);
-        } catch (error) {
-          try { resolvePromise(capture.finish({ error, status: null, signal: null })); }
-          catch (captureError) { rejectPromise(captureError); }
-          return;
-        }
-        child.on('error', (error) => { processError ??= error; });
-        // Wait for close even on timeout/spawn failure, so evidence precedes rejection.
-        child.on('close', (status, signal) => {
-          clearTimeout(timer);
-          try {
-            resolvePromise(capture.finish({ status, signal, error: processError, pid: child.pid }));
-          } catch (error) { rejectPromise(error); }
-        });
-      });
-    }
-  };
+import { createBoundaryCapture } from './test-ctrl003-r1-runtime.mjs';
+
+// File-backed complete subprocess streams; the common capture inventory detects omissions.
+export const createProcessEvidence = directory => {
+  const capture=createBoundaryCapture(directory,{fatalOnIncomplete:false,directOutput:true});
+  return {root:resolve(directory),
+    runSync:(command,args,options={})=>capture.spawnSync(command,args,{...options,encoding:'utf8',killSignal:'SIGKILL'}),
+    runAsync:(command,args,options={})=>new Promise((done,reject)=>{
+      const child=capture.spawn(command,args,{...options,encoding:undefined,killSignal:'SIGKILL'});
+      let error;child.on('error',e=>{error=e;});child.stdin?.end();
+      child.on('close',(status,signal)=>{try{
+        const m=JSON.parse(readFileSync(child.captureEvidence,'utf8'));
+        done({status,signal,error:error??m.error,pid:child.pid,stdout:readFileSync(m.stdout_path,'utf8'),stderr:readFileSync(m.stderr_path,'utf8'),evidence:child.captureEvidence,captureComplete:m.capture_complete});
+      }catch(e){reject(e);}});
+    })};
 };
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -168,7 +78,7 @@ const extractFingerprint = (stdout, prefix) => {
 };
 
 const expectedCatalogSections = Object.freeze([
-  'columns', 'constraints', 'data_state', 'default_acls', 'functions',
+  'columns', 'constraints', 'data_state', 'default_acls', 'functions', 'policies',
   'relations', 'roles', 'triggers', 'types'
 ]);
 const expectedRelationKinds = Object.freeze(['S', 'i', 'r', 'v']);
@@ -490,6 +400,11 @@ runSync(resolve(root, 'db/tests/ctrl003_bootstrap_readback.sql'), {
 runSync(resolve(root, 'db/tests/003_ctrl003.sql'), {
   marker: 'ctrl003-sql-tests-ok', timeout: 45000
 });
+
+runSync(resolve(root,'db/tests/ctrl003_completion_isolation.sql'),{marker:'ctrl003-completion-isolation-ok'});
+const tamper=runSync(resolve(root,'db/tests/ctrl003_completion_catalog_tamper.sql'),{marker:'ctrl003-completion-catalog-tamper-ok'});
+const tamperFingerprints=[...tamper.stdout.matchAll(/ctrl003-catalog-fingerprint:([a-f0-9]{64})/g)].map(m=>m[1]);
+if(tamperFingerprints.length!==9||tamperFingerprints.some((v,i)=>i%2===0?v!==tamperFingerprints[0]:v===tamperFingerprints[0]))throw new Error('RLS/policy catalog tamper was not detected or rollback was not exact');
 
 runSync(resolve(root, 'db/tests/ctrl003_race_setup.sql'), {
   marker: 'ctrl003-race-setup-ok'
