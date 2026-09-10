@@ -1,0 +1,81 @@
+\set ON_ERROR_STOP on
+\set VERBOSITY verbose
+\if :{?ctrl001_migration_sha256}
+\else
+  \echo 'missing CTRL001 checksum'
+  \quit 3
+\endif
+\if :{?ctrl002_migration_sha256}
+\else
+  \echo 'missing CTRL002 checksum'
+  \quit 3
+\endif
+\if :{?ctrl003_migration_sha256}
+\else
+  \echo 'missing CTRL003 checksum'
+  \quit 3
+\endif
+\if :{?ctrl004_migration_sha256}
+\else
+  \echo 'missing CTRL004 checksum'
+  \quit 3
+\endif
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtextextended('veroxa-2.2/build-control/CTRL-004',0));
+DO $$ BEGIN IF current_setting('server_version_num')::integer NOT BETWEEN 170000 AND 179999 OR to_regclass('build_control.coordinator_leases') IS NULL THEN RAISE EXCEPTION 'CTRL004 requires PostgreSQL17 and installed CTRL001-003'; END IF; END $$;
+SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='001_build_control_ctrl001' AND checksum_sha256=:'ctrl001_migration_sha256') AS matching, EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='001_build_control_ctrl001' AND checksum_sha256<>:'ctrl001_migration_sha256') AS conflicting \gset
+\if :conflicting
+  \echo 'checksum conflict'
+  ROLLBACK;
+  \quit 4
+\endif
+\if :matching
+\else
+  \echo 'missing exact predecessor'
+  ROLLBACK;
+  \quit 5
+\endif
+SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='002_build_control_program_dag' AND checksum_sha256=:'ctrl002_migration_sha256') AS matching, EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='002_build_control_program_dag' AND checksum_sha256<>:'ctrl002_migration_sha256') AS conflicting \gset
+\if :conflicting
+  \echo 'checksum conflict'
+  ROLLBACK;
+  \quit 4
+\endif
+\if :matching
+\else
+  \echo 'missing exact predecessor'
+  ROLLBACK;
+  \quit 5
+\endif
+SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='003_build_control_coordinator_safety' AND checksum_sha256=:'ctrl003_migration_sha256') AS matching, EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='003_build_control_coordinator_safety' AND checksum_sha256<>:'ctrl003_migration_sha256') AS conflicting \gset
+\if :conflicting
+  \echo 'checksum conflict'
+  ROLLBACK;
+  \quit 4
+\endif
+\if :matching
+\else
+  \echo 'missing exact predecessor'
+  ROLLBACK;
+  \quit 5
+\endif
+SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='004_build_control_action_authority' AND checksum_sha256=:'ctrl004_migration_sha256') AS matching, EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='004_build_control_action_authority' AND checksum_sha256<>:'ctrl004_migration_sha256') AS conflicting \gset
+\if :conflicting
+  \echo 'checksum conflict'
+  ROLLBACK;
+  \quit 4
+\endif
+\if :matching
+  \echo 'ctrl004-matching-checksum-noop'
+\else
+  \ir ../migrations/004_build_control_action_authority.sql
+  \if :{?ctrl004_test_fail_after_migration}
+    \if :ctrl004_test_fail_after_migration
+      SELECT 1/0 AS intentional_ctrl004_failure;
+    \endif
+  \endif
+  INSERT INTO build_control.schema_migrations(migration_id,checksum_sha256,source_path) VALUES('004_build_control_action_authority',:'ctrl004_migration_sha256','db/migrations/004_build_control_action_authority.sql');
+\endif
+\ir ../tests/ctrl004_catalog_readback.sql
+COMMIT;
+SELECT 'ctrl004-bootstrap-ok';
