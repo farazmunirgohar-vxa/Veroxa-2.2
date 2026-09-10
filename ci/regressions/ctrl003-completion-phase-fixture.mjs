@@ -12,7 +12,7 @@ export function syntheticOutput(e,context={},raceWinner=true){
  let stdout='',stderr='',status=e.status==='race'?(raceWinner?0:3):e.status;
  switch(e.output){
  case 'empty':break;
- case 'text':case 'marker':stdout=e.value+'\n';break;
+ case 'text':case 'marker':stdout=e.value+'\n'+(e.value==='ctrl003-sql-tests-ok'?'ctrl003-completion-view-roles-ok\n':'');break;
  case 'psql-version':stdout='psql (PostgreSQL) 16.15\n';break;
  case 'server-version':stdout='17.11\n';break;
  case 'tool-version':stdout=e.value+' (PostgreSQL) 17.11\n';break;

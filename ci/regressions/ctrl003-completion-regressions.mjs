@@ -100,3 +100,24 @@ test('immutable CTRL-001 suite inventory requires its actual eight Docker calls 
  assert.equal(verifySuiteInventory('original/test-postgres.mjs',metadata),true);assert.equal(verifySuiteInventory('repaired/test-postgres.mjs',metadata),true);
  assert.throws(()=>verifySuiteInventory('original/test-postgres.mjs',[...metadata,{command:'docker',args:['exec','a'.repeat(64),'rm']}]),/inventory/);
 });
+
+test('public live view closes its function privilege chain without granting protected helper execution',async()=>{
+ const {validateRuntimeViewSource}=await import('./ctrl003-completion-view-contract.mjs');
+ const source=fs.readFileSync(join(root,'db/migrations/003_build_control_coordinator_safety.sql'),'utf8');
+ assert.deepEqual(validateRuntimeViewSource(source).execute_roles,['veroxa_build_owner','veroxa_build_reader','veroxa_build_writer']);
+ const prior=spawnSync('git',['show','0a59d3386000fedf0380e2ea3ec46f04ec9fb4fa:db/migrations/003_build_control_coordinator_safety.sql'],{cwd:root,encoding:'utf8'});assert.equal(prior.status,0);assert.throws(()=>validateRuntimeViewSource(prior.stdout));
+ const variants=[source.replace('build_control.coordinator_runtime_live(lease.lease_id) AS live','build_control.coordinator_dependency_sha256(lease.task_id) AS live'),source.replace('LANGUAGE sql\nVOLATILE\nSTRICT\nSECURITY DEFINER','LANGUAGE sql\nVOLATILE\nSTRICT\nSECURITY INVOKER'),source.replace('LANGUAGE sql\nVOLATILE\nSTRICT','LANGUAGE sql\nSTABLE\nSTRICT'),source.replace('SET row_security = off\nAS $function$\nSELECT\n','AS $function$\nSELECT\n'),source.replace('SET search_path = pg_catalog, build_control\nSET row_security = off\nAS $function$\nSELECT\n','SET search_path = public\nSET row_security = off\nAS $function$\nSELECT\n'),source.replace('WHERE lease.lease_id = p_lease_id;','WHERE true;'),source+'\nGRANT EXECUTE ON FUNCTION build_control.coordinator_dependency_sha256(text) TO veroxa_build_owner;',source+'\nGRANT EXECUTE ON FUNCTION build_control.coordinator_runtime_live(text) TO PUBLIC;',source+'\nGRANT EXECUTE ON FUNCTION build_control.coordinator_runtime_live(text) TO veroxa_build_identity_admin;',source.replace('ALTER FUNCTION build_control.coordinator_runtime_live(text)\n  OWNER TO veroxa_coordinator_guardian;','ALTER FUNCTION build_control.coordinator_runtime_live(text)\n  OWNER TO veroxa_build_owner;')];
+ for(const variant of variants)assert.throws(()=>validateRuntimeViewSource(variant));
+});
+test('new read capability preserves every prior live predicate byte and the original owner assertion',async()=>{
+ const {runtimeViewSource,runtimeReadSource}=await import('./ctrl003-completion-view-contract.mjs');
+ const prior=spawnSync('git',['show','0a59d3386000fedf0380e2ea3ec46f04ec9fb4fa:db/migrations/003_build_control_coordinator_safety.sql'],{cwd:root,encoding:'utf8'});assert.equal(prior.status,0);
+ const view=runtimeViewSource(prior.stdout),predicate=view.slice(view.indexOf("  head.event_kind NOT IN ("),view.indexOf(' AS live\nFROM'));
+ const current=fs.readFileSync(join(root,'db/migrations/003_build_control_coordinator_safety.sql'),'utf8'),body=runtimeReadSource(current)[2];assert.equal(body.slice('SELECT\n'.length,body.indexOf('\nFROM build_control.coordinator_leases')),predicate);
+ const sql=fs.readFileSync(join(root,'db/tests/003_ctrl003.sql'),'utf8');assert.ok(sql.includes("AND (SELECT count(*) FROM build_control.coordinator_runtime_state\n       WHERE program_id = 'PROGRAM-COORD-A' AND runtime_generation = 1\n         AND live) = 3"));assert.ok(sql.includes('\\ir ctrl003_completion_view_roles.sql'));
+});
+test('role fixture exercises actual populated reads, hidden-helper and mutator denials, NULL/unknown identity and revocation',()=>{
+ const sql=fs.readFileSync(join(root,'db/tests/ctrl003_completion_view_roles.sql'),'utf8');
+ for(const role of ['veroxa_build_owner','veroxa_build_reader','veroxa_build_writer']){assert.ok(sql.includes('SET ROLE '+role+';'));assert.ok(sql.includes(role+' reads actual live leader and children'));assert.ok(sql.includes(role+' sees CTRL-810 revocation immediately'));assert.ok(sql.includes(role+' sees CTRL-811 revocation immediately'));}
+ assert.equal((sql.match(/permission denied for function coordinator_dependency_sha256/g)??[]).length,3);assert.equal((sql.match(/DO \$mutator_denial\$/g)??[]).length,2);assert.ok(sql.includes("capability.provolatile <> 'v'"));assert.ok(sql.includes('capability.proconfig IS DISTINCT FROM'));assert.ok(sql.includes('coordinator_runtime_live(NULL::text) IS NOT TRUE'));assert.ok(sql.includes('WITH RECURSIVE exposed_views'));assert.ok(sql.includes('read capability and denied calls leave no persisted coordinator changes'));
+});

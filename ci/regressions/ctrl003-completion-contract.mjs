@@ -41,6 +41,8 @@ export async function validateCompletionSource(root){
   for(const item of Object.values(history))if(sha(fs.readFileSync(join(root,item.path)))!==item.sha256)throw new Error('Forward history changed');
   const repairHistory=JSON.parse(fs.readFileSync(join(root,'docs/evidence/ctrl003-completion-20260909/AUDIT_001_REPAIR_HISTORY.json')));
   for(const item of Object.values(repairHistory))if(sha(fs.readFileSync(join(root,item.path)))!==item.sha256)throw new Error('Rejected candidate evidence history changed');
+  const runtimeHistory=JSON.parse(fs.readFileSync(join(root,'docs/evidence/ctrl003-completion-20260909/RUNTIME_001_REPAIR_HISTORY.json')));
+  for(const item of Object.values(runtimeHistory))if(sha(fs.readFileSync(join(root,item.path)))!==item.sha256)throw new Error('Failed runtime evidence history changed');
   if(sha(fs.readFileSync(join(root,'docs/evidence/ctrl003-completion-20260909/RETURNED_RELEASE.txt')))!==grant.source_release_raw_sha256)throw new Error('Founder return mismatch');
   return grant;
 }

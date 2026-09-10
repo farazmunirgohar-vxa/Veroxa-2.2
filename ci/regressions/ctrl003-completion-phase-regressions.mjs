@@ -65,3 +65,8 @@ test('required identity, original counterexample and terminal records cannot dis
  const f=makeRuntimeFixture();for(const path of ['identity.json','runtime-plan.json','runtime-phases.json','cleanup.json','original-r1.json','runtime-result.json'])mutate(f.directory,[path],()=>fs.unlinkSync(join(f.directory,path)),()=>{assert.throws(()=>verifyRuntimePhases(f.directory));const lines=[];transportEvidence(f.directory,l=>lines.push(l));assert.throws(()=>decodeEvidence(lines.join('\n'),temp()));});
  save(join(f.directory,'runtime-failure.json'),{status:'RUNTIME_FAILED',task_state_claim:'NONE'});assert.throws(()=>verifyRuntimePhases(f.directory),/failure/);
 });
+
+test('successful SQL evidence requires the authorized-reader proof marker after fresh decode',()=>{
+ const f=makeRuntimeFixture(),item=f.specs.find(v=>v.spec.value==='ctrl003-sql-tests-ok');
+ replace(f.directory,item.path,(m,folder)=>{const out=fs.readFileSync(join(f.directory,folder,'stdout.bin'),'utf8').replace('ctrl003-completion-view-roles-ok\n','');const bytes=Buffer.from(out);fs.writeFileSync(join(f.directory,folder,'stdout.bin'),bytes);m.stdout_bytes=bytes.length;m.stdout_sha256=sha(bytes);},()=>{reject(f.directory);const lines=[];transportEvidence(f.directory,l=>lines.push(l));assert.throws(()=>decodeEvidence(lines.join('\n'),temp()));});
+});

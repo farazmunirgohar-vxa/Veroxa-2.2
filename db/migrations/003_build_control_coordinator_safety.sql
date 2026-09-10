@@ -475,21 +475,20 @@ AS $function$
   WHERE dependency.task_id = p_task_id;
 $function$;
 
-CREATE VIEW build_control.coordinator_runtime_state
-WITH (security_barrier = true)
-AS
+-- Public read capability: only the same live bit already exposed by the view.
+-- A view does not confer EXECUTE on its protected function dependencies.
+-- Resolve the complete predicate as its existing guardian without exposing
+-- dependency digests, mutation helpers, caller SQL or privileged row writes.
+CREATE FUNCTION build_control.coordinator_runtime_live(p_lease_id text)
+RETURNS boolean
+LANGUAGE sql
+VOLATILE
+STRICT
+SECURITY DEFINER
+SET search_path = pg_catalog, build_control
+SET row_security = off
+AS $function$
 SELECT
-  lease.*,
-  head.event_kind,
-  head.sequence AS event_sequence,
-  head.database_time AS last_database_time,
-  head.expires_at,
-  head.checkpoint_boundary,
-  head.checkpoint_payload_sha256,
-  head.remaining_budget,
-  head.ambiguous_effect,
-  head.pause_mode,
-  clock_timestamp() >= head.expires_at AS expired,
   head.event_kind NOT IN ('released', 'superseded', 'drain', 'fence')
     AND clock_timestamp() < head.expires_at
     AND EXISTS (
@@ -540,7 +539,28 @@ SELECT
                   AND revoked.authorization_version=leader_admission.authorization_version AND revoked.task_id=leader.task_id
                   AND revoked.effective_at <= clock_timestamp()))
       )
-    ) AS live
+    )
+FROM build_control.coordinator_leases AS lease
+JOIN build_control.coordinator_lease_heads AS head USING (lease_id)
+WHERE lease.lease_id = p_lease_id;
+$function$;
+
+CREATE VIEW build_control.coordinator_runtime_state
+WITH (security_barrier = true)
+AS
+SELECT
+  lease.*,
+  head.event_kind,
+  head.sequence AS event_sequence,
+  head.database_time AS last_database_time,
+  head.expires_at,
+  head.checkpoint_boundary,
+  head.checkpoint_payload_sha256,
+  head.remaining_budget,
+  head.ambiguous_effect,
+  head.pause_mode,
+  clock_timestamp() >= head.expires_at AS expired,
+  build_control.coordinator_runtime_live(lease.lease_id) AS live
 FROM build_control.coordinator_leases AS lease
 JOIN build_control.coordinator_lease_heads AS head USING (lease_id);
 
@@ -2472,6 +2492,7 @@ REVOKE ALL ON FUNCTION
   build_control.lock_set_sha256(text[]),
   build_control.lock_sets_overlap(text[], text[]),
   build_control.coordinator_dependency_sha256(text),
+  build_control.coordinator_runtime_live(text),
   build_control.coordinator_lease_live_at(timestamp with time zone, timestamp with time zone),
   build_control.admit_coordinator_wave_policy(
     text, text, bigint, integer, text, text, text, text
@@ -2578,6 +2599,9 @@ GRANT SELECT ON
   build_control.coordinator_runtime_state
 TO veroxa_build_reader, veroxa_build_writer, veroxa_build_owner;
 
+GRANT EXECUTE ON FUNCTION build_control.coordinator_runtime_live(text)
+TO veroxa_build_reader, veroxa_build_writer, veroxa_build_owner;
+
 GRANT EXECUTE ON FUNCTION
   build_control.canonical_lock_set(text[]),
   build_control.lock_set_sha256(text[]),
@@ -2670,6 +2694,8 @@ ALTER FUNCTION build_control.lock_set_sha256(text[])
 ALTER FUNCTION build_control.lock_sets_overlap(text[], text[])
   OWNER TO veroxa_coordinator_guardian;
 ALTER FUNCTION build_control.coordinator_dependency_sha256(text)
+  OWNER TO veroxa_coordinator_guardian;
+ALTER FUNCTION build_control.coordinator_runtime_live(text)
   OWNER TO veroxa_coordinator_guardian;
 ALTER FUNCTION build_control.coordinator_lease_live_at(
   timestamp with time zone, timestamp with time zone

@@ -405,6 +405,7 @@ SELECT pg_temp.assert_true(
          AND live) = 3,
   'explicit synthetic budget >=2 must allow only disjoint concurrent lock sets'
 );
+\ir ctrl003_completion_view_roles.sql
 SELECT pg_temp.expect_failure(format($sql$
   SELECT build_control.acquire_coordinator_task_lease(
     'COORD-ADMISSION-CTRL-813', %L,

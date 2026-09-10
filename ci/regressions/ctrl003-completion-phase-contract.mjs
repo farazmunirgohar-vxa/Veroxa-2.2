@@ -27,7 +27,7 @@ export function fixedOperations(name,b){
  const {root,original,identity,grant}=b,op=(c,a,o={})=>operation(c,a,{cwd:root,...o});
  if(name==='preflight')return [op('git',['rev-parse','HEAD'],{output:'text',value:identity.head}),op('git',['status','--porcelain']),op('git',['merge-base','--is-ancestor',grant.starting_head,identity.head]),op('git',['rev-parse',grant.base+'^{tree}'],{output:'text',value:grant.base_tree}),op('docker',['version','--format','{{json .}}'],{output:'docker-version'}),op('docker',['pull',PINNED_IMAGE],{output:'image-digest',timeoutMaximum:90000}),op('psql',['--version'],{output:'psql-version'})];
  if(name==='original-source')return [op('git',['archive',grant.base,'-o',join(original,'original.tar')]),op('tar',['-xf',join(original,'original.tar'),'-C',original]),op('git',['apply',join(root,'ci/regressions/ctrl003-r1-original.patch')],{cwd:original})];
- if(name==='deterministic')return [op('node',['scripts/validate-ctrl003.mjs'],{output:'json-status',value:'CTRL003_STATIC_VALIDATION_PASS_CANDIDATE_ONLY'}),op('node',['--test','--test-timeout=20000','ci/regressions/test-ctrl003-r1-boundary.mjs','ci/regressions/ctrl003-completion-regressions.mjs','ci/regressions/ctrl003-completion-phase-regressions.mjs'],{output:'tests',value:59}),op('node',['ci/regressions/test-ctrl003-process-evidence.mjs'],{output:'tests',value:13}),...['test-postgres.mjs','test-ctrl002-postgres.mjs','test-ctrl003-postgres.mjs'].map((s,i)=>op('node',[`scripts/${s}`,'--self-test-target-safety'],{output:'json-status',value:['RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS','CTRL002_RUNNER_GUARD_PASS','CTRL003_RUNNER_GUARD_PASS'][i]}))];
+ if(name==='deterministic')return [op('node',['scripts/validate-ctrl003.mjs'],{output:'json-status',value:'CTRL003_STATIC_VALIDATION_PASS_CANDIDATE_ONLY'}),op('node',['--test','--test-timeout=20000','ci/regressions/test-ctrl003-r1-boundary.mjs','ci/regressions/ctrl003-completion-regressions.mjs','ci/regressions/ctrl003-completion-phase-regressions.mjs'],{output:'tests',value:63}),op('node',['ci/regressions/test-ctrl003-process-evidence.mjs'],{output:'tests',value:13}),...['test-postgres.mjs','test-ctrl002-postgres.mjs','test-ctrl003-postgres.mjs'].map((s,i)=>op('node',[`scripts/${s}`,'--self-test-target-safety'],{output:'json-status',value:['RUNNER_GUARD_SELF_TEST_PASS_NOT_CTRL001_PASS','CTRL002_RUNNER_GUARD_PASS','CTRL003_RUNNER_GUARD_PASS'][i]}))];
  fail('unknown fixed phase '+name);
 }
 export function startOperations(generation,b,readinessStatuses=[0],container='a'.repeat(64)){
@@ -93,7 +93,7 @@ function outputValid(spec,m,out,err,state){
  switch(spec.output){
  case 'empty':return out.trim()==='';
  case 'text':return out.trim()===spec.value;
- case 'marker':return marker(spec.value);
+ case 'marker':return marker(spec.value)&&(spec.value!=='ctrl003-sql-tests-ok'||marker('ctrl003-completion-view-roles-ok'));
  case 'psql-version':return /^psql \(PostgreSQL\) \d+\.\d+(?:\s|$)/.test(out.trim());
  case 'server-version':return /^17\.11(?:\s|$)/.test(out.trim());
  case 'tool-version':return out.trim().startsWith(spec.value+' (PostgreSQL) 17.11');

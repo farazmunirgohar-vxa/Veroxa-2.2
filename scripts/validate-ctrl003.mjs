@@ -1,3 +1,4 @@
+import { validateRuntimeViewSource } from '../ci/regressions/ctrl003-completion-view-contract.mjs';
 import { validateCompletionSource, validateWorkflowSource } from '../ci/regressions/ctrl003-completion-contract.mjs';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
@@ -1405,7 +1406,8 @@ pass(repoObservation?.active_authority === governing.authorizationId
   'Current State lacks live -016 authority pointers, provenance receipts, or handoff limits');
 
 const migration = text('db/migrations/003_build_control_coordinator_safety.sql');
-pass(sha256(migration) === 'c3dc9d57549c75b83cf5065223244a4d498f97c788b55d1f7b78f75178d48b9d',
+validateRuntimeViewSource(migration);
+pass(sha256(migration) === '17655a447f633554153003af98104c18ff65990c6a2d14872fd8ab436e65198e',
   'Migration 003 must match the bounded completion candidate; source integrity is not runtime acceptance');
 // R1 local candidate guard: SQL behavior still requires independent PostgreSQL proof.
 const replayHelper = migration.split('CREATE FUNCTION build_control.coordinator_find_event_replay(')[1]
