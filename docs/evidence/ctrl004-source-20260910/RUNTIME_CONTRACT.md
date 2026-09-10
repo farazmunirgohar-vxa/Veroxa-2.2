@@ -38,7 +38,7 @@ The complete comment body is one canonical JSON object: recursively sorted objec
 | base_ref, base_sha | fix/ctrl003-r1-manual-runtime-20260909; f6ef6f09f76fc6a519ac30f6d774043c0887d4de |
 | head_ref | exact new runtime PR head branch |
 | event, run_attempt | synchronize; integer 1 |
-| admitted_at, expires_at | fixed finite UTC timestamp strings, admitted_at <= current time < expires_at; no extension |
+| admitted_at, expires_at | strict UTC strings YYYY-MM-DDTHH:mm:ssZ or YYYY-MM-DDTHH:mm:ss.SSSZ; years 0001–9999, valid calendar dates, seconds or exact milliseconds; admitted_at <= current time < expires_at; no extension |
 | max_job_ms | integer 180000..1200000; actual job/deadline can be tighter |
 | max_command_ms | integer 1000..180000; individual commands have lower fixed maxima |
 | max_github_reads | integer 1..2000 equal to workflow allocation; allocate the documented worst case to permit a full run |
@@ -46,6 +46,8 @@ The complete comment body is one canonical JSON object: recursively sorted objec
 | hosted_invocations, external_spend_usd | integer 1; number 0 |
 | postgres_image | postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4 |
 | node_version | 24.19.0 |
+
+Both time fields reject numbers, NULL, coercible objects, natural language, missing zones, offsets (including +00:00), whitespace, lowercase t/z, invalid calendar dates/times, year 0000/expanded years and fractional precision other than exactly three digits. Microseconds are rejected instead of truncated. The parsed UTC value must round-trip to the same supplied fields; leap days follow the actual Gregorian calendar. Equality at admission is allowed and equality at expiry denies. Comparison clocks must be finite integer milliseconds. Generate future grant timestamps with Date.toISOString() or an equivalent exact millisecond UTC serializer.
 
 A revocation is exactly canonical `{"schema":"CTRL004-RUNTIME-REVOCATION/v1","authorization_id":<same ID>,"version":1,"head":<same head>,"reason_sha256":<64 lowercase hex>}`, with keys sorted before posting. Any matching authenticated revocation denies. Duplicate grants, ambiguous/malformed matching authority, changed comment bytes, edited comments, unknown matching schemas, invalid identities, insufficient time, stale source, missing pages or exhausted reads fail closed. Authorization comment author must be GitHub user ID 287048686 and login farazmunirgohar-vxa. The immutable comment ID must target exactly that repository/PR; created_at must equal updated_at and not be future-dated. The entire active grant is unique, not merely the first matching comment.
 

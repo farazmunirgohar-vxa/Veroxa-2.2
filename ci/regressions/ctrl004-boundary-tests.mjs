@@ -9,8 +9,37 @@ export function fixture(){
  const comment={id:12345,user:{id:287048686,login:'farazmunirgohar-vxa'},created_at:'2026-10-01T00:00:01Z',updated_at:'2026-10-01T00:00:01Z',html_url:`https://github.com/${env.GITHUB_REPOSITORY}/pull/6#issuecomment-12345`,body:canonical(grant)};
  return {grant,env,event,comment,now};
 }
+// Every malformed value is exercised independently in both grant time fields.
+export const INVALID_GRANT_TIMES=Object.freeze([
+ 2000,3000,null,true,[],{},'',
+ 'October 1, 2026 00:00:00 UTC','2026-10-01T00:00:00','2026-10-01T00:00:00+01:00',
+ '2026-10-01T00:00:00+00:00','2026-02-30T00:00:00Z','2027-02-30T00:00:00Z',
+ '2025-02-29T00:00:00Z','1900-02-29T00:00:00Z','2026-04-31T00:00:00Z',
+ '2026-13-01T00:00:00Z','2026-10-00T00:00:00Z','2026-10-01T24:00:00Z',
+ '2026-10-01T00:60:00Z','2026-10-01T00:00:60Z','0000-01-01T00:00:00Z',
+ '+010000-01-01T00:00:00Z','2026-1-01T00:00:00Z','2026-10-01t00:00:00z',
+ ' 2026-10-01T00:00:00Z','2026-10-01T00:00:00Z\n','2026-10-01 00:00:00Z',
+ '2026-10-01T00:00:00.Z','2026-10-01T00:00:00.1Z','2026-10-01T00:00:00.12Z',
+ '2026-10-01T00:00:00.0000Z','2026-10-01T00:00:00.000001Z','2026-10-01T00:00:00.999999Z'
+]);
+export function runTimeBoundaryTests(){
+ const {grant,event,env,now}=fixture();let checks=0;
+ for(const field of ['admitted_at','expires_at'])for(const value of INVALID_GRANT_TIMES){
+  assert.throws(()=>validateGrant({...grant,[field]:value},event,env,now),/runtime grant timestamp/,field+' '+JSON.stringify(value));checks++;
+ }
+ for(const [start,end]of [['2026-10-01T00:00:00Z','2026-10-01T00:00:01Z'],['2026-10-01T00:00:00.001Z','2026-10-01T00:00:00.003Z'],['2000-02-29T00:00:00Z','2000-03-01T00:00:00Z'],['0001-01-01T00:00:00Z','0001-01-01T00:00:01Z'],['9999-12-31T23:59:59.998Z','9999-12-31T23:59:59.999Z']]){
+  const g={...grant,admitted_at:start,expires_at:end},a=Date.parse(start),b=Date.parse(end);
+  assert.equal(validateGrant(g,event,env,a),g);checks++;
+  assert.equal(validateGrant(g,event,env,b-1),g);checks++;
+  assert.throws(()=>validateGrant(g,event,env,a-1),/expired or not yet active/);checks++;
+  assert.throws(()=>validateGrant(g,event,env,b),/expired or not yet active/);checks++;
+ }
+ assert.throws(()=>validateGrant({...grant,expires_at:grant.admitted_at},event,env,now),/expired or not yet active/);checks++;
+ for(const badNow of [NaN,Infinity,null,'0',now+0.5]){assert.throws(()=>validateGrant(grant,event,env,badNow),/runtime comparison clock/);checks++;}
+ return checks;
+}
 export function runBoundaryTests(){
- const {grant:g,event:e,env,comment,now}=fixture();let checks=0;
+ const {grant:g,event:e,env,comment,now}=fixture();let checks=runTimeBoundaryTests();
  assert.equal(validateGrant(g,e,env,now),g);checks++;
  for(const key of GRANT_KEYS){const copy={...g};delete copy[key];assert.throws(()=>validateGrant(copy,e,env,now),undefined,key);checks++;}
  for(const [key,value]of Object.entries({schema:'CTRL004-SOURCE-GRANT/v1',sql_allowed:false,status:'revoked',repository:'wrong/repo',repository_id:1,pr:5,head:'0'.repeat(40),base_sha:'0'.repeat(40),event:'opened',run_attempt:2,hosted_invocations:2,external_spend_usd:1,postgres_image:'postgres:latest',node_version:'24',max_job_ms:Infinity,max_github_reads:2001})){assert.throws(()=>validateGrant({...g,[key]:value},e,env,now),undefined,key);checks++;}

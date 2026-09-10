@@ -41,3 +41,5 @@ test('new runtime operations reject omitted, altered, unsuccessful, and incomple
  assert.deepEqual(operationCounts().predecessors,{'test-postgres.mjs':{node:1,psql:21,docker:8,total:30},'test-ctrl002-postgres.mjs':{node:1,psql:12,docker:0,total:13},'test-ctrl003-postgres.mjs':{node:1,psql:33,docker:9,total:43}});
  assert.equal(PHASES.length,operationCounts().phases);assert.equal(Object.keys(SQL_PHASES).length+6,operationCounts().new_psql);
 });
+
+import './ctrl004-time-tests.mjs';

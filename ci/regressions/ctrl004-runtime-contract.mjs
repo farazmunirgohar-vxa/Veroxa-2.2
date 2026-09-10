@@ -11,6 +11,14 @@ export const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array
 export function strictJSON(raw){const x=JSON.parse(raw);if(canonical(x)!==raw)throw Error('noncanonical or duplicate-key JSON');return x;}
 export function exact(x,keys){if(!x||Array.isArray(x)||typeof x!=='object'||Object.keys(x).sort().join('\0')!==[...keys].sort().join('\0'))throw Error('closed schema mismatch');}
 export const GRANT_KEYS=['schema','authorization_id','version','command_id','repository','repository_id','pr','head','tree','source_commit','source_tree','source_manifest_sha256','workflow_sha256','base_ref','base_sha','head_ref','event','run_attempt','admitted_at','expires_at','max_job_ms','max_command_ms','max_github_reads','sql_allowed','hosted_invocations','external_spend_usd','postgres_image','node_version','status'];
+// Runtime grants use whole seconds or exact milliseconds, never Date.parse coercion.
+// UTC years 0001..9999 are finite, exactly representable Date milliseconds.
+export function parseGrantUtcTimestamp(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)||value.startsWith('0000-'))throw Error('runtime grant timestamp requires UTC seconds or exactly three fractional digits, years 0001..9999');
+ const milliseconds=Date.parse(value),roundTrip=value.length===20?value.slice(0,-1)+'.000Z':value;
+ if(!Number.isSafeInteger(milliseconds)||new Date(milliseconds).toISOString()!==roundTrip)throw Error('runtime grant timestamp has invalid calendar or range');
+ return milliseconds;
+}
 export function validateGrant(g,event,env,now=Date.now()){
  exact(g,GRANT_KEYS);
  if(g.schema!=='CTRL004-RUNTIME-GRANT/v1'||g.sql_allowed!==true||g.status!=='active'||g.authorization_id!==env.CTRL004_AUTHORIZATION_ID||!/^VXA-AUTH-CTRL004-RUNTIME-[A-Z0-9-]+$/.test(g.authorization_id)||g.version!==1||!/^VXA-CMD-CTRL004-RUNTIME-[A-Z0-9-]+$/.test(g.command_id))throw Error('no exact runtime authority');
@@ -19,7 +27,8 @@ export function validateGrant(g,event,env,now=Date.now()){
  if(g.event!=='synchronize'||event.action!=='synchronize'||env.GITHUB_EVENT_NAME!=='pull_request'||g.run_attempt!==1||env.GITHUB_RUN_ATTEMPT!=='1'||pr.head.sha!==g.head||event.after!==g.head||env.EXPECTED_HEAD_SHA!==g.head||pr.base.sha!==g.base_sha||pr.base.ref!==g.base_ref||pr.head.ref!==g.head_ref||g.base_ref!=='fix/ctrl003-r1-manual-runtime-20260909'||g.base_sha!==SOURCE_COMMIT)throw Error('event/source identity mismatch');
  for(const k of ['head','tree','source_commit','source_tree'])if(!/^[0-9a-f]{40}$/.test(g[k]))throw Error('invalid source identity');
  for(const k of ['source_manifest_sha256','workflow_sha256'])if(!/^[0-9a-f]{64}$/.test(g[k]))throw Error('invalid source digest');
- const start=Date.parse(g.admitted_at),end=Date.parse(g.expires_at);
+ const start=parseGrantUtcTimestamp(g.admitted_at),end=parseGrantUtcTimestamp(g.expires_at);
+ if(!Number.isSafeInteger(now))throw Error('runtime comparison clock must be finite integer milliseconds');
  if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end||now<start||now>=end)throw Error('runtime grant expired or not yet active');
  if(g.hosted_invocations!==1||g.external_spend_usd!==0||g.postgres_image!==IMAGE||g.node_version!=='24.19.0'||!Number.isSafeInteger(g.max_job_ms)||g.max_job_ms<180000||g.max_job_ms>1200000||!Number.isSafeInteger(g.max_command_ms)||g.max_command_ms<1000||g.max_command_ms>180000||!Number.isSafeInteger(g.max_github_reads)||g.max_github_reads<1||g.max_github_reads>MAX_READS)throw Error('runtime resource/pin mismatch');
  return g;
