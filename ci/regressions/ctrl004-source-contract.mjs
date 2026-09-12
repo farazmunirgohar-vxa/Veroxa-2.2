@@ -45,3 +45,48 @@ export class ReferenceAuthority{
  settle(id,outcome,receipt){const old=this.settlements.get(id),p=JSON.parse(this.decisions.get(id));if(old)return old.outcome===outcome&&old.receipt===receipt?'settled':'out_of_scope';if(!['consumed','cancelled'].includes(outcome))return 'out_of_scope';if(outcome==='consumed'&&(this.revoked||p.version!==this.version||!this.gates))return 'revoked';const a=ACTIONS[p.action];this.reserved-=a.cost;if(outcome==='consumed')this.consumed+=a.cost;this.settlements.set(id,{outcome,receipt});return 'settled';}
 }
 export const request=(overrides={})=>({id:'R1',actor:'actor',issuer:'issuer',version:1,scope:'fixture:test',class:'A',fixture:'a'.repeat(64),conditionVersion:1,coordinator:'live',environment:'disposable',action:'synthetic.inspect',consent:'NONE',...overrides});
+
+// Closed bootstrap denial protocol. SQLSTATEs are deliberate PostgreSQL errors;
+// psql ON_ERROR_STOP exits 3. This is not an authority or fingerprint parser.
+export const BOOTSTRAP_DENIALS=Object.freeze([
+ ...['001','002','003','004'].map((n,i)=>({id:'missing-checksum-'+n,sqlstate:'V4'+String(i+1).padStart(3,'0'),variable:'ctrl'+n+'_migration_sha256',kind:'missing-checksum',rollback:false})),
+ ...[['001',5,6],['002',7,8],['003',9,10]].flatMap(([n,c,p])=>[
+  {id:'wrong-checksum-'+n,sqlstate:'V4'+String(c).padStart(3,'0'),variable:'ctrl'+n+'_migration_sha256',kind:'wrong-checksum',rollback:true},
+  {id:'missing-predecessor-'+n,sqlstate:'V4'+String(p).padStart(3,'0'),variable:'ctrl'+n+'_migration_sha256',kind:'missing-predecessor',rollback:true}]),
+ {id:'wrong-checksum-004',sqlstate:'V4011',variable:'ctrl004_migration_sha256',kind:'wrong-checksum',rollback:true}
+].map(x=>Object.freeze({...x,message:'CTRL004_DENIED '+x.id})));
+export const DENIAL_CASES=Object.freeze([...BOOTSTRAP_DENIALS.map(x=>x.id),'positive-noop']);
+export const DENIAL_DATABASE='ctrl004_ci_denials';
+export const DENIAL_FIXTURE='ctrl004_bootstrap_denials.sql';
+export function denialVariables(vars,id){
+ const v={...vars},spec=BOOTSTRAP_DENIALS.find(x=>x.id===id);
+ if(id!=='positive-noop'&&!spec)throw Error('unknown closed bootstrap case');
+ if(spec?.kind==='missing-checksum')delete v[spec.variable];
+ if(spec?.kind==='wrong-checksum')v[spec.variable]='0'.repeat(64);
+ return v;
+}
+export function verifyBootstrapCapture(r,id){
+ const spec=BOOTSTRAP_DENIALS.find(x=>x.id===id),positive=id==='install'||id==='noop'||id==='positive-noop';
+ if(!spec&&!positive)throw Error('unknown bootstrap result identity');
+ if(!r||r.captureComplete!==true||r.signal!=null||r.error!=null||typeof r.stdout!=='string'||typeof r.stderr!=='string'||/\0|\r(?!\n)/.test(r.stdout+r.stderr))throw Error('incomplete bootstrap process capture');
+ const lines=r.stdout.split(/\r?\n/).map(x=>x.trim()),count=m=>lines.filter(x=>x===m).length;
+ if(!r.stdout.endsWith('\n'))throw Error('empty or truncated bootstrap stdout');
+ if(positive){
+  const noop=id!=='install';
+  if(r.status!==0||r.stderr!==''||count('COMMIT')!==1||count('ctrl004-catalog-readback-ok')!==1||count('ctrl004-bootstrap-ok')!==1||count('ctrl004-matching-checksum-noop')!==(noop?1:0)||count('ctrl004-install-applied')!==(noop?0:1)||count('ROLLBACK')||/CTRL004_DENIED/.test(r.stdout))throw Error('missing positive bootstrap evidence');
+  return true;
+ }
+ const diagnostic=spec.kind==='missing-checksum'?'missing CTRL'+id.slice(-3)+' checksum':spec.kind==='wrong-checksum'?'checksum conflict':'missing exact predecessor';
+ if(count(diagnostic)!==1||count('BEGIN')!==(spec.rollback?1:0))throw Error('missing exact denial stdout and transaction evidence');
+ if(r.status!==3||count('ROLLBACK')!==(spec.rollback?1:0)||count('COMMIT')||/ctrl004-(?:bootstrap-ok|install-applied|matching-checksum-noop|catalog-readback-ok)/.test(r.stdout))throw Error('denial requires script-error exit and rollback without success');
+ const err=r.stderr.replaceAll('\r\n','\n');
+ const expected=new RegExp('^psql:[^\\n]+/bootstrap_ctrl004\\.psql:[1-9][0-9]*: ERROR:  '+spec.sqlstate+': '+spec.message+'\\nCONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\\nLOCATION:  exec_stmt_raise, pl_exec\\.c:[1-9][0-9]*\\n$');
+ if(!expected.test(err))throw Error('exact bootstrap SQLSTATE/message or complete verbose diagnostic missing');
+ return true;
+}
+export function parseDenialState(stdout){
+ if(typeof stdout!=='string'||/\r(?!\n)|\0/.test(stdout))throw Error('invalid denial state stream');
+ const hits=stdout.split(/\r?\n/).filter(x=>x.includes('ctrl004-denial-state'));
+ if(hits.length!==1||!/^[ \t]*ctrl004-denial-state:[a-f0-9]{64}[ \t]*$/.test(hits[0]))throw Error('one exact denial state required');
+ return hits[0].trim();
+}

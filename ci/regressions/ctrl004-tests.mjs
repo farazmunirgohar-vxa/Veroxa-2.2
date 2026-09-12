@@ -30,9 +30,9 @@ import {expectedOperations,verifyRequiredOperations,operationCounts} from './ctr
 import {PHASES,SQL_PHASES,IMAGE} from './ctrl004-runtime-contract.mjs';
 test('new runtime operations reject omitted, altered, unsuccessful, and incomplete commands',()=>{
  const b={root:'/source',hashes:['a','b','c','d'].map(x=>x.repeat(64)),container:'a'.repeat(64),run_id:'1'};
- const output=e=>e.output==='marker'?e.value+'\n':e.output==='text'?e.value+'\n':e.output==='fingerprint'?e.value+'f'.repeat(64)+'\n':e.output==='sql-error'?'':e.output==='positive-integer'?'1024\n':e.output==='backup-hash'?'f'.repeat(64)+'  '+e.value+'\n':'';
+ const output=(e,name)=>e.bootstrap_case?syntheticBootstrap(e.bootstrap_case).stdout:['install','noop'].includes(name)?syntheticBootstrap(name).stdout:e.output==='marker'?e.value+'\n':e.output==='text'?e.value+'\n':e.output==='fingerprint'?e.value+'f'.repeat(64)+'\n':e.output==='sql-error'?'':e.output==='positive-integer'?'1024\n':e.output==='backup-hash'?'f'.repeat(64)+'  '+e.value+'\n':'';
  for(const name of [...Object.keys(SQL_PHASES),'budget-race','consent-race','revocation-race','backup','restore','cleanup']){
-  const expected=expectedOperations(name,b,[],()=>''),records=expected.map((e,i)=>({...e,started_at:new Date(1000+(e.group?0:i)*1000).toISOString(),finished_at:new Date(1500+(e.group?0:i)*1000).toISOString(),exit_status:e.status,capture_complete:true,signal:null,error:null,capture_error:null,timeout_ms:1000,kill_signal:e.killSignal,out:output(e),err:e.output==='sql-error'?e.value.join(' '):''}));
+  const expected=expectedOperations(name,b,[],()=>''),records=expected.map((e,i)=>({...e,started_at:new Date(1000+(e.group?0:i)*1000).toISOString(),finished_at:new Date(1500+(e.group?0:i)*1000).toISOString(),exit_status:e.status,capture_complete:true,signal:null,error:null,capture_error:null,timeout_ms:1000,kill_signal:e.killSignal,simulation:'SYNTHETIC',out:output(e,name),err:e.bootstrap_case?syntheticBootstrap(e.bootstrap_case).stderr:e.output==='sql-error'?e.value.join(' '):''}));
   const read=(m,s)=>s==='stdout'?m.out:m.err;
   assert.equal(verifyRequiredOperations(name,b,records,read),true,name);
   assert.throws(()=>verifyRequiredOperations(name,b,records.slice(1),read),undefined,name+' omission');
@@ -70,7 +70,7 @@ test('exact failed aligned stdout is accepted identically by all four operations
  const before=Buffer.from(fingerprintFixture),stdout=fingerprintFixture.toString();
  const b={root:'/source',hashes:['a','b','c','d'].map(x=>x.repeat(64)),container:'a'.repeat(64),run_id:'1'};
  for(const name of fingerprintPhases){
-  const expected=expectedOperations(name,b,[],()=>''),records=expected.map(e=>({...e,started_at:'2026-01-01T00:00:00.000Z',finished_at:'2026-01-01T00:00:00.001Z',exit_status:e.status,capture_complete:true,signal:null,error:null,capture_error:null,timeout_ms:1000,kill_signal:e.killSignal,out:stdout,err:''}));
+  const expected=expectedOperations(name,b,[],()=>''),records=expected.map(e=>({...e,started_at:'2026-01-01T00:00:00.000Z',finished_at:'2026-01-01T00:00:00.001Z',exit_status:e.status,capture_complete:true,signal:null,error:null,capture_error:null,timeout_ms:1000,kill_signal:e.killSignal,simulation:'SYNTHETIC',out:stdout,err:''}));
   assert.equal(verifyRequiredOperations(name,b,records,(m,s)=>s==='stdout'?m.out:m.err),true);
   assert.equal(liveFingerprint({stdout}),fingerprintMarker,name);
   assert.equal(savedFingerprint(stdout,name),fingerprintMarker,name);
@@ -131,4 +131,148 @@ test('multiple and non-ASCII whitespace fragments cannot hide a second marker na
    }
   }
  }
+});
+
+// Independent expected status/identity table: these are SYNTHETIC observations,
+// not psql execution and not expectations copied from expectedOperations().
+import {BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,verifyBootstrapCapture} from './ctrl004-source-contract.mjs';
+import {verifyBootstrapResult,runBootstrapDenialSuite,validateAuthorityReserve,readReservedAuthority} from '../../scripts/test-ctrl004-postgres.mjs';
+import {verifyBootstrapOperation} from './ctrl004-operations.mjs';
+import {verifyBootstrapEvidence} from './ctrl004-evidence.mjs';
+const denialOracle=[['missing-checksum-001','V4001',false],['missing-checksum-002','V4002',false],['missing-checksum-003','V4003',false],['missing-checksum-004','V4004',false],['wrong-checksum-001','V4005',true],['missing-predecessor-001','V4006',true],['wrong-checksum-002','V4007',true],['missing-predecessor-002','V4008',true],['wrong-checksum-003','V4009',true],['missing-predecessor-003','V4010',true],['wrong-checksum-004','V4011',true]];
+function syntheticBootstrap(id){
+ const row=denialOracle.find(x=>x[0]===id),base={simulation:'SYNTHETIC',captureComplete:true,signal:null,error:null};
+ if(row)return {...base,status:3,stdout:row[2]?'BEGIN\n'+(id.startsWith('wrong-checksum-')?'checksum conflict':'missing exact predecessor')+'\nROLLBACK\n':'missing CTRL'+id.slice(-3)+' checksum\n',stderr:`psql:/source/db/bootstrap/bootstrap_ctrl004.psql:66: ERROR:  ${row[1]}: CTRL004_DENIED ${id}\nCONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\nLOCATION:  exec_stmt_raise, pl_exec.c:3905\n`};
+ assert.ok(['install','noop','positive-noop'].includes(id));
+ return {...base,status:0,stdout:`BEGIN\n${id==='install'?'ctrl004-install-applied':'ctrl004-matching-checksum-noop'}\nctrl004-catalog-readback-ok\nCOMMIT\nctrl004-bootstrap-ok\n`,stderr:''};
+}
+const bootstrapConsumers=[['runner',verifyBootstrapResult],['operations',verifyBootstrapOperation],['evidence',verifyBootstrapEvidence]];
+test('all eleven original guards use documented distinct nonzero SQL errors with rollback preserved',()=>{
+ const source=fs.readFileSync(new URL('../../db/bootstrap/bootstrap_ctrl004.psql',import.meta.url),'utf8');
+ const old=fs.readFileSync(new URL('../../docs/evidence/ctrl004-source-20260910/psql-exit-repair-history/before/db/bootstrap/bootstrap_ctrl004.psql',import.meta.url),'utf8');
+ assert.equal((old.match(/\\quit [345]/g)??[]).length,11);assert.equal((source.match(/\\quit/g)??[]).length,0);
+ let i=0;const exact=old.replace(/\\quit [345]/g,()=>{const [id,state]=denialOracle[i++];return `DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='${state}', MESSAGE='CTRL004_DENIED ${id}'; END $$;`;}).replace("'db/migrations/004_build_control_action_authority.sql');", "'db/migrations/004_build_control_action_authority.sql');\n  \\echo 'ctrl004-install-applied'");
+ assert.equal(source,exact,'all unaffected guard conditions, queries, lock, rollback and install bytes remain exact');
+ assert.deepEqual(BOOTSTRAP_DENIALS.map(x=>[x.id,x.sqlstate,x.rollback]),denialOracle);
+});
+test('all three bootstrap consumers reject observed exit zero and finite adversarial diagnostics for every guard',()=>{
+ const base=new URL('../../docs/evidence/ctrl004-source-20260910/psql-exit-repair-history/failed-runtime/commands/boundary-ReN25G/',import.meta.url),meta=JSON.parse(fs.readFileSync(new URL('metadata.json',base)));
+ const observed={provenance:'OBSERVED_FAILED_RUNTIME_34646398655',status:meta.exit_status,captureComplete:meta.capture_complete,signal:meta.signal,error:meta.error,stdout:fs.readFileSync(new URL('stdout.bin',base),'utf8'),stderr:fs.readFileSync(new URL('stderr.bin',base),'utf8')};
+ assert.equal(observed.status,0);assert.equal(Buffer.byteLength(observed.stdout),95);assert.equal(Buffer.byteLength(observed.stderr),128);
+ assert.equal(sha(observed.stdout),'a3cb47f9f8a4b577a6b8cdc2c4ef2da9bc4fbd1d1019a8d27e91e7f9e0eaa0fb');assert.equal(sha(observed.stderr),'01d07ccefdf0011c26c2a77ddc4cf135e13e4d7c56a7b9ea9209fd17dd512173');
+ let checks=0;
+ for(const [id]of denialOracle)for(const [name,consume]of bootstrapConsumers){
+  const good=syntheticBootstrap(id);assert.equal(consume(good,id),true,name+' '+id);assert.throws(()=>consume(observed,id));
+  const bad=[null,{},...[-1,0,1,2,4,5,null].map(status=>({...good,status})),{...good,captureComplete:false},{...good,signal:'SIGKILL'},{...good,error:{code:'ETIMEDOUT'}},{...good,stdout:null},{...good,stdout:''},{...good,stdout:good.stdout+'\0\n'},{...good,stderr:null},{...good,stderr:''},{...good,stderr:'ERROR: unrelated failure\n'},{...good,stderr:good.stderr.replace(/V40[0-9]{2}/,'P0001')},{...good,stderr:good.stderr.replace('CTRL004_DENIED','CTRL004_OTHER')},{...good,stderr:good.stderr.replace(id,id+'-suffix')},{...good,stderr:good.stderr+'extra\n'},{...good,stderr:'prefix\n'+good.stderr},{...good,stderr:good.stderr.replace('ERROR:','WARNING:')},{...good,stderr:good.stderr.replace('ERROR:  ','ERROR: ')},{...good,stderr:good.stderr.replace('bootstrap_ctrl004.psql','other.sql')},{...good,stderr:good.stderr+'\0'},{...good,stderr:good.stderr.replace(/\n/g,'\r')},{...good,stdout:good.stdout+'COMMIT\n'},{...good,stdout:good.stdout+'ctrl004-bootstrap-ok\n'},{...good,stdout:good.stdout+'ctrl004-install-applied\n'}];
+  if(good.stdout)bad.push({...good,stdout:''},{...good,stdout:good.stdout+'ROLLBACK\n'});else bad.push({...good,stdout:'ROLLBACK\n'});
+  for(let end=1;end<good.stderr.length;end++)bad.push({...good,stderr:good.stderr.slice(0,end)});
+  for(const r of bad){assert.throws(()=>consume(r,id),undefined,name+' '+id+' malformed capture');checks++;}
+ }
+ console.log(JSON.stringify({status:'SYNTHETIC_BOOTSTRAP_ADVERSARIAL_CHECKS',checks,guards:11,consumers:3,sql_executed:false}));
+});
+test('install and both no-op contexts require complete positive evidence in all consumers',()=>{
+ for(const id of ['install','noop','positive-noop'])for(const [name,consume]of bootstrapConsumers){const good=syntheticBootstrap(id);assert.equal(consume(good,id),true);for(const line of good.stdout.trim().split('\n'))if(line!=='BEGIN')assert.throws(()=>consume({...good,stdout:good.stdout.replace(line+'\n','')},id),undefined,name+' missing '+line);for(const r of [{...good,status:3},{...good,stderr:'warning\n'},{...good,stdout:good.stdout+'ROLLBACK\n'},{...good,stdout:good.stdout+'ctrl004-bootstrap-ok\n'},{...good,captureComplete:false}])assert.throws(()=>consume(r,id));}
+});
+function syntheticNativeSuite({corruptAfter=false,corruptRestore=false,failAt=-1}={}){
+ const binding={root:'/source',hashes:['a','b','c','d'].map(x=>x.repeat(64)),container:'a'.repeat(64),run_id:'1'},records=[],summaries=[];let active='NONE',stateReads=0,clock=0;
+ const vars=Object.fromEntries(binding.hashes.map((h,i)=>['ctrl00'+(i+1)+'_migration_sha256',h]));
+ const sql=(name,v={},target='ctrl003_ci',user='postgres')=>['-X','--set','ON_ERROR_STOP=1','--dbname',`postgresql://${user}@127.0.0.1:5432/${target}`,...Object.entries(v).flatMap(([k,v])=>['--set',k+'='+v]),'--file',join('/source',name.endsWith('.psql')?'db/bootstrap':'db/tests',name)];
+ const run=(command,args)=>{
+  if(records.length===failAt)throw Error('SYNTHETIC protected boundary failure');
+  let r={simulation:'SYNTHETIC',status:0,captureComplete:true,signal:null,error:null,stdout:'',stderr:''};
+  if(command==='psql'){
+   const v=Object.fromEntries(args.filter((x,i)=>args[i-1]==='--set'&&x!=='ON_ERROR_STOP=1').map(x=>x.split('='))),action=v.denial_action;
+   if(action){if(action==='setup'){active=v.denial_case;stateReads=0;}if(action==='restore')active='NONE';
+    if(['state','primary-state'].includes(action)){let hash=action==='primary-state'?'a':active.startsWith('missing-predecessor-')?'b':'c';if(corruptAfter&&active!=='NONE'&&stateReads++===1)hash='d';if(corruptRestore&&action==='state'&&active==='NONE'&&records.length>10)hash='e';r.stdout='ctrl004-denial-state:'+hash.repeat(64)+'\n';}
+    else r.stdout='ctrl004-denial-'+action+'-ok\n';
+   }else r=syntheticBootstrap(active);
+  }
+  const m={simulation:'SYNTHETIC',command,args,cwd:'/source',exit_status:r.status,capture_complete:r.captureComplete,signal:null,error:null,capture_error:null,started_at:new Date(1000+clock++*1000).toISOString(),finished_at:new Date(1500+(clock-1)*1000).toISOString(),timeout_ms:1000,kill_signal:'SIGKILL',out:r.stdout,err:r.stderr};records.push(m);return r;
+ };
+ const marker=(r,m)=>assert.ok(r.stdout.split('\n').includes(m));let error;
+ try{runBootstrapDenialSuite({vars,sql,run,ok:run,marker,container:binding.container,save:(_,x)=>summaries.push(structuredClone(x))});}catch(e){error=e;}
+ return {binding,records,summaries,error};
+}
+test('complete native suite matches independent operations and checks after-setup and restored state',()=>{
+ const x=syntheticNativeSuite();assert.equal(x.error,undefined);assert.equal(x.records.length,91);assert.equal(x.records.filter(r=>r.command==='psql').length,89);assert.equal(x.records.filter(r=>r.command==='docker').length,2);
+ assert.equal(verifyRequiredOperations('checksum-conflict',x.binding,x.records,(m,s)=>s==='stdout'?m.out:m.err),true);
+ assert.deepEqual(x.summaries.at(-1).cases.map(c=>c.id),[...denialOracle.map(x=>x[0]),'positive-noop']);
+ assert.equal(x.summaries.at(-1).status,'COMPLETE');
+ for(const [i,id]of [...denialOracle.map(x=>x[0]),'positive-noop'].entries()){
+  const start=4+i*7,row=x.records.slice(start,start+7);assert.equal(row.length,7);assert.deepEqual(row.map(m=>m.args.at(-1).split('/').at(-1)),[DENIAL_FIXTURE,DENIAL_FIXTURE,'bootstrap_ctrl004.psql',DENIAL_FIXTURE,DENIAL_FIXTURE,DENIAL_FIXTURE,DENIAL_FIXTURE]);
+  assert.ok(row.every(m=>m.args.includes('postgresql://postgres@127.0.0.1:5432/'+DENIAL_DATABASE)));assert.equal(row[1].out,row[3].out);assert.equal(row[6].out,x.records[3].out);
+  const spec=BOOTSTRAP_DENIALS.find(x=>x.id===id);if(spec?.kind==='missing-checksum')assert.ok(!row[2].args.some(a=>a.startsWith(spec.variable+'=')));if(spec?.kind==='wrong-checksum')assert.ok(row[2].args.includes(spec.variable+'='+'0'.repeat(64)));
+ }
+ for(const mode of [{corruptAfter:true},{corruptRestore:true},{failAt:6}]){const bad=syntheticNativeSuite(mode);assert.ok(bad.error);assert.notEqual(bad.summaries.at(-1).status,'COMPLETE');assert.ok(bad.records.length<91);}
+ const changed=structuredClone(x.records);changed[7].args=changed[7].args.map(a=>a.includes('/ctrl004_ci_denials')?a.replace('/ctrl004_ci_denials','/ctrl003_ci'):a);assert.throws(()=>verifyRequiredOperations('checksum-conflict',x.binding,changed,(m,s)=>s==='stdout'?m.out:m.err));
+});
+test('thrown phase closes FAILED with authority and psql captures and permits reserved cleanup',async()=>{
+ const declaration=runnerSource.split('\n').find(l=>l.startsWith(' const phase=')),paths=[],phases=[],saved=[];
+ const phase=vm.runInNewContext(declaration+'\nphase',{files:()=>paths,evidence:'/evidence',relative:(_,p)=>p.slice(10),phases,save:(_,v)=>saved.push(JSON.parse(JSON.stringify(v))),Set,Date});
+ await assert.rejects(phase('checksum-conflict',()=>{paths.push('/evidence/authority/metadata.json','/evidence/psql/metadata.json');throw Error('SYNTHETIC bad denial');}),/SYNTHETIC bad denial/);
+ await phase('cleanup',()=>paths.push('/evidence/cleanup/metadata.json'));
+ assert.equal(phases[0].status,'FAILED');assert.equal(phases[0].error,'SYNTHETIC bad denial');assert.ok(phases[0].finished_at);assert.deepEqual(Array.from(phases[0].capture_paths),['authority/metadata.json','psql/metadata.json']);assert.equal(phases[1].status,'COMPLETE');assert.deepEqual(Array.from(phases[1].capture_paths),['cleanup/metadata.json']);assert.equal(saved.at(-1)[0].status,'FAILED');
+ assert.match(runnerSource,/finally\{\s*try\{if\(container\|\|containerName\)await phase\('cleanup'/);assert.match(runnerSource,/cleanupDisposable\(\{/);
+});
+test('expanded resource reserve derives complete inventory and applies to direct and preload authority paths',async()=>{
+ const c=operationCounts();assert.equal(c.new_psql,22);assert.equal(c.denial_psql,89);assert.equal(c.denial_docker,2);assert.equal(c.new_psql_total,110);assert.equal(c.authority_batches_min,202);assert.equal(c.authority_batches_max,231);assert.equal(c.github_get_max,462);assert.equal(c.github_required_reserve,471);assert.ok(c.github_required_reserve<=2000);assert.equal(c.capture_addend_min,420);assert.equal(c.capture_addend_max,478);
+ const receipt=(batch,kind,page,body)=>({simulation:'SYNTHETIC',batch_id:String(batch),kind,page,status:'COMPLETE',response_body:body,response_bytes:Buffer.byteLength(body),response_sha256:sha(body)}),batch=n=>[receipt(n,'pull',0,'{}'),receipt(n,'comments',1,'[]')];
+ assert.equal(validateAuthorityReserve([],471).remaining_batches,231);assert.equal(validateAuthorityReserve(batch(1),471).batches,1);
+ for(const cap of [0,1,470,2001,NaN])assert.throws(()=>validateAuthorityReserve([],cap));
+ assert.throws(()=>validateAuthorityReserve([...batch(1),receipt(1,'comments',2,'[]')],471));assert.throws(()=>validateAuthorityReserve([receipt(1,'pull',0,'{}'),receipt(1,'comments',1,JSON.stringify(Array(100).fill({})))],471));assert.throws(()=>validateAuthorityReserve([receipt(1,'pull',0,JSON.stringify({large:'x'.repeat(65536)})),receipt(1,'comments',1,'[]')],471));assert.throws(()=>validateAuthorityReserve([{...batch(1)[0],status:'FAILED'},batch(1)[1]],471));
+ const full=Array.from({length:231},(_,i)=>batch(i)).flat();assert.throws(()=>validateAuthorityReserve(full,471));assert.equal(validateAuthorityReserve(full,471,{allowCurrent:true}).remaining_batches,0);
+ assert.match(runnerSource,/readReservedAuthority\(readLiveAuthority\)/);const preload=fs.readFileSync(new URL('./ctrl004-preload.mjs',import.meta.url),'utf8');assert.match(preload,/runner\.pathname,'--authority-read'/);
+});
+
+import {verifyFailureCaptureLinkage} from './ctrl004-evidence.mjs';
+test('failure transport, capture ownership and runtime completeness remain distinct',()=>{
+ const paths=['commands/authority/metadata.json','commands/psql/metadata.json','commands/cleanup/metadata.json'];
+ const modern=[{schema:'CTRL004_PHASE_CAPTURE/v2',name:'checksum-conflict',status:'FAILED',error:'SYNTHETIC assertion failure',finished_at:'2026-01-01T00:00:00.001Z',capture_paths:paths.slice(0,2)},{schema:'CTRL004_PHASE_CAPTURE/v2',name:'cleanup',status:'COMPLETE',finished_at:'2026-01-01T00:00:00.002Z',capture_paths:paths.slice(2)}];
+ assert.equal(verifyFailureCaptureLinkage(modern,paths).status,'COMPLETE');
+ for(const mutation of [x=>x[0].capture_paths.pop(),x=>x[0].capture_paths.push(paths[2]),x=>x[0].status='STARTED',x=>delete x[0].error,x=>delete x[0].finished_at]){const copy=structuredClone(modern);mutation(copy);assert.throws(()=>verifyFailureCaptureLinkage(copy,paths));}
+ assert.throws(()=>verifyFailureCaptureLinkage(modern,paths.slice(1)));
+ const legacy=modern.map(x=>({...x}));delete legacy[0].schema;delete legacy[1].schema;legacy[0].status='STARTED';legacy[0].capture_paths=[];
+ assert.equal(verifyFailureCaptureLinkage(legacy,paths).status,'INCOMPLETE_LEGACY');assert.deepEqual(verifyFailureCaptureLinkage(legacy,paths).unclaimed,paths.slice(0,2));
+});
+
+import {fixture as authorityFixture} from './ctrl004-boundary-tests.mjs';
+import {readLiveAuthority} from './ctrl004-authority-adapter.mjs';
+import {canonical} from './ctrl004-runtime-contract.mjs';
+test('actual shared authority entry rejects pagination and byte growth with full mocked receipts',async()=>{
+ const f=authorityFixture(),originalFetch=globalThis.fetch,originalNow=Date.now,root=fs.mkdtempSync(join(process.env.CTRL004_TIME_TEST_EVIDENCE_DIR,'ctrl004-reserve-'));Date.now=()=>f.now;
+ const report=[];
+ try{
+  for(const mode of ['valid','insufficient-cap','pagination-growth','response-growth']){
+   const dir=join(root,mode);fs.mkdirSync(dir);const eventPath=join(dir,'event.json');fs.writeFileSync(eventPath,canonical(f.event));const requests=[];
+   const filler=i=>({id:100000+i,user:{id:0},body:'SYNTHETIC inert unrelated comment'});
+   const pages=mode==='pagination-growth'?[[f.comment,...Array.from({length:99},(_,i)=>filler(i))],[]]:mode==='response-growth'?[[f.comment,{...filler(1),body:'SYNTHETIC '+ 'x'.repeat(70000)}]]:[[f.comment]];
+   globalThis.fetch=async(url,options)=>{requests.push(url);assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,'Bearer SYNTHETIC-NONCREDENTIAL');const value=requests.length===1?f.event.pull_request:pages[requests.length-2];assert.notEqual(value,undefined);return new Response(canonical(value),{status:200});};
+   const env={...f.env,GITHUB_TOKEN:'SYNTHETIC-NONCREDENTIAL',CTRL004_RUNTIME_EVIDENCE_DIR:dir,CTRL004_MAX_GITHUB_READS:mode==='insufficient-cap'?'470':'2000',GITHUB_EVENT_PATH:eventPath};let error,result;
+   try{result=await readReservedAuthority(readLiveAuthority,env);}catch(e){error=e.message;}
+   if(mode==='valid'){assert.equal(error,undefined);assert.equal(result.body_sha256,sha(f.comment.body));}else assert.match(error,mode==='insufficient-cap'?/closed GitHub read reserve/:mode==='pagination-growth'?/one short comment page/:/64 KiB transport reserve/);
+   const captures=fs.existsSync(join(dir,'authority-reads'))?fs.readdirSync(join(dir,'authority-reads')).sort().map(p=>JSON.parse(fs.readFileSync(join(dir,'authority-reads',p)))):[];
+   assert.equal(captures.length,mode==='insufficient-cap'?0:mode==='pagination-growth'?3:2);assert.equal(requests.length,captures.length);for(const c of captures){assert.equal(c.status,'COMPLETE');assert.equal(sha(c.response_body),c.response_sha256);assert.equal(Buffer.byteLength(c.response_body),c.response_bytes);}
+   report.push({simulation:'SYNTHETIC',mode,error:error??null,requests,captures,network_calls:0,sql_executed:false});
+  }
+ }finally{globalThis.fetch=originalFetch;Date.now=originalNow;}
+ fs.writeFileSync(join(root,'results.json'),canonical(report));console.log(canonical({status:'SYNTHETIC_SHARED_AUTHORITY_RESERVE_CHECKS',cases:report.length,evidence_root:root,network_calls:0,sql_executed:false}));
+});
+
+test('native fixture has closed cases, isolated writes, complete state and explicit release probes',()=>{
+ const fixture=fs.readFileSync(new URL('../../db/tests/ctrl004_bootstrap_denials.sql',import.meta.url),'utf8');
+ for(const id of DENIAL_CASES)assert.ok(fixture.includes("'"+id+"'"),id);
+ assert.match(fixture,/current_database\(\)<>CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END/);
+ assert.match(fixture,/a IN\('setup','restore'\) AND c='NONE'/);assert.match(fixture,/a NOT IN\('init','setup','state','release','restore','absent','primary-state'\)/);
+ assert.ok(fixture.indexOf('denial fixture target containment')<fixture.indexOf('CREATE SCHEMA ctrl004_denial_fixture'));
+ for(const required of ['prior denial case was not restored','setup baseline migration mismatch','GET DIAGNOSTICS affected=ROW_COUNT','restored migration mismatch','pg_try_advisory_xact_lock','pg_prepared_xacts','backend_type=\'client backend\'','denial clone containment incomplete','pg_attribute','pg_default_acl','pg_constraint','pg_index','pg_policy','pg_trigger','pg_roles','pg_auth_members',"c.relkind IN('r','p','S')"] )assert.ok(fixture.includes(required),required);
+ assert.equal((fixture.match(/DISABLE TRIGGER USER/g)??[]).length,2);assert.equal((fixture.match(/ENABLE TRIGGER USER/g)??[]).length,2);
+ assert.ok(fixture.indexOf('CREATE FUNCTION pg_temp.ctrl004_denial_state')<fixture.indexOf('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;'));
+ assert.doesNotMatch(fixture,/\\(?:i|ir|!|copy)\b|COPY[^;]*PROGRAM|CREATE (?:OR REPLACE )?FUNCTION (?!pg_temp\.)|DROP ROLE|CREATE ROLE|ALTER ROLE/);
+});
+
+import {validateTransportReservation} from './ctrl004-evidence.mjs';
+test('expanded transport reservation admits exact partition limits and rejects each overflow',()=>{
+ assert.equal(validateTransportReservation({source:8388608,authority:16777216,other:8388608}),true);
+ for(const key of ['source','authority','other'])for(const value of [-1,NaN,Infinity,null,undefined])assert.throws(()=>validateTransportReservation({source:0,authority:0,other:0,[key]:value}));
+ for(const [key,limit]of [['source',8388608],['authority',16777216],['other',8388608]])assert.throws(()=>validateTransportReservation({source:0,authority:0,other:0,[key]:limit+1}));
 });

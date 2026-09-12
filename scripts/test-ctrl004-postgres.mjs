@@ -6,7 +6,65 @@ import {createBoundaryCapture,transportEvidence,cleanupDisposable,verifySuiteInv
 import {suiteOperations,verifyOperations} from '../ci/regressions/ctrl003-completion-phase-contract.mjs';
 import {IMAGE,PHASES,SQL_PHASES,canonical,sha,parseCtrl004Fingerprint,validateGrant,verifyPhaseOrder,validateSourceTree} from '../ci/regressions/ctrl004-runtime-contract.mjs';
 import {verifyCtrl004Evidence,decodeCtrl004Evidence} from '../ci/regressions/ctrl004-evidence.mjs';
-import {orderRecords} from '../ci/regressions/ctrl004-operations.mjs';
+import {verifyBootstrapCapture,BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,parseDenialState} from '../ci/regressions/ctrl004-source-contract.mjs';
+export function verifyBootstrapResult(r,id){return verifyBootstrapCapture(r,id);}
+// Called only from the admitted checksum-conflict phase. Dependencies below are
+// the runner's guarded operations; this module never accepts caller SQL or paths.
+export function runBootstrapDenialSuite({vars,sql,run,ok,marker,container,save}){
+ const fixture=(action,id='NONE',target=DENIAL_DATABASE)=>{
+  const r=ok('psql',sql(DENIAL_FIXTURE,{denial_action:action,denial_case:id},target),{timeout:60000});
+  if(!['state','primary-state'].includes(action))marker(r,'ctrl004-denial-'+action+'-ok');return r;
+ };
+ const state=target=>parseDenialState(fixture(target==='ctrl003_ci'?'primary-state':'state','NONE',target).stdout);
+ const primary=state('ctrl003_ci'),rows=[];
+ const conn=['--host','127.0.0.1','--port','5432','--username','postgres','--no-password','--maintenance-db','postgres'];
+ save('bootstrap-denials.json',{status:'STARTED',database:DENIAL_DATABASE,cases:rows,positive_install_phase:'install',task_state_claim:'NONE'});
+ ok('docker',['exec',container,'createdb',...conn,'--template','ctrl003_ci',DENIAL_DATABASE],{timeout:60000});
+ fixture('init');const restored=state(DENIAL_DATABASE);
+ for(const id of DENIAL_CASES){
+  const row={id,status:'STARTED'};rows.push(row);
+  try{
+   fixture('setup',id);row.baseline=state(DENIAL_DATABASE);
+   const r=run('psql',sql('bootstrap_ctrl004.psql',denialVariables(vars,id),DENIAL_DATABASE),{timeout:60000});verifyBootstrapResult(r,id);
+   row.after=state(DENIAL_DATABASE);if(row.after!==row.baseline)throw Error('denial or no-op changed protected state: '+id);
+   fixture('release');fixture('restore',id);row.restored=state(DENIAL_DATABASE);if(row.restored!==restored)throw Error('denial fixture did not restore original state: '+id);row.status='COMPLETE';
+  }catch(error){row.status='FAILED';row.error=error.message;throw error;}
+  finally{save('bootstrap-denials.json',{status:row.status==='FAILED'?'FAILED':'STARTED',database:DENIAL_DATABASE,cases:rows,positive_install_phase:'install',task_state_claim:'NONE'});}
+ }
+ ok('docker',['exec',container,'dropdb',...conn,DENIAL_DATABASE],{timeout:60000});fixture('absent','NONE','postgres');
+ if(state('ctrl003_ci')!==primary)throw Error('denial suite changed primary protected state');
+ save('bootstrap-denials.json',{status:'COMPLETE',database:DENIAL_DATABASE,cases:rows,positive_install_phase:'install',clone_absent:true,primary_unchanged:true,task_state_claim:'NONE'});
+ // On any throw the enclosing runner enters its existing unconditional reserved
+ // container removal/absence path, which also disposes the clone without new work.
+ return true;
+}
+import {orderRecords,operationCounts} from '../ci/regressions/ctrl004-operations.mjs';
+// Closed resource reservation surrounds the unchanged live authority adapter.
+// Every caller (main runner and all predecessor preload/direct-FD paths) reaches
+// this same CLI boundary. No authority, time, HTTP, or grant-parser rule changes.
+export function validateAuthorityReserve(receipts,cap,{allowCurrent=false}={}){
+ const inventory=operationCounts();
+ if(!Number.isSafeInteger(cap)||cap<inventory.github_required_reserve||cap>inventory.github_cap)throw Error('expanded denial inventory needs closed GitHub read reserve');
+ const batches=new Map();
+ for(const r of receipts){if(r.status!=='COMPLETE'||!Number.isSafeInteger(r.response_bytes)||typeof r.response_body!=='string'||Buffer.byteLength(r.response_body)!==r.response_bytes||sha(r.response_body)!==r.response_sha256)throw Error('incomplete prior read reservation');const batch=batches.get(r.batch_id)??[];batch.push(r);batches.set(r.batch_id,batch);}
+ if(batches.size>inventory.authority_batches_max||!allowCurrent&&batches.size===inventory.authority_batches_max)throw Error('closed authority batch inventory exhausted');
+ for(const batch of batches.values()){
+  batch.sort((a,b)=>a.page-b.page);
+  if(batch.length!==2||batch[0].kind!=='pull'||batch[0].page!==0||batch[1].kind!=='comments'||batch[1].page!==1||!Array.isArray(JSON.parse(batch[1].response_body))||JSON.parse(batch[1].response_body).length>=100)throw Error('closed denial reserve requires one short comment page');
+  if(Buffer.byteLength(canonical(batch))>65536)throw Error('authority batch response exceeds 64 KiB transport reserve');
+ }
+ const remaining=inventory.authority_batches_max-batches.size;
+ if(receipts.length+remaining*2+inventory.github_failure_page_reserve>cap)throw Error('insufficient remaining complete-proof read reserve');
+ return {batches:batches.size,reads:receipts.length,remaining_batches:remaining,reserved_failure_reads:9};
+}
+export async function readReservedAuthority(readAuthority,env=process.env){
+ const dir=join(env.CTRL004_RUNTIME_EVIDENCE_DIR??'','authority-reads'),cap=Number(env.CTRL004_MAX_GITHUB_READS);
+ const records=()=>fs.existsSync(dir)?fs.readdirSync(dir).sort().map(p=>JSON.parse(fs.readFileSync(join(dir,p),'utf8'))):[];
+ validateAuthorityReserve(records(),cap);
+ const result=await readAuthority(env);
+ validateAuthorityReserve(records(),cap,{allowCurrent:true});
+ return result;
+}
 const self=fileURLToPath(import.meta.url),root=resolve(dirname(self),'..');
 const read=p=>fs.readFileSync(p),json=p=>JSON.parse(read(p));
 const files=d=>{const result=[];for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=join(d,e.name);if(e.isSymbolicLink())throw Error('symlink evidence');if(e.isDirectory())result.push(...files(p));else if(e.isFile())result.push(p);else throw Error('unsupported evidence entry');}return result.sort();};
@@ -33,7 +91,7 @@ export async function main(){
   if(!r.captureComplete)throw Error('incomplete subprocess evidence');return r;
  }
  function ok(command,args,options={}){const r=run(command,args,options);if(r.status!==0)throw Error('command failed: '+command+' '+args[0]+' status '+r.status);return r;}
- const phase=async(name,fn)=>{const before=new Set(files(evidence).filter(p=>p.endsWith('/metadata.json')));const p={name,status:'STARTED',started_at:new Date().toISOString(),capture_paths:[]};phases.push(p);save('phases.json',phases);await fn();p.capture_paths=files(evidence).filter(p=>p.endsWith('/metadata.json')&&!before.has(p)).map(p=>relative(evidence,p));p.finished_at=new Date().toISOString();p.status='COMPLETE';save('phases.json',phases);};
+ const phase=async(name,fn)=>{const before=new Set(files(evidence).filter(p=>p.endsWith('/metadata.json')));const p={schema:'CTRL004_PHASE_CAPTURE/v2',name,status:'STARTED',started_at:new Date().toISOString(),capture_paths:[]};phases.push(p);save('phases.json',phases);try{await fn();p.status='COMPLETE';}catch(error){p.status='FAILED';p.error=error.message;throw error;}finally{p.capture_paths=files(evidence).filter(p=>p.endsWith('/metadata.json')&&!before.has(p)).map(p=>relative(evidence,p));p.finished_at=new Date().toISOString();save('phases.json',phases);}};
  const sql=(name,vars={},target='ctrl003_ci',user='postgres')=>['-X','--set','ON_ERROR_STOP=1','--dbname',`postgresql://${user}@127.0.0.1:5432/${target}`,...Object.entries(vars).flatMap(([k,v])=>['--set',`${k}=${v}`]),'--file',join(root,name.endsWith('.psql')?'db/bootstrap':'db/tests',name)];
  const marker=(r,m)=>{if(!r.stdout.split(/\r?\n/).map(x=>x.trim()).includes(m))throw Error('required SQL assertion completion absent: '+m);};
  const fingerprint=r=>parseCtrl004Fingerprint(r.stdout);
@@ -45,7 +103,9 @@ export async function main(){
    ok('git',['merge-base','--is-ancestor',grant.source_commit,grant.head]);
    if(ok('git',['rev-parse',grant.source_commit+'^{tree}']).stdout.trim()!==grant.source_tree)throw Error('audited source tree');
    const sourceNames=ok('git',['ls-tree','-r','--name-only',grant.source_commit]).stdout.trim().split('\n').sort();
+   if(sourceNames.length>320)throw Error('source file inventory exceeds closed transport reserve');
    const sourceFiles=sourceNames.map(path=>{const b=ok('git',['show',grant.source_commit+':'+path],{encoding:undefined}).stdout;return {path,bytes:b.length,sha256:sha(b)};});
+   if(sourceFiles.reduce((n,f)=>n+f.bytes,0)>8388608)throw Error('source bytes exceed 8 MiB transport reserve');
    const names=ok('git',['ls-tree','-r','--name-only','HEAD']).stdout.trim().split('\n').sort();const map=new Map(names.map(p=>[p,read(join(root,p))]));
    validateSourceTree(map,sourceFiles,sha(read(join(root,'.github/workflows/ctrl004.yml'))),grant);save('source-manifest.json',sourceFiles);
    ok('node',['scripts/validate-ctrl004.mjs','--allow-activated-workflow']);
@@ -67,11 +127,12 @@ export async function main(){
   });
   const vars=Object.fromEntries(hashes.map((h,i)=>['ctrl00'+(i+1)+'_migration_sha256',h]));let fp;
   for(const name of ['absence','failure','failure-absence','install','fingerprint-before-noop','noop','fingerprint-after-noop','checksum-conflict','setup','role-forgery','adversarial','race-setup'])await phase(name,()=>{
+   if(name==='checksum-conflict'){runBootstrapDenialSuite({vars,sql,run,ok,marker,container,save});return;}
    const v={...vars,...(name==='failure'?{ctrl004_test_fail_after_migration:'1'}:{}),...(name==='checksum-conflict'?{ctrl004_migration_sha256:'0'.repeat(64)}:{})};
    const r=run('psql',sql(SQL_PHASES[name],v,'ctrl003_ci',name==='role-forgery'?'ctrl004_test_actor':'postgres'),{timeout:60000});
    if(name==='failure'){if(r.status!==3||!r.stderr.includes('22012')||!r.stderr.includes('division by zero'))throw Error('missing precise transactional failure');}
-   else if(name==='checksum-conflict'){if(r.status!==4||!r.stdout.includes('checksum conflict'))throw Error('missing checksum conflict');}
-   else{if(r.status!==0)throw Error('SQL phase failed '+name);if(name==='fingerprint-before-noop')fp=fingerprint(r);if(name==='fingerprint-after-noop'&&fingerprint(r)!==fp)throw Error('checksum noop changed catalog/data');}
+   else if(name==='checksum-conflict'){verifyBootstrapResult(r,'wrong-checksum-004');}
+   else{if(r.status!==0)throw Error('SQL phase failed '+name);if(['install','noop'].includes(name))verifyBootstrapResult(r,name);if(name==='fingerprint-before-noop')fp=fingerprint(r);if(name==='fingerprint-after-noop'&&fingerprint(r)!==fp)throw Error('checksum noop changed catalog/data');}
   });
   async function pair(name,commands){await phase(name,async()=>{boundary();const records=await Promise.all(commands.map(async args=>{const child=capture.spawn('psql',args,{cwd:root,env:process.env,timeout:Math.min(30000,workEnd-Date.now()),killSignal:'SIGKILL'});return await new Promise((done,reject)=>{child.on('error',reject);child.on('close',()=>done({...json(child.captureEvidence),record_path:child.captureEvidence}));});}));if(records.some(r=>r.exit_status!==0||!r.capture_complete)||Math.max(...records.map(r=>Date.parse(r.started_at)))>=Math.min(...records.map(r=>Date.parse(r.finished_at))))throw Error('concurrent pair failed or did not overlap');save(name+'.json',records);});}
   for(const [name,id,action,consent]of [['budget-race','AUTH-RACE-BUDGET','synthetic.inspect','NONE'],['consent-race','AUTH-RACE-CONSENT','synthetic.prepare','CONSENT-RACE-001']])await pair(name,['A','B'].map(w=>sql('ctrl004_race_decide.sql',{authorization_id:id,request_id:'REQUEST-'+name.toUpperCase()+'-'+w,action_name:action,consent_id:consent})));
@@ -94,7 +155,7 @@ export async function main(){
  if(failure)throw failure;
 }
 if(process.argv[1]&&resolve(process.argv[1])===self){
- if(process.argv[2]==='--authority-read'){const {readLiveAuthority}=await import('../ci/regressions/ctrl004-authority-adapter.mjs');process.stdout.write(canonical(await readLiveAuthority()));}
+ if(process.argv[2]==='--authority-read'){const {readLiveAuthority}=await import('../ci/regressions/ctrl004-authority-adapter.mjs');process.stdout.write(canonical(await readReservedAuthority(readLiveAuthority)));}
  else if(process.argv[2]==='--decode')decodeCtrl004Evidence(fs.readFileSync(process.argv[3],'utf8'),process.argv[4]);
  else if(process.argv[2]==='--self-test-target-safety'){const {runBoundaryTests}=await import('../ci/regressions/ctrl004-boundary-tests.mjs');runBoundaryTests();}
  else await main();

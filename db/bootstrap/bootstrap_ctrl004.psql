@@ -3,22 +3,22 @@
 \if :{?ctrl001_migration_sha256}
 \else
   \echo 'missing CTRL001 checksum'
-  \quit 3
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4001', MESSAGE='CTRL004_DENIED missing-checksum-001'; END $$;
 \endif
 \if :{?ctrl002_migration_sha256}
 \else
   \echo 'missing CTRL002 checksum'
-  \quit 3
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4002', MESSAGE='CTRL004_DENIED missing-checksum-002'; END $$;
 \endif
 \if :{?ctrl003_migration_sha256}
 \else
   \echo 'missing CTRL003 checksum'
-  \quit 3
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4003', MESSAGE='CTRL004_DENIED missing-checksum-003'; END $$;
 \endif
 \if :{?ctrl004_migration_sha256}
 \else
   \echo 'missing CTRL004 checksum'
-  \quit 3
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4004', MESSAGE='CTRL004_DENIED missing-checksum-004'; END $$;
 \endif
 BEGIN;
 SELECT pg_advisory_xact_lock(hashtextextended('veroxa-2.2/build-control/CTRL-004',0));
@@ -27,43 +27,43 @@ SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='00
 \if :conflicting
   \echo 'checksum conflict'
   ROLLBACK;
-  \quit 4
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4005', MESSAGE='CTRL004_DENIED wrong-checksum-001'; END $$;
 \endif
 \if :matching
 \else
   \echo 'missing exact predecessor'
   ROLLBACK;
-  \quit 5
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4006', MESSAGE='CTRL004_DENIED missing-predecessor-001'; END $$;
 \endif
 SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='002_build_control_program_dag' AND checksum_sha256=:'ctrl002_migration_sha256') AS matching, EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='002_build_control_program_dag' AND checksum_sha256<>:'ctrl002_migration_sha256') AS conflicting \gset
 \if :conflicting
   \echo 'checksum conflict'
   ROLLBACK;
-  \quit 4
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4007', MESSAGE='CTRL004_DENIED wrong-checksum-002'; END $$;
 \endif
 \if :matching
 \else
   \echo 'missing exact predecessor'
   ROLLBACK;
-  \quit 5
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4008', MESSAGE='CTRL004_DENIED missing-predecessor-002'; END $$;
 \endif
 SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='003_build_control_coordinator_safety' AND checksum_sha256=:'ctrl003_migration_sha256') AS matching, EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='003_build_control_coordinator_safety' AND checksum_sha256<>:'ctrl003_migration_sha256') AS conflicting \gset
 \if :conflicting
   \echo 'checksum conflict'
   ROLLBACK;
-  \quit 4
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4009', MESSAGE='CTRL004_DENIED wrong-checksum-003'; END $$;
 \endif
 \if :matching
 \else
   \echo 'missing exact predecessor'
   ROLLBACK;
-  \quit 5
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4010', MESSAGE='CTRL004_DENIED missing-predecessor-003'; END $$;
 \endif
 SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='004_build_control_action_authority' AND checksum_sha256=:'ctrl004_migration_sha256') AS matching, EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='004_build_control_action_authority' AND checksum_sha256<>:'ctrl004_migration_sha256') AS conflicting \gset
 \if :conflicting
   \echo 'checksum conflict'
   ROLLBACK;
-  \quit 4
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V4011', MESSAGE='CTRL004_DENIED wrong-checksum-004'; END $$;
 \endif
 \if :matching
   \echo 'ctrl004-matching-checksum-noop'
@@ -75,6 +75,7 @@ SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='00
     \endif
   \endif
   INSERT INTO build_control.schema_migrations(migration_id,checksum_sha256,source_path) VALUES('004_build_control_action_authority',:'ctrl004_migration_sha256','db/migrations/004_build_control_action_authority.sql');
+  \echo 'ctrl004-install-applied'
 \endif
 \ir ../tests/ctrl004_catalog_readback.sql
 COMMIT;
