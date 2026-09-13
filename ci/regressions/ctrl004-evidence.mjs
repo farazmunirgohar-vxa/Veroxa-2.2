@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import {join,dirname,resolve,relative,isAbsolute} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {verifyCaptureTree} from '../../scripts/test-ctrl003-r1-runtime.mjs';
-import {PHASES,SQL_PHASES,verifyPhaseOrder,selectAuthority,canonical,sha,parseCtrl004Fingerprint} from './ctrl004-runtime-contract.mjs';
+import {PHASES,SQL_PHASES,verifyPhaseOrder,selectAuthority,canonical,sha,parseCtrl004Fingerprint,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence} from './ctrl004-runtime-contract.mjs';
 import {verifyBootstrapCapture,BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,parseDenialState} from './ctrl004-source-contract.mjs';
 export function verifyBootstrapEvidence(r,id){return verifyBootstrapCapture(r,id);}
 import {verifyRequiredOperations,orderRecords,operationCounts} from './ctrl004-operations.mjs';
@@ -10,6 +10,21 @@ const listFiles=directory=>{const out=[];if(fs.lstatSync(directory).isSymbolicLi
 const safeRelative=p=>typeof p==='string'&&/^[A-Za-z0-9._/-]+$/.test(p)&&!isAbsolute(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
 const strictJSON=b=>{const s=Buffer.isBuffer(b)?b.toString():b,v=JSON.parse(s);if(JSON.stringify(v)!==s)throw Error('noncanonical transport manifest');return v;};
 const read=p=>JSON.parse(fs.readFileSync(p));
+function fingerprintPayloadEvidence(directory,phases,name){
+ const phase=phases.find(p=>p.name===name);if(!phase)throw Error('fingerprint phase missing '+name);
+ const metadata=phase.capture_paths.map(p=>join(directory,p)).filter(p=>p.endsWith('/metadata.json')).map(p=>({...read(p),path:p})),record=metadata.find(m=>m.command==='psql');
+ if(!record)throw Error('fingerprint psql capture missing '+name);
+ const parsed=parseCtrl004FingerprintEvidence(fs.readFileSync(join(dirname(record.path),'stdout.bin'),'utf8')),saved=read(join(directory,name+'.json')),expected={schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase:name,digest:parsed.digest,payload:parsed.payload,payload_utf8_bytes:parsed.bytes,task_state_claim:'NONE'};
+ if(canonical(saved)!==canonical(expected))throw Error('canonical fingerprint payload evidence mismatch '+name);
+ return parsed;
+}
+export function verifyFingerprintComparisonEvidence(directory,phases,name){
+ const pair=name==='noop'?['fingerprint-before-noop','fingerprint-after-noop']:name==='restore'?['fingerprint-before-backup','fingerprint-after-restore']:null;
+ if(!pair)throw Error('invalid fingerprint comparison name');
+ const before=fingerprintPayloadEvidence(directory,phases,pair[0]),after=fingerprintPayloadEvidence(directory,phases,pair[1]),expected={...compareCtrl004FingerprintEvidence(before,after),task_state_claim:'NONE'},saved=read(join(directory,'fingerprint-comparison-'+name+'.json'));
+ if(canonical(saved)!==canonical(expected))throw Error('fingerprint comparison evidence mismatch '+name);
+ return expected;
+}
 export function validateTransportReservation({source,authority,other}){
  if(![source,authority,other].every(n=>Number.isSafeInteger(n)&&n>=0)||source>8388608||authority>16777216||other>8388608||source+authority+other>33554432)throw Error('complete proof exceeds source/authority/other transport reservation');
  return true;
@@ -29,7 +44,10 @@ function inspectFailedEvidence(directory,all){
  const paths=all.filter(p=>p.endsWith('/metadata.json')).map(p=>relative(directory,p)),phases=read(join(directory,'phases.json'));
  const linkage=verifyFailureCaptureLinkage(phases,paths),registries=all.filter(p=>p.endsWith('/capture-inventory.json'));let captureIntegrity=registries.length?'COMPLETE':'NOT_STARTED',captureError=null;
  try{for(const p of registries)verifyCaptureTree(dirname(p));}catch(error){captureIntegrity='INCOMPLETE';captureError=error.message;}
- return {status:'PRESERVED_FAILURE_NOT_COMPLETE_PROOF',runtime_complete:false,capture_integrity:captureIntegrity,capture_error:captureError,phase_linkage:linkage};
+ let fingerprintDiagnostics='NOT_APPLICABLE',fingerprintDiagnosticError=null;
+ try{const identity=read(join(directory,'identity.json')),failed=phases.find(p=>p.status==='FAILED');if(identity.receipt?.grant?.schema==='CTRL004-RUNTIME-GRANT/v2'&&['fingerprint-after-noop','fingerprint-after-restore'].includes(failed?.name)){const comparison=verifyFingerprintComparisonEvidence(directory,phases,failed.name==='fingerprint-after-noop'?'noop':'restore');if(comparison.equal)throw Error('failed fingerprint phase has equal comparison');fingerprintDiagnostics='COMPLETE';}}
+ catch(error){fingerprintDiagnostics='INCOMPLETE';fingerprintDiagnosticError=error.message;}
+ return {status:'PRESERVED_FAILURE_NOT_COMPLETE_PROOF',runtime_complete:false,capture_integrity:captureIntegrity,capture_error:captureError,phase_linkage:linkage,fingerprint_diagnostics:fingerprintDiagnostics,fingerprint_diagnostic_error:fingerprintDiagnosticError};
 }
 export function verifyCtrl004Evidence(directory,{allowFailure=false}={}){
  const all=listFiles(directory),result=read(join(directory,'result.json'));
@@ -51,7 +69,7 @@ export function verifyCtrl004Evidence(directory,{allowFailure=false}={}){
  if(bindings.hashes.some(h=>!h))throw Error('migration hashes missing');
  for(const p of phases)if(!['source','admission'].includes(p.name))verifyRequiredOperations(p.name,bindings,payload(p),readStream);
  const sourceOps=payload(phases.find(p=>p.name==='source')),names=source.map(f=>f.path);
- const expectedSource=[['git',['rev-parse','HEAD'],grant.head],['git',['rev-parse','HEAD^{tree}'],grant.tree],['git',['status','--porcelain'],''],['git',['merge-base','--is-ancestor',grant.source_commit,grant.head],''],['git',['rev-parse',grant.source_commit+'^{tree}'],grant.source_tree],['git',['ls-tree','-r','--name-only',grant.source_commit],names.join('\n')],...source.map(f=>['git',['show',grant.source_commit+':'+f.path],null,f]),['git',['ls-tree','-r','--name-only','HEAD'],[...names,'.github/workflows/ctrl004.yml'].sort().join('\n')],['node',['scripts/validate-ctrl004.mjs','--allow-activated-workflow'],null]];
+ const expectedSource=[['git',['rev-parse','HEAD'],grant.head],['git',['rev-parse','HEAD^{tree}'],grant.tree],['git',['rev-list','--parents','-n','1','HEAD'],grant.head+' '+grant.activation_parent],['git',['status','--porcelain'],''],['git',['merge-base','--is-ancestor',grant.source_commit,grant.head],''],['git',['rev-parse',grant.source_commit+'^{tree}'],grant.source_tree],['git',['ls-tree','-r','--name-only',grant.source_commit],names.join('\n')],...source.map(f=>['git',['show',grant.source_commit+':'+f.path],null,f]),['git',['ls-tree','-r','--name-only','HEAD'],[...names,'.github/workflows/ctrl004.yml'].sort().join('\n')],['node',['scripts/validate-ctrl004.mjs','--allow-activated-workflow'],null]];
  if(sourceOps.length!==expectedSource.length)throw Error('source operation inventory');
  for(let i=0;i<sourceOps.length;i++){const m=sourceOps[i],[command,args,value,file]=expectedSource[i],raw=fs.readFileSync(join(dirname(m.path),'stdout.bin'));if(m.command!==command||canonical(m.args)!==canonical(args)||m.exit_status!==0||m.cwd!==identity.root||value!==null&&raw.toString().trim()!==value||file&&(sha(raw)!==file.sha256||raw.length!==file.bytes))throw Error('source operation identity/output');}
  if(JSON.parse(readStream(sourceOps.at(-1),'stdout')).status!=='CTRL004_SOURCE_CHECKS_COMPLETE_AWAITING_AUDIT')throw Error('source validation evidence');
@@ -78,7 +96,9 @@ export function verifyCtrl004Evidence(directory,{allowFailure=false}={}){
  const denialSummary=read(join(directory,'bootstrap-denials.json'));
  if(denialSummary.status!=='COMPLETE'||denialSummary.database!==DENIAL_DATABASE||denialSummary.positive_install_phase!=='install'||denialSummary.clone_absent!==true||denialSummary.primary_unchanged!==true||denialSummary.task_state_claim!=='NONE'||canonical(denialSummary.cases.map(x=>x.id))!==canonical(DENIAL_CASES)||denialSummary.cases.some(x=>x.status!=='COMPLETE'||x.baseline!==x.after))throw Error('native denial suite summary incomplete');
  const fp=name=>{const m=phaseRecords(phases.find(p=>p.name===name)).find(m=>m.command==='psql');return parseCtrl004Fingerprint(fs.readFileSync(join(dirname(m.path),'stdout.bin'),'utf8'));};
- if(fp('fingerprint-before-noop')!==fp('fingerprint-after-noop')||fp('fingerprint-before-backup')!==fp('fingerprint-after-restore'))throw Error('no-op or restore fingerprint changed');
+ const fpEvidence=name=>{const m=phaseRecords(phases.find(p=>p.name===name)).find(m=>m.command==='psql'),parsed=parseCtrl004FingerprintEvidence(fs.readFileSync(join(dirname(m.path),'stdout.bin'),'utf8')),saved=read(join(directory,name+'.json')),expected={schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase:name,digest:parsed.digest,payload:parsed.payload,payload_utf8_bytes:parsed.bytes,task_state_claim:'NONE'};if(canonical(saved)!==canonical(expected))throw Error('canonical fingerprint payload evidence mismatch '+name);return parsed;};
+ const noopBefore=fpEvidence('fingerprint-before-noop'),noopAfter=fpEvidence('fingerprint-after-noop'),restoreBefore=fpEvidence('fingerprint-before-backup'),restoreAfter=fpEvidence('fingerprint-after-restore');
+ for(const [name,before,after] of [['noop',noopBefore,noopAfter],['restore',restoreBefore,restoreAfter]]){const expected={...compareCtrl004FingerprintEvidence(before,after),task_state_claim:'NONE'};if(canonical(read(join(directory,'fingerprint-comparison-'+name+'.json')))!==canonical(expected)||!expected.equal||expected.differences.length)throw Error(name+' fingerprint changed or comparison evidence mismatch');}
  const receipts=all.filter(p=>relative(directory,p).startsWith('authority-reads/')).map(read),batches=new Map();
  if(!receipts.length||receipts.length>grant.max_github_reads||receipts.length>operationCounts().github_get_max||grant.max_github_reads<operationCounts().github_required_reserve)throw Error('authority request allocation');
  for(const r of receipts){if(r.status!=='COMPLETE'||!Number.isInteger(r.page)||typeof r.response_body!=='string'||sha(r.response_body)!==r.response_sha256||Buffer.byteLength(r.response_body)!==r.response_bytes)throw Error('incomplete authority read');const b=batches.get(r.batch_id)??[];b.push(r);batches.set(r.batch_id,b);}
@@ -90,12 +110,12 @@ export function verifyCtrl004Evidence(directory,{allowFailure=false}={}){
   for(const r of batch.slice(1))if(r.kind!=='comments'||r.url!==`https://api.github.com/repos/${grant.repository}/issues/${grant.pr}/comments?per_page=100&page=${r.page}`)throw Error('authority target mismatch');
   const at=Date.parse(batch.at(-1).finished_at),pages=batch.slice(1).map(p=>JSON.parse(p.response_body));
   const selected=selectAuthority(pages,{...event,pull_request:JSON.parse(live.response_body)},env,at);selectAuthority(pages,event,env,at);
-  if(sha(selected.comment.body)!==identity.receipt.body_sha256)throw Error('runtime authority drift');batchEnds.set(id,at);
+  if(sha(selected.comment.body)!==identity.receipt.body_sha256||selected.review_comment.id!==identity.receipt.activation_review.comment_id||sha(selected.review_comment.body)!==identity.receipt.activation_review.body_sha256||canonical(selected.review)!==canonical(identity.receipt.activation_review.review))throw Error('runtime authority or activation review drift');batchEnds.set(id,at);
  }
  const authorities=metadata.filter(m=>m.args.includes('--authority-read'));
  if(authorities.length!==batches.size||batches.size>operationCounts().authority_batches_max)throw Error('authority process/read inventory mismatch');
  const usedBatches=new Set();
- for(const m of authorities){const r=JSON.parse(readStream(m,'stdout'));if(!/^\/.*\/node$/.test(m.command)||m.exit_status!==0||m.args.length!==2||m.args[0]!==join(identity.root,'scripts/test-ctrl004-postgres.mjs')||m.args[1]!=='--authority-read'||!batchEnds.has(r.batch_id)||usedBatches.has(r.batch_id)||r.body_sha256!==identity.receipt.body_sha256||canonical(r.grant)!==canonical(grant)||batchEnds.get(r.batch_id)>Date.parse(m.finished_at))throw Error('authority capture mismatch');usedBatches.add(r.batch_id);}
+ for(const m of authorities){const r=JSON.parse(readStream(m,'stdout'));if(!/^\/.*\/node$/.test(m.command)||m.exit_status!==0||m.args.length!==2||m.args[0]!==join(identity.root,'scripts/test-ctrl004-postgres.mjs')||m.args[1]!=='--authority-read'||!batchEnds.has(r.batch_id)||usedBatches.has(r.batch_id)||r.body_sha256!==identity.receipt.body_sha256||canonical(r.grant)!==canonical(grant)||canonical(r.activation_review)!==canonical(identity.receipt.activation_review)||batchEnds.get(r.batch_id)>Date.parse(m.finished_at))throw Error('authority capture mismatch');usedBatches.add(r.batch_id);}
  const spent=new Set();
  for(const p of phases.filter(p=>p.name!=='cleanup'))for(const m of payload(p).filter(m=>['psql','docker'].includes(m.command))){
   const a=phaseRecords(p).filter(a=>(!spent.has(a.path)||['budget-race','consent-race','revocation-race'].includes(p.name))&&a.args.includes('--authority-read')&&Date.parse(a.finished_at)<=Date.parse(m.finished_at)&&Date.parse(a.started_at)<=Date.parse(m.finished_at)&&Date.parse(a.finished_at)>=Date.parse(m.started_at)-5000).at(-1);

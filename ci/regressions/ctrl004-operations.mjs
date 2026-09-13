@@ -69,7 +69,7 @@ export function operationCounts(){
  const totalPsql=22-1+denialPsql,minBatches=112-1+denialPsql+denialDocker,maxBatches=minBatches+29;
  // new_psql retains the original 16 SQL-phase slots + 6 pair members for the
  // original unchanged regression. Actual expanded invocation totals are explicit.
- return {predecessors:counts,new_psql:22,new_psql_total:totalPsql,denial_cases:DENIAL_CASES.length,denial_psql:denialPsql,denial_docker:denialDocker,denial_payload:denial.length,new_docker_min:12+denialDocker,new_docker_max:41+denialDocker,authority_batches_min:minBatches,authority_batches_max:maxBatches,github_get_min:minBatches*2,github_get_max:maxBatches*2,github_failure_page_reserve:9,github_required_reserve:maxBatches*2+9,github_cap:2000,phases:28,source_operation_addend:8,capture_addend_min:86+totalPsql+12+denialDocker+8+minBatches,capture_addend_max:86+totalPsql+41+denialDocker+8+maxBatches};
+ return {predecessors:counts,new_psql:22,new_psql_total:totalPsql,denial_cases:DENIAL_CASES.length,denial_psql:denialPsql,denial_docker:denialDocker,denial_payload:denial.length,new_docker_min:12+denialDocker,new_docker_max:41+denialDocker,authority_batches_min:minBatches,authority_batches_max:maxBatches,github_get_min:minBatches*2,github_get_max:maxBatches*2,github_failure_page_reserve:9,github_required_reserve:maxBatches*2+9,github_cap:2000,phases:28,source_operation_addend:9,capture_addend_min:86+totalPsql+12+denialDocker+9+minBatches,capture_addend_max:86+totalPsql+41+denialDocker+9+maxBatches};
 }
 
 export function orderRecords(records){

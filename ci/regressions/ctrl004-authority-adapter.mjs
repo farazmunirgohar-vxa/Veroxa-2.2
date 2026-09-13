@@ -30,7 +30,7 @@ export async function readLiveAuthority(env=process.env){
  // Also validate the immutable triggering event, not just the current PR response.
  const original=selectAuthority(pages,event,env);
  if(original.comment.id!==selected.comment.id||selected.grant.max_github_reads!==cap)throw Error('event or read allocation differs from grant');
- const result={batch_id,grant:selected.grant,comment_id:selected.comment.id,body_sha256:sha(selected.comment.body),read_at:new Date().toISOString()};
+ const result={batch_id,grant:selected.grant,comment_id:selected.comment.id,body_sha256:sha(selected.comment.body),activation_review:{review:selected.review,comment_id:selected.review_comment.id,body_sha256:sha(selected.review_comment.body),created_at:selected.review_comment.created_at},read_at:new Date().toISOString()};
  if(env.CTRL004_ADMITTED_GRANT_SHA256&&result.body_sha256!==env.CTRL004_ADMITTED_GRANT_SHA256)throw Error('admitted grant bytes changed');
  return result;
 }

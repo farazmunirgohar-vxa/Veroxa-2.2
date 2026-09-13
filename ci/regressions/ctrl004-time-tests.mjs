@@ -25,7 +25,7 @@ test('actual authority adapter rejects malformed times with complete mocked PR/c
    const urls=[`https://api.github.com/repos/${grant.repository}/pulls/${grant.pr}`,`https://api.github.com/repos/${grant.repository}/issues/${grant.pr}/comments?per_page=100&page=1`],requests=[];
    globalThis.fetch=async(url,options)=>{
     assert.equal(url,urls[requests.length]);assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,'Bearer SYNTHETIC-NONCREDENTIAL');requests.push(url);
-    return new Response(canonical(requests.length===1?f.event.pull_request:[comment]),{status:200,headers:{'Content-Type':'application/json'}});
+    return new Response(canonical(requests.length===1?f.event.pull_request:[f.reviewComment,comment]),{status:200,headers:{'Content-Type':'application/json'}});
    };
    let accepted=false,error=null;
    try{const result=await readLiveAuthority({...f.env,GITHUB_TOKEN:'SYNTHETIC-NONCREDENTIAL',CTRL004_RUNTIME_EVIDENCE_DIR:evidence,CTRL004_MAX_GITHUB_READS:'2000',GITHUB_EVENT_PATH:eventPath});accepted=true;assert.equal(result.body_sha256,sha(comment.body));}

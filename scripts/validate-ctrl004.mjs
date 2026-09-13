@@ -16,12 +16,42 @@ const defaultAclRepairPath='docs/evidence/ctrl004-fixture-recovery-20260912/runt
 const defaultAclBeforePath=defaultAclRepairPath+'/before/db/tests/ctrl004_bootstrap_denials.sql';
 const defaultAclFailurePath=defaultAclRepairPath+'/RUNTIME_FAILURE.json';
 const defaultAclFailureSha256='d9bf572c7c8a08fccfaa87a4f35528a96e945ed42e69d2743315fc188cac6edc';
+const run004RepairPath='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run004-restore-fingerprint-recovery-20260913';
+const run004BeforePath=run004RepairPath+'/before/db/tests/ctrl004_fingerprint.sql';
+const run004FailurePath=run004RepairPath+'/RUNTIME_FAILURE.json';
+const run004FailureSha256='2106fbf95a75dc0594ba4dad1ccf1ce2912c0493f956f8d4468bfc4cca317a4f';
+const forwardRepairPath='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run004-forward-repair-20260913';
+const forwardRepair2Path='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run004-forward-repair2-20260913';
+const forwardMutable=new Set(['ci/regressions/ctrl004-authority-adapter.mjs','ci/regressions/ctrl004-boundary-tests.mjs','ci/regressions/ctrl004-evidence.mjs','ci/regressions/ctrl004-operations.mjs','ci/regressions/ctrl004-runtime-contract.mjs','ci/regressions/ctrl004-time-tests.mjs','docs/evidence/ctrl004-source-20260910/RUNTIME_CONTRACT.md','scripts/test-ctrl004-postgres.mjs']);
+const forwardBefore=p=>forwardRepairPath+'/before/'+p;
+const forwardBeforeIdentity=new Map([
+ ['ci/regressions/ctrl004-authority-adapter.mjs',[3222,'cf1707e11028dc02ce0315218cc64b81fabf922a5199e7d54c00a2b22634675b']],
+ ['ci/regressions/ctrl004-boundary-tests.mjs',[7095,'bf3bdda3061e372cfd57a1d650e6b174801e9b41dee280e59d2dc06987e6fff6']],
+ ['ci/regressions/ctrl004-evidence.mjs',[17987,'ebaaa0a19d77b1d1b4e74b328a032c74b0dd93cd979e7f816174506f7b149367']],
+ ['ci/regressions/ctrl004-operations.mjs',[10085,'09a556acfb281f03f75f85f11f5480c165d152ea248764d86ac887f5586f0473']],
+ ['ci/regressions/ctrl004-runtime-contract.mjs',[9328,'6dbdcc16dc1a0b393100488b65926c2e34a7c41512915084f65b480b2f18f2c8']],
+ ['ci/regressions/ctrl004-time-tests.mjs',[3977,'fff44b322abe3aa67bcc6fcc7fbe76e916c14e866a04f4c153d4a94724dd9a1c']],
+ ['docs/evidence/ctrl004-source-20260910/RUNTIME_CONTRACT.md',[28575,'9dee8926f3c0869116e08156b8db02e633a47f997f7bbe8e092e1bb5a59f367b']],
+ ['scripts/test-ctrl004-postgres.mjs',[20464,'cf2273b3794f1a868d2592662962d2bc2a10036d597ef7b412bba4cfff8bf5bc']]
+]);
+const repairedFingerprintSha256='5555c1cc32540373a188d7b5b53b4933ee7c7f173d101f8a27990945ded6ec6a';
 const priorNamespaceMutation="[\"IF v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb\",\"IF false\"]";
 const oidTypedNamespaceMutation="[\"IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)\",\"IF false\"]";
 function restorePriorRegressionPrefix(bytes){
- const source=bytes.toString(),parts=source.split(oidTypedNamespaceMutation);
+ let source=bytes.toString(),parts=source.split(oidTypedNamespaceMutation);
  if(parts.length!==2)throw Error('OID-typed namespace regression must occur exactly once');
- return Buffer.from(parts.join(priorNamespaceMutation));
+ source=parts.join(priorNamespaceMutation);
+ const forwardEdits=[
+  ["assert.ok(runnerSource.includes(\"save('fingerprint-comparison-'+name+'.json'\"));\n assert.ok(runnerSource.indexOf(\"save('fingerprint-comparison-'+name+'.json'\")<runnerSource.indexOf(\"if(observedDigest!==expectedDigest||!comparison.equal)throw Error\"));\n assert.ok(evidenceSource.includes('verifyFingerprintComparisonEvidence(directory,phases'));\n assert.ok(runnerSource.includes(\"['rev-list','--parents','-n','1','HEAD']\"));\n assert.ok(runnerSource.includes(\"!==grant.head+' '+grant.activation_parent\"));\n assert.ok(evidenceSource.includes(\"['git',['rev-list','--parents','-n','1','HEAD'],grant.head+' '+grant.activation_parent]\"));\n assert.ok(!runnerSource.includes(\"['rev-parse','HEAD^']\"));","assert.ok(runnerSource.includes(\"save('fingerprint-comparison-'+name+'.json'\"));\n assert.ok(runnerSource.indexOf(\"save('fingerprint-comparison-'+name+'.json'\")<runnerSource.indexOf(\"if(observedDigest!==expectedDigest||!comparison.equal)throw Error\"));\n assert.ok(evidenceSource.includes('verifyFingerprintComparisonEvidence(directory,phases'));"],
+  ["assert.ok(runnerSource.includes(\"save('fingerprint-comparison-'+name+'.json'\"));\n assert.ok(runnerSource.indexOf(\"save('fingerprint-comparison-'+name+'.json'\")<runnerSource.indexOf(\"if(observedDigest!==expectedDigest||!comparison.equal)throw Error\"));\n assert.ok(evidenceSource.includes('verifyFingerprintComparisonEvidence(directory,phases'));","assert.ok(runnerSource.includes(\"fingerprint(r)!==fp\"));\n assert.ok(runnerSource.includes(\"fingerprint(r)!==fp||!compareFingerprints(fpEvidence,after,'restore').equal\"));\n assert.ok(evidenceSource.includes(\"fp('fingerprint-before-noop')!==fp('fingerprint-after-noop')||fp('fingerprint-before-backup')!==fp('fingerprint-after-restore')\"));"],
+  ["assert.ok(runnerSource.includes(\"fingerprint(r)!==fp||!compareFingerprints(fpEvidence,after,'restore').equal\"));","assert.ok(runnerSource.includes(\"fingerprint(ok('psql',sql('ctrl004_fingerprint.sql',{},'ctrl004_ci_restore')))!==fp\"));"],
+  ["import {verifyBootstrapResult,runBootstrapDenialSuite,validateAuthorityReserve,readReservedAuthority,saveAndEnforceFingerprintComparison} from '../../scripts/test-ctrl004-postgres.mjs';","import {verifyBootstrapResult,runBootstrapDenialSuite,validateAuthorityReserve,readReservedAuthority} from '../../scripts/test-ctrl004-postgres.mjs';"],
+  ["import {verifyFailureCaptureLinkage,verifyFingerprintComparisonEvidence} from './ctrl004-evidence.mjs';","import {verifyFailureCaptureLinkage} from './ctrl004-evidence.mjs';"],
+  ["const pages=mode==='pagination-growth'?[[f.reviewComment,f.comment,...Array.from({length:98},(_,i)=>filler(i))],[]]:mode==='response-growth'?[[f.reviewComment,f.comment,{...filler(1),body:'SYNTHETIC '+ 'x'.repeat(70000)}]]:[[f.reviewComment,f.comment]];","const pages=mode==='pagination-growth'?[[f.comment,...Array.from({length:99},(_,i)=>filler(i))],[]]:mode==='response-growth'?[[f.comment,{...filler(1),body:'SYNTHETIC '+ 'x'.repeat(70000)}]]:[[f.comment]];"],
+  ["const c=operationCounts();assert.equal(c.new_psql,22);assert.equal(c.denial_psql,89);assert.equal(c.denial_docker,2);assert.equal(c.new_psql_total,110);assert.equal(c.authority_batches_min,202);assert.equal(c.authority_batches_max,231);assert.equal(c.github_get_max,462);assert.equal(c.github_required_reserve,471);assert.ok(c.github_required_reserve<=2000);assert.equal(c.source_operation_addend,9);assert.equal(c.capture_addend_min,421);assert.equal(c.capture_addend_max,479);","const c=operationCounts();assert.equal(c.new_psql,22);assert.equal(c.denial_psql,89);assert.equal(c.denial_docker,2);assert.equal(c.new_psql_total,110);assert.equal(c.authority_batches_min,202);assert.equal(c.authority_batches_max,231);assert.equal(c.github_get_max,462);assert.equal(c.github_required_reserve,471);assert.ok(c.github_required_reserve<=2000);assert.equal(c.capture_addend_min,420);assert.equal(c.capture_addend_max,478);"]
+ ];
+ for(const [current,prior] of forwardEdits){parts=source.split(current);if(parts.length!==2)throw Error('forward regression edit must occur exactly once');source=parts.join(prior);}
+ return Buffer.from(source);
 }
 export function validateRuntimeRepairEvidence(paths,failureBytes){
  const expected=[runtimeBeforePath,runtimeFailurePath].sort();
@@ -40,6 +70,29 @@ export function validateDefaultAclRuntimeRepairEvidence(paths,failureBytes){
  if(canonical(failure)!==canonical(expected))throw Error('default ACL runtime failure evidence closed fields');
  return true;
 }
+export function validateCanonicalCtrl004Fingerprint(source){
+ if(typeof source!=='string')throw Error('run004 canonical fingerprint must be text');
+ const required=["CREATE FUNCTION pg_temp.ctrl004_fingerprint_payload() RETURNS jsonb","FOR r IN SELECT c.relname FROM pg_class c WHERE c.relnamespace='build_action'::regnamespace AND c.relkind='r' ORDER BY c.relname LOOP","jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)","payload:=payload||jsonb_build_object('data:'||r.relname,rows)","jsonb_build_object('name',n.nspname,'owner',n.nspowner::regrole::text,'acl'","FROM pg_catalog.aclexplode(coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))) x","jsonb_build_array(c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,c.relowner::regrole::text","FROM pg_catalog.aclexplode(coalesce(c.relacl,CASE WHEN c.relkind='S' THEN pg_catalog.acldefault('s',c.relowner) ELSE pg_catalog.acldefault('r',c.relowner) END)) x","jsonb_build_array(a.attrelid::regclass::text,a.attname,a.attnum,format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid),(SELECT coalesce(jsonb_agg(jsonb_build_object('grantor'","FROM pg_catalog.aclexplode(coalesce(a.attacl,'{}'::aclitem[])) x","jsonb_build_object('default_acls'","FROM pg_catalog.aclexplode(d.defaclacl) x","jsonb_build_object('signature',p.oid::regprocedure::text,'arguments',pg_get_function_arguments(p.oid),'result',pg_get_function_result(p.oid),'language',l.lanname,'kind',p.prokind,'volatility',p.provolatile,'parallel',p.proparallel,'strict',p.proisstrict,'security_definer',p.prosecdef,'leakproof',p.proleakproof,'returns_set',p.proretset,'cost',p.procost,'rows',p.prorows,'support',CASE WHEN p.prosupport=0 THEN NULL ELSE p.prosupport::regprocedure::text END,'source',p.prosrc,'sql_body',CASE WHEN p.prosqlbody IS NULL THEN NULL ELSE pg_get_function_sqlbody(p.oid) END,'binary',p.probin,'transform_types'","FROM pg_catalog.unnest(p.protrftypes) transform(transform_type)","FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) x","'grantor',pg_catalog.pg_get_userbyid(x.grantor)","'grantee',CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(x.grantee) END","'privilege_type',x.privilege_type,'is_grantable',x.is_grantable","ORDER BY pg_catalog.pg_get_userbyid(x.grantor),CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(x.grantee) END,x.privilege_type,x.is_grantable","SELECT coalesce(jsonb_agg(config.setting ORDER BY config.setting),'[]'::jsonb) FROM pg_catalog.unnest(p.proconfig) config(setting)","JOIN pg_language l ON l.oid=p.prolang","jsonb_build_array(c.conname,c.conrelid::regclass::text,pg_get_constraintdef(c.oid))","'permissive',polpermissive,'roles',(SELECT coalesce(jsonb_agg(CASE WHEN role_oid=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(role_oid) END ORDER BY CASE WHEN role_oid=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(role_oid) END)","FROM pg_catalog.unnest(polroles) role(role_oid)","'command',polcmd,'using',pg_get_expr(polqual,polrelid),'with_check',pg_get_expr(polwithcheck,polrelid)","jsonb_build_object('relation',tgrelid::regclass::text,'name',tgname,'enabled',tgenabled,'definition',pg_get_triggerdef(oid))","WITH payload AS MATERIALIZED (SELECT pg_temp.ctrl004_fingerprint_payload() AS value)","'ctrl004-components:'||value::text","'ctrl004-fingerprint:'||encode(sha256(convert_to(value::text,'UTF8')),'hex')"];
+ for(const part of required)if(!source.includes(part))throw Error('run004 canonical fingerprint field missing');
+ if(!source.includes("ORDER BY polrelid::regclass::text,polname),'[]')"))throw Error('run004 canonical fingerprint policy order');
+ if(!source.includes("jsonb_agg(transform_type::regtype::text ORDER BY transform_type::regtype::text),'[]'::jsonb"))throw Error('run004 canonical fingerprint transform type order');
+ const counts=[[/FROM pg_catalog\.aclexplode\(/g,5,'ACL inventory'],[/jsonb_build_object\('grantor',pg_catalog\.pg_get_userbyid\(x\.grantor\)/g,5,'ACL shape'],[/n\.nspacl/g,1,'schema ACL use'],[/a\.attacl/g,1,'column ACL use'],[/c\.relacl/g,1,'relation ACL use'],[/d\.defaclacl/g,1,'default ACL use'],[/p\.proacl/g,1,'function ACL use'],[/p\.proconfig/g,1,'function config use'],[/p\.prosqlbody/g,1,'SQL body use'],[/p\.protrftypes/g,1,'transform types use'],[/ctrl004-components:/g,1,'component payload output'],[/ctrl004-fingerprint:/g,1,'digest output'],[/RETURN payload;/g,1,'payload return']];
+ for(const [pattern,count,label] of counts)if((source.match(pattern)??[]).length!==count)throw Error('run004 canonical fingerprint '+label);
+ if(source.includes('pg_get_functiondef('))throw Error('run004 canonical fingerprint embeds physical function config order');
+ return true;
+}
+export function validateRun004RestoreFingerprintRepairEvidence(paths,failureBytes,beforeBytes,repairedBytes){
+ const expectedPaths=[run004BeforePath,run004FailurePath].sort();
+ if(canonical([...paths].sort())!==canonical(expectedPaths))throw Error('run004 restore fingerprint evidence paths must be the exact closed two-file set');
+ if(beforeBytes.length!==3211||sha(beforeBytes)!=='56a790a96701cf51d337cad4e98a3dd432409aa6cc8f70960625fe58e7b06a3b')throw Error('run004 exact pre-failure fingerprint source');
+ if(failureBytes.length!==1555||sha(failureBytes)!==run004FailureSha256)throw Error('run004 failure evidence immutable identity');
+ if(repairedBytes.length!==8200||sha(repairedBytes)!==repairedFingerprintSha256)throw Error('run004 repaired fingerprint source identity');
+ const expected={activation_commit:'0b33b2507d3deb765931be7f66faf875f7728b8c',activation_tree:'47caac630cef4927e9ad299985984d494425b39e',artifacts:[],cleanup:{containers_remaining:0,status:'COMPLETE'},completed_phases:['admission','source','start','predecessor-001','predecessor-002','predecessor-003','absence','failure','failure-absence','install','fingerprint-before-noop','noop','fingerprint-after-noop','checksum-conflict','setup','role-forgery','adversarial','race-setup','budget-race','consent-race','revocation-race','race-verify','fingerprint-before-backup','backup','restore','restore-catalog','cleanup'],evidence:{files:2611,manifest_bytes:683965,source_manifest_sha256:'7f0c8613d760e284129c9adeb5a5f18cb6df34001f9be3c32fd7872eda18af15',transport_nonce:'16f8473eda63ba6da5743bb66147b3fc8eb4a540882e155f8c347c59fcba02fd'},failed_phase:'fingerprint-after-restore',fingerprint_after_restore:'564e0fee0ac79b65fe188fdacdfe9f6701c38c9ab86d7ec935be139eb345b83f',fingerprint_before_backup:'bd64654294a94184827641f5af7aa88a7af314746c3476bfa39e2b00af4f212b',grant_comment:5656357616,job_id:103798038556,planned_phases:28,postgres_version:'17.11',restore_catalog:'PASS',result:{error:'backup restore content/catalog mismatch',status:'RUNTIME_FAILED',task_state_claim:'NONE'},run_attempt:1,run_id:34784740860,schema:'VXA-CTRL004-RUNTIME-FAILURE/v3',source_commit:'589723d72f1bca1b2132f1a1ac69826d214733d8',source_tree:'23957227a3428ecac418971d58407e7381cb0c18',status:'RUNTIME_FAILED',task_state_claim:'NONE'};
+ let failure;try{failure=JSON.parse(failureBytes);}catch{throw Error('run004 runtime failure evidence JSON');}
+ if(canonical(failure)!==canonical(expected))throw Error('run004 runtime failure evidence closed fields');
+ validateCanonicalCtrl004Fingerprint(repairedBytes.toString());
+ return true;
+}
 export function validateSource(){
  if(process.versions.node!=='24.19.0')throw Error('exact Node24.19.0 required');
  const failures=[],check=(p,m)=>{if(!p)failures.push(m);};
@@ -52,12 +105,12 @@ export function validateSource(){
  const repairBaselineBytes=read(repairPrefix+'/BASELINE_MANIFEST.json');
  check(sha(repairBaselineBytes)==='ed909cfc18874179a214ff4fc235cd0556fb793a860a6c7a4943ac0dcb8726bc'&&repairBaselineBytes.length===68104,'exact failed activation manifest identity');
  const repairBaseline=JSON.parse(repairBaselineBytes);
- const repairMutable=new Set(['db/tests/ctrl004_bootstrap_denials.sql','ci/regressions/ctrl004-tests.mjs','scripts/validate-ctrl004.mjs','.github/workflows/ctrl004.yml']);
+ const repairMutable=new Set(['db/tests/ctrl004_bootstrap_denials.sql','db/tests/ctrl004_fingerprint.sql','ci/regressions/ctrl004-tests.mjs','scripts/validate-ctrl004.mjs','.github/workflows/ctrl004.yml']);
  const baselineNames=new Set(repairBaseline.map(f=>f.path));
  check(repairBaseline.length===258,'exact failed activation inventory');
  for(const p of names)check(baselineNames.has(p)||p.startsWith(repairPrefix+'/')||p==='ci/regressions/ctrl004-fixture-source-checks.mjs','fixture recovery scope '+p);
  for(const f of repairBaseline){
-  const p=repairMutable.has(f.path)?repairPrefix+'/before/'+f.path:f.path;
+  const p=f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):repairMutable.has(f.path)?repairPrefix+'/before/'+f.path:f.path;
   check(names.includes(p),'missing complete repair predecessor '+p);if(!names.includes(p))continue;
   const b=read(p),mode=(fs.statSync(join(root,p)).mode&0o111)?'100755':'100644';
   check(b.length===f.bytes&&sha(b)===f.sha256&&mode===f.mode,'frozen complete repair predecessor '+f.path);
@@ -80,14 +133,28 @@ export function validateSource(){
  check(createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${defaultAclBeforeBytes.length}\0`),defaultAclBeforeBytes])).digest('hex')==='c92327028e195955ccad53a89efddc50985a435b','default ACL repair predecessor Git blob');
  const defaultAclNames=names.filter(p=>p.startsWith(defaultAclRepair+'/'));
  if(names.includes(defaultAclFailurePath)){try{validateDefaultAclRuntimeRepairEvidence(defaultAclNames,read(defaultAclFailurePath));}catch(e){failures.push(e.message);}}else failures.push('missing exact default ACL runtime failure evidence');
+ const run004Names=names.filter(p=>p.startsWith(run004RepairPath+'/'));
+ if(names.includes(run004FailurePath)&&names.includes(run004BeforePath)){try{validateRun004RestoreFingerprintRepairEvidence(run004Names,read(run004FailurePath),read(run004BeforePath),read('db/tests/ctrl004_fingerprint.sql'));}catch(e){failures.push(e.message);}}else failures.push('missing exact run004 restore fingerprint evidence');
+ const forwardBeforeNames=names.filter(p=>p.startsWith(forwardRepairPath+'/before/'));
+ check(canonical(forwardBeforeNames)===canonical([...forwardMutable].map(forwardBefore).sort()),'exact forward repair before inventory');
+ for(const [p,[bytes,digest]] of forwardBeforeIdentity){const b=read(forwardBefore(p));check(b.length===bytes&&sha(b)===digest,'exact forward repair predecessor '+p);}
+ const forward2Names=names.filter(p=>p.startsWith(forwardRepair2Path+'/')),forward2Expected=[forwardRepair2Path+'/FORWARD007_BEFORE.json.xz',forwardRepair2Path+'/FORWARD007_BEFORE_MANIFEST.json'];
+ check(canonical(forward2Names)===canonical(forward2Expected),'exact second forward repair before inventory');
+ if(forward2Expected.every(p=>names.includes(p))){
+  const manifestBytes=read(forward2Expected[1]),archive=read(forward2Expected[0]);check(manifestBytes.length===1441&&sha(manifestBytes)==='5e8f68ddefe6305d72f25ed23026fbbb10a3fc84c565eec7e0215218f7f393bb','second forward repair manifest identity');
+  const manifest=JSON.parse(manifestBytes);check(manifest.schema==='VXA-CTRL004-FORWARD007-BEFORE-MANIFEST/v1'&&manifest.task_state_claim==='NONE'&&manifest.archive.bytes===archive.length&&manifest.archive.sha256===sha(archive),'second forward repair archive identity');
+  let entries=[];try{const decoded=spawnSync('xz',['-dc'],{input:archive,maxBuffer:64*1024*1024});check(decoded.status===0&&decoded.stdout.length===manifest.archive.decoded_bytes&&sha(decoded.stdout)===manifest.archive.decoded_sha256,'second forward repair archive decode');entries=JSON.parse(decoded.stdout);}catch(e){failures.push('second forward repair archive '+e.message);}
+  check(Array.isArray(entries)&&entries.length===7&&canonical(entries.map(e=>{const {content_base64,...rest}=e;return rest;}))===canonical(manifest.files),'second forward repair entry inventory');
+  if(Array.isArray(entries))for(let i=0;i<entries.length;i++){const e=entries[i],b=Buffer.from(e.content_base64,'base64');check(b.length===e.bytes&&sha(b)===e.sha256,'second forward repair exact prior byte '+i);}
+ }
  const revision=repairPrefix+'/revision2',priorBytes=read(revision+'/BASELINE_MANIFEST.json');
  check(sha(priorBytes)==="dc604c64ebafc335a42f3b1cc6d4ba9ca950c665d30c4ead3a90f9fb9be493dc"&&priorBytes.length===70628,'exact first-specimen manifest identity');
  const prior=JSON.parse(priorBytes),priorNames=new Set(prior.map(f=>f.path));
  const revised=new Set(['db/tests/ctrl004_bootstrap_denials.sql','ci/regressions/ctrl004-fixture-source-checks.mjs','ci/regressions/ctrl004-tests.mjs','scripts/validate-ctrl004.mjs']);
  check(prior.length===267,'complete first-specimen inventory');
- for(const p of names)check(priorNames.has(p)||p.startsWith(revision+'/')||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p==='.github/workflows/ctrl004.yml','revision2/focused/boundary/runtime-only added paths '+p);
+ for(const p of names)check(priorNames.has(p)||p.startsWith(revision+'/')||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p.startsWith(run004RepairPath+'/')||p.startsWith(forwardRepairPath+'/')||p.startsWith(forwardRepair2Path+'/')||p==='.github/workflows/ctrl004.yml','revision2/focused/boundary/runtime-only added paths '+p);
  for(const f of prior){
-  const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:revised.has(f.path)?revision+'/before/'+f.path:f.path;
+  const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):revised.has(f.path)?revision+'/before/'+f.path:f.path;
   check(names.includes(p),'missing first-specimen byte '+p);if(!names.includes(p))continue;
   const b=read(p),mode=(fs.statSync(join(root,p)).mode&0o111)?'100755':'100644';
   check(b.length===f.bytes&&sha(b)===f.sha256&&mode===f.mode,'frozen first-specimen byte '+f.path);
@@ -103,9 +170,9 @@ export function validateSource(){
  check(sha(focusedBytes)==="821cbb0cf292e878d87b0205a0ecb0e7cda9888e2dbe6fd783156240a40de2b3"&&focusedBytes.length===75795,'focused exact285 manifest identity');
  const focusedPrior=JSON.parse(focusedBytes),focusedNames=new Set(focusedPrior.map(f=>f.path));
  check(focusedPrior.length===285,'focused full285 source inventory');
- for(const p of names)check(focusedNames.has(p)||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p==='.github/workflows/ctrl004.yml','focused/boundary/runtime-only new path '+p);
+ for(const p of names)check(focusedNames.has(p)||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p.startsWith(run004RepairPath+'/')||p.startsWith(forwardRepairPath+'/')||p.startsWith(forwardRepair2Path+'/')||p==='.github/workflows/ctrl004.yml','focused/boundary/runtime-only new path '+p);
  for(const f of focusedPrior){
-  const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:revised.has(f.path)?focused+'/before/'+f.path:f.path;
+  const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):revised.has(f.path)?focused+'/before/'+f.path:f.path;
   check(names.includes(p),'missing focused predecessor '+p);if(!names.includes(p))continue;
   const b=read(p),mode=(fs.statSync(join(root,p)).mode&0o111)?'100755':'100644';
   check(b.length===f.bytes&&sha(b)===f.sha256&&mode===f.mode,'focused immutable predecessor '+f.path);
@@ -150,6 +217,16 @@ export function validateSource(){
  check(!names.includes('.github/workflows/ctrl004.yml')||process.argv.includes('--allow-activated-workflow'),'runnable workflow in source candidate');
  try{validateSql(read('db/migrations/004_build_control_action_authority.sql').toString());}catch(e){failures.push(e.message);}
  const workflow=read(prefix+'/ctrl004-workflow.yml.txt').toString();check(workflow.includes('github.event.pull_request.number == 0')&&workflow.includes('contents: read')&&workflow.includes('issues: read')&&workflow.includes('pull-requests: read')&&!/workflow_dispatch|pull_request_target|schedule:|push:/.test(workflow),'inert workflow trigger/permissions');
+ const runtimeContract=read('ci/regressions/ctrl004-runtime-contract.mjs').toString(),adapter=read('ci/regressions/ctrl004-authority-adapter.mjs').toString(),runner=read('scripts/test-ctrl004-postgres.mjs').toString(),evidenceVerifier=read('ci/regressions/ctrl004-evidence.mjs').toString(),runtimeDoc=read(prefix+'/RUNTIME_CONTRACT.md').toString();
+ for(const part of ['CTRL004-RUNTIME-GRANT/v2','CTRL004-ACTIVATION-REVIEW/v1','activation_review_comment_id','activation_review_body_sha256','FRESH_INDEPENDENT_ACTIVATION_REVIEWER','NOT_DISPATCHED','reviewCreated>=grantCreated||grantCreated>=refUpdated',"CONSUMED_AUTHORIZATION_ID='VXA-AUTH-CTRL004-RUNTIME-20260913-004'","CONSUMED_COMMAND_ID='VXA-CMD-CTRL004-RUNTIME-20260913-004'",'g.authorization_id===CONSUMED_AUTHORIZATION_ID||g.command_id===CONSUMED_COMMAND_ID','review.predecessor_authorization_id!==grant.predecessor_authorization_id','review.predecessor_command_id!==grant.predecessor_command_id'])check(runtimeContract.includes(part),'activation review admission '+part);
+ check(adapter.includes('activation_review:{review:selected.review,comment_id:selected.review_comment.id,body_sha256:sha(selected.review_comment.body)'),'activation review receipt preservation');
+ for(const part of ['parseCtrl004FingerprintEvidence','compareCtrl004FingerprintEvidence','saveAndEnforceFingerprintComparison',"save('fingerprint-comparison-'+name",'if(observedDigest!==expectedDigest||!comparison.equal)throw Error',"name:'noop'", "name:'restore'"])check(runner.includes(part),'diagnostic component preservation '+part);
+ check(runner.indexOf("save('fingerprint-comparison-'+name")<runner.indexOf('if(observedDigest!==expectedDigest||!comparison.equal)throw Error'),'fingerprint comparison must save before inequality throw');
+ for(const part of ["schema:'CTRL004-FINGERPRINT-COMPARISON/v2'",'complete:!overflow','overflow_at_least:overflow?maxDifferences+1:0','differences:differences.slice(0,maxDifferences)'])check(runtimeContract.includes(part),'bounded comparison schema '+part);
+ for(const part of ['verifyFingerprintComparisonEvidence(directory,phases',"failed.name==='fingerprint-after-noop'?'noop':'restore'",'fingerprint_diagnostics:fingerprintDiagnostics'])check(evidenceVerifier.includes(part),'failure comparison verification '+part);
+ check(runner.includes("ok('git',['rev-list','--parents','-n','1','HEAD']).stdout.trim()!==grant.head+' '+grant.activation_parent"),'runner exact sole parent proof');
+ check(evidenceVerifier.includes("['git',['rev-list','--parents','-n','1','HEAD'],grant.head+' '+grant.activation_parent]"),'evidence exact sole parent reconstruction');
+ check(runtimeDoc.includes('CTRL004-RUNTIME-GRANT/v2')&&runtimeDoc.includes('CTRL004-ACTIVATION-REVIEW/v1')&&runtimeDoc.includes('strictly precede')&&runtimeDoc.includes('globally path-sorted'),'runtime contract documents forward gates');
  const matrix=JSON.parse(read(prefix+'/ACCEPTANCE_MATRIX.json'));check(matrix.compiled_before_implementation===true&&matrix.criteria.length===16&&matrix.criteria.every(x=>x.runtime_status==='NOT_YET_EXECUTED'),'frozen acceptance matrix');
  if(failures.length)throw Error(failures.join('\n'));
  return {status:'CTRL004_SOURCE_CHECKS_COMPLETE_AWAITING_AUDIT',immutable_predecessor_files:predecessor.files.length,source_files:names.length,sql_executed:false,task_state_claim:'NONE'};

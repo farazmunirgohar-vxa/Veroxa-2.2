@@ -101,9 +101,13 @@ test('both consumers preserve exact no-op and backup/restore digest inequality',
   assert.notEqual(savedFingerprint(fingerprintMarker,before),savedFingerprint(other,after));
   assert.notEqual(liveFingerprint({stdout:fingerprintMarker}),liveFingerprint({stdout:other}));
  }
- assert.ok(runnerSource.includes("fingerprint(r)!==fp"));
- assert.ok(runnerSource.includes("fingerprint(ok('psql',sql('ctrl004_fingerprint.sql',{},'ctrl004_ci_restore')))!==fp"));
- assert.ok(evidenceSource.includes("fp('fingerprint-before-noop')!==fp('fingerprint-after-noop')||fp('fingerprint-before-backup')!==fp('fingerprint-after-restore')"));
+ assert.ok(runnerSource.includes("save('fingerprint-comparison-'+name+'.json'"));
+ assert.ok(runnerSource.indexOf("save('fingerprint-comparison-'+name+'.json'")<runnerSource.indexOf("if(observedDigest!==expectedDigest||!comparison.equal)throw Error"));
+ assert.ok(evidenceSource.includes('verifyFingerprintComparisonEvidence(directory,phases'));
+ assert.ok(runnerSource.includes("['rev-list','--parents','-n','1','HEAD']"));
+ assert.ok(runnerSource.includes("!==grant.head+' '+grant.activation_parent"));
+ assert.ok(evidenceSource.includes("['git',['rev-list','--parents','-n','1','HEAD'],grant.head+' '+grant.activation_parent]"));
+ assert.ok(!runnerSource.includes("['rev-parse','HEAD^']"));
 });
 
 test('every marker split position rejects alone and beside a valid marker in either order',()=>{
@@ -136,7 +140,7 @@ test('multiple and non-ASCII whitespace fragments cannot hide a second marker na
 // Independent expected status/identity table: these are SYNTHETIC observations,
 // not psql execution and not expectations copied from expectedOperations().
 import {BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,verifyBootstrapCapture} from './ctrl004-source-contract.mjs';
-import {verifyBootstrapResult,runBootstrapDenialSuite,validateAuthorityReserve,readReservedAuthority} from '../../scripts/test-ctrl004-postgres.mjs';
+import {verifyBootstrapResult,runBootstrapDenialSuite,validateAuthorityReserve,readReservedAuthority,saveAndEnforceFingerprintComparison} from '../../scripts/test-ctrl004-postgres.mjs';
 import {verifyBootstrapOperation} from './ctrl004-operations.mjs';
 import {verifyBootstrapEvidence} from './ctrl004-evidence.mjs';
 const denialOracle=[['missing-checksum-001','V4001',false],['missing-checksum-002','V4002',false],['missing-checksum-003','V4003',false],['missing-checksum-004','V4004',false],['wrong-checksum-001','V4005',true],['missing-predecessor-001','V4006',true],['wrong-checksum-002','V4007',true],['missing-predecessor-002','V4008',true],['wrong-checksum-003','V4009',true],['missing-predecessor-003','V4010',true],['wrong-checksum-004','V4011',true]];
@@ -215,7 +219,7 @@ test('thrown phase closes FAILED with authority and psql captures and permits re
  assert.match(runnerSource,/finally\{\s*try\{if\(container\|\|containerName\)await phase\('cleanup'/);assert.match(runnerSource,/cleanupDisposable\(\{/);
 });
 test('expanded resource reserve derives complete inventory and applies to direct and preload authority paths',async()=>{
- const c=operationCounts();assert.equal(c.new_psql,22);assert.equal(c.denial_psql,89);assert.equal(c.denial_docker,2);assert.equal(c.new_psql_total,110);assert.equal(c.authority_batches_min,202);assert.equal(c.authority_batches_max,231);assert.equal(c.github_get_max,462);assert.equal(c.github_required_reserve,471);assert.ok(c.github_required_reserve<=2000);assert.equal(c.capture_addend_min,420);assert.equal(c.capture_addend_max,478);
+ const c=operationCounts();assert.equal(c.new_psql,22);assert.equal(c.denial_psql,89);assert.equal(c.denial_docker,2);assert.equal(c.new_psql_total,110);assert.equal(c.authority_batches_min,202);assert.equal(c.authority_batches_max,231);assert.equal(c.github_get_max,462);assert.equal(c.github_required_reserve,471);assert.ok(c.github_required_reserve<=2000);assert.equal(c.source_operation_addend,9);assert.equal(c.capture_addend_min,421);assert.equal(c.capture_addend_max,479);
  const receipt=(batch,kind,page,body)=>({simulation:'SYNTHETIC',batch_id:String(batch),kind,page,status:'COMPLETE',response_body:body,response_bytes:Buffer.byteLength(body),response_sha256:sha(body)}),batch=n=>[receipt(n,'pull',0,'{}'),receipt(n,'comments',1,'[]')];
  assert.equal(validateAuthorityReserve([],471).remaining_batches,231);assert.equal(validateAuthorityReserve(batch(1),471).batches,1);
  for(const cap of [0,1,470,2001,NaN])assert.throws(()=>validateAuthorityReserve([],cap));
@@ -224,7 +228,7 @@ test('expanded resource reserve derives complete inventory and applies to direct
  assert.match(runnerSource,/readReservedAuthority\(readLiveAuthority\)/);const preload=fs.readFileSync(new URL('./ctrl004-preload.mjs',import.meta.url),'utf8');assert.match(preload,/runner\.pathname,'--authority-read'/);
 });
 
-import {verifyFailureCaptureLinkage} from './ctrl004-evidence.mjs';
+import {verifyFailureCaptureLinkage,verifyFingerprintComparisonEvidence} from './ctrl004-evidence.mjs';
 test('failure transport, capture ownership and runtime completeness remain distinct',()=>{
  const paths=['commands/authority/metadata.json','commands/psql/metadata.json','commands/cleanup/metadata.json'];
  const modern=[{schema:'CTRL004_PHASE_CAPTURE/v2',name:'checksum-conflict',status:'FAILED',error:'SYNTHETIC assertion failure',finished_at:'2026-01-01T00:00:00.001Z',capture_paths:paths.slice(0,2)},{schema:'CTRL004_PHASE_CAPTURE/v2',name:'cleanup',status:'COMPLETE',finished_at:'2026-01-01T00:00:00.002Z',capture_paths:paths.slice(2)}];
@@ -245,7 +249,7 @@ test('actual shared authority entry rejects pagination and byte growth with full
   for(const mode of ['valid','insufficient-cap','pagination-growth','response-growth']){
    const dir=join(root,mode);fs.mkdirSync(dir);const eventPath=join(dir,'event.json');fs.writeFileSync(eventPath,canonical(f.event));const requests=[];
    const filler=i=>({id:100000+i,user:{id:0},body:'SYNTHETIC inert unrelated comment'});
-   const pages=mode==='pagination-growth'?[[f.comment,...Array.from({length:99},(_,i)=>filler(i))],[]]:mode==='response-growth'?[[f.comment,{...filler(1),body:'SYNTHETIC '+ 'x'.repeat(70000)}]]:[[f.comment]];
+   const pages=mode==='pagination-growth'?[[f.reviewComment,f.comment,...Array.from({length:98},(_,i)=>filler(i))],[]]:mode==='response-growth'?[[f.reviewComment,f.comment,{...filler(1),body:'SYNTHETIC '+ 'x'.repeat(70000)}]]:[[f.reviewComment,f.comment]];
    globalThis.fetch=async(url,options)=>{requests.push(url);assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,'Bearer SYNTHETIC-NONCREDENTIAL');const value=requests.length===1?f.event.pull_request:pages[requests.length-2];assert.notEqual(value,undefined);return new Response(canonical(value),{status:200});};
    const env={...f.env,GITHUB_TOKEN:'SYNTHETIC-NONCREDENTIAL',CTRL004_RUNTIME_EVIDENCE_DIR:dir,CTRL004_MAX_GITHUB_READS:mode==='insufficient-cap'?'470':'2000',GITHUB_EVENT_PATH:eventPath};let error,result;
    try{result=await readReservedAuthority(readLiveAuthority,env);}catch(e){error=e.message;}
@@ -572,4 +576,148 @@ test('default ACL row-set repair rejects missing extra changed or unpreserved ro
  ];
  for(const [from,to] of mutations){assert.ok(fixtureSource.includes(from),from);assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);}
  assert.ok(!fixtureSource.includes('v_expected_acl'),'repair must not construct an order-sensitive expected JSON array');
+});
+
+import {validateCanonicalCtrl004Fingerprint,validateRun004RestoreFingerprintRepairEvidence} from '../../scripts/validate-ctrl004.mjs';
+test('run004 restore mismatch is an exact closed two-file failure record',()=>{
+ const prefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run004-restore-fingerprint-recovery-20260913';
+ const paths=[prefix+'/before/db/tests/ctrl004_fingerprint.sql',prefix+'/RUNTIME_FAILURE.json'];
+ const failure=fs.readFileSync(new URL('../../'+paths[1],import.meta.url));
+ const before=fs.readFileSync(new URL('../../'+paths[0],import.meta.url));
+ const repaired=fs.readFileSync(new URL('../../db/tests/ctrl004_fingerprint.sql',import.meta.url));
+ assert.equal(validateRun004RestoreFingerprintRepairEvidence(paths,failure,before,repaired),true);
+ for(const changed of [paths.slice(1),[...paths,prefix+'/UNBOUND.txt'],[...paths,prefix+'/fabricated.json']])assert.throws(()=>validateRun004RestoreFingerprintRepairEvidence(changed,failure,before,repaired));
+ const record=JSON.parse(failure);
+ for(const key of Object.keys(record)){const changed=structuredClone(record);delete changed[key];assert.throws(()=>validateRun004RestoreFingerprintRepairEvidence(paths,Buffer.from(JSON.stringify(changed)),before,repaired),undefined,key);}
+ for(const changed of [{...record,status:'RUNTIME_PASSED'},{...record,restore_catalog:'FAIL'},{...record,completed_phases:[...record.completed_phases,'fingerprint-after-restore']},{...record,evidence:{...record.evidence,files:2610}},{...record,cleanup:{status:'COMPLETE',containers_remaining:1}}])assert.throws(()=>validateRun004RestoreFingerprintRepairEvidence(paths,Buffer.from(JSON.stringify(changed)),before,repaired));
+ assert.throws(()=>validateRun004RestoreFingerprintRepairEvidence(paths,Buffer.concat([failure,Buffer.from('\n')]),before,repaired));
+ assert.throws(()=>validateRun004RestoreFingerprintRepairEvidence(paths,failure,Buffer.concat([before,Buffer.from('\n')]),repaired));
+});
+
+test('restore fingerprint canonicalizes unordered ACLs and function config without dropping semantics',()=>{
+ const source=fs.readFileSync(new URL('../../db/tests/ctrl004_fingerprint.sql',import.meta.url),'utf8');
+ assert.equal(validateCanonicalCtrl004Fingerprint(source),true);
+ const mutations=[
+  ["jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)","jsonb_agg('{}'::jsonb ORDER BY to_jsonb(t)::text)"],
+  ["'name',n.nspname,'owner',n.nspowner::regrole::text,'acl'","'name',n.nspname,'owner','omitted','acl'"],
+  ["coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))","n.nspacl"],
+  ["c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,c.relowner::regrole::text","c.relname,c.relkind,false,c.relforcerowsecurity,c.relowner::regrole::text"],
+  ["a.attname,a.attnum,format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid)","a.attname,a.attnum,format_type(a.atttypid,a.atttypmod),false,a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid)"],
+  ["coalesce(a.attacl,'{}'::aclitem[])","'{}'::aclitem[]"],
+  ["'source',p.prosrc,'sql_body',CASE WHEN p.prosqlbody IS NULL THEN NULL ELSE pg_get_function_sqlbody(p.oid) END","'source',p.prosrc,'sql_body',NULL"],
+  ["pg_catalog.unnest(p.protrftypes) transform(transform_type)","pg_catalog.unnest(NULL::oid[]) transform(transform_type)"],
+  ["jsonb_agg(transform_type::regtype::text ORDER BY transform_type::regtype::text)","jsonb_agg(transform_type::regtype::text)"],
+  ["'language',l.lanname,'kind',p.prokind,'volatility',p.provolatile,'parallel',p.proparallel","'language','omitted','kind',p.prokind,'volatility',p.provolatile,'parallel',p.proparallel"],
+  ["c.conname,c.conrelid::regclass::text,pg_get_constraintdef(c.oid)","c.conname,c.conrelid::regclass::text,'omitted'"],
+  ["'permissive',polpermissive,'roles'","'permissive',true,'roles'"],
+  ["pg_catalog.unnest(polroles)","pg_catalog.unnest(ARRAY[]::oid[])"],
+  ["'command',polcmd,'using',pg_get_expr(polqual,polrelid),'with_check',pg_get_expr(polwithcheck,polrelid)","'command',polcmd,'using',NULL,'with_check',NULL"],
+  ["ORDER BY polrelid::regclass::text,polname","ORDER BY polname"],
+  ["'enabled',tgenabled,'definition',pg_get_triggerdef(oid)","'enabled','O','definition',pg_get_triggerdef(oid)"],
+  ["'definition',pg_get_triggerdef(oid)","'definition',tgname"],
+  ["pg_catalog.aclexplode(coalesce(c.relacl","pg_catalog.aclexplode(c.relacl||coalesce("],
+  ["pg_catalog.acldefault('s',c.relowner)","pg_catalog.acldefault('r',c.relowner)"],
+  ["WHEN x.grantee=0 THEN 'PUBLIC'","WHEN x.grantee=0 THEN 'postgres'"],
+  ["'privilege_type',x.privilege_type,'is_grantable',x.is_grantable","'privilege_type',x.privilege_type"],
+  ["END,x.privilege_type,x.is_grantable),'[]'::jsonb","END,x.is_grantable),'[]'::jsonb"],
+  ["pg_catalog.aclexplode(d.defaclacl)","pg_catalog.aclexplode(NULL)"],
+  ["coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))","p.proacl"],
+  ["jsonb_agg(config.setting ORDER BY config.setting)","jsonb_agg(config.setting)"],
+  ["pg_catalog.unnest(p.proconfig)","pg_catalog.unnest(NULL::text[])"],
+  ["'ctrl004-components:'||value::text","'ctrl004-components:{}'"],
+ ];
+ for(const [from,to] of mutations){assert.ok(source.includes(from),from);assert.throws(()=>validateCanonicalCtrl004Fingerprint(source.replaceAll(from,to)),undefined,from);}
+ const normalize=rows=>[...rows].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+ const grants=[{grantor:'guardian',grantee:'actor',privilege_type:'EXECUTE',is_grantable:false},{grantor:'guardian',grantee:'issuer',privilege_type:'EXECUTE',is_grantable:false}];
+ assert.deepEqual(normalize(grants),normalize([...grants].reverse()));
+ assert.notDeepEqual(normalize(grants),normalize([{...grants[0],is_grantable:true},grants[1]]));
+ assert.notDeepEqual(normalize(grants),normalize([grants[0]]));
+ assert.ok(!source.includes('pg_get_functiondef('),'physical proconfig order must not leak through deparsed full DDL');
+});
+
+import {ACTIVATION_REVIEW_KEYS,GRANT_KEYS,validateGrant,selectAuthority,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,CONSUMED_AUTHORIZATION_ID,CONSUMED_COMMAND_ID} from './ctrl004-runtime-contract.mjs';
+test('durable exact activation PASS is closed, connector-bound, and strictly before grant and ref update',()=>{
+ const f=authorityFixture(),select=(review=f.review,reviewCommentChange={},grantChange={},eventChange={})=>{
+  const reviewComment={...f.reviewComment,...reviewCommentChange,body:canonical(review)},grant={...f.grant,activation_review_body_sha256:sha(canonical(review)),...grantChange},comment={...f.comment,body:canonical(grant)},event={...f.event,pull_request:{...f.event.pull_request,...eventChange}};
+  return selectAuthority([[reviewComment,comment]],event,f.env,f.now);
+ };
+ assert.equal(select().review.review_id,f.review.review_id);
+ for(const key of ACTIVATION_REVIEW_KEYS){const review={...f.review};delete review[key];assert.throws(()=>select(review),undefined,key);}
+ for(const key of ['activation_parent','activation_review_id','activation_review_comment_id','activation_review_body_sha256','predecessor_authorization_id','predecessor_command_id']){const grant={...f.grant};delete grant[key];assert.throws(()=>validateGrant(grant,f.event,f.env,f.now),undefined,key);assert.ok(GRANT_KEYS.includes(key));}
+ for(const [key,value] of [['reviewer_context_id','root/ctrl004_implementer'],['reviewer_role','IMPLEMENTER'],['implementation_owner_state','ACTIVE'],['runtime_state','DISPATCHED'],['scope','SOURCE_ONLY'],['verdict','HOLD'],['status','DRAFT'],['task_state_claim','PASS'],['activation_commit','0'.repeat(40)],['activation_tree','0'.repeat(40)],['activation_parent','0'.repeat(40)],['workflow_sha256','0'.repeat(64)],['source_commit','0'.repeat(40)],['source_tree','0'.repeat(40)],['source_manifest_sha256','0'.repeat(64)]])assert.throws(()=>select({...f.review,[key]:value}),undefined,key);
+ assert.throws(()=>select(f.review,{updated_at:'2026-10-01T00:00:02Z'}),undefined,'edited review');
+ assert.throws(()=>select(f.review,{performed_via_github_app:null}),undefined,'non-connector review');
+ assert.throws(()=>select(f.review,{author_association:'CONTRIBUTOR'}),undefined,'non-owner review');
+ assert.throws(()=>select(f.review,{created_at:f.comment.created_at,updated_at:f.comment.created_at}),undefined,'review after/same as grant');
+ assert.throws(()=>select(f.review,{}, {},{updated_at:f.comment.created_at}),undefined,'grant after/same as ref update');
+ const duplicate={...f.reviewComment,id:99999,html_url:f.reviewComment.html_url.replace(String(f.reviewComment.id),'99999')};
+ assert.throws(()=>selectAuthority([[f.reviewComment,duplicate,f.comment]],f.event,f.env,f.now),undefined,'duplicate review');
+ assert.throws(()=>selectAuthority([[f.reviewComment,{...duplicate,body:'malformed '+f.review.review_id},f.comment]],f.event,f.env,f.now),undefined,'malformed duplicate review');
+ assert.throws(()=>select(f.review,{}, {activation_review_comment_id:99999}),undefined,'review comment id mismatch');
+ assert.throws(()=>select(f.review,{}, {activation_review_body_sha256:'0'.repeat(64)}),undefined,'review body mismatch');
+ for(const [key,value] of [['predecessor_authorization_id','VXA-AUTH-CTRL004-RUNTIME-20260913-003'],['predecessor_command_id','VXA-CMD-CTRL004-RUNTIME-20260913-003']]){assert.throws(()=>validateGrant({...f.grant,[key]:value},f.event,f.env,f.now),/predecessor binding/,key);assert.throws(()=>select({...f.review,[key]:value}),undefined,key);}
+ assert.throws(()=>validateGrant({...f.grant,authorization_id:CONSUMED_AUTHORIZATION_ID},{...f.event},{...f.env,CTRL004_AUTHORIZATION_ID:CONSUMED_AUTHORIZATION_ID},f.now),/consumed runtime authority/);
+ assert.throws(()=>validateGrant({...f.grant,command_id:CONSUMED_COMMAND_ID},f.event,f.env,f.now),/consumed runtime authority/);
+ assert.throws(()=>select({...f.review,authorization_id:'VXA-AUTH-CTRL004-RUNTIME-SYNTHETIC-006'}),undefined,'review future authorization mismatch');
+ assert.throws(()=>select({...f.review,command_id:'VXA-CMD-CTRL004-RUNTIME-SYNTHETIC-006'}),undefined,'review future command mismatch');
+});
+
+test('canonical component evidence is bounded, digest-bound, and retains exact path old/new differences',()=>{
+ const payload={columns:[['build_action.grants','status',2,'text',true,'','','active']],relations:[['grants','r',true,true,'owner',[{grantor:'owner',grantee:'PUBLIC',privilege_type:'SELECT',is_grantable:false}]]],triggers:['CREATE TRIGGER exact'],functions:[['f()','CREATE FUNCTION f()','owner',[{grantor:'owner',grantee:'actor',privilege_type:'EXECUTE',is_grantable:false}],['search_path=pg_catalog']]],constraints:[['c','grants','CHECK (true)']],policies:[['p','grants','r','true','true']],default_acls:[],['data:grants']:[{id:'1',status:'active'}]};
+ const raw=JSON.stringify(payload),digest=sha(raw),stdout=`ctrl004-components:${raw}\nctrl004-fingerprint:${digest}\n`,before=parseCtrl004FingerprintEvidence(stdout);
+ assert.equal(before.digest,digest);assert.deepEqual(before.payload,payload);assert.equal(before.bytes,Buffer.byteLength(raw));
+ const changed=structuredClone(payload);changed.relations[0][2]=false;changed['data:grants'][0].status='cancelled';delete changed.columns[0][7];changed.triggers=[];
+ const changedRaw=JSON.stringify(changed),after=parseCtrl004FingerprintEvidence(`ctrl004-components:${changedRaw}\nctrl004-fingerprint:${sha(changedRaw)}\n`),comparison=compareCtrl004FingerprintEvidence(before,after);
+ assert.equal(comparison.equal,false);assert.deepEqual(comparison.differences.map(x=>x.path),['/columns/0/7','/data:grants/0/status','/relations/0/2','/triggers/0']);
+ assert.deepEqual(comparison.differences[0].old,{present:true,value:'active'});assert.deepEqual(comparison.differences[0].new,{present:true,value:null});
+ assert.throws(()=>parseCtrl004FingerprintEvidence(`ctrl004-components:${raw}\nctrl004-fingerprint:${'0'.repeat(64)}\n`),/digest mismatch/);
+ assert.throws(()=>parseCtrl004FingerprintEvidence(`ctrl004-components:${'x'.repeat(262145)}\nctrl004-fingerprint:${digest}\n`),/invalid or oversized/);
+ const bounded=compareCtrl004FingerprintEvidence(before,after,2);
+ assert.equal(bounded.schema,'CTRL004-FINGERPRINT-COMPARISON/v2');assert.equal(bounded.complete,false);assert.equal(bounded.overflow,true);assert.equal(bounded.overflow_at_least,3);assert.equal(bounded.differences.length,2);
+});
+
+test('fingerprint inequality saves bounded exact comparison evidence before either failure is thrown',()=>{
+ const base={};for(let i=0;i<520;i++)base['field'+String(i).padStart(3,'0')]=i;
+ const changed=Object.fromEntries(Object.entries(base).map(([k,v])=>[k,v+1])),before={payload:base,digest:sha(JSON.stringify(base))},after={payload:changed,digest:sha(JSON.stringify(changed))};
+ for(const [name,message] of [['noop','checksum noop changed catalog/data'],['restore','backup restore content/catalog mismatch']]){
+  const saved=[];
+  assert.throws(()=>saveAndEnforceFingerprintComparison({before,after,name,expectedDigest:before.digest,observedDigest:after.digest,save:(path,value)=>saved.push({path,value})}),new RegExp(message));
+  assert.equal(saved.length,1);assert.equal(saved[0].path,'fingerprint-comparison-'+name+'.json');assert.equal(saved[0].value.schema,'CTRL004-FINGERPRINT-COMPARISON/v2');assert.equal(saved[0].value.complete,false);assert.equal(saved[0].value.overflow,true);assert.equal(saved[0].value.overflow_at_least,513);assert.equal(saved[0].value.differences.length,512);assert.equal(saved[0].value.task_state_claim,'NONE');
+ }
+});
+
+test('failure comparison verifier reconstructs digest-bound payloads before accepting diagnostics',()=>{
+ const directory=fs.mkdtempSync(join(structuralEvidence,'ctrl004-fingerprint-failure-')),phases=[];
+ const payloads={
+  'fingerprint-before-backup':{relations:[{name:'grants',rls:true}]},
+  'fingerprint-after-restore':{relations:[{name:'grants',rls:false}]}
+ };
+ const parsed={};
+ for(const [name,payload] of Object.entries(payloads)){
+  const capture='commands/'+name+'/metadata.json',captureDir=dirname(join(directory,capture));fs.mkdirSync(captureDir,{recursive:true});
+  const raw=JSON.stringify(payload),digest=sha(raw),stdout=`ctrl004-components:${raw}\nctrl004-fingerprint:${digest}\n`;parsed[name]=parseCtrl004FingerprintEvidence(stdout);
+  fs.writeFileSync(join(captureDir,'metadata.json'),JSON.stringify({command:'psql'}));fs.writeFileSync(join(captureDir,'stdout.bin'),stdout);
+  fs.writeFileSync(join(directory,name+'.json'),JSON.stringify({schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase:name,digest,payload,payload_utf8_bytes:Buffer.byteLength(raw),task_state_claim:'NONE'}));phases.push({name,capture_paths:[capture]});
+ }
+ const comparison={...compareCtrl004FingerprintEvidence(parsed['fingerprint-before-backup'],parsed['fingerprint-after-restore']),task_state_claim:'NONE'},path=join(directory,'fingerprint-comparison-restore.json');fs.writeFileSync(path,JSON.stringify(comparison));
+ assert.deepEqual(verifyFingerprintComparisonEvidence(directory,phases,'restore'),comparison);
+ fs.writeFileSync(path,JSON.stringify({...comparison,before_digest:'0'.repeat(64)}));assert.throws(()=>verifyFingerprintComparisonEvidence(directory,phases,'restore'),/comparison evidence mismatch/);
+});
+
+test('semantic fingerprint model ignores only ACL/config order and NULL/default ACL representation',()=>{
+ const normalize=value=>{
+  const copy=structuredClone(value),sort=rows=>[...rows].sort((a,b)=>canonical(a).localeCompare(canonical(b)));
+  for(const schema of copy.schemas)schema.acl=sort(schema.acl??schema.default_acl);
+  for(const relation of copy.relations)relation.acl=sort(relation.acl??relation.default_acl);
+  for(const column of copy.columns)column.acl=sort(column.acl??[]);
+  for(const fn of copy.functions){fn.acl=sort(fn.acl??fn.default_acl);fn.config=sort(fn.config);fn.transform_types=sort(fn.transform_types);}
+  copy.default_acls=sort(copy.default_acls.map(row=>({...row,acl:sort(row.acl)})));
+  return canonical(copy);
+ };
+ const grantA={grantor:'owner',grantee:'PUBLIC',privilege_type:'SELECT',is_grantable:false},grantB={grantor:'owner',grantee:'actor',privilege_type:'UPDATE',is_grantable:true};
+ const state={schemas:[{name:'build_action',owner:'owner',acl:null,default_acl:[grantA,grantB]}],relations:[{name:'grants',kind:'r',rls:true,force_rls:true,owner:'owner',acl:null,default_acl:[grantA,grantB]}],columns:[{relation:'grants',name:'status',type:'text',not_null:true,acl:[]}],data:{grants:[{id:1,status:'active'}]},functions:[{name:'f()',definition:'RETURN 1',sql_body:'RETURN 1',owner:'owner',acl:[grantA,grantB],default_acl:[grantA],config:['search_path=pg_catalog','statement_timeout=1s'],transform_types:['integer','text']}],constraints:['CHECK true'],policies:[{name:'owner_only',roles:['owner'],permissive:true}],triggers:[{name:'audit',enabled:'O'}],default_acls:[{role:'owner',type:'r',acl:[grantA,grantB]}]};
+ const physical=structuredClone(state);physical.schemas[0].acl=[grantB,grantA];physical.relations[0].acl=[grantB,grantA];physical.columns[0].acl=null;physical.functions[0].acl.reverse();physical.functions[0].config.reverse();physical.functions[0].transform_types.reverse();physical.default_acls[0].acl.reverse();
+ assert.equal(normalize(state),normalize(physical),'physical order and NULL/default-equivalent ACL must normalize equally');
+ const changes=[x=>x.schemas[0].owner='other',x=>x.schemas[0].acl=[grantA],x=>x.relations[0].rls=false,x=>x.columns[0].name='other',x=>x.columns[0].acl=[grantA],x=>x.data.grants[0].status='cancelled',x=>x.functions[0].definition='RETURN 2',x=>x.functions[0].sql_body='RETURN 2',x=>x.functions[0].transform_types=['integer'],x=>x.constraints[0]='CHECK false',x=>x.policies[0].roles=['PUBLIC'],x=>x.policies[0].permissive=false,x=>x.triggers[0].name='other',x=>x.triggers[0].enabled='D',x=>x.functions[0].acl[0].is_grantable=true,x=>x.functions[0].config[0]='search_path=public'];
+ for(const change of changes){const changed=structuredClone(state);change(changed);assert.notEqual(normalize(state),normalize(changed));}
 });
