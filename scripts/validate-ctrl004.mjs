@@ -8,6 +8,18 @@ import {validateFixtureSource} from '../ci/regressions/ctrl004-fixture-source-ch
 const root=resolve(import.meta.dirname,'..'),prefix='docs/evidence/ctrl004-source-20260910';
 const sha=b=>createHash('sha256').update(b).digest('hex'),read=p=>fs.readFileSync(join(root,p));
 const list=d=>{const a=[];for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.name==='.git')continue;const p=join(d,e.name);if(e.isSymbolicLink())throw Error('source symlink forbidden');if(e.isDirectory())a.push(...list(p));else if(e.isFile())a.push(relative(root,p));}return a.sort();};
+const runtimeRepairPath='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-sequence-recovery-20260913';
+const runtimeBeforePath=runtimeRepairPath+'/before/db/tests/ctrl004_bootstrap_denials.sql';
+const runtimeFailurePath=runtimeRepairPath+'/RUNTIME_FAILURE.json';
+const runtimeFailureSha256='10753c910d1f12c08ffa18fde5c11d2b6ca1510936ffa341d5b932c52cf617c9';
+export function validateRuntimeRepairEvidence(paths,failureBytes){
+ const expected=[runtimeBeforePath,runtimeFailurePath].sort();
+ if(canonical([...paths].sort())!==canonical(expected))throw Error('runtime repair evidence paths must be the exact closed two-file set');
+ if(failureBytes.length!==620||sha(failureBytes)!==runtimeFailureSha256)throw Error('runtime failure evidence immutable identity');
+ const failure=JSON.parse(failureBytes);
+ if(failure.schema!=='VXA-CTRL004-RUNTIME-FAILURE/v1'||failure.status!=='RUNTIME_FAILED'||failure.task_state_claim!=='NONE'||failure.activation_commit!=='710da5c5d89fd8035d72971f093931266d15fabb'||failure.activation_tree!=='acea8711f50f6d1d9580df9067eea088a5fc1221'||failure.run_id!==34776395343||failure.run_attempt!==1||failure.job_id!==103775187631||failure.grant_comment!==5655395288||failure.phase!=='checksum-conflict'||failure.sqlstate!=='42809'||failure.error!=='relation coordinator_fence_tokens does not have a composite type'||failure.cleanup?.status!=='COMPLETE'||failure.cleanup?.containers_remaining!==0||failure.evidence?.files!==1746||failure.evidence?.manifest_bytes!==462551||failure.evidence?.manifest_sha256!=='2d58e1e6a9b6c72009eedb936cdbd2d4efc14da80f7de5d3940c3dc05a02353c')throw Error('runtime failure evidence fields');
+ return true;
+}
 export function validateSource(){
  if(process.versions.node!=='24.19.0')throw Error('exact Node24.19.0 required');
  const failures=[],check=(p,m)=>{if(!p)failures.push(m);};
@@ -35,11 +47,13 @@ export function validateSource(){
  // Revision 2 preserves the complete rejected first specimen, not a reset.
  const focused=repairPrefix+'/focused-lexical-20260913';
  const boundary=repairPrefix+'/psql-command-boundary-20260913';
- const runtimeRepair=repairPrefix+'/runtime-sequence-recovery-20260913';
- const runtimeBefore=runtimeRepair+'/before/db/tests/ctrl004_bootstrap_denials.sql';
+ const runtimeRepair=runtimeRepairPath;
+ const runtimeBefore=runtimeBeforePath;
  const runtimeBeforeBytes=read(runtimeBefore);
  check(runtimeBeforeBytes.length===25829&&sha(runtimeBeforeBytes)==='20f2dcf5b5306eeda3198ab1c11579e93a36e507c18ab9caa06b3f345b403027','runtime repair preserves exact pre-failure fixture');
  check(createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${runtimeBeforeBytes.length}\0`),runtimeBeforeBytes])).digest('hex')==='12e9f225e59754e1ae35b41bc9f7373445533a1d','runtime repair predecessor Git blob');
+ const runtimeNames=names.filter(p=>p.startsWith(runtimeRepair+'/'));
+ if(names.includes(runtimeFailurePath)){try{validateRuntimeRepairEvidence(runtimeNames,read(runtimeFailurePath));}catch(e){failures.push(e.message);}}else failures.push('missing exact runtime failure evidence');
  const revision=repairPrefix+'/revision2',priorBytes=read(revision+'/BASELINE_MANIFEST.json');
  check(sha(priorBytes)==="dc604c64ebafc335a42f3b1cc6d4ba9ca950c665d30c4ead3a90f9fb9be493dc"&&priorBytes.length===70628,'exact first-specimen manifest identity');
  const prior=JSON.parse(priorBytes),priorNames=new Set(prior.map(f=>f.path));

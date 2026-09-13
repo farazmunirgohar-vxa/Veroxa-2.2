@@ -525,3 +525,20 @@ test('sequence rows use explicit fields instead of unsupported composite convers
  assert.equal(fixtureSource.split(block).length-1,1);
  for(const [from,to] of [["v_relation.relkind='S'","v_relation.relkind='r'"],["''last_value'',last_value","''last_value'',NULL"],["''log_cnt'',log_cnt","''log_cnt'',NULL"],["''is_called'',is_called","''is_called'',NULL"],["ORDER BY last_value,log_cnt,is_called","ORDER BY last_value"]])assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);
 });
+
+import {validateRuntimeRepairEvidence} from '../../scripts/validate-ctrl004.mjs';
+test('runtime repair evidence is an exact closed set with immutable observed failure bytes',()=>{
+ const prefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-sequence-recovery-20260913';
+ const paths=[prefix+'/before/db/tests/ctrl004_bootstrap_denials.sql',prefix+'/RUNTIME_FAILURE.json'];
+ const bytes=fs.readFileSync(new URL('../../'+paths[1],import.meta.url));
+ assert.equal(validateRuntimeRepairEvidence(paths,bytes),true);
+ for(const changed of [paths.slice(1),[...paths,prefix+'/UNBOUND.txt'],[...paths,prefix+'/fabricated/RUNTIME_FAILURE.json']])assert.throws(()=>validateRuntimeRepairEvidence(changed,bytes));
+ const failure=JSON.parse(bytes);
+ for(const key of Object.keys(failure)){
+  const changed=structuredClone(failure);delete changed[key];
+  assert.throws(()=>validateRuntimeRepairEvidence(paths,Buffer.from(JSON.stringify(changed))),undefined,key);
+ }
+ assert.throws(()=>validateRuntimeRepairEvidence(paths,Buffer.concat([bytes,Buffer.from('\n')])));
+ const fabricated=Buffer.from(JSON.stringify({...failure,status:'RUNTIME_PASSED'}));
+ assert.throws(()=>validateRuntimeRepairEvidence(paths,fabricated));
+});
