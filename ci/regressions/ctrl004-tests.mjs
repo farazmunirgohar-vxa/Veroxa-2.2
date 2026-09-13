@@ -261,7 +261,7 @@ test('actual shared authority entry rejects pagination and byte growth with full
 test('native fixture has closed cases, isolated writes, complete state and explicit release probes',()=>{
  const fixture=fs.readFileSync(new URL('../../db/tests/ctrl004_bootstrap_denials.sql',import.meta.url),'utf8');
  for(const id of DENIAL_CASES)assert.ok(fixture.includes("'"+id+"'"),id);
- assert.match(fixture,/current_database\(\)<>CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END/);
+ assert.deepEqual(fixtureFindings(fixture),[],'finite guarded target, grammar hazards and complete state-source checks');
  assert.match(fixture,/a IN\('setup','restore'\) AND c='NONE'/);assert.match(fixture,/a NOT IN\('init','setup','state','release','restore','absent','primary-state'\)/);
  assert.ok(fixture.indexOf('denial fixture target containment')<fixture.indexOf('CREATE SCHEMA ctrl004_denial_fixture'));
  for(const required of ['prior denial case was not restored','setup baseline migration mismatch','GET DIAGNOSTICS affected=ROW_COUNT','restored migration mismatch','pg_try_advisory_xact_lock','pg_prepared_xacts','backend_type=\'client backend\'','denial clone containment incomplete','pg_attribute','pg_default_acl','pg_constraint','pg_index','pg_policy','pg_trigger','pg_roles','pg_auth_members',"c.relkind IN('r','p','S')"] )assert.ok(fixture.includes(required),required);
@@ -270,9 +270,252 @@ test('native fixture has closed cases, isolated writes, complete state and expli
  assert.doesNotMatch(fixture,/\\(?:i|ir|!|copy)\b|COPY[^;]*PROGRAM|CREATE (?:OR REPLACE )?FUNCTION (?!pg_temp\.)|DROP ROLE|CREATE ROLE|ALTER ROLE/);
 });
 
+import {tokens as fixtureTokens,syntaxFindings,fixtureFindings,validateFixtureSource} from './ctrl004-fixture-source-checks.mjs';
+const fixtureSource=fs.readFileSync(new URL('../../db/tests/ctrl004_bootstrap_denials.sql',import.meta.url),'utf8');
+const exactFailedFixture=fs.readFileSync(new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/before/db/tests/ctrl004_bootstrap_denials.sql',import.meta.url),'utf8');
+test('fixture source oracle rejects the exact failed native input without claiming SQL execution',()=>{
+ assert.equal(Buffer.byteLength(exactFailedFixture),9805);
+ assert.equal(sha(exactFailedFixture),'ab5f7c554dd8b411e9b3366de0a33597e75b407854a5d779abc18a408f9b8812');
+ const findings=fixtureFindings(exactFailedFixture);
+ for(const f of ['BARE_CASE_IF','RECORD_ALIAS_COLLISION','CATALOG_pg_sequence',"PAYLOAD_'global_default_acls'"])assert.ok(findings.includes(f),f);
+ assert.throws(()=>validateFixtureSource(exactFailedFixture));
+ assert.deepEqual(validateFixtureSource(fixtureSource),{status:'FINITE_FIXTURE_SOURCE_CHECKS_COMPLETE',sql_executed:false,postgresql_grammar_proven:false});
+});
+test('CASE grammar checks distinguish nesting and lexical quoting from semicolon assignments',()=>{
+ const mapping="CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END";
+ for(const expr of [mapping,'CASE WHEN a=1 THEN true ELSE false END'])assert.ok(syntaxFindings(`BEGIN IF x<>${expr} THEN RAISE EXCEPTION 'bad'; END IF; END`).includes('BARE_CASE_IF'));
+ for(const body of [`BEGIN IF x<>(${mapping}) THEN NULL; END IF; END`,`BEGIN IF (x<>${mapping}) THEN NULL; END IF; END`,`DECLARE target text; BEGIN target:=${mapping}; IF x<>target THEN NULL; END IF; END`,"BEGIN IF x='CASE THEN' THEN NULL; END IF; END","BEGIN IF x=$tag$CASE THEN$tag$ THEN NULL; END IF; END","BEGIN IF x /* CASE /* nested THEN */ THEN */ =1 THEN NULL; END IF; END","BEGIN IF x=1 -- CASE THEN\n THEN NULL; END IF; END"]){assert.ok(!syntaxFindings(body).includes('BARE_CASE_IF'),body);}
+ assert.throws(()=>fixtureTokens("'unclosed"));assert.throws(()=>fixtureTokens('/* unclosed'));assert.throws(()=>fixtureTokens('$tag$unclosed'));
+ assert.equal(fixtureTokens("SELECT 'it''s CASE',\"CASE\"; -- THEN").filter(t=>t.v==='case').length,0);
+ assert.ok(syntaxFindings("BEGIN IF x=$tag$CASE THEN$tag$ OR CASE WHEN y THEN true ELSE false END THEN NULL; END IF; END").includes('BARE_CASE_IF'));
+});
+test('safe grouped and separately assigned closed target forms remain eligible',()=>{
+ const old="current_database()<>(CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END)";
+ const grouped=fixtureSource.replace(old,"(current_database()<>CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END)");
+ assert.deepEqual(fixtureFindings(grouped),[]);
+ const assigned=fixtureSource.replace("c text:=current_setting('ctrl004.denial_case');","c text:=current_setting('ctrl004.denial_case'); target text;").replace(' IF '+old," target:=CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END;\n IF current_database()<>target");
+ assert.deepEqual(fixtureFindings(assigned),[]);
+ assert.deepEqual(fixtureFindings(fixtureSource.replace('current_database()<>(',"current_database()<> /* CASE THEN inert comment */ (")),[]);
+});
+test('record aliases reject whole-row and field ambiguity but preserve explicit qualification',()=>{
+ for(const select of ['to_jsonb(r)','r.oid','r.*'])assert.ok(syntaxFindings(`DECLARE r record; BEGIN SELECT ${select} FROM pg_roles r; END`).includes('RECORD_ALIAS_COLLISION'));
+ for(const body of ['DECLARE v_relation record; BEGIN SELECT to_jsonb(role_row) FROM pg_roles role_row; END','<<blk>> DECLARE r record; BEGIN SELECT blk.r FROM pg_roles r; END','DECLARE r record; BEGIN SELECT role_row.oid FROM pg_roles role_row; END'])assert.deepEqual(syntaxFindings(body),[]);
+ for(const policy of ['use_variable','use_column'])assert.ok(syntaxFindings(`#variable_conflict ${policy}\nDECLARE r record; BEGIN NULL; END`).includes('CONFLICT_POLICY_WEAKENED'));
+});
+test('fixture source guard mutations and added readonly-branch SQL are rejected',()=>{
+ const mutations=[['current_database()<>(CASE','current_database()<>CASE'],["WHEN 'primary-state' THEN 'ctrl003_ci'","WHEN 'primary-state' THEN 'postgres'"],["IF a NOT IN('init','setup','state','release','restore','absent','primary-state')","IF false"],["IF c NOT IN('NONE'","IF c NOT IN('OTHER'"],["a NOT IN('setup','restore') AND c<>'NONE'","false"],["RAISE EXCEPTION 'denial fixture target containment'","NULL"],["BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;","BEGIN;"],["SELECT 'ctrl004-denial-state:'||pg_temp.ctrl004_denial_state();","DELETE FROM build_control.schema_migrations; SELECT 'ctrl004-denial-state:'||pg_temp.ctrl004_denial_state();"]];
+ for(const [from,to]of mutations){assert.ok(fixtureSource.includes(from),from);assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);}
+ assert.throws(()=>validateFixtureSource('DELETE FROM build_control.schema_migrations;\n'+fixtureSource));
+ assert.throws(()=>validateFixtureSource(fixtureSource.replace("SELECT :'denial_action'='init' AS do_init","SELECT :'denial_action'='state' AS do_init")));
+ assert.throws(()=>validateFixtureSource(fixtureSource.replace(" IF session_user<>'postgres'"," RETURN;\n IF session_user<>'postgres'")));
+});
+test('catalog omissions cannot be hidden by comments or dead quoted markers',()=>{
+ for(const name of ['pg_sequence','pg_default_acl','pg_depend','pg_shdepend','pg_type','pg_enum','pg_range','pg_rewrite','pg_inherits','pg_partitioned_table','pg_db_role_setting']){
+  const changed=fixtureSource.replaceAll(name,'not_'+name)+`\n-- ${name}\nSELECT '${name}';\n`;
+  assert.throws(()=>validateFixtureSource(changed),undefined,name);
+ }
+ for(const [from,to]of [["WHERE s.seqrelid=ANY(v_rel)","WHERE false"],["WHERE d.defaclnamespace=0;","WHERE d.defaclnamespace<>0;"],["RETURN payload;","RETURN '{}'::jsonb;"],["FROM %I.%I t","FROM %I.%I t WHERE false"]]){assert.ok(fixtureSource.includes(from));assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);}
+ for(const from of ["OR EXISTS(SELECT FROM pg_operator o WHERE o.oprnamespace=ANY(v_ns))","THEN RAISE EXCEPTION 'unsupported protected logical catalog class'; END IF;"])assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,'/* omitted */')));
+});
+test('fixed sensitivity witnesses reject marker-only, nonrollback, wrong delta and position changes',()=>{
+ const mutations=[['CACHE 2;','CACHE 3;'],['GRANT SELECT ON TABLES TO PUBLIC;','GRANT INSERT ON TABLES TO PUBLIC;'],['ROLLBACK;','COMMIT;'],["'2'::jsonb);","'1'::jsonb);"],["IF v_mutated IS DISTINCT FROM v_expected THEN RAISE EXCEPTION 'sequence sensitivity unexpected logical delta'; END IF;",'NULL;'],["RAISE EXCEPTION 'sequence rollback full logical mismatch'",'NULL'],["RAISE EXCEPTION 'default ACL rollback full logical mismatch'",'NULL'],["IF v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb","IF false"],["ALTER SEQUENCE build_control.coordinator_fence_tokens CACHE 2;","PERFORM nextval('build_control.coordinator_fence_tokens');"]];
+ for(const [from,to]of mutations){assert.ok(fixtureSource.includes(from),from);assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);}
+ const init=fixtureSource.split('\\if :do_init\n')[1].split('\\endif')[0];
+ assert.equal((init.match(/^ROLLBACK;$/gm)??[]).length,2);
+ for(const probe of ['sequence','default-acl'])for(const stage of ['baseline','mutated','restored'])assert.ok(init.includes(`ctrl004-sensitivity-${probe}-${stage}:`));
+ assert.equal((init.match(/pg_temp\.ctrl004_denial_payload\(\)/g)??[]).length,8,'every probe baseline/current/mutated/restored reads the shared complete payload');
+});
+
 import {validateTransportReservation} from './ctrl004-evidence.mjs';
 test('expanded transport reservation admits exact partition limits and rejects each overflow',()=>{
  assert.equal(validateTransportReservation({source:8388608,authority:16777216,other:8388608}),true);
  for(const key of ['source','authority','other'])for(const value of [-1,NaN,Infinity,null,undefined])assert.throws(()=>validateTransportReservation({source:0,authority:0,other:0,[key]:value}));
  for(const [key,limit]of [['source',8388608],['authority',16777216],['other',8388608]])assert.throws(()=>validateTransportReservation({source:0,authority:0,other:0,[key]:limit+1}));
+});
+
+// D3-04 strategy 2: retain all 37 earlier tests verbatim, then exercise actual
+// statement ownership. Specimens are source text only; none is sent to SQL.
+const structuralEvidence=process.env.CTRL004_TIME_TEST_EVIDENCE_DIR;
+let structuralCaseNumber=0;
+function structuralCase(description,source,accept=false){
+ const findings=fixtureFindings(source),record={case_number:++structuralCaseNumber,description,expected_rejection:!accept,actual_rejection:findings.length>0,findings,source_sha256:sha(source),source_bytes:Buffer.byteLength(source),sql_executed:false};
+ if(structuralEvidence){
+  const directory=structuralEvidence+'/fixture-structure-v2';fs.mkdirSync(directory,{recursive:true});
+  const name=String(structuralCaseNumber).padStart(4,'0');
+  fs.writeFileSync(directory+'/'+name+'.sql.txt',source,{flag:'wx'});
+  fs.writeFileSync(directory+'/'+name+'.json',JSON.stringify(record),{flag:'wx'});
+ }
+ assert.equal(findings.length===0,accept,description+' '+findings.join('; '));
+}
+test('independent eight executable-context false acceptances are now rejected as exact raw specimens',()=>{
+ for(const id of ['A03','A04','A10','A11','A12','A13','A14','A15']){
+  const text=fs.readFileSync(new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/revision2/counterexamples/'+id+'.sql.txt',import.meta.url),'utf8');
+  structuralCase('independent exact '+id,text);
+ }
+});
+test('ordered preguard structure rejects every extra executable statement and psql bypass',()=>{
+ const boundary=fixtureSource.indexOf('DO $$\nDECLARE a text');
+ for(const executable of ["DO $x$ BEGIN DELETE FROM build_control.schema_migrations; END $x$;", "DO $x$ BEGIN CREATE TABLE public.ctrl004_probe(n integer); END $x$;",'SELECT 1;',"SELECT 'DO $$ BEGIN RAISE EXCEPTION THEN END $$';",'BEGIN;','COMMIT;','\\set ON_ERROR_STOP off','\\unset ON_ERROR_STOP','\\set on_error_stop on','\\gexec']){
+  for(const position of [0,boundary])structuralCase('extra preguard '+position+' '+executable,fixtureSource.slice(0,position)+executable+'\n'+fixtureSource.slice(position));
+ }
+ for(const from of ['\\set ON_ERROR_STOP on','\\set VERBOSITY verbose']){
+  structuralCase('remove setting '+from,fixtureSource.replace(from,''));
+  structuralCase('psql false around setting '+from,fixtureSource.replace(from,'\\if false\n'+from+'\n\\endif'));
+ }
+ for(const value of ['off','false','0',"'on'",':enabled'])structuralCase('unsupported error-stop '+value,fixtureSource.replace('\\set ON_ERROR_STOP on','\\set ON_ERROR_STOP '+value));
+ for(const name of ['on_error_stop','On_Error_Stop'])structuralCase('case-sensitive psql variable '+name,fixtureSource.replace('ON_ERROR_STOP',name));
+ for(const command of ['SET','Set'])structuralCase('case-sensitive psql command '+command,fixtureSource.replace('\\set ON_ERROR_STOP','\\'+command+' ON_ERROR_STOP'));
+ for(const condition of ['false','0',':do_state',':do_setup'])structuralCase('conditional whole guard '+condition,fixtureSource.replace('DO $$\nDECLARE a text',()=>'\\if '+condition+'\nDO $$\nDECLARE a text').replace("END $$;\nSELECT :'denial_action'",()=>"END $$;\n\\endif\nSELECT :'denial_action'"));
+});
+test('each mandatory containment and probe assertion has its real direct executable parent',()=>{
+ const guard=fixtureSource.slice(fixtureSource.indexOf('DO $$\nDECLARE a text'),fixtureSource.indexOf("SELECT :'denial_action'"));
+ const init=fixtureSource.split('\\if :do_init\n')[1].split('\\endif')[0];
+ const assertions=[...guard.split('\n'),...init.split('\n')].filter(l=>/^ IF .* THEN RAISE EXCEPTION .* END IF;$/.test(l));
+ assert.ok(assertions.length>=20);
+ for(const line of assertions){
+  for(const condition of ['false','NULL'])structuralCase('dead direct assertion '+condition+' '+line,fixtureSource.replace(line,' IF '+condition+' THEN\n'+line+'\n END IF;'));
+  structuralCase('unconditional return before assertion '+line,fixtureSource.replace(line,' RETURN;\n'+line));
+ }
+});
+test('complete payload queries and sole final return cannot move into dead or alternate contexts',()=>{
+ const start=fixtureSource.indexOf('CREATE FUNCTION pg_temp.ctrl004_denial_payload'),end=fixtureSource.indexOf('CREATE FUNCTION pg_temp.ctrl004_denial_state');
+ const body=fixtureSource.slice(start,end),queries=body.split('\n').filter(l=>/^ SELECT /.test(l));
+ assert.ok(queries.length>=30);
+ for(const line of queries.filter(l=>l.endsWith(';'))){
+  structuralCase('dead catalog query '+line,fixtureSource.replace(line,' IF false THEN\n'+line+'\n END IF;'));
+  structuralCase('return preceding catalog query '+line,fixtureSource.replace(line," RETURN '{}'::jsonb;\n"+line));
+ }
+ for(const value of ["'{}'::jsonb",'NULL','payload'])structuralCase('early payload return '+value,fixtureSource.slice(0,start)+body.replace('BEGIN\n','BEGIN\n RETURN '+value+';\n')+fixtureSource.slice(end));
+ structuralCase('return moved ahead of absence rejection',fixtureSource.replace(" IF EXISTS(SELECT FROM pg_class c WHERE c.oid=ANY(v_rel)"," RETURN payload;\n IF EXISTS(SELECT FROM pg_class c WHERE c.oid=ANY(v_rel)"));
+ structuralCase('snapshot selector routed to setup',fixtureSource.replace("IN('init','state','primary-state') AS do_snapshot","IN('setup','state','primary-state') AS do_snapshot"));
+ structuralCase('snapshot branch disabled',fixtureSource.replace('\\if :do_snapshot','\\if false'));
+ structuralCase('init branch disabled',fixtureSource.replace('\\if :do_init','\\if false'));
+});
+test('structural contract binds real rollback, witness order and exact query deltas',()=>{
+ for(const probe of ['sequence','default-acl']){
+  structuralCase('success before mutation '+probe,fixtureSource.replace("SELECT 'ctrl004-sensitivity-"+probe+"-ok';",'').replace("INSERT INTO pg_temp.ctrl004_sensitivity_baseline VALUES('"+probe+"'","SELECT 'ctrl004-sensitivity-"+probe+"-ok';\nINSERT INTO pg_temp.ctrl004_sensitivity_baseline VALUES('"+probe+"'"));
+ }
+ for(const change of [['ROLLBACK;','SELECT \'ROLLBACK;\';'],['v_mutated:=pg_temp.ctrl004_denial_payload();','v_mutated:=v_baseline;'],['RETURN payload;','RETURN payload; RETURN \'{}\'::jsonb;'],['WHERE s.seqrelid=ANY(v_rel)','WHERE s.seqrelid=ANY(v_rel) AND false'],['WHERE d.defaclnamespace=0;','WHERE d.defaclnamespace=0 AND false;']])structuralCase('complete statement altered '+change[0],fixtureSource.replace(...change));
+ const marker="IF v_mutated IS DISTINCT FROM v_expected THEN RAISE EXCEPTION 'sequence sensitivity unexpected logical delta'; END IF;";
+ structuralCase('assertion preserved only in quoted dynamic text',fixtureSource.replace(marker,"PERFORM '"+marker.replaceAll("'","''")+"';"));
+ structuralCase('exception handler bypasses guard',fixtureSource.replace("END $$;\nSELECT :'denial_action'",()=>"EXCEPTION WHEN OTHERS THEN NULL; END $$;\nSELECT :'denial_action'"));
+});
+test('supported structural safe equivalents are not one exact replacement spelling',()=>{
+ structuralCase('baseline',fixtureSource,true);
+ structuralCase('CRLF whitespace',fixtureSource.replaceAll('\n','\r\n'),true);
+ structuralCase('nested comments around outer SQL', '/* outer /* nested */ harmless */\n'+fixtureSource+'\n-- end',true);
+ for(const value of ['on','ON','true','TRUE','1'])structuralCase('psql documented enabled spelling '+value,fixtureSource.replace('ON_ERROR_STOP on','ON_ERROR_STOP '+value),true);
+ const guard=fixtureSource.slice(fixtureSource.indexOf('DO $$\nDECLARE a text'),fixtureSource.indexOf("SELECT :'denial_action'"));
+ const grouped=guard.replace(/^ IF (.*) THEN RAISE EXCEPTION (.*)$/gm,' IF (($1)) THEN RAISE EXCEPTION $2');
+ structuralCase('all complete containment predicates grouped',fixtureSource.replace(guard,()=>grouped),true);
+ const target="current_database()<>(CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END)";
+ for(const name of ['target','expected_target','closed_database']){
+  const s=fixtureSource.replace("c text:=current_setting('ctrl004.denial_case');","c text:=current_setting('ctrl004.denial_case'); "+name+' text;').replace(' IF '+target,name+":=(CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END);\n IF (current_database()<>"+name+')');
+  structuralCase('fresh immediate target assignment '+name,s,true);
+ }
+ function caseAndTags(text,level=0){
+  let out='',offset=0,index=0;
+  for(const t of fixtureTokens(text)){
+   out+=text.slice(offset,t.start);let raw=t.raw;
+   const line=text.slice(text.lastIndexOf('\n',t.start-1)+1,text.indexOf('\n',t.start)<0?text.length:text.indexOf('\n',t.start));
+   if(t.kind==='dollar'){const tag='$level_'+level+'_'+index+++'$';raw=tag+caseAndTags(t.v,level+1)+tag;}
+   else if(t.kind==='word'&&!line.includes('\\'))raw=t.raw.toUpperCase();
+   out+=raw;offset=t.end;
+  }
+  return out+text.slice(offset);
+ }
+ structuralCase('SQL keyword/identifier case and independently renamed dollar delimiters',caseAndTags(fixtureSource),true);
+});
+test('psql raw arguments are not normalized as SQL comments or case-insensitive variable names',()=>{
+ for(const suffix of [' -- on',' /* on */',' -- ignored\n',' `echo on`',' :enabled',' \\set ON_ERROR_STOP off'])structuralCase('raw psql suffix '+suffix,fixtureSource.replace('\\set ON_ERROR_STOP on','\\set ON_ERROR_STOP on'+suffix));
+ for(const gap of [' /* inert only in SQL */ ','\u00a0','\ufeff'])structuralCase('raw psql gap '+gap,fixtureSource.replace('ON_ERROR_STOP on','ON_ERROR_STOP'+gap+'on'));
+ for(const gap of ['\u00a0','\ufeff'])structuralCase('non-ASCII executable SQL whitespace',fixtureSource.replace('SELECT set_config','SELECT'+gap+'set_config'));
+ for(const suffix of [' -- :do_init',' /* :do_init */'])structuralCase('psql condition comment suffix '+suffix,fixtureSource.replace('\\if :do_init','\\if :do_init'+suffix));
+});
+
+// Focused reviewed lexical maintenance: all earlier 52,459 bytes are retained.
+test('all six independently observed CR and interpolation false acceptances reject',()=>{
+ for(const id of ['B01','B02','B03','B19','B20','B21'])structuralCase('focused exact audit '+id,fs.readFileSync(new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/focused-lexical-20260913/counterexamples/'+id+'.sql.txt',import.meta.url),'utf8'));
+});
+test('SQL line comments terminate on CR LF or CRLF and remain inert through EOF',()=>{
+ for(const ending of ['\r','\n','\r\n']){
+  const raw='-- comment'+ending+'SELECT 1;',ts=fixtureTokens(raw);
+  assert.equal(ts[0].v,'select');assert.equal(ts[0].start,raw.indexOf('SELECT'));assert.equal(raw.slice(ts[0].start,ts[0].end),'SELECT');
+  structuralCase('safe leading comment '+JSON.stringify(ending),'-- inert'+ending+fixtureSource,true);
+  structuralCase('safe PL comment '+JSON.stringify(ending),fixtureSource.replace('BEGIN\n IF session_user','BEGIN\n -- inert'+ending+' IF session_user'),true);
+  structuralCase('visible preguard SQL after comment '+JSON.stringify(ending),'-- comment'+ending+'CREATE TABLE public.visible_after_comment(n integer);\n'+fixtureSource);
+  structuralCase('visible payload RETURN after comment '+JSON.stringify(ending),fixtureSource.replace('BEGIN\n SELECT array_agg(n.oid',"BEGIN\n -- comment"+ending+" RETURN '{}'::jsonb;\n SELECT array_agg(n.oid"));
+  structuralCase('visible false guard after comment '+JSON.stringify(ending),fixtureSource.replace('BEGIN\n IF session_user','BEGIN\n -- comment'+ending+' IF false THEN\n IF session_user').replace("END $$;\nSELECT :'denial_action'",()=> '-- comment'+ending+" END IF;\nEND $$;\nSELECT :'denial_action'"));
+ }
+ for(const nonEnd of [' ','\t','\f','\v']){
+  assert.deepEqual(fixtureTokens('-- still a comment'+nonEnd+'SELECT 1;'),[]);
+  structuralCase('non-newline comment whitespace '+JSON.stringify(nonEnd),'-- still a comment'+nonEnd+'CREATE TABLE public.inert(n integer);\n'+fixtureSource,true);
+ }
+ assert.deepEqual(fixtureTokens('-- comment at EOF'),[]);
+ structuralCase('trailing EOF comment',fixtureSource+'-- no final newline',true);
+});
+test('every required interpolation occurrence retains raw internal atom adjacency',()=>{
+ const atoms=fixtureTokens(fixtureSource).filter(t=>t.v===':').map(t=>({start:t.start,raw:fixtureSource.slice(t.start).match(/^:(?:[A-Za-z_0-9]+|'[A-Za-z_0-9]+'|"[A-Za-z_0-9]+"|\{\?[A-Za-z_0-9]+\})/)?.[0]}));
+ assert.ok(atoms.length>=15);assert.ok(atoms.every(a=>a.raw));
+ for(const atom of atoms){
+  const positions=atom.raw.startsWith(':{?')?[1,2,3,atom.raw.length-1]:atom.raw.startsWith(":'")||atom.raw.startsWith(':"')?[1,2,atom.raw.length-1]:[1,2];
+  for(const position of positions)for(const gap of [' ','\t','\r','\n','/* gap */','-- gap\r']){
+   const offset=atom.start+position,s=fixtureSource.slice(0,offset)+gap+fixtureSource.slice(offset);
+   structuralCase('broken required atom '+atom.start+' '+position+' '+JSON.stringify(gap),s);
+  }
+ }
+});
+test('complete atoms permit supported outside whitespace without changing the reference',()=>{
+ for(const gap of [' ','\t','  \t ']){
+  structuralCase('outside meta atom whitespace '+JSON.stringify(gap),fixtureSource.replace('\\if :do_init','\\if'+gap+':do_init'+gap),true);
+  structuralCase('outside existence atom whitespace '+JSON.stringify(gap),fixtureSource.replace('\\if :{?denial_action}','\\if'+gap+':{?denial_action}'+gap),true);
+ }
+ for(const gap of [' ','\t','\r','\n','/* outside atom */'])structuralCase('outside quoted SQL atom '+JSON.stringify(gap),fixtureSource.replace("set_config('ctrl004.denial_action',:'denial_action',false)","set_config('ctrl004.denial_action',"+gap+":'denial_action'"+gap+',false)'),true);
+ for(const raw of [':value',":'value'",':"value"',':{?value}','x::text','x:=1'])assert.ok(fixtureTokens(raw).length);
+ for(const raw of [':',': value',": 'value'",': "value"',': {?value}',':{ ?value}',':{? value}',':{?value }',":' value'",':"value "',':{?value',":'value",':"value'])assert.throws(()=>fixtureTokens(raw),undefined,raw);
+});
+test('quoted string identifier and dollar contents retain exact CR and colon bytes',()=>{
+ for(const raw of ["'-- comment\r : split'",'"-- comment\r : split"','$body$-- comment\r : split$body$',"E'-- comment\\r : split'"]){
+  const ts=fixtureTokens(raw),quoted=ts.find(t=>['string','identifier','dollar'].includes(t.kind));assert.ok(quoted);assert.equal(quoted.raw,raw.startsWith('E')?raw.slice(1):raw);
+ }
+ const raw="SELECT '-- comment\r : split', $body$-- comment\r : split$body$; -- EOF : broken";
+ assert.equal(fixtureTokens(raw).filter(t=>t.v===':').length,0);
+ for(const ending of ['\r','\n','\r\n'])assert.deepEqual(fixtureTokens('/* -- block'+ending+': broken */ SELECT 1;').map(t=>t.v),['select','1',';']);
+});
+
+// Terminal D3-04 command-boundary recovery. Every preceding byte is the
+// frozen 49-test prefix; these cases exercise only the finite source oracle.
+import {structuralModel} from './ctrl004-fixture-source-checks.mjs';
+test('raw slash command names bind immediately after backslash for all five families',()=>{
+ const examples=[['set','\\set ON_ERROR_STOP on'],['if','\\if :do_init'],['else','\\else'],['endif','\\endif'],['gset','\\gset']];
+ const mutate=(verb,original,replacement)=>verb==='gset'?fixtureSource.replace('\\gset',()=>replacement):fixtureSource.replace(original,()=>replacement);
+ for(const [verb,original] of examples){
+  for(const gap of [' ','\t','\r','\f','\v','\n','\\'])structuralCase('leading raw command delimiter '+verb+' '+JSON.stringify(gap),mutate(verb,original,'\\'+gap+original.slice(1)));
+  const tail=original.slice(verb.length+1);
+  for(const suffix of ['/*joined*/',"'joined'",':joined']){const joined='\\'+verb+suffix+tail;structuralCase('joined raw command suffix '+verb+' '+joined,mutate(verb,original,joined));}
+ }
+ for(const raw of ['\\SET ON_ERROR_STOP on','\\If :do_init','\\ELSE','\\ENDIF','\\GSET'])structuralCase('case-sensitive raw command '+raw,fixtureSource.replace(/\\(?:set ON_ERROR_STOP on|if :do_init|else|endif|gset)/,()=>raw));
+});
+test('first arguments require scanner separators while declared delimiter controls remain exact',()=>{
+ const conditions=[...new Set(fixtureSource.split('\n').filter(line=>/^\\if[ \t\r]+:/.test(line)))];
+ assert.equal(conditions.length,9);
+ for(const original of conditions){
+  structuralCase('joined conditional '+original,fixtureSource.replace(original,()=>original.replace(/^\\if[ \t\r]+:/,'\\if:')));
+  for(const separator of [' ','\t','\r','\f','\v',' \t\r\f\v '])structuralCase('safe conditional separator '+JSON.stringify(separator)+' '+original,fixtureSource.replace(original,()=>original.replace(/^\\if[ \t\r]+:/,'\\if'+separator+':')),true);
+  structuralCase('LF ends conditional before argument '+original,fixtureSource.replace(original,()=>original.replace(/^\\if[ \t\r]+:/,'\\if\n:')));
+  structuralCase('backslash ends conditional before argument '+original,fixtureSource.replace(original,()=>original.replace(/^\\if[ \t\r]+:/,'\\if\\:')));
+ }
+ for(const separator of [' ','\t','\r','\f','\v',' \t\r\f\v '])structuralCase('safe set separator '+JSON.stringify(separator),fixtureSource.replace('\\set ON_ERROR_STOP on',()=>`\\set${separator}ON_ERROR_STOP on`),true);
+ structuralCase('set missing first-argument separator',fixtureSource.replace('\\set ON_ERROR_STOP on','\\setON_ERROR_STOP on'));
+ structuralCase('set ends at LF before first argument',fixtureSource.replace('\\set ON_ERROR_STOP on','\\set\nON_ERROR_STOP on'));
+ for(const [verb,original] of [['else','\\else'],['endif','\\endif'],['gset','\\gset']])for(const separator of [' ','\t','\r','\f','\v'])structuralCase('safe no-argument delimiter '+verb+' '+JSON.stringify(separator),fixtureSource.replace(original,()=>original+separator),true);
+ structuralCase('EOF terminates exact endif command',fixtureSource.endsWith('\\endif\n')?fixtureSource.slice(0,-1):fixtureSource,true);
+ assert.deepEqual(structuralModel('\\set ON_ERROR_STOP on\n').body,[{kind:'meta',command:'set',arguments:[['word','ON_ERROR_STOP'],['word','on']]}]);
+ assert.throws(()=>structuralModel('\\setON_ERROR_STOP on\n'));
+ assert.throws(()=>structuralModel('\\set\nON_ERROR_STOP on\n'));
+});
+test('validator binds the committed xz evidence archive name exactly',()=>{
+ const validator=fs.readFileSync(new URL('../../scripts/validate-ctrl004.mjs',import.meta.url),'utf8');
+ assert.ok(validator.includes("archive=read(boundary+'/RAW_EVIDENCE.json.xz')"));
+ assert.ok(!validator.includes('RAW_EVIDENCE.json.gz'));
 });
