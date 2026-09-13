@@ -84,9 +84,9 @@ function legacyDiagnosticFindings(source){
  for(const part of ["RETURN encode(sha256(convert_to(pg_temp.ctrl004_denial_payload()::text,'UTF8')),'hex');","BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;","SELECT 'ctrl004-denial-state:'||pg_temp.ctrl004_denial_state();"])need(has(source,part),'DIGEST_'+part);
  if(guard)need(has(guard.v,"IF c NOT IN('NONE','missing-checksum-001','missing-checksum-002','missing-checksum-003','missing-checksum-004','wrong-checksum-001','wrong-checksum-002','wrong-checksum-003','wrong-checksum-004','missing-predecessor-001','missing-predecessor-002','missing-predecessor-003','positive-noop') THEN RAISE EXCEPTION 'unknown closed denial case'; END IF;"),'CASE_WHITELIST');
  const init=source.split('\\if :do_init\n')[1]?.split('\\endif')[0]??'';
- for(const part of ["ALTER SEQUENCE build_control.coordinator_fence_tokens CACHE 2;","ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO PUBLIC;","v_expected:=jsonb_set(v_baseline,ARRAY['sequence_config',v_index::text,'seqcache'],'2'::jsonb);","v_expected:=jsonb_set(v_expected,ARRAY['data:build_control.coordinator_fence_tokens','0','log_cnt'],'0'::jsonb);","IF v_mutated IS DISTINCT FROM v_expected","IF v_restored IS DISTINCT FROM v_baseline","v_mutated->'postgres_global_table_acl' IS DISTINCT FROM v_expected_acl","'defaclnamespace'","'is_called'","'last_value'","'ctrl004-sensitivity-sequence-ok'","'ctrl004-sensitivity-default-acl-ok'"])need(has(init,part),'SENSITIVITY_'+part);
+ for(const part of ["ALTER SEQUENCE build_control.coordinator_fence_tokens CACHE 2;","ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO PUBLIC;","v_expected:=jsonb_set(v_baseline,ARRAY['sequence_config',v_index::text,'seqcache'],'2'::jsonb);","v_expected:=jsonb_set(v_expected,ARRAY['data:build_control.coordinator_fence_tokens','0','log_cnt'],'0'::jsonb);","jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0::oid,'privilege_type','SELECT','is_grantable',false)","IF v_mutated IS DISTINCT FROM v_expected","IF v_restored IS DISTINCT FROM v_baseline","v_mutated->'postgres_global_table_acl' IS DISTINCT FROM v_expected_acl","to_jsonb(0::oid)","'defaclnamespace'","'is_called'","'last_value'","'ctrl004-sensitivity-sequence-ok'","'ctrl004-sensitivity-default-acl-ok'"])need(has(init,part),'SENSITIVITY_'+part);
  need((init.match(/^ROLLBACK;$/gm)??[]).length===2,'REAL_ROLLBACKS');
- for(const part of ["IF v_mutated IS DISTINCT FROM v_expected THEN RAISE EXCEPTION 'sequence sensitivity unexpected logical delta'; END IF;","IF v_restored IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'sequence rollback full logical mismatch'; END IF;","IF v_restored IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'default ACL rollback full logical mismatch'; END IF;","IF v_mutated->'postgres_global_table_acl' IS DISTINCT FROM v_expected_acl THEN RAISE EXCEPTION 'global ACL exact PUBLIC SELECT delta required'; END IF;","IF v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb THEN RAISE EXCEPTION 'global namespace zero required'; END IF;"])need(has(init,part),'ASSERT_'+part);
+ for(const part of ["IF v_mutated IS DISTINCT FROM v_expected THEN RAISE EXCEPTION 'sequence sensitivity unexpected logical delta'; END IF;","IF v_restored IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'sequence rollback full logical mismatch'; END IF;","IF v_restored IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'default ACL rollback full logical mismatch'; END IF;","IF v_mutated->'postgres_global_table_acl' IS DISTINCT FROM v_expected_acl THEN RAISE EXCEPTION 'global ACL exact PUBLIC SELECT delta required'; END IF;","IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid) THEN RAISE EXCEPTION 'global namespace zero required'; END IF;"])need(has(init,part),'ASSERT_'+part);
  if(payload)for(const part of ["jsonb_build_object('sequence_config',coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.seqrelid),'[]')) INTO payload FROM pg_sequence s WHERE s.seqrelid=ANY(v_rel);","jsonb_build_object('global_default_acls',coalesce(jsonb_agg(to_jsonb(d) ORDER BY d.oid),'[]')) INTO payload FROM pg_default_acl d WHERE d.defaclnamespace=0;","EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;"])need(has(payload.v,part),'QUERY_'+part);
  const selectors=source.split('\n').filter(l=>l.startsWith('SELECT :'));
  need(selectors.length===2&&has(selectors[1],"SELECT :'denial_action' IN('init','state','primary-state') AS do_snapshot \\gset"),'SNAPSHOT_ACTIONS');
@@ -246,19 +246,30 @@ function differences(actual,expected,location='root',out=[]){
 }
 const legacyRelationSnapshot="  EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;";
 const sequenceSafeRelationSnapshot="  IF v_relation.relkind='S' THEN\n   EXECUTE format('SELECT coalesce(jsonb_agg(jsonb_build_object(''last_value'',last_value,''log_cnt'',log_cnt,''is_called'',is_called) ORDER BY last_value,log_cnt,is_called),''[]''::jsonb) FROM %I.%I',v_relation.nspname,v_relation.relname) INTO rows;\n  ELSE\n   EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;\n  END IF;";
-function normalizeReviewedRuntimeRepair(source){
- const normalizedLineEndings=source.replaceAll('\r\n','\n');
- const folded=normalizedLineEndings.toLowerCase(),needle=sequenceSafeRelationSnapshot.toLowerCase(),offset=folded.indexOf(needle);
+const legacyAclExpected="jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0,'privilege_type','SELECT','is_grantable',false)";
+const oidTypedAclExpected="jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0::oid,'privilege_type','SELECT','is_grantable',false)";
+const legacyNamespaceExpected="v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb";
+const oidTypedNamespaceExpected="v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)";
+function foldReviewedFragment(source,reviewed,historical,label){
+ const folded=source.toLowerCase(),needle=reviewed.toLowerCase(),offset=folded.indexOf(needle);
  if(offset<0)return source;
- if(folded.indexOf(needle,offset+1)>=0)throw Error('sequence-safe relation snapshot must occur exactly once');
- const actual=tokens(normalizedLineEndings.slice(offset,offset+sequenceSafeRelationSnapshot.length)),expected=tokens(sequenceSafeRelationSnapshot);
- if(actual.length!==expected.length||actual.some((t,i)=>t.kind!==expected[i].kind||(t.kind==='word'?t.v!==expected[i].v:t.raw!==expected[i].raw)))throw Error('sequence-safe relation snapshot differs outside SQL identifier case');
- return normalizedLineEndings.slice(0,offset)+legacyRelationSnapshot+normalizedLineEndings.slice(offset+sequenceSafeRelationSnapshot.length);
+ if(folded.indexOf(needle,offset+1)>=0)throw Error(label+' must occur exactly once');
+ const actual=tokens(source.slice(offset,offset+reviewed.length)),expected=tokens(reviewed);
+ if(actual.length!==expected.length||actual.some((t,i)=>t.kind!==expected[i].kind||(t.kind==='word'?t.v!==expected[i].v:t.raw!==expected[i].raw)))throw Error(label+' differs outside SQL identifier case');
+ return source.slice(0,offset)+historical+source.slice(offset+reviewed.length);
+}
+function normalizeReviewedRuntimeRepair(source){
+ let normalized=source.replaceAll('\r\n','\n');
+ normalized=foldReviewedFragment(normalized,sequenceSafeRelationSnapshot,legacyRelationSnapshot,'sequence-safe relation snapshot');
+ normalized=foldReviewedFragment(normalized,oidTypedAclExpected,legacyAclExpected,'OID-typed ACL expectation');
+ normalized=foldReviewedFragment(normalized,oidTypedNamespaceExpected,legacyNamespaceExpected,'OID-typed namespace expectation');
+ return normalized;
 }
 export function fixtureFindings(source){
  let findings;
  try{findings=[...syntaxFindings(source),...differences(structuralModel(normalizeReviewedRuntimeRepair(source)),structuralContract.structure)];}
  catch(e){return ['STRUCTURE_PARSE '+e.message];}
+ for(const [fragment,id] of [[oidTypedAclExpected,'OID_TYPED_ACL_EXPECTATION'],[oidTypedNamespaceExpected,'OID_TYPED_NAMESPACE_EXPECTATION']])if(!has(source,fragment))findings.push(id);
  // Historical diagnostics do not grant eligibility and are not consulted on
  // accepted safe-equivalent forms. They preserve original failed-fixture IDs.
  if(findings.length){try{findings.push(...legacyDiagnosticFindings(source));}catch{/* structural rejection already established */}}

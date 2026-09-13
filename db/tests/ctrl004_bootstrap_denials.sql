@@ -171,12 +171,12 @@ BEGIN
  IF pg_temp.ctrl004_denial_payload() IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'default ACL baseline changed'; END IF;
  -- Stronger baseline: no postgres global table-class override exists at all.
  IF EXISTS(SELECT FROM jsonb_array_elements(v_baseline->'global_default_acls') d(value) WHERE (d.value->>'defaclrole')::oid='postgres'::regrole AND d.value->>'defaclobjtype'='r') OR EXISTS(SELECT FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') a(value) WHERE (a.value->>'grantee')::oid=0) THEN RAISE EXCEPTION 'postgres global table PUBLIC grant absence required'; END IF;
- SELECT jsonb_agg(a.value ORDER BY (a.value->>'grantor')::oid,(a.value->>'grantee')::oid,a.value->>'privilege_type',(a.value->>'is_grantable')::boolean) INTO v_expected_acl FROM (SELECT value FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') UNION ALL SELECT jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0,'privilege_type','SELECT','is_grantable',false)) a;
+ SELECT jsonb_agg(a.value ORDER BY (a.value->>'grantor')::oid,(a.value->>'grantee')::oid,a.value->>'privilege_type',(a.value->>'is_grantable')::boolean) INTO v_expected_acl FROM (SELECT value FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') UNION ALL SELECT jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0::oid,'privilege_type','SELECT','is_grantable',false)) a;
  ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO PUBLIC;
  v_mutated:=pg_temp.ctrl004_denial_payload();
  IF v_mutated->'postgres_global_table_acl' IS DISTINCT FROM v_expected_acl THEN RAISE EXCEPTION 'global ACL exact PUBLIC SELECT delta required'; END IF;
  SELECT d.value INTO STRICT v_added FROM jsonb_array_elements(v_mutated->'global_default_acls') d(value) WHERE (d.value->>'defaclrole')::oid='postgres'::regrole AND d.value->>'defaclobjtype'='r';
- IF v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb THEN RAISE EXCEPTION 'global namespace zero required'; END IF;
+ IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid) THEN RAISE EXCEPTION 'global namespace zero required'; END IF;
  SELECT coalesce(jsonb_agg(d.value ORDER BY (d.value->>'oid')::oid),'[]'::jsonb) INTO v_existing FROM jsonb_array_elements(v_mutated->'global_default_acls') d(value) WHERE d.value IS DISTINCT FROM v_added;
  IF v_existing IS DISTINCT FROM v_baseline->'global_default_acls' OR (v_mutated-ARRAY['global_default_acls','postgres_global_table_acl']) IS DISTINCT FROM (v_baseline-ARRAY['global_default_acls','postgres_global_table_acl']) THEN RAISE EXCEPTION 'default ACL altered protected existing state'; END IF;
  IF encode(sha256(convert_to(v_mutated::text,'UTF8')),'hex')=encode(sha256(convert_to(v_baseline::text,'UTF8')),'hex') THEN RAISE EXCEPTION 'global ACL digest insensitive'; END IF;

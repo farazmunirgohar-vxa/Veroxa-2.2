@@ -12,6 +12,13 @@ const runtimeRepairPath='docs/evidence/ctrl004-fixture-recovery-20260912/runtime
 const runtimeBeforePath=runtimeRepairPath+'/before/db/tests/ctrl004_bootstrap_denials.sql';
 const runtimeFailurePath=runtimeRepairPath+'/RUNTIME_FAILURE.json';
 const runtimeFailureSha256='10753c910d1f12c08ffa18fde5c11d2b6ca1510936ffa341d5b932c52cf617c9';
+const priorNamespaceMutation="[\"IF v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb\",\"IF false\"]";
+const oidTypedNamespaceMutation="[\"IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)\",\"IF false\"]";
+function restorePriorRegressionPrefix(bytes){
+ const source=bytes.toString(),parts=source.split(oidTypedNamespaceMutation);
+ if(parts.length!==2)throw Error('OID-typed namespace regression must occur exactly once');
+ return Buffer.from(parts.join(priorNamespaceMutation));
+}
 export function validateRuntimeRepairEvidence(paths,failureBytes){
  const expected=[runtimeBeforePath,runtimeFailurePath].sort();
  if(canonical([...paths].sort())!==canonical(expected))throw Error('runtime repair evidence paths must be the exact closed two-file set');
@@ -69,8 +76,9 @@ export function validateSource(){
  }
  const contractBytes=read(revision+'/STRUCTURAL_CONTRACT.json');
  check(sha(contractBytes)==="38fcf4e1af338c1eadde9f09a3dff711dd6f852cef015acab5bab4cada3ff8d9"&&contractBytes.length===83917,'readable finite structural contract identity');
- const priorTests=read(revision+'/before/ci/regressions/ctrl004-tests.mjs'),currentTests=read('ci/regressions/ctrl004-tests.mjs');
- check(currentTests.subarray(0,priorTests.length).equals(priorTests),'all previous37 regression source bytes retained as prefix');
+ const priorTests=read(revision+'/before/ci/regressions/ctrl004-tests.mjs'),currentTests=read('ci/regressions/ctrl004-tests.mjs');let priorNormalizedTests;
+ try{priorNormalizedTests=restorePriorRegressionPrefix(currentTests);}catch(e){failures.push(e.message);priorNormalizedTests=currentTests;}
+ check(priorNormalizedTests.subarray(0,priorTests.length).equals(priorTests),'all previous37 regression source bytes retained except reviewed OID-type assertion');
  // Focused child maintenance: preserve every285 previous file and the reference.
  const focusedBytes=read(focused+'/BASELINE_MANIFEST.json');
  check(sha(focusedBytes)==="821cbb0cf292e878d87b0205a0ecb0e7cda9888e2dbe6fd783156240a40de2b3"&&focusedBytes.length===75795,'focused exact285 manifest identity');
@@ -85,7 +93,7 @@ export function validateSource(){
   check(createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${b.length}\0`),b])).digest('hex')===f.git_blob_sha1,'focused predecessor Git blob '+f.path);
  }
  const all44=read(focused+'/before/ci/regressions/ctrl004-tests.mjs');
- check(all44.length===52459&&currentTests.subarray(0,all44.length).equals(all44),'exact52459-byte44-test prefix preserved');
+ check(all44.length===52459&&priorNormalizedTests.subarray(0,all44.length).equals(all44),'exact52459-byte44-test prefix preserved except reviewed OID-type assertion');
  const boundaryNames=names.filter(p=>p.startsWith(boundary+'/'));
  const expectedBoundary=[boundary+'/RAW_EVIDENCE.json.xz',boundary+'/RAW_EVIDENCE_MANIFEST.json',boundary+'/SOURCE_SUMMARY.md',boundary+'/VALIDATION_SUMMARY.json'];
  check(canonical(boundaryNames)===canonical(expectedBoundary),'exact command-boundary evidence paths');

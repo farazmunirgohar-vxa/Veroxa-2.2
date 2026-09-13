@@ -318,7 +318,7 @@ test('catalog omissions cannot be hidden by comments or dead quoted markers',()=
  for(const from of ["OR EXISTS(SELECT FROM pg_operator o WHERE o.oprnamespace=ANY(v_ns))","THEN RAISE EXCEPTION 'unsupported protected logical catalog class'; END IF;"])assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,'/* omitted */')));
 });
 test('fixed sensitivity witnesses reject marker-only, nonrollback, wrong delta and position changes',()=>{
- const mutations=[['CACHE 2;','CACHE 3;'],['GRANT SELECT ON TABLES TO PUBLIC;','GRANT INSERT ON TABLES TO PUBLIC;'],['ROLLBACK;','COMMIT;'],["'2'::jsonb);","'1'::jsonb);"],["IF v_mutated IS DISTINCT FROM v_expected THEN RAISE EXCEPTION 'sequence sensitivity unexpected logical delta'; END IF;",'NULL;'],["RAISE EXCEPTION 'sequence rollback full logical mismatch'",'NULL'],["RAISE EXCEPTION 'default ACL rollback full logical mismatch'",'NULL'],["IF v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb","IF false"],["ALTER SEQUENCE build_control.coordinator_fence_tokens CACHE 2;","PERFORM nextval('build_control.coordinator_fence_tokens');"]];
+ const mutations=[['CACHE 2;','CACHE 3;'],['GRANT SELECT ON TABLES TO PUBLIC;','GRANT INSERT ON TABLES TO PUBLIC;'],['ROLLBACK;','COMMIT;'],["'2'::jsonb);","'1'::jsonb);"],["IF v_mutated IS DISTINCT FROM v_expected THEN RAISE EXCEPTION 'sequence sensitivity unexpected logical delta'; END IF;",'NULL;'],["RAISE EXCEPTION 'sequence rollback full logical mismatch'",'NULL'],["RAISE EXCEPTION 'default ACL rollback full logical mismatch'",'NULL'],["IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)","IF false"],["ALTER SEQUENCE build_control.coordinator_fence_tokens CACHE 2;","PERFORM nextval('build_control.coordinator_fence_tokens');"]];
  for(const [from,to]of mutations){assert.ok(fixtureSource.includes(from),from);assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);}
  const init=fixtureSource.split('\\if :do_init\n')[1].split('\\endif')[0];
  assert.equal((init.match(/^ROLLBACK;$/gm)??[]).length,2);
@@ -541,4 +541,12 @@ test('runtime repair evidence is an exact closed set with immutable observed fai
  assert.throws(()=>validateRuntimeRepairEvidence(paths,Buffer.concat([bytes,Buffer.from('\n')])));
  const fabricated=Buffer.from(JSON.stringify({...failure,status:'RUNTIME_PASSED'}));
  assert.throws(()=>validateRuntimeRepairEvidence(paths,fabricated));
+});
+
+test('default ACL sensitivity expects catalog OIDs as JSON strings',()=>{
+ const typedAcl="jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0::oid,'privilege_type','SELECT','is_grantable',false)";
+ const typedNamespace="v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)";
+ assert.ok(fixtureSource.includes(typedAcl));assert.ok(fixtureSource.includes(typedNamespace));
+ assert.throws(()=>validateFixtureSource(fixtureSource.replace(typedAcl,typedAcl.replace('0::oid','0'))));
+ assert.throws(()=>validateFixtureSource(fixtureSource.replace(typedNamespace,"v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb")));
 });
