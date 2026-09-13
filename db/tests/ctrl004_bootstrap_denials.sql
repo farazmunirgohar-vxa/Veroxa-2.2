@@ -49,7 +49,11 @@ BEGIN
  SELECT array_agg(c.oid ORDER BY c.oid) INTO v_rel FROM pg_class c WHERE c.relnamespace=ANY(v_ns);
  SELECT array_agg(t.oid ORDER BY t.oid) INTO v_types FROM pg_type t WHERE t.typnamespace=ANY(v_ns);
  FOR v_relation IN SELECT n.nspname,c.relname,c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN('build_control','build_action') AND c.relkind IN('r','p','S') ORDER BY n.nspname,c.relname LOOP
-  EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;
+  IF v_relation.relkind='S' THEN
+   EXECUTE format('SELECT coalesce(jsonb_agg(jsonb_build_object(''last_value'',last_value,''log_cnt'',log_cnt,''is_called'',is_called) ORDER BY last_value,log_cnt,is_called),''[]''::jsonb) FROM %I.%I',v_relation.nspname,v_relation.relname) INTO rows;
+  ELSE
+   EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;
+  END IF;
   payload:=payload||jsonb_build_object('data:'||v_relation.nspname||'.'||v_relation.relname,rows);
  END LOOP;
  SELECT payload||jsonb_build_object('schemas',jsonb_agg(to_jsonb(n) ORDER BY n.nspname)) INTO payload FROM pg_namespace n WHERE n.nspname IN('build_control','build_action');

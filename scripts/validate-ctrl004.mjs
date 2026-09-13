@@ -35,14 +35,19 @@ export function validateSource(){
  // Revision 2 preserves the complete rejected first specimen, not a reset.
  const focused=repairPrefix+'/focused-lexical-20260913';
  const boundary=repairPrefix+'/psql-command-boundary-20260913';
+ const runtimeRepair=repairPrefix+'/runtime-sequence-recovery-20260913';
+ const runtimeBefore=runtimeRepair+'/before/db/tests/ctrl004_bootstrap_denials.sql';
+ const runtimeBeforeBytes=read(runtimeBefore);
+ check(runtimeBeforeBytes.length===25829&&sha(runtimeBeforeBytes)==='20f2dcf5b5306eeda3198ab1c11579e93a36e507c18ab9caa06b3f345b403027','runtime repair preserves exact pre-failure fixture');
+ check(createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${runtimeBeforeBytes.length}\0`),runtimeBeforeBytes])).digest('hex')==='12e9f225e59754e1ae35b41bc9f7373445533a1d','runtime repair predecessor Git blob');
  const revision=repairPrefix+'/revision2',priorBytes=read(revision+'/BASELINE_MANIFEST.json');
  check(sha(priorBytes)==="dc604c64ebafc335a42f3b1cc6d4ba9ca950c665d30c4ead3a90f9fb9be493dc"&&priorBytes.length===70628,'exact first-specimen manifest identity');
  const prior=JSON.parse(priorBytes),priorNames=new Set(prior.map(f=>f.path));
- const revised=new Set(['ci/regressions/ctrl004-fixture-source-checks.mjs','ci/regressions/ctrl004-tests.mjs','scripts/validate-ctrl004.mjs']);
+ const revised=new Set(['db/tests/ctrl004_bootstrap_denials.sql','ci/regressions/ctrl004-fixture-source-checks.mjs','ci/regressions/ctrl004-tests.mjs','scripts/validate-ctrl004.mjs']);
  check(prior.length===267,'complete first-specimen inventory');
- for(const p of names)check(priorNames.has(p)||p.startsWith(revision+'/')||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p==='.github/workflows/ctrl004.yml','revision2/focused/boundary-only added paths '+p);
+ for(const p of names)check(priorNames.has(p)||p.startsWith(revision+'/')||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p==='.github/workflows/ctrl004.yml','revision2/focused/boundary/runtime-only added paths '+p);
  for(const f of prior){
-  const p=revised.has(f.path)?revision+'/before/'+f.path:f.path;
+  const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:revised.has(f.path)?revision+'/before/'+f.path:f.path;
   check(names.includes(p),'missing first-specimen byte '+p);if(!names.includes(p))continue;
   const b=read(p),mode=(fs.statSync(join(root,p)).mode&0o111)?'100755':'100644';
   check(b.length===f.bytes&&sha(b)===f.sha256&&mode===f.mode,'frozen first-specimen byte '+f.path);
@@ -57,9 +62,9 @@ export function validateSource(){
  check(sha(focusedBytes)==="821cbb0cf292e878d87b0205a0ecb0e7cda9888e2dbe6fd783156240a40de2b3"&&focusedBytes.length===75795,'focused exact285 manifest identity');
  const focusedPrior=JSON.parse(focusedBytes),focusedNames=new Set(focusedPrior.map(f=>f.path));
  check(focusedPrior.length===285,'focused full285 source inventory');
- for(const p of names)check(focusedNames.has(p)||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p==='.github/workflows/ctrl004.yml','focused/boundary-only new path '+p);
+ for(const p of names)check(focusedNames.has(p)||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p==='.github/workflows/ctrl004.yml','focused/boundary/runtime-only new path '+p);
  for(const f of focusedPrior){
-  const p=revised.has(f.path)?focused+'/before/'+f.path:f.path;
+  const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:revised.has(f.path)?focused+'/before/'+f.path:f.path;
   check(names.includes(p),'missing focused predecessor '+p);if(!names.includes(p))continue;
   const b=read(p),mode=(fs.statSync(join(root,p)).mode&0o111)?'100755':'100644';
   check(b.length===f.bytes&&sha(b)===f.sha256&&mode===f.mode,'focused immutable predecessor '+f.path);

@@ -519,3 +519,9 @@ test('validator binds the committed xz evidence archive name exactly',()=>{
  assert.ok(validator.includes("archive=read(boundary+'/RAW_EVIDENCE.json.xz')"));
  assert.ok(!validator.includes('RAW_EVIDENCE.json.gz'));
 });
+
+test('sequence rows use explicit fields instead of unsupported composite conversion',()=>{
+ const block="  IF v_relation.relkind='S' THEN\n   EXECUTE format('SELECT coalesce(jsonb_agg(jsonb_build_object(''last_value'',last_value,''log_cnt'',log_cnt,''is_called'',is_called) ORDER BY last_value,log_cnt,is_called),''[]''::jsonb) FROM %I.%I',v_relation.nspname,v_relation.relname) INTO rows;\n  ELSE\n   EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;\n  END IF;";
+ assert.equal(fixtureSource.split(block).length-1,1);
+ for(const [from,to] of [["v_relation.relkind='S'","v_relation.relkind='r'"],["''last_value'',last_value","''last_value'',NULL"],["''log_cnt'',log_cnt","''log_cnt'',NULL"],["''is_called'',is_called","''is_called'',NULL"],["ORDER BY last_value,log_cnt,is_called","ORDER BY last_value"]])assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);
+});

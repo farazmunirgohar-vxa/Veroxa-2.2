@@ -244,9 +244,20 @@ function differences(actual,expected,location='root',out=[]){
  for(const key of keys)differences(actual[key],expected[key],location+'.'+key,out);
  return out;
 }
+const legacyRelationSnapshot="  EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;";
+const sequenceSafeRelationSnapshot="  IF v_relation.relkind='S' THEN\n   EXECUTE format('SELECT coalesce(jsonb_agg(jsonb_build_object(''last_value'',last_value,''log_cnt'',log_cnt,''is_called'',is_called) ORDER BY last_value,log_cnt,is_called),''[]''::jsonb) FROM %I.%I',v_relation.nspname,v_relation.relname) INTO rows;\n  ELSE\n   EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;\n  END IF;";
+function normalizeReviewedRuntimeRepair(source){
+ const normalizedLineEndings=source.replaceAll('\r\n','\n');
+ const folded=normalizedLineEndings.toLowerCase(),needle=sequenceSafeRelationSnapshot.toLowerCase(),offset=folded.indexOf(needle);
+ if(offset<0)return source;
+ if(folded.indexOf(needle,offset+1)>=0)throw Error('sequence-safe relation snapshot must occur exactly once');
+ const actual=tokens(normalizedLineEndings.slice(offset,offset+sequenceSafeRelationSnapshot.length)),expected=tokens(sequenceSafeRelationSnapshot);
+ if(actual.length!==expected.length||actual.some((t,i)=>t.kind!==expected[i].kind||(t.kind==='word'?t.v!==expected[i].v:t.raw!==expected[i].raw)))throw Error('sequence-safe relation snapshot differs outside SQL identifier case');
+ return normalizedLineEndings.slice(0,offset)+legacyRelationSnapshot+normalizedLineEndings.slice(offset+sequenceSafeRelationSnapshot.length);
+}
 export function fixtureFindings(source){
  let findings;
- try{findings=[...syntaxFindings(source),...differences(structuralModel(source),structuralContract.structure)];}
+ try{findings=[...syntaxFindings(source),...differences(structuralModel(normalizeReviewedRuntimeRepair(source)),structuralContract.structure)];}
  catch(e){return ['STRUCTURE_PARSE '+e.message];}
  // Historical diagnostics do not grant eligibility and are not consulted on
  // accepted safe-equivalent forms. They preserve original failed-fixture IDs.
