@@ -12,6 +12,10 @@ const runtimeRepairPath='docs/evidence/ctrl004-fixture-recovery-20260912/runtime
 const runtimeBeforePath=runtimeRepairPath+'/before/db/tests/ctrl004_bootstrap_denials.sql';
 const runtimeFailurePath=runtimeRepairPath+'/RUNTIME_FAILURE.json';
 const runtimeFailureSha256='10753c910d1f12c08ffa18fde5c11d2b6ca1510936ffa341d5b932c52cf617c9';
+const defaultAclRepairPath='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-default-acl-recovery-20260913';
+const defaultAclBeforePath=defaultAclRepairPath+'/before/db/tests/ctrl004_bootstrap_denials.sql';
+const defaultAclFailurePath=defaultAclRepairPath+'/RUNTIME_FAILURE.json';
+const defaultAclFailureSha256='d9bf572c7c8a08fccfaa87a4f35528a96e945ed42e69d2743315fc188cac6edc';
 const priorNamespaceMutation="[\"IF v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb\",\"IF false\"]";
 const oidTypedNamespaceMutation="[\"IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)\",\"IF false\"]";
 function restorePriorRegressionPrefix(bytes){
@@ -25,6 +29,15 @@ export function validateRuntimeRepairEvidence(paths,failureBytes){
  if(failureBytes.length!==620||sha(failureBytes)!==runtimeFailureSha256)throw Error('runtime failure evidence immutable identity');
  const failure=JSON.parse(failureBytes);
  if(failure.schema!=='VXA-CTRL004-RUNTIME-FAILURE/v1'||failure.status!=='RUNTIME_FAILED'||failure.task_state_claim!=='NONE'||failure.activation_commit!=='710da5c5d89fd8035d72971f093931266d15fabb'||failure.activation_tree!=='acea8711f50f6d1d9580df9067eea088a5fc1221'||failure.run_id!==34776395343||failure.run_attempt!==1||failure.job_id!==103775187631||failure.grant_comment!==5655395288||failure.phase!=='checksum-conflict'||failure.sqlstate!=='42809'||failure.error!=='relation coordinator_fence_tokens does not have a composite type'||failure.cleanup?.status!=='COMPLETE'||failure.cleanup?.containers_remaining!==0||failure.evidence?.files!==1746||failure.evidence?.manifest_bytes!==462551||failure.evidence?.manifest_sha256!=='2d58e1e6a9b6c72009eedb936cdbd2d4efc14da80f7de5d3940c3dc05a02353c')throw Error('runtime failure evidence fields');
+ return true;
+}
+export function validateDefaultAclRuntimeRepairEvidence(paths,failureBytes){
+ const expectedPaths=[defaultAclBeforePath,defaultAclFailurePath].sort();
+ if(canonical([...paths].sort())!==canonical(expectedPaths))throw Error('default ACL runtime repair evidence paths must be the exact closed two-file set');
+ if(failureBytes.length!==976||sha(failureBytes)!==defaultAclFailureSha256)throw Error('default ACL runtime failure evidence immutable identity');
+ const expected={activation_commit:'ce7da3e1951866941a0373e215182960141a24d1',activation_tree:'e44a86b884d53358e08521d585190a2f22847334',artifacts:[],cleanup:{containers_remaining:0,status:'COMPLETE'},completed_phases:['admission','source','start','predecessor-001','predecessor-002','predecessor-003','absence','failure','failure-absence','install','fingerprint-before-noop','noop','fingerprint-after-noop','cleanup'],error:'global ACL exact PUBLIC SELECT delta required',evidence:{envelope_sha256:'4d926b989d3113c9ce91a1d9a707230d7526e8f49bcdb8398c11fc49235c5388',files:1761,manifest_bytes:466488},failed_phase:'checksum-conflict',grant_comment:5655985661,job_id:103789333659,postgres_version:'17.11',result:{error:'command failed: psql -X status 3',status:'RUNTIME_FAILED',task_state_claim:'NONE'},run_attempt:1,run_id:34781537413,schema:'VXA-CTRL004-RUNTIME-FAILURE/v2',sqlstate:'P0001',status:'RUNTIME_FAILED',task_state_claim:'NONE'};
+ let failure;try{failure=JSON.parse(failureBytes);}catch{throw Error('default ACL runtime failure evidence JSON');}
+ if(canonical(failure)!==canonical(expected))throw Error('default ACL runtime failure evidence closed fields');
  return true;
 }
 export function validateSource(){
@@ -55,18 +68,24 @@ export function validateSource(){
  const focused=repairPrefix+'/focused-lexical-20260913';
  const boundary=repairPrefix+'/psql-command-boundary-20260913';
  const runtimeRepair=runtimeRepairPath;
+ const defaultAclRepair=defaultAclRepairPath;
  const runtimeBefore=runtimeBeforePath;
  const runtimeBeforeBytes=read(runtimeBefore);
  check(runtimeBeforeBytes.length===25829&&sha(runtimeBeforeBytes)==='20f2dcf5b5306eeda3198ab1c11579e93a36e507c18ab9caa06b3f345b403027','runtime repair preserves exact pre-failure fixture');
  check(createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${runtimeBeforeBytes.length}\0`),runtimeBeforeBytes])).digest('hex')==='12e9f225e59754e1ae35b41bc9f7373445533a1d','runtime repair predecessor Git blob');
  const runtimeNames=names.filter(p=>p.startsWith(runtimeRepair+'/'));
  if(names.includes(runtimeFailurePath)){try{validateRuntimeRepairEvidence(runtimeNames,read(runtimeFailurePath));}catch(e){failures.push(e.message);}}else failures.push('missing exact runtime failure evidence');
+ const defaultAclBeforeBytes=read(defaultAclBeforePath);
+ check(defaultAclBeforeBytes.length===26131&&sha(defaultAclBeforeBytes)==='9d030165b33e7a89d76a21d60463e7889149552ba4ffa774c5e1fee7c3c56a76','default ACL repair preserves exact pre-failure fixture');
+ check(createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${defaultAclBeforeBytes.length}\0`),defaultAclBeforeBytes])).digest('hex')==='c92327028e195955ccad53a89efddc50985a435b','default ACL repair predecessor Git blob');
+ const defaultAclNames=names.filter(p=>p.startsWith(defaultAclRepair+'/'));
+ if(names.includes(defaultAclFailurePath)){try{validateDefaultAclRuntimeRepairEvidence(defaultAclNames,read(defaultAclFailurePath));}catch(e){failures.push(e.message);}}else failures.push('missing exact default ACL runtime failure evidence');
  const revision=repairPrefix+'/revision2',priorBytes=read(revision+'/BASELINE_MANIFEST.json');
  check(sha(priorBytes)==="dc604c64ebafc335a42f3b1cc6d4ba9ca950c665d30c4ead3a90f9fb9be493dc"&&priorBytes.length===70628,'exact first-specimen manifest identity');
  const prior=JSON.parse(priorBytes),priorNames=new Set(prior.map(f=>f.path));
  const revised=new Set(['db/tests/ctrl004_bootstrap_denials.sql','ci/regressions/ctrl004-fixture-source-checks.mjs','ci/regressions/ctrl004-tests.mjs','scripts/validate-ctrl004.mjs']);
  check(prior.length===267,'complete first-specimen inventory');
- for(const p of names)check(priorNames.has(p)||p.startsWith(revision+'/')||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p==='.github/workflows/ctrl004.yml','revision2/focused/boundary/runtime-only added paths '+p);
+ for(const p of names)check(priorNames.has(p)||p.startsWith(revision+'/')||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p==='.github/workflows/ctrl004.yml','revision2/focused/boundary/runtime-only added paths '+p);
  for(const f of prior){
   const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:revised.has(f.path)?revision+'/before/'+f.path:f.path;
   check(names.includes(p),'missing first-specimen byte '+p);if(!names.includes(p))continue;
@@ -84,7 +103,7 @@ export function validateSource(){
  check(sha(focusedBytes)==="821cbb0cf292e878d87b0205a0ecb0e7cda9888e2dbe6fd783156240a40de2b3"&&focusedBytes.length===75795,'focused exact285 manifest identity');
  const focusedPrior=JSON.parse(focusedBytes),focusedNames=new Set(focusedPrior.map(f=>f.path));
  check(focusedPrior.length===285,'focused full285 source inventory');
- for(const p of names)check(focusedNames.has(p)||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p==='.github/workflows/ctrl004.yml','focused/boundary/runtime-only new path '+p);
+ for(const p of names)check(focusedNames.has(p)||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p==='.github/workflows/ctrl004.yml','focused/boundary/runtime-only new path '+p);
  for(const f of focusedPrior){
   const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:revised.has(f.path)?focused+'/before/'+f.path:f.path;
   check(names.includes(p),'missing focused predecessor '+p);if(!names.includes(p))continue;

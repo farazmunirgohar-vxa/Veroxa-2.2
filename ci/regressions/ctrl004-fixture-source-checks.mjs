@@ -84,9 +84,9 @@ function legacyDiagnosticFindings(source){
  for(const part of ["RETURN encode(sha256(convert_to(pg_temp.ctrl004_denial_payload()::text,'UTF8')),'hex');","BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;","SELECT 'ctrl004-denial-state:'||pg_temp.ctrl004_denial_state();"])need(has(source,part),'DIGEST_'+part);
  if(guard)need(has(guard.v,"IF c NOT IN('NONE','missing-checksum-001','missing-checksum-002','missing-checksum-003','missing-checksum-004','wrong-checksum-001','wrong-checksum-002','wrong-checksum-003','wrong-checksum-004','missing-predecessor-001','missing-predecessor-002','missing-predecessor-003','positive-noop') THEN RAISE EXCEPTION 'unknown closed denial case'; END IF;"),'CASE_WHITELIST');
  const init=source.split('\\if :do_init\n')[1]?.split('\\endif')[0]??'';
- for(const part of ["ALTER SEQUENCE build_control.coordinator_fence_tokens CACHE 2;","ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO PUBLIC;","v_expected:=jsonb_set(v_baseline,ARRAY['sequence_config',v_index::text,'seqcache'],'2'::jsonb);","v_expected:=jsonb_set(v_expected,ARRAY['data:build_control.coordinator_fence_tokens','0','log_cnt'],'0'::jsonb);","jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0::oid,'privilege_type','SELECT','is_grantable',false)","IF v_mutated IS DISTINCT FROM v_expected","IF v_restored IS DISTINCT FROM v_baseline","v_mutated->'postgres_global_table_acl' IS DISTINCT FROM v_expected_acl","to_jsonb(0::oid)","'defaclnamespace'","'is_called'","'last_value'","'ctrl004-sensitivity-sequence-ok'","'ctrl004-sensitivity-default-acl-ok'"])need(has(init,part),'SENSITIVITY_'+part);
+ for(const part of ["ALTER SEQUENCE build_control.coordinator_fence_tokens CACHE 2;","ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO PUBLIC;","v_expected:=jsonb_set(v_baseline,ARRAY['sequence_config',v_index::text,'seqcache'],'2'::jsonb);","v_expected:=jsonb_set(v_expected,ARRAY['data:build_control.coordinator_fence_tokens','0','log_cnt'],'0'::jsonb);","IF v_mutated IS DISTINCT FROM v_expected","IF v_restored IS DISTINCT FROM v_baseline","v_public_acl jsonb:=jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0::oid,'privilege_type','SELECT','is_grantable',false)","jsonb_array_length(v_mutated->'postgres_global_table_acl')<>jsonb_array_length(v_baseline->'postgres_global_table_acl')+1","(SELECT count(*) FROM jsonb_array_elements(v_mutated->'postgres_global_table_acl') a(value) WHERE a.value=v_public_acl)<>1","(SELECT count(*) FROM jsonb_array_elements(v_mutated->'postgres_global_table_acl') m(value) WHERE m.value=b.value)<>(SELECT count(*) FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') x(value) WHERE x.value=b.value)","m.value IS DISTINCT FROM v_public_acl AND NOT EXISTS","jsonb_array_length(v_mutated->'global_default_acls')<>jsonb_array_length(v_baseline->'global_default_acls')+1","(v_mutated-ARRAY['global_default_acls','postgres_global_table_acl']) IS DISTINCT FROM (v_baseline-ARRAY['global_default_acls','postgres_global_table_acl'])","'defaclnamespace'","'is_called'","'last_value'","'ctrl004-sensitivity-sequence-ok'","'ctrl004-sensitivity-default-acl-ok'"])need(has(init,part),'SENSITIVITY_'+part);
  need((init.match(/^ROLLBACK;$/gm)??[]).length===2,'REAL_ROLLBACKS');
- for(const part of ["IF v_mutated IS DISTINCT FROM v_expected THEN RAISE EXCEPTION 'sequence sensitivity unexpected logical delta'; END IF;","IF v_restored IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'sequence rollback full logical mismatch'; END IF;","IF v_restored IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'default ACL rollback full logical mismatch'; END IF;","IF v_mutated->'postgres_global_table_acl' IS DISTINCT FROM v_expected_acl THEN RAISE EXCEPTION 'global ACL exact PUBLIC SELECT delta required'; END IF;","IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid) THEN RAISE EXCEPTION 'global namespace zero required'; END IF;"])need(has(init,part),'ASSERT_'+part);
+ for(const part of ["IF v_mutated IS DISTINCT FROM v_expected THEN RAISE EXCEPTION 'sequence sensitivity unexpected logical delta'; END IF;","IF v_restored IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'sequence rollback full logical mismatch'; END IF;","IF v_restored IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'default ACL rollback full logical mismatch'; END IF;","THEN RAISE EXCEPTION 'global ACL exact PUBLIC SELECT delta required'; END IF;","THEN RAISE EXCEPTION 'default ACL altered protected existing state'; END IF;","IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid) THEN RAISE EXCEPTION 'global namespace zero required'; END IF;"])need(has(init,part),'ASSERT_'+part);
  if(payload)for(const part of ["jsonb_build_object('sequence_config',coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.seqrelid),'[]')) INTO payload FROM pg_sequence s WHERE s.seqrelid=ANY(v_rel);","jsonb_build_object('global_default_acls',coalesce(jsonb_agg(to_jsonb(d) ORDER BY d.oid),'[]')) INTO payload FROM pg_default_acl d WHERE d.defaclnamespace=0;","EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;"])need(has(payload.v,part),'QUERY_'+part);
  const selectors=source.split('\n').filter(l=>l.startsWith('SELECT :'));
  need(selectors.length===2&&has(selectors[1],"SELECT :'denial_action' IN('init','state','primary-state') AS do_snapshot \\gset"),'SNAPSHOT_ACTIONS');
@@ -246,30 +246,51 @@ function differences(actual,expected,location='root',out=[]){
 }
 const legacyRelationSnapshot="  EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;";
 const sequenceSafeRelationSnapshot="  IF v_relation.relkind='S' THEN\n   EXECUTE format('SELECT coalesce(jsonb_agg(jsonb_build_object(''last_value'',last_value,''log_cnt'',log_cnt,''is_called'',is_called) ORDER BY last_value,log_cnt,is_called),''[]''::jsonb) FROM %I.%I',v_relation.nspname,v_relation.relname) INTO rows;\n  ELSE\n   EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;\n  END IF;";
-const legacyAclExpected="jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0,'privilege_type','SELECT','is_grantable',false)";
-const oidTypedAclExpected="jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0::oid,'privilege_type','SELECT','is_grantable',false)";
-const legacyNamespaceExpected="v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb";
-const oidTypedNamespaceExpected="v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)";
-function foldReviewedFragment(source,reviewed,historical,label){
- const folded=source.toLowerCase(),needle=reviewed.toLowerCase(),offset=folded.indexOf(needle);
- if(offset<0)return source;
- if(folded.indexOf(needle,offset+1)>=0)throw Error(label+' must occur exactly once');
- const actual=tokens(source.slice(offset,offset+reviewed.length)),expected=tokens(reviewed);
- if(actual.length!==expected.length||actual.some((t,i)=>t.kind!==expected[i].kind||(t.kind==='word'?t.v!==expected[i].v:t.raw!==expected[i].raw)))throw Error(label+' differs outside SQL identifier case');
- return source.slice(0,offset)+historical+source.slice(offset+reviewed.length);
-}
+const legacyDefaultAclDelta=`DECLARE v_baseline jsonb; v_mutated jsonb; v_expected_acl jsonb; v_added jsonb; v_existing jsonb;
+BEGIN
+ SELECT payload INTO STRICT v_baseline FROM pg_temp.ctrl004_sensitivity_baseline WHERE probe='default-acl';
+ IF pg_temp.ctrl004_denial_payload() IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'default ACL baseline changed'; END IF;
+ -- Stronger baseline: no postgres global table-class override exists at all.
+ IF EXISTS(SELECT FROM jsonb_array_elements(v_baseline->'global_default_acls') d(value) WHERE (d.value->>'defaclrole')::oid='postgres'::regrole AND d.value->>'defaclobjtype'='r') OR EXISTS(SELECT FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') a(value) WHERE (a.value->>'grantee')::oid=0) THEN RAISE EXCEPTION 'postgres global table PUBLIC grant absence required'; END IF;
+ SELECT jsonb_agg(a.value ORDER BY (a.value->>'grantor')::oid,(a.value->>'grantee')::oid,a.value->>'privilege_type',(a.value->>'is_grantable')::boolean) INTO v_expected_acl FROM (SELECT value FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') UNION ALL SELECT jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0,'privilege_type','SELECT','is_grantable',false)) a;
+ ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO PUBLIC;
+ v_mutated:=pg_temp.ctrl004_denial_payload();
+ IF v_mutated->'postgres_global_table_acl' IS DISTINCT FROM v_expected_acl THEN RAISE EXCEPTION 'global ACL exact PUBLIC SELECT delta required'; END IF;
+ SELECT d.value INTO STRICT v_added FROM jsonb_array_elements(v_mutated->'global_default_acls') d(value) WHERE (d.value->>'defaclrole')::oid='postgres'::regrole AND d.value->>'defaclobjtype'='r';
+ IF v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb THEN RAISE EXCEPTION 'global namespace zero required'; END IF;
+ SELECT coalesce(jsonb_agg(d.value ORDER BY (d.value->>'oid')::oid),'[]'::jsonb) INTO v_existing FROM jsonb_array_elements(v_mutated->'global_default_acls') d(value) WHERE d.value IS DISTINCT FROM v_added;
+ IF v_existing IS DISTINCT FROM v_baseline->'global_default_acls' OR (v_mutated-ARRAY['global_default_acls','postgres_global_table_acl']) IS DISTINCT FROM (v_baseline-ARRAY['global_default_acls','postgres_global_table_acl']) THEN RAISE EXCEPTION 'default ACL altered protected existing state'; END IF;`;
+const rowSetDefaultAclDelta=`DECLARE v_baseline jsonb; v_mutated jsonb; v_added jsonb; v_public_acl jsonb:=jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0::oid,'privilege_type','SELECT','is_grantable',false);
+BEGIN
+ SELECT payload INTO STRICT v_baseline FROM pg_temp.ctrl004_sensitivity_baseline WHERE probe='default-acl';
+ IF pg_temp.ctrl004_denial_payload() IS DISTINCT FROM v_baseline THEN RAISE EXCEPTION 'default ACL baseline changed'; END IF;
+ -- Stronger baseline: no postgres global table-class override exists at all.
+ IF EXISTS(SELECT FROM jsonb_array_elements(v_baseline->'global_default_acls') d(value) WHERE (d.value->>'defaclrole')::oid='postgres'::regrole AND d.value->>'defaclobjtype'='r') OR EXISTS(SELECT FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') a(value) WHERE (a.value->>'grantee')::oid=0) THEN RAISE EXCEPTION 'postgres global table PUBLIC grant absence required'; END IF;
+ ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO PUBLIC;
+ v_mutated:=pg_temp.ctrl004_denial_payload();
+ IF jsonb_array_length(v_mutated->'postgres_global_table_acl')<>jsonb_array_length(v_baseline->'postgres_global_table_acl')+1 OR (SELECT count(*) FROM jsonb_array_elements(v_mutated->'postgres_global_table_acl') a(value) WHERE a.value=v_public_acl)<>1 OR EXISTS(SELECT FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') b(value) WHERE (SELECT count(*) FROM jsonb_array_elements(v_mutated->'postgres_global_table_acl') m(value) WHERE m.value=b.value)<>(SELECT count(*) FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') x(value) WHERE x.value=b.value)) OR EXISTS(SELECT FROM jsonb_array_elements(v_mutated->'postgres_global_table_acl') m(value) WHERE m.value IS DISTINCT FROM v_public_acl AND NOT EXISTS(SELECT FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') b(value) WHERE b.value=m.value)) THEN RAISE EXCEPTION 'global ACL exact PUBLIC SELECT delta required'; END IF;
+ SELECT d.value INTO STRICT v_added FROM jsonb_array_elements(v_mutated->'global_default_acls') d(value) WHERE (d.value->>'defaclrole')::oid='postgres'::regrole AND d.value->>'defaclobjtype'='r';
+ IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid) THEN RAISE EXCEPTION 'global namespace zero required'; END IF;
+ IF jsonb_array_length(v_mutated->'global_default_acls')<>jsonb_array_length(v_baseline->'global_default_acls')+1 OR EXISTS(SELECT FROM jsonb_array_elements(v_baseline->'global_default_acls') b(value) WHERE (SELECT count(*) FROM jsonb_array_elements(v_mutated->'global_default_acls') m(value) WHERE m.value=b.value)<>(SELECT count(*) FROM jsonb_array_elements(v_baseline->'global_default_acls') x(value) WHERE x.value=b.value)) OR EXISTS(SELECT FROM jsonb_array_elements(v_mutated->'global_default_acls') m(value) WHERE m.value IS DISTINCT FROM v_added AND NOT EXISTS(SELECT FROM jsonb_array_elements(v_baseline->'global_default_acls') b(value) WHERE b.value=m.value)) OR (v_mutated-ARRAY['global_default_acls','postgres_global_table_acl']) IS DISTINCT FROM (v_baseline-ARRAY['global_default_acls','postgres_global_table_acl']) THEN RAISE EXCEPTION 'default ACL altered protected existing state'; END IF;`;
 function normalizeReviewedRuntimeRepair(source){
- let normalized=source.replaceAll('\r\n','\n');
- normalized=foldReviewedFragment(normalized,sequenceSafeRelationSnapshot,legacyRelationSnapshot,'sequence-safe relation snapshot');
- normalized=foldReviewedFragment(normalized,oidTypedAclExpected,legacyAclExpected,'OID-typed ACL expectation');
- normalized=foldReviewedFragment(normalized,oidTypedNamespaceExpected,legacyNamespaceExpected,'OID-typed namespace expectation');
- return normalized;
+ const normalizedLineEndings=source.replaceAll('\r\n','\n');
+ const folded=normalizedLineEndings.toLowerCase(),needle=sequenceSafeRelationSnapshot.toLowerCase(),offset=folded.indexOf(needle);
+ if(offset<0)return source;
+ if(folded.indexOf(needle,offset+1)>=0)throw Error('sequence-safe relation snapshot must occur exactly once');
+ const actual=tokens(normalizedLineEndings.slice(offset,offset+sequenceSafeRelationSnapshot.length)),expected=tokens(sequenceSafeRelationSnapshot);
+ if(actual.length!==expected.length||actual.some((t,i)=>t.kind!==expected[i].kind||(t.kind==='word'?t.v!==expected[i].v:t.raw!==expected[i].raw)))throw Error('sequence-safe relation snapshot differs outside SQL identifier case');
+ const sequenceFolded=normalizedLineEndings.slice(0,offset)+legacyRelationSnapshot+normalizedLineEndings.slice(offset+sequenceSafeRelationSnapshot.length);
+ const aclFolded=sequenceFolded.toLowerCase(),aclNeedle=rowSetDefaultAclDelta.toLowerCase(),aclOffset=aclFolded.indexOf(aclNeedle);
+ if(aclOffset<0)throw Error('row-set default ACL repair must occur exactly once');
+ if(aclFolded.indexOf(aclNeedle,aclOffset+1)>=0)throw Error('row-set default ACL repair must occur exactly once');
+ const aclActual=tokens(sequenceFolded.slice(aclOffset,aclOffset+rowSetDefaultAclDelta.length)),aclExpected=tokens(rowSetDefaultAclDelta);
+ if(aclActual.length!==aclExpected.length||aclActual.some((t,i)=>t.kind!==aclExpected[i].kind||(t.kind==='word'?t.v!==aclExpected[i].v:t.raw!==aclExpected[i].raw)))throw Error('row-set default ACL repair differs outside SQL identifier case');
+ return sequenceFolded.slice(0,aclOffset)+legacyDefaultAclDelta+sequenceFolded.slice(aclOffset+rowSetDefaultAclDelta.length);
 }
 export function fixtureFindings(source){
  let findings;
  try{findings=[...syntaxFindings(source),...differences(structuralModel(normalizeReviewedRuntimeRepair(source)),structuralContract.structure)];}
  catch(e){return ['STRUCTURE_PARSE '+e.message];}
- for(const [fragment,id] of [[oidTypedAclExpected,'OID_TYPED_ACL_EXPECTATION'],[oidTypedNamespaceExpected,'OID_TYPED_NAMESPACE_EXPECTATION']])if(!has(source,fragment))findings.push(id);
  // Historical diagnostics do not grant eligibility and are not consulted on
  // accepted safe-equivalent forms. They preserve original failed-fixture IDs.
  if(findings.length){try{findings.push(...legacyDiagnosticFindings(source));}catch{/* structural rejection already established */}}

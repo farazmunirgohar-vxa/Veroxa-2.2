@@ -543,10 +543,33 @@ test('runtime repair evidence is an exact closed set with immutable observed fai
  assert.throws(()=>validateRuntimeRepairEvidence(paths,fabricated));
 });
 
-test('default ACL sensitivity expects catalog OIDs as JSON strings',()=>{
- const typedAcl="jsonb_build_object('grantor','postgres'::regrole::oid,'grantee',0::oid,'privilege_type','SELECT','is_grantable',false)";
- const typedNamespace="v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)";
- assert.ok(fixtureSource.includes(typedAcl));assert.ok(fixtureSource.includes(typedNamespace));
- assert.throws(()=>validateFixtureSource(fixtureSource.replace(typedAcl,typedAcl.replace('0::oid','0'))));
- assert.throws(()=>validateFixtureSource(fixtureSource.replace(typedNamespace,"v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb")));
+import {validateDefaultAclRuntimeRepairEvidence} from '../../scripts/validate-ctrl004.mjs';
+test('default ACL runtime failure is an exact closed two-file record',()=>{
+ const prefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-default-acl-recovery-20260913';
+ const paths=[prefix+'/before/db/tests/ctrl004_bootstrap_denials.sql',prefix+'/RUNTIME_FAILURE.json'];
+ const bytes=fs.readFileSync(new URL('../../'+paths[1],import.meta.url));
+ assert.equal(validateDefaultAclRuntimeRepairEvidence(paths,bytes),true);
+ for(const changed of [paths.slice(1),[...paths,prefix+'/UNBOUND.txt'],[...paths,prefix+'/fabricated/RUNTIME_FAILURE.json']])assert.throws(()=>validateDefaultAclRuntimeRepairEvidence(changed,bytes));
+ const failure=JSON.parse(bytes);
+ for(const key of Object.keys(failure)){
+  const changed=structuredClone(failure);delete changed[key];
+  assert.throws(()=>validateDefaultAclRuntimeRepairEvidence(paths,Buffer.from(JSON.stringify(changed))),undefined,key);
+ }
+ for(const changed of [{...failure,arbitrary:true},{...failure,artifacts:['fabricated']},{...failure,evidence:{...failure.evidence,files:1760}},{...failure,result:{...failure.result,status:'RUNTIME_PASSED'}},{...failure,cleanup:{...failure.cleanup,containers_remaining:1}},{...failure,completed_phases:[...failure.completed_phases,'fabricated']}])assert.throws(()=>validateDefaultAclRuntimeRepairEvidence(paths,Buffer.from(JSON.stringify(changed))));
+ assert.throws(()=>validateDefaultAclRuntimeRepairEvidence(paths,Buffer.concat([bytes,Buffer.from('\n')])),undefined,'trailing bytes');
+});
+
+test('default ACL row-set repair rejects missing extra changed or unpreserved rows',()=>{
+ const mutations=[
+  ["'grantee',0::oid,'privilege_type'","'grantee',0,'privilege_type'"],
+  ["to_jsonb(0::oid) THEN RAISE EXCEPTION 'global namespace zero required'","'0'::jsonb THEN RAISE EXCEPTION 'global namespace zero required'"],
+  [") a(value) WHERE a.value=v_public_acl)<>1",") a(value) WHERE a.value=v_public_acl)<1"],
+  ["jsonb_array_length(v_mutated->'postgres_global_table_acl')<>jsonb_array_length(v_baseline->'postgres_global_table_acl')+1","false"],
+  [")<>(SELECT count(*) FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') x(value)",")>(SELECT count(*) FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') x(value)"],
+  ["m.value IS DISTINCT FROM v_public_acl AND NOT EXISTS","false AND NOT EXISTS"],
+  ["'privilege_type','SELECT','is_grantable',false","'privilege_type','INSERT','is_grantable',false"],
+  ["(v_mutated-ARRAY['global_default_acls','postgres_global_table_acl']) IS DISTINCT FROM (v_baseline-ARRAY['global_default_acls','postgres_global_table_acl'])","false"]
+ ];
+ for(const [from,to] of mutations){assert.ok(fixtureSource.includes(from),from);assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);}
+ assert.ok(!fixtureSource.includes('v_expected_acl'),'repair must not construct an order-sensitive expected JSON array');
 });
