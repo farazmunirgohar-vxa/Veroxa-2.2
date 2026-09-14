@@ -24,6 +24,8 @@ for(const entry of [
 ])recoveryEvidence.set(...entry);
 const runtime008RepairPrefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime008-predecessor-binding-repair-20260914';
 recoveryEvidence.set(runtime008RepairPrefix+'/ACTIVATION008_HOLD.json',[14367,'d21bdfecd4325a62988fb4d188b612d06b5522a05dd6b232ad581ba09d76464f']);
+const runtime010SelectorRepairPrefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime010-selector-prose-repair-20260914';
+recoveryEvidence.set(runtime010SelectorRepairPrefix+'/RUNTIME_FAILURE.json',[6065,'a5fb2c055da0190f894bebe80e41451d3ff7229001b4a1280fb525c5d99cabb1']);
 const recoveryMutable=new Set(['scripts/validate-ctrl004.mjs','ci/regressions/ctrl004-tests.mjs','ci/regressions/ctrl004-runtime-contract.mjs','ci/regressions/ctrl004-boundary-tests.mjs','scripts/test-ctrl004-postgres.mjs','ci/regressions/ctrl004-evidence.mjs','docs/evidence/ctrl004-source-20260910/RUNTIME_CONTRACT.md']);
 export function buildActivatedCtrl004Workflow({sourceCommit,authorizationId,commandId}){
  if(typeof sourceCommit!=='string'||!/^[0-9a-f]{40}$/.test(sourceCommit))throw Error('full external expected source commit required');
@@ -95,6 +97,13 @@ function restorePriorRegressionPrefix(bytes){
  let source=bytes.toString(),parts=source.split(oidTypedNamespaceMutation);
  if(parts.length!==2)throw Error('OID-typed namespace regression must occur exactly once');
  source=parts.join(priorNamespaceMutation);
+ const repair7Start=source.indexOf("test('Runtime010 exact prose collision is ignored without widening the canonical authority namespace'");
+ const repair7End=source.indexOf("test('canonical component evidence is bounded, digest-bound, and retains exact path old/new differences'",repair7Start);
+ if(repair7Start<0||repair7End<0)throw Error('runtime010 selector repair regression block must occur exactly once');
+ source=source.slice(0,repair7Start)+source.slice(repair7End);
+ parts=source.split("assert.throws(()=>selectAuthority([[f.reviewComment,{...duplicate,body:'{\"schema\":\"CTRL004-ACTIVATION-REVIEW/v1\",\"authorization_id\":\"'+f.env.CTRL004_AUTHORIZATION_ID+'\"'},f.comment]],f.event,f.env,f.now),/malformed authority record/,'malformed duplicate review');");
+ if(parts.length!==2)throw Error('runtime010 selector repair predecessor edit must occur exactly once');
+ source=parts.join("assert.throws(()=>selectAuthority([[f.reviewComment,{...duplicate,body:'malformed '+f.review.review_id},f.comment]],f.event,f.env,f.now),undefined,'malformed duplicate review');");
  const repair6Start=source.indexOf("test('runtime007 is the exact latest predecessor and consumed004/005/007 cannot be replayed as current authority'");
  const repair6End=source.indexOf("test('run005 preserved independent failure bytes reject missing changed appended or false success evidence'",repair6Start);
  if(repair6Start<0||repair6End<0)throw Error('predecessor007 repair regression block must occur exactly once');
@@ -123,7 +132,7 @@ function restorePriorRegressionPrefix(bytes){
   ["['invalid-calendar',bytes.toString().replaceAll('20260914-008','20261399-008')],","['invalid-calendar',bytes.toString().replaceAll('20260914-006','20261399-006')],"],
   ["for(const suffix of ['008','009'])assert.equal(select('VXA-AUTH-CTRL004-RUNTIME-20260914-'+suffix,'VXA-CMD-CTRL004-RUNTIME-20260914-'+suffix).grant.pr,11);","for(const suffix of ['006','007'])assert.equal(select('VXA-AUTH-CTRL004-RUNTIME-20260914-'+suffix,'VXA-CMD-CTRL004-RUNTIME-20260914-'+suffix).grant.pr,11);"],
   ["const badPairs=[['20261399-008','20261399-008'],['20260229-008','20260229-008'],['20260914-008','20260914-009'],['20260914-008','20260914-003'],['20260914-008','BOGUS'],['20260914-008','20260915-008'],['20260913-004','20260913-004'],['20260914-005','20260914-005'],['20260914-006','20260914-006'],['20260914-007','20260914-007'],['20260914-008','20261399-008']];","const badPairs=[['20261399-006','20261399-006'],['20260229-006','20260229-006'],['20260914-006','20260914-007'],['20260914-006','20260914-003'],['20260914-006','BOGUS'],['20260914-006','20260915-006'],['20260913-004','20260913-004'],['20260914-005','20260914-005'],['20260914-006','20261399-006']];"],
-  ["assert.equal(recoveryInventory.length,328,'exact repair6 successor inventory includes preserved activation008 failure');","assert.equal(recoveryInventory.length,327,'exact repair5 successor inventory includes preserved runtime007 failure receipts');"],
+  ["assert.equal(recoveryInventory.length,329,'exact repair7 successor inventory includes preserved Runtime010 failure');","assert.equal(recoveryInventory.length,327,'exact repair5 successor inventory includes preserved runtime007 failure receipts');"],
   ["['wrong-predecessor',bytes.toString().replaceAll('20260914-007','20260914-005')],","['wrong-predecessor',bytes.toString().replaceAll('20260914-005','20260913-004')],"]
  ];
  for(const [current,prior]of repair6Edits){parts=source.split(current);if(parts.length!==2)throw Error('predecessor007 repair edit must occur exactly once');source=parts.join(prior);}
@@ -162,6 +171,12 @@ export function validateActivation008PredecessorFailureEvidence(raw){
  if(!(Buffer.isBuffer(raw)||typeof raw==='string')||Buffer.byteLength(raw)!==14367||sha(raw)!=='d21bdfecd4325a62988fb4d188b612d06b5522a05dd6b232ad581ba09d76464f')throw Error('activation008 predecessor failure immutable identity');
  const failure=JSON.parse(raw);
  if(canonical(failure)!==raw.toString()||failure.schema!=='CTRL004_ACTIVATION008_PREPARATION_RESULT/v1'||failure.status!=='HOLD_SOURCE_CONTRACT_REJECTS_REQUIRED_PREDECESSOR007'||failure.verdict!=='HOLD'||failure.task_state_claim!=='NONE'||failure.source?.commit!=='2a54e93f0ed6580180f58a2184be1bb9fc7050ae'||failure.source?.tree!=='33a215eb90bf99e1d4b15eb3fbeed0ca3ad0f286'||failure.source?.manifest_sha256!=='273e431fb4e3f474ec3d4aee961703fc7425a13d994d959d0d03a7933735fba0'||failure.source?.files!==327||failure.source?.workflow_absent!==true||failure.detached_candidate?.commit!=='2d393f163bdbbb5c26e418ffae842127ec37cd41'||failure.detached_candidate?.tree!=='78515a376803c4c2764b589b12e075c5f8dc4c72'||failure.detached_candidate?.sole_parent!==failure.source.commit||failure.detached_candidate?.must_not_be_activated!==true||failure.authority?.required_predecessor_authorization_id!==LATEST_PREDECESSOR_AUTHORIZATION_ID||failure.authority?.required_predecessor_command_id!==LATEST_PREDECESSOR_COMMAND_ID||failure.authority?.grant_created!==false||failure.authority?.review_created!==false||failure.blocking_proof?.diagnostic!=='consumed runtime authority or predecessor binding'||failure.blocking_proof?.exit!==1||failure.effects?.hosted_runs!==0||failure.effects?.runtime_database_sql_docker!==0)throw Error('activation008 predecessor failure fields');
+ return true;
+}
+export function validateRuntime010SelectorFailureEvidence(raw){
+ if(!(Buffer.isBuffer(raw)||typeof raw==='string')||Buffer.byteLength(raw)!==6065||sha(raw)!=='a5fb2c055da0190f894bebe80e41451d3ff7229001b4a1280fb525c5d99cabb1')throw Error('runtime010 selector failure immutable identity');
+ const failure=JSON.parse(raw);
+ if(canonical(failure)+'\n'!==raw.toString()||failure.schema!=='CTRL004_RUNTIME010_SELECTOR_FAILURE/v1'||failure.status!=='RUNTIME_FAILED_ADMISSION_MALFORMED_PROSE_AUTHORITY_RECORD'||failure.task_state_claim!=='NONE'||failure.repository!=='farazmunirgohar-vxa/Veroxa-2.2'||failure.run?.id!==34833782385||failure.run?.conclusion!=='failure'||failure.job?.id!==103942878849||failure.job?.run_attempt!==1||failure.activation?.commit!=='c6642d0c56808996e96162c7d3f58bfd449b46ba'||failure.activation?.tree!=='4e7ffaf564fe32cc486bcc924c8dd093dc95663e'||failure.activation?.parent!=='21b0b9df4f0e468aad51e7185fb6b7df249ddd24'||failure.authority?.authorization_id!=='VXA-AUTH-CTRL004-RUNTIME-20260914-010'||failure.authority?.command_id!=='VXA-CMD-CTRL004-RUNTIME-20260914-010'||failure.authority?.review_comment_id!==5662506301||failure.authority?.grant_comment_id!==5662603300||failure.preparation_comment?.id!==5662318978||sha(failure.preparation_comment?.body??'')!=='fcc6b2942ddd3e9cdda291826d974018ab46d65774b745c7d8c13a5f7c3a9f62'||!failure.preparation_comment.body.includes(failure.authority.authorization_id)||failure.failure?.phase!=='admission'||failure.failure?.error!=='fresh authority read rejected'||failure.effects?.postgres_started!==false||failure.effects?.sql_executed!==false||failure.effects?.docker_started!==false||failure.effects?.external_spend_usd!==0)throw Error('runtime010 selector failure fields');
  return true;
 }
 export function validateDefaultAclRuntimeRepairEvidence(paths,failureBytes){
@@ -311,6 +326,7 @@ export function validateSource({allowActivatedWorkflow=false,expectedSourceCommi
  }
  try{validateRun005AclFailureEvidence(read('docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json'));}catch(e){failures.push(e.message);}
  try{validateActivation008PredecessorFailureEvidence(read(runtime008RepairPrefix+'/ACTIVATION008_HOLD.json'));}catch(e){failures.push(e.message);}
+ try{validateRuntime010SelectorFailureEvidence(read(runtime010SelectorRepairPrefix+'/RUNTIME_FAILURE.json'));}catch(e){failures.push(e.message);}
  check(canonical(names.filter(p=>p.startsWith('docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/')))===canonical(['docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json']),'exact run005 failure evidence inventory');
  check(names.filter(p=>p!=='.github/workflows/ctrl004.yml').length===320+recoveryEvidence.size,'fixture recovery derived exact inert source inventory');
  try{validateFixtureSource(read('db/tests/ctrl004_bootstrap_denials.sql').toString());}catch(e){failures.push(e.message);}

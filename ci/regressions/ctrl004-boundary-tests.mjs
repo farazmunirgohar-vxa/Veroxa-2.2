@@ -55,7 +55,8 @@ export function runBoundaryTests(){
  assert.throws(()=>selectAuthority([[reviewComment,{...comment,user:{id:1,login:'farazmunirgohar-vxa'}}]],e,env,now));checks++;
  assert.throws(()=>selectAuthority([[reviewComment,{...comment,updated_at:'2026-10-01T00:00:03Z'}]],e,env,now));checks++;
  assert.throws(()=>selectAuthority([[reviewComment,comment,{...comment,id:12347,body:' '+comment.body}]],e,env,now));checks++;
- assert.throws(()=>selectAuthority([[reviewComment,comment,{...comment,id:12348,body:'malformed '+g.authorization_id}]],e,env,now));checks++;
+ assert.equal(selectAuthority([[reviewComment,comment,{...comment,id:12348,body:'prose mentions '+g.authorization_id}]],e,env,now).grant.head,g.head);checks++;
+ assert.throws(()=>selectAuthority([[reviewComment,comment,{...comment,id:12349,body:'{"schema":"CTRL004-RUNTIME-GRANT/v2","authorization_id":"'+g.authorization_id+'"'}]],e,env,now),/malformed authority record/);checks++;
  const revoke={...comment,id:12346,html_url:comment.html_url.replace('12345','12346'),body:canonical({schema:'CTRL004-RUNTIME-REVOCATION/v2',authorization_id:g.authorization_id,version:2,head:g.head,reason_sha256:'0'.repeat(64)})};
  assert.throws(()=>selectAuthority([[reviewComment,comment,revoke]],e,env,now));checks++;
  assert.throws(()=>selectAuthority([Array.from({length:100},(_,i)=>({...comment,id:i+1,user:{id:0}}))],e,env,now));checks++;

@@ -665,7 +665,7 @@ test('durable exact activation PASS is closed, connector-bound, and strictly bef
  assert.throws(()=>select(f.review,{}, {},{updated_at:f.comment.created_at}),undefined,'grant after/same as ref update');
  const duplicate={...f.reviewComment,id:99999,html_url:f.reviewComment.html_url.replace(String(f.reviewComment.id),'99999')};
  assert.throws(()=>selectAuthority([[f.reviewComment,duplicate,f.comment]],f.event,f.env,f.now),undefined,'duplicate review');
- assert.throws(()=>selectAuthority([[f.reviewComment,{...duplicate,body:'malformed '+f.review.review_id},f.comment]],f.event,f.env,f.now),undefined,'malformed duplicate review');
+ assert.throws(()=>selectAuthority([[f.reviewComment,{...duplicate,body:'{"schema":"CTRL004-ACTIVATION-REVIEW/v1","authorization_id":"'+f.env.CTRL004_AUTHORIZATION_ID+'"'},f.comment]],f.event,f.env,f.now),/malformed authority record/,'malformed duplicate review');
  assert.throws(()=>select(f.review,{}, {activation_review_comment_id:99999}),undefined,'review comment id mismatch');
  assert.throws(()=>select(f.review,{}, {activation_review_body_sha256:'0'.repeat(64)}),undefined,'review body mismatch');
  for(const [key,value] of [['predecessor_authorization_id','VXA-AUTH-CTRL004-RUNTIME-20260913-003'],['predecessor_command_id','VXA-CMD-CTRL004-RUNTIME-20260913-003']]){assert.throws(()=>validateGrant({...f.grant,[key]:value},f.event,f.env,f.now),/predecessor binding/,key);assert.throws(()=>select({...f.review,[key]:value}),undefined,key);}
@@ -673,6 +673,34 @@ test('durable exact activation PASS is closed, connector-bound, and strictly bef
  assert.throws(()=>validateGrant({...f.grant,command_id:CONSUMED_COMMAND_ID},f.event,f.env,f.now),/consumed runtime authority/);
  assert.throws(()=>select({...f.review,authorization_id:'VXA-AUTH-CTRL004-RUNTIME-SYNTHETIC-006'}),undefined,'review future authorization mismatch');
  assert.throws(()=>select({...f.review,command_id:'VXA-CMD-CTRL004-RUNTIME-SYNTHETIC-006'}),undefined,'review future command mismatch');
+});
+
+test('Runtime010 exact prose collision is ignored without widening the canonical authority namespace',async()=>{
+ const {validateRuntime010SelectorFailureEvidence}=await import('../../scripts/validate-ctrl004.mjs');
+ const path=new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/runtime010-selector-prose-repair-20260914/RUNTIME_FAILURE.json',import.meta.url),raw=fs.readFileSync(path),evidence=JSON.parse(raw);
+ assert.equal(validateRuntime010SelectorFailureEvidence(raw),true);
+ const f=authorityFixture(),authorizationId=evidence.authority.authorization_id,commandId=evidence.authority.command_id;
+ f.env.CTRL004_AUTHORIZATION_ID=authorizationId;
+ Object.assign(f.review,{authorization_id:authorizationId,command_id:commandId});f.reviewComment.body=canonical(f.review);
+ Object.assign(f.grant,{authorization_id:authorizationId,command_id:commandId,activation_review_body_sha256:sha(f.reviewComment.body)});f.comment.body=canonical(f.grant);
+ const comment=(id,body,change={})=>({...f.reviewComment,id,body,html_url:`https://github.com/${evidence.repository}/pull/${f.event.pull_request.number}#issuecomment-${id}`,...change});
+ const prose=comment(evidence.preparation_comment.id,evidence.preparation_comment.body);
+ assert.ok(prose.body.includes(authorizationId));assert.throws(()=>JSON.parse(prose.body));
+ assert.equal(selectAuthority([[prose,f.reviewComment,f.comment]],f.event,f.env,f.now).grant.authorization_id,authorizationId);
+ assert.equal(selectAuthority([[prose,comment(5662318979,'Implementation evidence mentions '+authorizationId),comment(5662318980,canonical({schema:'CTRL004-RUNTIME-RESULT/v2',authorization_id:authorizationId,review_id:f.review.review_id})),f.reviewComment,f.comment]],f.event,f.env,f.now).review.review_id,f.review.review_id);
+ for(const body of [
+  '{"authorization_id":"'+authorizationId+'"',
+  'CTRL004-RUNTIME-GRANT/v2\nAuthorization: '+authorizationId,
+  '{ "schema":"CTRL004-RUNTIME-GRANT/v2","authorization_id":"'+authorizationId+'"}',
+  '["'+authorizationId+'"'
+ ])assert.throws(()=>selectAuthority([[comment(5662318990,body),f.reviewComment,f.comment]],f.event,f.env,f.now),/malformed authority record/);
+ const duplicateReview=comment(5662318991,f.reviewComment.body),duplicateGrant=comment(5662318992,f.comment.body);
+ assert.throws(()=>selectAuthority([[f.reviewComment,duplicateReview,f.comment]],f.event,f.env,f.now),/duplicate|unbound/);
+ assert.throws(()=>selectAuthority([[f.reviewComment,f.comment,duplicateGrant]],f.event,f.env,f.now),/duplicate/);
+ const wrongId=canonical({...f.grant,authorization_id:'VXA-AUTH-CTRL004-RUNTIME-20260914-011',command_id:'VXA-CMD-CTRL004-RUNTIME-20260914-011'}),wrongOwner=comment(5662318993,f.comment.body,{user:{id:1,login:'spoof'}});
+ assert.equal(selectAuthority([[comment(5662318994,wrongId),wrongOwner,prose,f.reviewComment,f.comment]],f.event,f.env,f.now).grant.authorization_id,authorizationId);
+ for(const changed of [{...evidence,status:'PASS'},{...evidence,task_state_claim:'PASS'},{...evidence,preparation_comment:{...evidence.preparation_comment,id:0}},{...evidence,effects:{...evidence.effects,postgres_started:true}}])assert.throws(()=>validateRuntime010SelectorFailureEvidence(Buffer.from(canonical(changed))));
+ assert.throws(()=>validateRuntime010SelectorFailureEvidence(Buffer.concat([raw,Buffer.from('\n')])));
 });
 
 test('canonical component evidence is bounded, digest-bound, and retains exact path old/new differences',()=>{
@@ -972,7 +1000,7 @@ function exerciseActualRuntimeSourceCaller(rows,{sourceRoot=recoveryCandidateRoo
  return {calls,saved,result,grant};
 }
 test('real source and evidence callers have resource bounds without a stale semantic file-count ceiling',()=>{
- assert.equal(recoveryInventory.length,328,'exact repair6 successor inventory includes preserved activation008 failure');
+ assert.equal(recoveryInventory.length,329,'exact repair7 successor inventory includes preserved Runtime010 failure');
  for(const count of [320,321,323,recoveryInventory.length]){
   const rows=recoveryInventory.slice(0,count),runtime=exerciseActualRuntimeSourceCaller(rows);
   assert.equal(runtime.result.sourceFiles.length,count);assert.equal(runtime.calls.filter(call=>call.command==='node').length,1);

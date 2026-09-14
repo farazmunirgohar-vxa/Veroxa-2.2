@@ -123,6 +123,13 @@ export function strictJSON(raw){const x=JSON.parse(raw);if(canonical(x)!==raw)th
 export function exact(x,keys){if(!x||Array.isArray(x)||typeof x!=='object'||Object.keys(x).sort().join('\0')!==[...keys].sort().join('\0'))throw Error('closed schema mismatch');}
 export const GRANT_KEYS=['schema','authorization_id','version','command_id','predecessor_authorization_id','predecessor_command_id','repository','repository_id','pr','head','tree','activation_parent','source_commit','source_tree','source_manifest_sha256','workflow_sha256','activation_review_id','activation_review_comment_id','activation_review_body_sha256','base_ref','base_sha','head_ref','event','run_attempt','admitted_at','expires_at','max_job_ms','max_command_ms','max_github_reads','sql_allowed','hosted_invocations','external_spend_usd','postgres_image','node_version','status'];
 export const ACTIVATION_REVIEW_KEYS=['schema','review_id','reviewer_context_id','reviewer_role','implementation_owner_state','runtime_state','authorization_id','command_id','predecessor_authorization_id','predecessor_command_id','repository','repository_id','pr','activation_commit','activation_tree','activation_parent','workflow_sha256','source_commit','source_tree','source_manifest_sha256','scope','verdict','status','task_state_claim'];
+const AUTHORITY_SCHEMAS=new Set(['CTRL004-RUNTIME-GRANT/v2','CTRL004-RUNTIME-REVOCATION/v2','CTRL004-ACTIVATION-REVIEW/v1']);
+function malformedAuthorityAttempt(raw,authorizationId){
+ if(typeof raw!=='string')return false;
+ const trimmed=raw.trimStart(),jsonLike=trimmed.startsWith('{')||trimmed.startsWith('['),mentionsCurrent=raw.includes(authorizationId);
+ const claimsSchema=[...AUTHORITY_SCHEMAS].some(schema=>raw.includes(schema));
+ return mentionsCurrent&&(jsonLike||claimsSchema);
+}
 // Runtime grants use whole seconds or exact milliseconds, never Date.parse coercion.
 // UTC years 0001..9999 are finite, exactly representable Date milliseconds.
 export function parseGrantUtcTimestamp(value){
@@ -176,24 +183,21 @@ export function validateActivationReview(review,comment,grant,event,now=Date.now
 }
 export function selectAuthority(pages,event,env,now=Date.now()){
  if(!Array.isArray(pages)||pages.length<1||pages.length>MAX_PAGES||pages.some(p=>!Array.isArray(p)||p.length>100)||pages.slice(0,-1).some(p=>p.length!==100)||pages.at(-1).length===100)throw Error('incomplete bounded comment pagination');
- const ids=new Set(),records=[],malformed=[];
+ const ids=new Set(),records=[];
  for(const c of pages.flat()){
   if(!Number.isSafeInteger(c.id)||ids.has(c.id))throw Error('invalid/duplicate comment identity');ids.add(c.id);
   if(c.user?.id!==FOUNDER_ID||c.user?.login!=='farazmunirgohar-vxa')continue;
-  let p;try{p=strictJSON(c.body);}catch{if(typeof c.body==='string'&&c.body.includes(env.CTRL004_AUTHORIZATION_ID))throw Error('malformed authority record');malformed.push(c);continue;}
-  records.push({comment:c,body:p});
+  let p;try{p=strictJSON(c.body);}catch{if(malformedAuthorityAttempt(c.body,env.CTRL004_AUTHORIZATION_ID))throw Error('malformed authority record');continue;}
+  if(p&&typeof p==='object'&&!Array.isArray(p)&&AUTHORITY_SCHEMAS.has(p.schema))records.push({comment:c,body:p});
  }
  const grants=records.filter(x=>x.body.authorization_id===env.CTRL004_AUTHORIZATION_ID&&x.body.schema==='CTRL004-RUNTIME-GRANT/v2').map(x=>({comment:x.comment,grant:x.body}));
  const revocations=records.filter(x=>x.body.authorization_id===env.CTRL004_AUTHORIZATION_ID&&x.body.schema==='CTRL004-RUNTIME-REVOCATION/v2');
  const activationReviews=records.filter(x=>x.body.authorization_id===env.CTRL004_AUTHORIZATION_ID&&x.body.schema==='CTRL004-ACTIVATION-REVIEW/v1');
- const unknown=records.filter(x=>x.body.authorization_id===env.CTRL004_AUTHORIZATION_ID&&!['CTRL004-RUNTIME-GRANT/v2','CTRL004-RUNTIME-REVOCATION/v2','CTRL004-ACTIVATION-REVIEW/v1'].includes(x.body.schema));
- if(unknown.length)throw Error('unknown authority record');
  if(grants.length!==1||revocations.length)throw Error('missing, duplicate, or revoked runtime grant');
  const selected=grants[0],grantCreated=validateCommentEnvelope(selected.comment,event,now,'runtime grant');
  validateGrant(selected.grant,event,env,now);
- if(malformed.some(c=>typeof c.body==='string'&&c.body.includes(selected.grant.activation_review_id)))throw Error('malformed bound activation review record');
  for(const x of revocations){validateCommentEnvelope(x.comment,event,now,'runtime revocation');exact(x.body,['schema','authorization_id','version','head','reason_sha256']);if(x.body.version!==2||x.body.head!==event.pull_request.head.sha||!/^[0-9a-f]{64}$/.test(x.body.reason_sha256))throw Error('ambiguous revocation');}
- const reviews=records.filter(x=>x.body.review_id===selected.grant.activation_review_id);
+ const reviews=activationReviews.filter(x=>x.body.review_id===selected.grant.activation_review_id);
  if(reviews.length!==1||activationReviews.length!==1||activationReviews[0]!==reviews[0])throw Error('missing, duplicate, or unbound activation review');
  const reviewCreated=validateActivationReview(reviews[0].body,reviews[0].comment,selected.grant,event,now);
  const refUpdated=parseGrantUtcTimestamp(event.pull_request.updated_at);
