@@ -1000,7 +1000,7 @@ function exerciseActualRuntimeSourceCaller(rows,{sourceRoot=recoveryCandidateRoo
  return {calls,saved,result,grant};
 }
 test('real source and evidence callers have resource bounds without a stale semantic file-count ceiling',()=>{
- assert.equal(recoveryInventory.length,329,'exact repair7 successor inventory includes preserved Runtime010 failure');
+ assert.equal(recoveryInventory.length,336,'exact repair8 successor inventory includes preserved Runtime010 and Runtime011 failures');
  for(const count of [320,321,323,recoveryInventory.length]){
   const rows=recoveryInventory.slice(0,count),runtime=exerciseActualRuntimeSourceCaller(rows);
   assert.equal(runtime.result.sourceFiles.length,count);assert.equal(runtime.calls.filter(call=>call.command==='node').length,1);
@@ -1063,4 +1063,33 @@ test('recovery successor actual validator rejects source, workflow, path, count,
  const required=join(copy,'docs/evidence/ctrl004-fixture-recovery-20260912/activation-006-recovery-successor-20260914/REPAIR2_HOLD.json'),raw=fs.readFileSync(required);
  fs.unlinkSync(required);run('missing-required-count-minus-one',1,args);const extra=join(copy,'docs/evidence/ctrl004-fixture-recovery-20260912/arbitrary.json');fs.writeFileSync(extra,raw);run('same-count-prefix-substitution',1,args);fs.unlinkSync(extra);fs.writeFileSync(required,Buffer.concat([raw,Buffer.from('\n')]));run('changed-preserved-hold',1,args);fs.writeFileSync(required,raw);
  fs.writeFileSync(workflowPath,buildActivatedCtrl004Workflow({sourceCommit:recoverySource,authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260915-007',commandId:'VXA-CMD-CTRL004-RUNTIME-20260915-007'}));run('valid-future007',0,args);
+});
+
+import {leaseRaceTiming,validateLeaseRaceLaunchWindow} from '../../scripts/test-ctrl003-postgres.mjs';
+test('Runtime011 lease race preserves a measured overlap window across preload skew',()=>{
+ assert.deepEqual(leaseRaceTiming,{leaseSeconds:10,minimumOverlapMs:3000,expirySlackMs:500});
+ const captured=[
+  {startedAt:'2026-09-14T14:21:00.406Z',finishedAt:'2026-09-14T14:21:03.706Z'},
+  {startedAt:'2026-09-14T14:21:01.835Z',finishedAt:'2026-09-14T14:21:04.341Z'}
+ ];
+ assert.throws(()=>validateLeaseRaceLaunchWindow(captured,{...leaseRaceTiming,leaseSeconds:1}),/preload skew exceeded safe overlap window/);
+ assert.deepEqual(validateLeaseRaceLaunchWindow(captured),{
+  launchSkewMs:1429,
+  overlapBudgetMs:8571,
+  waitUntilMs:Date.parse('2026-09-14T14:21:04.341Z')+10500
+ });
+ const exactBoundary=structuredClone(captured);
+ exactBoundary[1].startedAt=new Date(Date.parse(captured[0].startedAt)+7001).toISOString();
+ exactBoundary[1].finishedAt=new Date(Date.parse(exactBoundary[1].startedAt)+1000).toISOString();
+ assert.throws(()=>validateLeaseRaceLaunchWindow(exactBoundary),/preload skew exceeded safe overlap window/);
+ for(const malformed of [[],[captured[0]],[{...captured[0],startedAt:'invalid'},captured[1]],[{...captured[0],finishedAt:'2026-09-14T14:20:59.000Z'},captured[1]]]){
+  assert.throws(()=>validateLeaseRaceLaunchWindow(malformed));
+ }
+ const runner=fs.readFileSync(new URL('../../scripts/test-ctrl003-postgres.mjs',import.meta.url),'utf8');
+ for(const who of ['a','b']){
+  const contender=fs.readFileSync(new URL(`../../db/tests/ctrl003_disjoint_contender_${who}.sql`,import.meta.url),'utf8');
+  assert.equal((contender.match(/:lease_race_seconds/g)||[]).length,1);
+ }
+ assert.equal((runner.match(/lease_race_seconds: String\(leaseRaceTiming\.leaseSeconds\)/g)||[]).length,2);
+ assert.match(runner,/leaseRaceWindow\.waitUntilMs - Date\.now\(\)/);
 });

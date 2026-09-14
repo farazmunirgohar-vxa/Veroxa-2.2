@@ -1,0 +1,1066 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {validateSql,ReferenceAuthority,request,ACTIONS} from './ctrl004-source-contract.mjs';
+import {runBoundaryTests} from './ctrl004-boundary-tests.mjs';
+const sql=fs.readFileSync(new URL('../../db/migrations/004_build_control_action_authority.sql',import.meta.url),'utf8');
+test('closed SQL structure and protected source predicates',()=>assert.deepEqual(validateSql(sql),{functions:16,syntheticActions:3,sqlExecuted:false}));
+test('each security-relevant SQL counterexample is detected',()=>{
+ const mutations=[['hashtextextended(g.program_id,0)','hashtextextended(g.program_id,1)'],['hashtextextended(task_lock,0)','hashtextextended(task_lock,1)'],['r.oid=p.role_oid AND r.rolname=p.role_name','r.oid=p.role_oid'],['r.rolname=session_user','r.rolname=current_user'],['NOT r.rolsuper','true'],['RETURN old.response','RETURN NULL'],['EXISTS(SELECT FROM build_action.settlements WHERE request_id=old.request_id)','false'],["principal('attestor')","principal('issuer')"],['old.request IS DISTINCT FROM p','false'],['clock_timestamp()>=g.expires_at','clock_timestamp()>g.expires_at'],['p_from<=p_now AND p_now<p_expiry','p_from<=p_now AND p_now<=p_expiry'],['b.limit_units-b.reserved_units-b.consumed_units<r.units','false'],['g.coordinator IS DISTINCT FROM p->\'coordinator\'','false'],['c.gates<>','c.gates='],['old.receipt_sha256<>p_receipt','false'],['ENABLE ROW LEVEL SECURITY','DISABLE ROW LEVEL SECURITY']];
+ for(const [from,to]of mutations){assert.ok(sql.includes(from));assert.throws(()=>validateSql(sql.replaceAll(from,to)),undefined,from);}
+});
+test('synthetic A-C controls reserve exact known cost',()=>{for(const[action,a]of Object.entries(ACTIONS)){const m=new ReferenceAuthority({budget:10});assert.equal(m.decide(request({action,class:a.actionClass,consent:a.consent?'C1':'NONE'})),'active');assert.equal(m.reserved,a.cost);}});
+test('every adversarial input denial conserves synthetic state',()=>{
+ const mutations=[{issuer:'forged'},{actor:'other'},{version:2},{scope:'fixture:wrong'},{class:'D'},{environment:'production'},{fixture:'bad'},{conditionVersion:2},{coordinator:'stale'},{action:'spend'},{action:'outreach'},{action:'momo-data'},{action:'restaurant-truth'},{action:'old-repository-import'},{action:'secret'},{action:'credentials'},{class:'E'}];
+ for(const mutation of mutations){const m=new ReferenceAuthority(),before=m.snapshot();assert.notEqual(m.decide(request(mutation)),'active');assert.equal(m.snapshot(),before);}
+});
+test('revocation, database-time equality, condition and version invalidate read-only replay',()=>{
+ for(const change of [m=>m.revoked=true,m=>m.version++,m=>m.gates=false,m=>m.conditionVersion++]){const m=new ReferenceAuthority();assert.equal(m.decide(request()),'active');change(m);const before=m.snapshot();assert.notEqual(m.decide(request()),'active');assert.equal(before,m.snapshot());}
+ const m=new ReferenceAuthority();assert.equal(m.decide(request(),{now:20}),'expired');assert.equal(m.decide(request(),{now:9}),'condition_failed');assert.equal(m.snapshot(),new ReferenceAuthority().snapshot());
+});
+test('replay binds all request inputs and makes no duplicate reservation',()=>{const m=new ReferenceAuthority();assert.equal(m.decide(request()),'active');const before=m.snapshot();assert.equal(m.decide(request()),'active');assert.equal(before,m.snapshot());assert.equal(m.decide(request({fixture:'b'.repeat(64)})),'out_of_scope');assert.equal(before,m.snapshot());});
+test('all two-caller arrival orders conserve budget and consent',()=>{for(const order of [[0,1],[1,0]]){const m=new ReferenceAuthority({budget:1});const outcomes=order.map(i=>m.decide(request({id:'R'+i})));assert.equal(outcomes.filter(x=>x==='active').length,1);assert.equal(m.reserved,1);const c=new ReferenceAuthority({budget:10});const cs=order.map(i=>c.decide(request({id:'R'+i,action:'synthetic.prepare',class:'B',consent:'C1'})));assert.equal(cs.filter(x=>x==='active').length,1);assert.equal(c.reserved,2);}});
+test('cancellation releases budget without resurrecting consent; settlement replay is exact',()=>{const m=new ReferenceAuthority({budget:2}),p=request({action:'synthetic.prepare',class:'B',consent:'C1'});assert.equal(m.decide(p),'active');assert.equal(m.settle(p.id,'cancelled','receipt'),'settled');assert.equal(m.reserved,0);const before=m.snapshot();assert.equal(m.settle(p.id,'cancelled','receipt'),'settled');assert.equal(before,m.snapshot());assert.equal(m.settle(p.id,'consumed','receipt'),'out_of_scope');assert.equal(m.decide({...p,id:'R2'}),'condition_failed');assert.equal(before,m.snapshot());});
+test('unknown and exhausted budgets fail closed',()=>{for(const budget of [0,undefined,NaN,Infinity]){const m=new ReferenceAuthority({budget:0});m.budget=budget;const before=m.snapshot();assert.equal(m.decide(request()),'budget_exceeded');assert.equal(m.snapshot(),before);}});
+test('future runtime boundary adversarial suite is inert',()=>assert.ok(runBoundaryTests()>60));
+test('a settled request cannot be presented as a currently active reservation',()=>{const m=new ReferenceAuthority(),p=request();assert.equal(m.decide(p),'active');assert.equal(m.settle(p.id,'cancelled','receipt'),'settled');const before=m.snapshot();assert.equal(m.decide(p),'condition_failed');assert.equal(m.snapshot(),before);});
+
+import {expectedOperations,verifyRequiredOperations,operationCounts} from './ctrl004-operations.mjs';
+import {PHASES,SQL_PHASES,IMAGE} from './ctrl004-runtime-contract.mjs';
+test('new runtime operations reject omitted, altered, unsuccessful, and incomplete commands',()=>{
+ const b={root:'/source',hashes:['a','b','c','d'].map(x=>x.repeat(64)),container:'a'.repeat(64),run_id:'1'};
+ const output=(e,name)=>e.bootstrap_case?syntheticBootstrap(e.bootstrap_case).stdout:['install','noop'].includes(name)?syntheticBootstrap(name).stdout:e.output==='marker'?e.value+'\n':e.output==='text'?e.value+'\n':e.output==='fingerprint'?e.value+'f'.repeat(64)+'\n':e.output==='sql-error'?'':e.output==='positive-integer'?'1024\n':e.output==='backup-hash'?'f'.repeat(64)+'  '+e.value+'\n':'';
+ for(const name of [...Object.keys(SQL_PHASES),'budget-race','consent-race','revocation-race','backup','restore','cleanup']){
+  const expected=expectedOperations(name,b,[],()=>''),records=expected.map((e,i)=>({...e,started_at:new Date(1000+(e.group?0:i)*1000).toISOString(),finished_at:new Date(1500+(e.group?0:i)*1000).toISOString(),exit_status:e.status,capture_complete:true,signal:null,error:null,capture_error:null,timeout_ms:1000,kill_signal:e.killSignal,simulation:'SYNTHETIC',out:output(e,name),err:e.bootstrap_case?syntheticBootstrap(e.bootstrap_case).stderr:e.output==='sql-error'?e.value.join(' '):''}));
+  const read=(m,s)=>s==='stdout'?m.out:m.err;
+  assert.equal(verifyRequiredOperations(name,b,records,read),true,name);
+  assert.throws(()=>verifyRequiredOperations(name,b,records.slice(1),read),undefined,name+' omission');
+  for(const change of [m=>m.args=[...m.args,'--unexpected'],m=>m.exit_status=99,m=>m.capture_complete=false,m=>{m.out='forged success marker';m.err='forged error';}]){const copy=structuredClone(records);change(copy[0]);assert.throws(()=>verifyRequiredOperations(name,b,copy,read),undefined,name+' mutation');}
+ }
+ assert.deepEqual(operationCounts().predecessors,{'test-postgres.mjs':{node:1,psql:21,docker:8,total:30},'test-ctrl002-postgres.mjs':{node:1,psql:12,docker:0,total:13},'test-ctrl003-postgres.mjs':{node:1,psql:33,docker:9,total:43}});
+ assert.equal(PHASES.length,operationCounts().phases);assert.equal(Object.keys(SQL_PHASES).length+6,operationCounts().new_psql);
+});
+
+import './ctrl004-time-tests.mjs';
+
+import vm from 'node:vm';
+import {join,dirname} from 'node:path';
+import {parseCtrl004Fingerprint,sha} from './ctrl004-runtime-contract.mjs';
+const fingerprintFixture=fs.readFileSync(new URL('../../docs/evidence/ctrl004-source-20260910/runtime-fingerprint-repair-history/failed-fingerprint-stdout.bin',import.meta.url));
+const fingerprintMarker='ctrl004-fingerprint:389f22baff3f6b387ea9aa966d7d0f2be675a5740a1fdb1fbb11dff0c4b8b2e9';
+const fingerprintPhases=['fingerprint-before-noop','fingerprint-after-noop','fingerprint-before-backup','fingerprint-after-restore'];
+// Execute the actual isolated consumer declarations, without entering either runtime adapter.
+const runnerSource=fs.readFileSync(new URL('../../scripts/test-ctrl004-postgres.mjs',import.meta.url),'utf8');
+const evidenceSource=fs.readFileSync(new URL('./ctrl004-evidence.mjs',import.meta.url),'utf8');
+const runnerFingerprintDeclaration=runnerSource.split('\n').find(l=>l.startsWith(' const fingerprint='));
+const evidenceFingerprintDeclaration=evidenceSource.split('\n').find(l=>l.startsWith(' const fp='));
+const liveFingerprint=vm.runInNewContext(runnerFingerprintDeclaration+'\nfingerprint',{parseCtrl004Fingerprint});
+function savedFingerprint(stdout,name){
+ const phases=fingerprintPhases.map(name=>({name}));
+ const fp=vm.runInNewContext(evidenceFingerprintDeclaration+'\nfp',{
+  parseCtrl004Fingerprint,phases,phaseRecords:p=>{assert.ok(p);return [{command:'psql',path:'/fixture/'+p.name+'/metadata.json'}];},
+  fs:{readFileSync:(path,encoding)=>{assert.equal(path,'/fixture/'+name+'/stdout.bin');assert.equal(encoding,'utf8');return stdout;}},join,dirname
+ });
+ return fp(name);
+}
+test('exact failed aligned stdout is accepted identically by all four operations and both consumers',()=>{
+ assert.equal(fingerprintFixture.length,292);
+ assert.equal(sha(fingerprintFixture),'c05b68db12e43d09f5219a31d8a77a7cf11c5ac15dbeff9eae9cbb9543253a2f');
+ const before=Buffer.from(fingerprintFixture),stdout=fingerprintFixture.toString();
+ const b={root:'/source',hashes:['a','b','c','d'].map(x=>x.repeat(64)),container:'a'.repeat(64),run_id:'1'};
+ for(const name of fingerprintPhases){
+  const expected=expectedOperations(name,b,[],()=>''),records=expected.map(e=>({...e,started_at:'2026-01-01T00:00:00.000Z',finished_at:'2026-01-01T00:00:00.001Z',exit_status:e.status,capture_complete:true,signal:null,error:null,capture_error:null,timeout_ms:1000,kill_signal:e.killSignal,simulation:'SYNTHETIC',out:stdout,err:''}));
+  assert.equal(verifyRequiredOperations(name,b,records,(m,s)=>s==='stdout'?m.out:m.err),true);
+  assert.equal(liveFingerprint({stdout}),fingerprintMarker,name);
+  assert.equal(savedFingerprint(stdout,name),fingerprintMarker,name);
+ }
+ assert.deepEqual(fingerprintFixture,before);
+});
+test('fingerprint format permits only ASCII horizontal padding and LF/CRLF alignment',()=>{
+ for(const stdout of [fingerprintMarker,fingerprintMarker+'\n',' '+fingerprintMarker+' \n','\t'+fingerprintMarker+'\t\r\n',fingerprintFixture.toString().replaceAll('\n','\r\n')]){
+  assert.equal(parseCtrl004Fingerprint(stdout),fingerprintMarker);
+  assert.equal(liveFingerprint({stdout}),fingerprintMarker);
+  for(const name of fingerprintPhases)assert.equal(savedFingerprint(stdout,name),fingerprintMarker);
+ }
+});
+test('all malformed marker-bearing lines deny even when accompanied by a valid marker',()=>{
+ const p='ctrl004-fingerprint:',h='a'.repeat(64),m=p+h;
+ const malformed=[p+'a'.repeat(63),p+'a'.repeat(65),p+'A'.repeat(64),p+'g'.repeat(64),p,p+'short','ctrl004-fingerprint'+h,'CTRL004-FINGERPRINT:'+h,'x'+m,m+'x','prefix '+m,m+' suffix',p+'a'.repeat(32)+'\n'+'a'.repeat(32),p+'a'.repeat(32)+'\r\n'+'a'.repeat(32),'\u00a0'+m,m+'\u00a0','\u2003'+m,m+'\u2003','\ufeff'+m,m+'\ufeff',m+'\v',m+'\f',m+'\r',m+'\u2028',m+'\u2029','\u2028'+m,'\u2029'+m,'\0'+m,m+'\0',m+m];
+ const bad=[null,{},42,'','SET\n(0 rows)\n',m+'\n'+m,m+'\r\n\t'+p+'b'.repeat(64),...malformed,...malformed.flatMap(x=>[m+'\n'+x,x+'\n'+m])];
+ for(const stdout of bad){
+  assert.throws(()=>parseCtrl004Fingerprint(stdout),undefined,JSON.stringify(stdout));
+  assert.throws(()=>liveFingerprint({stdout}),undefined,JSON.stringify(stdout));
+  for(const name of fingerprintPhases)assert.throws(()=>savedFingerprint(stdout,name),undefined,name+' '+JSON.stringify(stdout));
+ }
+});
+test('both consumers preserve exact no-op and backup/restore digest inequality',()=>{
+ const other='ctrl004-fingerprint:'+'f'.repeat(64);
+ for(const [before,after]of [[fingerprintPhases[0],fingerprintPhases[1]],[fingerprintPhases[2],fingerprintPhases[3]]]){
+  assert.equal(savedFingerprint(' '+fingerprintMarker+'\n',before),savedFingerprint('\t'+fingerprintMarker+'\t\r\n',after));
+  assert.notEqual(savedFingerprint(fingerprintMarker,before),savedFingerprint(other,after));
+  assert.notEqual(liveFingerprint({stdout:fingerprintMarker}),liveFingerprint({stdout:other}));
+ }
+ assert.ok(runnerSource.includes("save('fingerprint-comparison-'+name+'.json'"));
+ assert.ok(runnerSource.indexOf("save('fingerprint-comparison-'+name+'.json'")<runnerSource.indexOf("if(observedDigest!==expectedDigest||!comparison.equal)throw Error"));
+ assert.ok(evidenceSource.includes('verifyFingerprintComparisonEvidence(directory,phases'));
+ assert.ok(runnerSource.includes("['rev-list','--parents','-n','1','HEAD']"));
+ assert.ok(runnerSource.includes("!==grant.head+' '+grant.activation_parent"));
+ assert.ok(evidenceSource.includes("['git',['rev-list','--parents','-n','1','HEAD'],grant.head+' '+grant.activation_parent]"));
+ assert.ok(!runnerSource.includes("['rev-parse','HEAD^']"));
+});
+
+test('every marker split position rejects alone and beside a valid marker in either order',()=>{
+ const malformed='ctrl004-fingerprint:'+'a'.repeat(64),valid='ctrl004-fingerprint:'+'b'.repeat(64);
+ let cases=0;
+ for(let split=1;split<malformed.length;split++)for(const separator of ['\n','\r\n'])for(const padding of ['', ' ', '\t', ' \t']){
+  const fragmented=malformed.slice(0,split)+padding+separator+padding+malformed.slice(split);
+  for(const stdout of [fragmented,valid+'\n'+fragmented,fragmented+'\n'+valid]){
+   assert.throws(()=>parseCtrl004Fingerprint(stdout),undefined,'parser split '+split);
+   assert.throws(()=>liveFingerprint({stdout}),undefined,'runner split '+split);
+   for(const phase of fingerprintPhases)assert.throws(()=>savedFingerprint(stdout,phase),undefined,phase+' split '+split);
+   cases++;
+  }
+ }
+ assert.equal(cases,1992);
+});
+test('multiple and non-ASCII whitespace fragments cannot hide a second marker name',()=>{
+ const name='ctrl004-fingerprint',digest=':'+'a'.repeat(64),valid='ctrl004-fingerprint:'+'b'.repeat(64);
+ for(const gap of ['\n','\r\n',' \n\t','\n\n','\r\n \t\r\n','\u00a0\n\u2003','\u2028','\u2029','\t','\v','\f','\ufeff']){
+  for(const fragment of [name.split('').join(gap)+digest,'prefix '+name.split('').join(gap)+digest,name.toUpperCase().split('').join(gap)+digest]){
+   for(const stdout of [fragment,valid+'\n'+fragment,fragment+'\n'+valid]){
+    assert.throws(()=>parseCtrl004Fingerprint(stdout));
+    assert.throws(()=>liveFingerprint({stdout}));
+    for(const phase of fingerprintPhases)assert.throws(()=>savedFingerprint(stdout,phase));
+   }
+  }
+ }
+});
+
+// Independent expected status/identity table: these are SYNTHETIC observations,
+// not psql execution and not expectations copied from expectedOperations().
+import {BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,verifyBootstrapCapture} from './ctrl004-source-contract.mjs';
+import {verifyBootstrapResult,runBootstrapDenialSuite,validateAuthorityReserve,readReservedAuthority,saveAndEnforceFingerprintComparison} from '../../scripts/test-ctrl004-postgres.mjs';
+import {verifyBootstrapOperation} from './ctrl004-operations.mjs';
+import {verifyBootstrapEvidence} from './ctrl004-evidence.mjs';
+const denialOracle=[['missing-checksum-001','V4001',false],['missing-checksum-002','V4002',false],['missing-checksum-003','V4003',false],['missing-checksum-004','V4004',false],['wrong-checksum-001','V4005',true],['missing-predecessor-001','V4006',true],['wrong-checksum-002','V4007',true],['missing-predecessor-002','V4008',true],['wrong-checksum-003','V4009',true],['missing-predecessor-003','V4010',true],['wrong-checksum-004','V4011',true]];
+function syntheticBootstrap(id){
+ const row=denialOracle.find(x=>x[0]===id),base={simulation:'SYNTHETIC',captureComplete:true,signal:null,error:null};
+ if(row)return {...base,status:3,stdout:row[2]?'BEGIN\n'+(id.startsWith('wrong-checksum-')?'checksum conflict':'missing exact predecessor')+'\nROLLBACK\n':'missing CTRL'+id.slice(-3)+' checksum\n',stderr:`psql:/source/db/bootstrap/bootstrap_ctrl004.psql:66: ERROR:  ${row[1]}: CTRL004_DENIED ${id}\nCONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\nLOCATION:  exec_stmt_raise, pl_exec.c:3905\n`};
+ assert.ok(['install','noop','positive-noop'].includes(id));
+ return {...base,status:0,stdout:`BEGIN\n${id==='install'?'ctrl004-install-applied':'ctrl004-matching-checksum-noop'}\nctrl004-catalog-readback-ok\nCOMMIT\nctrl004-bootstrap-ok\n`,stderr:''};
+}
+const bootstrapConsumers=[['runner',verifyBootstrapResult],['operations',verifyBootstrapOperation],['evidence',verifyBootstrapEvidence]];
+test('all eleven original guards use documented distinct nonzero SQL errors with rollback preserved',()=>{
+ const source=fs.readFileSync(new URL('../../db/bootstrap/bootstrap_ctrl004.psql',import.meta.url),'utf8');
+ const old=fs.readFileSync(new URL('../../docs/evidence/ctrl004-source-20260910/psql-exit-repair-history/before/db/bootstrap/bootstrap_ctrl004.psql',import.meta.url),'utf8');
+ assert.equal((old.match(/\\quit [345]/g)??[]).length,11);assert.equal((source.match(/\\quit/g)??[]).length,0);
+ let i=0;const exact=old.replace(/\\quit [345]/g,()=>{const [id,state]=denialOracle[i++];return `DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='${state}', MESSAGE='CTRL004_DENIED ${id}'; END $$;`;}).replace("'db/migrations/004_build_control_action_authority.sql');", "'db/migrations/004_build_control_action_authority.sql');\n  \\echo 'ctrl004-install-applied'");
+ assert.equal(source,exact,'all unaffected guard conditions, queries, lock, rollback and install bytes remain exact');
+ assert.deepEqual(BOOTSTRAP_DENIALS.map(x=>[x.id,x.sqlstate,x.rollback]),denialOracle);
+});
+test('all three bootstrap consumers reject observed exit zero and finite adversarial diagnostics for every guard',()=>{
+ const base=new URL('../../docs/evidence/ctrl004-source-20260910/psql-exit-repair-history/failed-runtime/commands/boundary-ReN25G/',import.meta.url),meta=JSON.parse(fs.readFileSync(new URL('metadata.json',base)));
+ const observed={provenance:'OBSERVED_FAILED_RUNTIME_34646398655',status:meta.exit_status,captureComplete:meta.capture_complete,signal:meta.signal,error:meta.error,stdout:fs.readFileSync(new URL('stdout.bin',base),'utf8'),stderr:fs.readFileSync(new URL('stderr.bin',base),'utf8')};
+ assert.equal(observed.status,0);assert.equal(Buffer.byteLength(observed.stdout),95);assert.equal(Buffer.byteLength(observed.stderr),128);
+ assert.equal(sha(observed.stdout),'a3cb47f9f8a4b577a6b8cdc2c4ef2da9bc4fbd1d1019a8d27e91e7f9e0eaa0fb');assert.equal(sha(observed.stderr),'01d07ccefdf0011c26c2a77ddc4cf135e13e4d7c56a7b9ea9209fd17dd512173');
+ let checks=0;
+ for(const [id]of denialOracle)for(const [name,consume]of bootstrapConsumers){
+  const good=syntheticBootstrap(id);assert.equal(consume(good,id),true,name+' '+id);assert.throws(()=>consume(observed,id));
+  const bad=[null,{},...[-1,0,1,2,4,5,null].map(status=>({...good,status})),{...good,captureComplete:false},{...good,signal:'SIGKILL'},{...good,error:{code:'ETIMEDOUT'}},{...good,stdout:null},{...good,stdout:''},{...good,stdout:good.stdout+'\0\n'},{...good,stderr:null},{...good,stderr:''},{...good,stderr:'ERROR: unrelated failure\n'},{...good,stderr:good.stderr.replace(/V40[0-9]{2}/,'P0001')},{...good,stderr:good.stderr.replace('CTRL004_DENIED','CTRL004_OTHER')},{...good,stderr:good.stderr.replace(id,id+'-suffix')},{...good,stderr:good.stderr+'extra\n'},{...good,stderr:'prefix\n'+good.stderr},{...good,stderr:good.stderr.replace('ERROR:','WARNING:')},{...good,stderr:good.stderr.replace('ERROR:  ','ERROR: ')},{...good,stderr:good.stderr.replace('bootstrap_ctrl004.psql','other.sql')},{...good,stderr:good.stderr+'\0'},{...good,stderr:good.stderr.replace(/\n/g,'\r')},{...good,stdout:good.stdout+'COMMIT\n'},{...good,stdout:good.stdout+'ctrl004-bootstrap-ok\n'},{...good,stdout:good.stdout+'ctrl004-install-applied\n'}];
+  if(good.stdout)bad.push({...good,stdout:''},{...good,stdout:good.stdout+'ROLLBACK\n'});else bad.push({...good,stdout:'ROLLBACK\n'});
+  for(let end=1;end<good.stderr.length;end++)bad.push({...good,stderr:good.stderr.slice(0,end)});
+  for(const r of bad){assert.throws(()=>consume(r,id),undefined,name+' '+id+' malformed capture');checks++;}
+ }
+ console.log(JSON.stringify({status:'SYNTHETIC_BOOTSTRAP_ADVERSARIAL_CHECKS',checks,guards:11,consumers:3,sql_executed:false}));
+});
+test('install and both no-op contexts require complete positive evidence in all consumers',()=>{
+ for(const id of ['install','noop','positive-noop'])for(const [name,consume]of bootstrapConsumers){const good=syntheticBootstrap(id);assert.equal(consume(good,id),true);for(const line of good.stdout.trim().split('\n'))if(line!=='BEGIN')assert.throws(()=>consume({...good,stdout:good.stdout.replace(line+'\n','')},id),undefined,name+' missing '+line);for(const r of [{...good,status:3},{...good,stderr:'warning\n'},{...good,stdout:good.stdout+'ROLLBACK\n'},{...good,stdout:good.stdout+'ctrl004-bootstrap-ok\n'},{...good,captureComplete:false}])assert.throws(()=>consume(r,id));}
+});
+function syntheticNativeSuite({corruptAfter=false,corruptRestore=false,failAt=-1}={}){
+ const binding={root:'/source',hashes:['a','b','c','d'].map(x=>x.repeat(64)),container:'a'.repeat(64),run_id:'1'},records=[],summaries=[];let active='NONE',stateReads=0,clock=0;
+ const vars=Object.fromEntries(binding.hashes.map((h,i)=>['ctrl00'+(i+1)+'_migration_sha256',h]));
+ const sql=(name,v={},target='ctrl003_ci',user='postgres')=>['-X','--set','ON_ERROR_STOP=1','--dbname',`postgresql://${user}@127.0.0.1:5432/${target}`,...Object.entries(v).flatMap(([k,v])=>['--set',k+'='+v]),'--file',join('/source',name.endsWith('.psql')?'db/bootstrap':'db/tests',name)];
+ const run=(command,args)=>{
+  if(records.length===failAt)throw Error('SYNTHETIC protected boundary failure');
+  let r={simulation:'SYNTHETIC',status:0,captureComplete:true,signal:null,error:null,stdout:'',stderr:''};
+  if(command==='psql'){
+   const v=Object.fromEntries(args.filter((x,i)=>args[i-1]==='--set'&&x!=='ON_ERROR_STOP=1').map(x=>x.split('='))),action=v.denial_action;
+   if(action){if(action==='setup'){active=v.denial_case;stateReads=0;}if(action==='restore')active='NONE';
+    if(['state','primary-state'].includes(action)){let hash=action==='primary-state'?'a':active.startsWith('missing-predecessor-')?'b':'c';if(corruptAfter&&active!=='NONE'&&stateReads++===1)hash='d';if(corruptRestore&&action==='state'&&active==='NONE'&&records.length>10)hash='e';r.stdout='ctrl004-denial-state:'+hash.repeat(64)+'\n';}
+    else r.stdout='ctrl004-denial-'+action+'-ok\n';
+   }else r=syntheticBootstrap(active);
+  }
+  const m={simulation:'SYNTHETIC',command,args,cwd:'/source',exit_status:r.status,capture_complete:r.captureComplete,signal:null,error:null,capture_error:null,started_at:new Date(1000+clock++*1000).toISOString(),finished_at:new Date(1500+(clock-1)*1000).toISOString(),timeout_ms:1000,kill_signal:'SIGKILL',out:r.stdout,err:r.stderr};records.push(m);return r;
+ };
+ const marker=(r,m)=>assert.ok(r.stdout.split('\n').includes(m));let error;
+ try{runBootstrapDenialSuite({vars,sql,run,ok:run,marker,container:binding.container,save:(_,x)=>summaries.push(structuredClone(x))});}catch(e){error=e;}
+ return {binding,records,summaries,error};
+}
+test('complete native suite matches independent operations and checks after-setup and restored state',()=>{
+ const x=syntheticNativeSuite();assert.equal(x.error,undefined);assert.equal(x.records.length,91);assert.equal(x.records.filter(r=>r.command==='psql').length,89);assert.equal(x.records.filter(r=>r.command==='docker').length,2);
+ assert.equal(verifyRequiredOperations('checksum-conflict',x.binding,x.records,(m,s)=>s==='stdout'?m.out:m.err),true);
+ assert.deepEqual(x.summaries.at(-1).cases.map(c=>c.id),[...denialOracle.map(x=>x[0]),'positive-noop']);
+ assert.equal(x.summaries.at(-1).status,'COMPLETE');
+ for(const [i,id]of [...denialOracle.map(x=>x[0]),'positive-noop'].entries()){
+  const start=4+i*7,row=x.records.slice(start,start+7);assert.equal(row.length,7);assert.deepEqual(row.map(m=>m.args.at(-1).split('/').at(-1)),[DENIAL_FIXTURE,DENIAL_FIXTURE,'bootstrap_ctrl004.psql',DENIAL_FIXTURE,DENIAL_FIXTURE,DENIAL_FIXTURE,DENIAL_FIXTURE]);
+  assert.ok(row.every(m=>m.args.includes('postgresql://postgres@127.0.0.1:5432/'+DENIAL_DATABASE)));assert.equal(row[1].out,row[3].out);assert.equal(row[6].out,x.records[3].out);
+  const spec=BOOTSTRAP_DENIALS.find(x=>x.id===id);if(spec?.kind==='missing-checksum')assert.ok(!row[2].args.some(a=>a.startsWith(spec.variable+'=')));if(spec?.kind==='wrong-checksum')assert.ok(row[2].args.includes(spec.variable+'='+'0'.repeat(64)));
+ }
+ for(const mode of [{corruptAfter:true},{corruptRestore:true},{failAt:6}]){const bad=syntheticNativeSuite(mode);assert.ok(bad.error);assert.notEqual(bad.summaries.at(-1).status,'COMPLETE');assert.ok(bad.records.length<91);}
+ const changed=structuredClone(x.records);changed[7].args=changed[7].args.map(a=>a.includes('/ctrl004_ci_denials')?a.replace('/ctrl004_ci_denials','/ctrl003_ci'):a);assert.throws(()=>verifyRequiredOperations('checksum-conflict',x.binding,changed,(m,s)=>s==='stdout'?m.out:m.err));
+});
+test('thrown phase closes FAILED with authority and psql captures and permits reserved cleanup',async()=>{
+ const declaration=runnerSource.split('\n').find(l=>l.startsWith(' const phase=')),paths=[],phases=[],saved=[];
+ const phase=vm.runInNewContext(declaration+'\nphase',{files:()=>paths,evidence:'/evidence',relative:(_,p)=>p.slice(10),phases,save:(_,v)=>saved.push(JSON.parse(JSON.stringify(v))),Set,Date});
+ await assert.rejects(phase('checksum-conflict',()=>{paths.push('/evidence/authority/metadata.json','/evidence/psql/metadata.json');throw Error('SYNTHETIC bad denial');}),/SYNTHETIC bad denial/);
+ await phase('cleanup',()=>paths.push('/evidence/cleanup/metadata.json'));
+ assert.equal(phases[0].status,'FAILED');assert.equal(phases[0].error,'SYNTHETIC bad denial');assert.ok(phases[0].finished_at);assert.deepEqual(Array.from(phases[0].capture_paths),['authority/metadata.json','psql/metadata.json']);assert.equal(phases[1].status,'COMPLETE');assert.deepEqual(Array.from(phases[1].capture_paths),['cleanup/metadata.json']);assert.equal(saved.at(-1)[0].status,'FAILED');
+ assert.match(runnerSource,/finally\{\s*try\{if\(container\|\|containerName\)await phase\('cleanup'/);assert.match(runnerSource,/cleanupDisposable\(\{/);
+});
+test('expanded resource reserve derives complete inventory and applies to direct and preload authority paths',async()=>{
+ const c=operationCounts();assert.equal(c.new_psql,22);assert.equal(c.denial_psql,89);assert.equal(c.denial_docker,2);assert.equal(c.new_psql_total,110);assert.equal(c.authority_batches_min,202);assert.equal(c.authority_batches_max,231);assert.equal(c.github_get_max,462);assert.equal(c.github_required_reserve,471);assert.ok(c.github_required_reserve<=2000);assert.equal(c.source_operation_addend,9);assert.equal(c.capture_addend_min,421);assert.equal(c.capture_addend_max,479);
+ const receipt=(batch,kind,page,body)=>({simulation:'SYNTHETIC',batch_id:String(batch),kind,page,status:'COMPLETE',response_body:body,response_bytes:Buffer.byteLength(body),response_sha256:sha(body)}),batch=n=>[receipt(n,'pull',0,'{}'),receipt(n,'comments',1,'[]')];
+ assert.equal(validateAuthorityReserve([],471).remaining_batches,231);assert.equal(validateAuthorityReserve(batch(1),471).batches,1);
+ for(const cap of [0,1,470,2001,NaN])assert.throws(()=>validateAuthorityReserve([],cap));
+ assert.throws(()=>validateAuthorityReserve([...batch(1),receipt(1,'comments',2,'[]')],471));assert.throws(()=>validateAuthorityReserve([receipt(1,'pull',0,'{}'),receipt(1,'comments',1,JSON.stringify(Array(100).fill({})))],471));assert.throws(()=>validateAuthorityReserve([{...batch(1)[0],status:'FAILED'},batch(1)[1]],471));
+ const full=Array.from({length:231},(_,i)=>batch(i)).flat();assert.throws(()=>validateAuthorityReserve(full,471));assert.equal(validateAuthorityReserve(full,471,{allowCurrent:true}).remaining_batches,0);
+ assert.match(runnerSource,/readReservedAuthority\(readLiveAuthority\)/);const preload=fs.readFileSync(new URL('./ctrl004-preload.mjs',import.meta.url),'utf8');assert.match(preload,/runner\.pathname,'--authority-read'/);
+});
+
+import {verifyFailureCaptureLinkage,verifyFingerprintComparisonEvidence} from './ctrl004-evidence.mjs';
+test('failure transport, capture ownership and runtime completeness remain distinct',()=>{
+ const paths=['commands/authority/metadata.json','commands/psql/metadata.json','commands/cleanup/metadata.json'];
+ const modern=[{schema:'CTRL004_PHASE_CAPTURE/v2',name:'checksum-conflict',status:'FAILED',error:'SYNTHETIC assertion failure',finished_at:'2026-01-01T00:00:00.001Z',capture_paths:paths.slice(0,2)},{schema:'CTRL004_PHASE_CAPTURE/v2',name:'cleanup',status:'COMPLETE',finished_at:'2026-01-01T00:00:00.002Z',capture_paths:paths.slice(2)}];
+ assert.equal(verifyFailureCaptureLinkage(modern,paths).status,'COMPLETE');
+ for(const mutation of [x=>x[0].capture_paths.pop(),x=>x[0].capture_paths.push(paths[2]),x=>x[0].status='STARTED',x=>delete x[0].error,x=>delete x[0].finished_at]){const copy=structuredClone(modern);mutation(copy);assert.throws(()=>verifyFailureCaptureLinkage(copy,paths));}
+ assert.throws(()=>verifyFailureCaptureLinkage(modern,paths.slice(1)));
+ const legacy=modern.map(x=>({...x}));delete legacy[0].schema;delete legacy[1].schema;legacy[0].status='STARTED';legacy[0].capture_paths=[];
+ assert.equal(verifyFailureCaptureLinkage(legacy,paths).status,'INCOMPLETE_LEGACY');assert.deepEqual(verifyFailureCaptureLinkage(legacy,paths).unclaimed,paths.slice(0,2));
+});
+
+import {fixture as authorityFixture} from './ctrl004-boundary-tests.mjs';
+import {readLiveAuthority} from './ctrl004-authority-adapter.mjs';
+import {canonical} from './ctrl004-runtime-contract.mjs';
+test('actual shared authority entry rejects pagination and byte growth with full mocked receipts',async()=>{
+ const f=authorityFixture(),originalFetch=globalThis.fetch,originalNow=Date.now,root=fs.mkdtempSync(join(process.env.CTRL004_TIME_TEST_EVIDENCE_DIR,'ctrl004-reserve-'));Date.now=()=>f.now;
+ const report=[];
+ try{
+  for(const mode of ['valid','insufficient-cap','pagination-growth','response-growth']){
+   const dir=join(root,mode);fs.mkdirSync(dir);const eventPath=join(dir,'event.json');fs.writeFileSync(eventPath,canonical(f.event));const requests=[];
+   const filler=i=>({id:100000+i,user:{id:0},body:'SYNTHETIC inert unrelated comment'});
+   const pages=mode==='pagination-growth'?[[f.reviewComment,f.comment,...Array.from({length:98},(_,i)=>filler(i))],[]]:mode==='response-growth'?[[f.reviewComment,f.comment,{...filler(1),body:'SYNTHETIC '+ 'x'.repeat(8*1024*1024)}]]:[[f.reviewComment,f.comment]];
+   globalThis.fetch=async(url,options)=>{requests.push(url);assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,'Bearer SYNTHETIC-NONCREDENTIAL');const value=requests.length===1?f.event.pull_request:pages[requests.length-2];assert.notEqual(value,undefined);return new Response(canonical(value),{status:200});};
+   const env={...f.env,GITHUB_TOKEN:'SYNTHETIC-NONCREDENTIAL',CTRL004_RUNTIME_EVIDENCE_DIR:dir,CTRL004_MAX_GITHUB_READS:mode==='insufficient-cap'?'470':'2000',GITHUB_EVENT_PATH:eventPath};let error,result;
+   try{result=await readReservedAuthority(readLiveAuthority,env);}catch(e){error=e.message;}
+   if(mode==='valid'){assert.equal(error,undefined);assert.equal(result.body_sha256,sha(f.comment.body));}else assert.match(error,mode==='insufficient-cap'?/closed GitHub read reserve/:mode==='pagination-growth'?/one short comment page/:/bounded transport reservation/);
+   const captures=fs.existsSync(join(dir,'authority-reads'))?fs.readdirSync(join(dir,'authority-reads')).sort().map(p=>JSON.parse(fs.readFileSync(join(dir,'authority-reads',p)))):[];
+   assert.equal(captures.length,mode==='insufficient-cap'?0:mode==='pagination-growth'?3:2);assert.equal(requests.length,captures.length);for(const c of captures){assert.equal(c.status,'COMPLETE');assert.equal(sha(c.response_body),c.response_sha256);assert.equal(Buffer.byteLength(c.response_body),c.response_bytes);}
+   report.push({simulation:'SYNTHETIC',mode,error:error??null,requests,captures,network_calls:0,sql_executed:false});
+  }
+ }finally{globalThis.fetch=originalFetch;Date.now=originalNow;}
+ fs.writeFileSync(join(root,'results.json'),canonical(report));console.log(canonical({status:'SYNTHETIC_SHARED_AUTHORITY_RESERVE_CHECKS',cases:report.length,evidence_root:root,network_calls:0,sql_executed:false}));
+});
+
+test('native fixture has closed cases, isolated writes, complete state and explicit release probes',()=>{
+ const fixture=fs.readFileSync(new URL('../../db/tests/ctrl004_bootstrap_denials.sql',import.meta.url),'utf8');
+ for(const id of DENIAL_CASES)assert.ok(fixture.includes("'"+id+"'"),id);
+ assert.deepEqual(fixtureFindings(fixture),[],'finite guarded target, grammar hazards and complete state-source checks');
+ assert.match(fixture,/a IN\('setup','restore'\) AND c='NONE'/);assert.match(fixture,/a NOT IN\('init','setup','state','release','restore','absent','primary-state'\)/);
+ assert.ok(fixture.indexOf('denial fixture target containment')<fixture.indexOf('CREATE SCHEMA ctrl004_denial_fixture'));
+ for(const required of ['prior denial case was not restored','setup baseline migration mismatch','GET DIAGNOSTICS affected=ROW_COUNT','restored migration mismatch','pg_try_advisory_xact_lock','pg_prepared_xacts','backend_type=\'client backend\'','denial clone containment incomplete','pg_attribute','pg_default_acl','pg_constraint','pg_index','pg_policy','pg_trigger','pg_roles','pg_auth_members',"c.relkind IN('r','p','S')"] )assert.ok(fixture.includes(required),required);
+ assert.equal((fixture.match(/DISABLE TRIGGER USER/g)??[]).length,2);assert.equal((fixture.match(/ENABLE TRIGGER USER/g)??[]).length,2);
+ assert.ok(fixture.indexOf('CREATE FUNCTION pg_temp.ctrl004_denial_state')<fixture.indexOf('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;'));
+ assert.doesNotMatch(fixture,/\\(?:i|ir|!|copy)\b|COPY[^;]*PROGRAM|CREATE (?:OR REPLACE )?FUNCTION (?!pg_temp\.)|DROP ROLE|CREATE ROLE|ALTER ROLE/);
+});
+
+import {tokens as fixtureTokens,syntaxFindings,fixtureFindings,validateFixtureSource} from './ctrl004-fixture-source-checks.mjs';
+const fixtureSource=fs.readFileSync(new URL('../../db/tests/ctrl004_bootstrap_denials.sql',import.meta.url),'utf8');
+const exactFailedFixture=fs.readFileSync(new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/before/db/tests/ctrl004_bootstrap_denials.sql',import.meta.url),'utf8');
+test('fixture source oracle rejects the exact failed native input without claiming SQL execution',()=>{
+ assert.equal(Buffer.byteLength(exactFailedFixture),9805);
+ assert.equal(sha(exactFailedFixture),'ab5f7c554dd8b411e9b3366de0a33597e75b407854a5d779abc18a408f9b8812');
+ const findings=fixtureFindings(exactFailedFixture);
+ for(const f of ['BARE_CASE_IF','RECORD_ALIAS_COLLISION','CATALOG_pg_sequence',"PAYLOAD_'global_default_acls'"])assert.ok(findings.includes(f),f);
+ assert.throws(()=>validateFixtureSource(exactFailedFixture));
+ assert.deepEqual(validateFixtureSource(fixtureSource),{status:'FINITE_FIXTURE_SOURCE_CHECKS_COMPLETE',sql_executed:false,postgresql_grammar_proven:false});
+});
+test('CASE grammar checks distinguish nesting and lexical quoting from semicolon assignments',()=>{
+ const mapping="CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END";
+ for(const expr of [mapping,'CASE WHEN a=1 THEN true ELSE false END'])assert.ok(syntaxFindings(`BEGIN IF x<>${expr} THEN RAISE EXCEPTION 'bad'; END IF; END`).includes('BARE_CASE_IF'));
+ for(const body of [`BEGIN IF x<>(${mapping}) THEN NULL; END IF; END`,`BEGIN IF (x<>${mapping}) THEN NULL; END IF; END`,`DECLARE target text; BEGIN target:=${mapping}; IF x<>target THEN NULL; END IF; END`,"BEGIN IF x='CASE THEN' THEN NULL; END IF; END","BEGIN IF x=$tag$CASE THEN$tag$ THEN NULL; END IF; END","BEGIN IF x /* CASE /* nested THEN */ THEN */ =1 THEN NULL; END IF; END","BEGIN IF x=1 -- CASE THEN\n THEN NULL; END IF; END"]){assert.ok(!syntaxFindings(body).includes('BARE_CASE_IF'),body);}
+ assert.throws(()=>fixtureTokens("'unclosed"));assert.throws(()=>fixtureTokens('/* unclosed'));assert.throws(()=>fixtureTokens('$tag$unclosed'));
+ assert.equal(fixtureTokens("SELECT 'it''s CASE',\"CASE\"; -- THEN").filter(t=>t.v==='case').length,0);
+ assert.ok(syntaxFindings("BEGIN IF x=$tag$CASE THEN$tag$ OR CASE WHEN y THEN true ELSE false END THEN NULL; END IF; END").includes('BARE_CASE_IF'));
+});
+test('safe grouped and separately assigned closed target forms remain eligible',()=>{
+ const old="current_database()<>(CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END)";
+ const grouped=fixtureSource.replace(old,"(current_database()<>CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END)");
+ assert.deepEqual(fixtureFindings(grouped),[]);
+ const assigned=fixtureSource.replace("c text:=current_setting('ctrl004.denial_case');","c text:=current_setting('ctrl004.denial_case'); target text;").replace(' IF '+old," target:=CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END;\n IF current_database()<>target");
+ assert.deepEqual(fixtureFindings(assigned),[]);
+ assert.deepEqual(fixtureFindings(fixtureSource.replace('current_database()<>(',"current_database()<> /* CASE THEN inert comment */ (")),[]);
+});
+test('record aliases reject whole-row and field ambiguity but preserve explicit qualification',()=>{
+ for(const select of ['to_jsonb(r)','r.oid','r.*'])assert.ok(syntaxFindings(`DECLARE r record; BEGIN SELECT ${select} FROM pg_roles r; END`).includes('RECORD_ALIAS_COLLISION'));
+ for(const body of ['DECLARE v_relation record; BEGIN SELECT to_jsonb(role_row) FROM pg_roles role_row; END','<<blk>> DECLARE r record; BEGIN SELECT blk.r FROM pg_roles r; END','DECLARE r record; BEGIN SELECT role_row.oid FROM pg_roles role_row; END'])assert.deepEqual(syntaxFindings(body),[]);
+ for(const policy of ['use_variable','use_column'])assert.ok(syntaxFindings(`#variable_conflict ${policy}\nDECLARE r record; BEGIN NULL; END`).includes('CONFLICT_POLICY_WEAKENED'));
+});
+test('fixture source guard mutations and added readonly-branch SQL are rejected',()=>{
+ const mutations=[['current_database()<>(CASE','current_database()<>CASE'],["WHEN 'primary-state' THEN 'ctrl003_ci'","WHEN 'primary-state' THEN 'postgres'"],["IF a NOT IN('init','setup','state','release','restore','absent','primary-state')","IF false"],["IF c NOT IN('NONE'","IF c NOT IN('OTHER'"],["a NOT IN('setup','restore') AND c<>'NONE'","false"],["RAISE EXCEPTION 'denial fixture target containment'","NULL"],["BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;","BEGIN;"],["SELECT 'ctrl004-denial-state:'||pg_temp.ctrl004_denial_state();","DELETE FROM build_control.schema_migrations; SELECT 'ctrl004-denial-state:'||pg_temp.ctrl004_denial_state();"]];
+ for(const [from,to]of mutations){assert.ok(fixtureSource.includes(from),from);assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);}
+ assert.throws(()=>validateFixtureSource('DELETE FROM build_control.schema_migrations;\n'+fixtureSource));
+ assert.throws(()=>validateFixtureSource(fixtureSource.replace("SELECT :'denial_action'='init' AS do_init","SELECT :'denial_action'='state' AS do_init")));
+ assert.throws(()=>validateFixtureSource(fixtureSource.replace(" IF session_user<>'postgres'"," RETURN;\n IF session_user<>'postgres'")));
+});
+test('catalog omissions cannot be hidden by comments or dead quoted markers',()=>{
+ for(const name of ['pg_sequence','pg_default_acl','pg_depend','pg_shdepend','pg_type','pg_enum','pg_range','pg_rewrite','pg_inherits','pg_partitioned_table','pg_db_role_setting']){
+  const changed=fixtureSource.replaceAll(name,'not_'+name)+`\n-- ${name}\nSELECT '${name}';\n`;
+  assert.throws(()=>validateFixtureSource(changed),undefined,name);
+ }
+ for(const [from,to]of [["WHERE s.seqrelid=ANY(v_rel)","WHERE false"],["WHERE d.defaclnamespace=0;","WHERE d.defaclnamespace<>0;"],["RETURN payload;","RETURN '{}'::jsonb;"],["FROM %I.%I t","FROM %I.%I t WHERE false"]]){assert.ok(fixtureSource.includes(from));assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);}
+ for(const from of ["OR EXISTS(SELECT FROM pg_operator o WHERE o.oprnamespace=ANY(v_ns))","THEN RAISE EXCEPTION 'unsupported protected logical catalog class'; END IF;"])assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,'/* omitted */')));
+});
+test('fixed sensitivity witnesses reject marker-only, nonrollback, wrong delta and position changes',()=>{
+ const mutations=[['CACHE 2;','CACHE 3;'],['GRANT SELECT ON TABLES TO PUBLIC;','GRANT INSERT ON TABLES TO PUBLIC;'],['ROLLBACK;','COMMIT;'],["'2'::jsonb);","'1'::jsonb);"],["IF v_mutated IS DISTINCT FROM v_expected THEN RAISE EXCEPTION 'sequence sensitivity unexpected logical delta'; END IF;",'NULL;'],["RAISE EXCEPTION 'sequence rollback full logical mismatch'",'NULL'],["RAISE EXCEPTION 'default ACL rollback full logical mismatch'",'NULL'],["IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)","IF false"],["ALTER SEQUENCE build_control.coordinator_fence_tokens CACHE 2;","PERFORM nextval('build_control.coordinator_fence_tokens');"]];
+ for(const [from,to]of mutations){assert.ok(fixtureSource.includes(from),from);assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);}
+ const init=fixtureSource.split('\\if :do_init\n')[1].split('\\endif')[0];
+ assert.equal((init.match(/^ROLLBACK;$/gm)??[]).length,2);
+ for(const probe of ['sequence','default-acl'])for(const stage of ['baseline','mutated','restored'])assert.ok(init.includes(`ctrl004-sensitivity-${probe}-${stage}:`));
+ assert.equal((init.match(/pg_temp\.ctrl004_denial_payload\(\)/g)??[]).length,8,'every probe baseline/current/mutated/restored reads the shared complete payload');
+});
+
+import {AUTHORITY_TRANSPORT_LIMITS,validateAuthorityTransportReservation,validateTransportReservation} from './ctrl004-evidence.mjs';
+test('runtime007 exact UTF-8 authority responses and full call count fit the shared bounded partition',()=>{
+ assert.match(runnerSource,/const transport=validateAuthorityTransportReservation\(receipts\)/);assert.match(evidenceSource,/authorityTransport=validateAuthorityTransportReservation\(receipts\)/);assert.doesNotMatch(runnerSource,/65536|64 KiB transport reserve/);assert.doesNotMatch(evidenceSource,/Buffer\.byteLength\(canonical\(batch\)\)>65536/);
+ const fixture=new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/runtime007-authority-transport-repair-20260914/authority-reads/',import.meta.url);
+ const captured=['00001.json','00002.json'].map(p=>JSON.parse(fs.readFileSync(new URL(p,fixture))));
+ assert.equal(Buffer.byteLength(canonical(captured)),82956);assert.equal(captured.reduce((n,r)=>n+r.response_bytes,0),75335);assert.ok(captured.every(r=>/[^\x00-\x7f]/.test(r.response_body)));assert.ok(captured[1].response_body.includes('\\"'));
+ const actual=validateAuthorityTransportReservation(captured);assert.deepEqual(actual,{reads:2,response_bytes:75335,evidence_bytes:82953,remaining_evidence_bytes:AUTHORITY_TRANSPORT_LIMITS.authority_bytes-82953});
+ assert.equal(validateAuthorityReserve(captured,471).transport.evidence_bytes,82953);
+ const receipt=(batch,kind,page,body)=>({simulation:'SYNTHETIC',batch_id:'full-'+batch,kind,page,status:'COMPLETE',response_body:body,response_bytes:Buffer.byteLength(body),response_sha256:sha(body)});
+ const remaining=Array.from({length:230},(_,i)=>[receipt(i,'pull',0,'{}'),receipt(i,'comments',1,'[]')]).flat(),full=[...captured,...remaining];
+ const complete=validateAuthorityReserve(full,471,{allowCurrent:true});assert.equal(complete.batches,231);assert.equal(complete.reads,462);assert.equal(complete.remaining_batches,0);assert.ok(complete.transport.evidence_bytes<AUTHORITY_TRANSPORT_LIMITS.authority_bytes);
+ const responseOverflow='x'.repeat(AUTHORITY_TRANSPORT_LIMITS.response_bytes+1),large=receipt('large','pull',0,responseOverflow);assert.throws(()=>validateAuthorityTransportReservation([large]),/response exceeds bounded/);
+ const aggregateBody='x'.repeat(6*1024*1024),aggregate=[0,1,2].map(i=>receipt('aggregate-'+i,'pull',0,aggregateBody));assert.throws(()=>validateAuthorityTransportReservation(aggregate),/exceeds 16 MiB/);
+});
+test('expanded transport reservation admits exact partition limits and rejects each overflow',()=>{
+ assert.equal(validateTransportReservation({source:8388608,authority:16777216,other:8388608}),true);
+ for(const key of ['source','authority','other'])for(const value of [-1,NaN,Infinity,null,undefined])assert.throws(()=>validateTransportReservation({source:0,authority:0,other:0,[key]:value}));
+ for(const [key,limit]of [['source',8388608],['authority',16777216],['other',8388608]])assert.throws(()=>validateTransportReservation({source:0,authority:0,other:0,[key]:limit+1}));
+});
+
+// D3-04 strategy 2: retain all 37 earlier tests verbatim, then exercise actual
+// statement ownership. Specimens are source text only; none is sent to SQL.
+const structuralEvidence=process.env.CTRL004_TIME_TEST_EVIDENCE_DIR;
+let structuralCaseNumber=0;
+function structuralCase(description,source,accept=false){
+ const findings=fixtureFindings(source),record={case_number:++structuralCaseNumber,description,expected_rejection:!accept,actual_rejection:findings.length>0,findings,source_sha256:sha(source),source_bytes:Buffer.byteLength(source),sql_executed:false};
+ if(structuralEvidence){
+  const directory=structuralEvidence+'/fixture-structure-v2';fs.mkdirSync(directory,{recursive:true});
+  const name=String(structuralCaseNumber).padStart(4,'0');
+  fs.writeFileSync(directory+'/'+name+'.sql.txt',source,{flag:'wx'});
+  fs.writeFileSync(directory+'/'+name+'.json',JSON.stringify(record),{flag:'wx'});
+ }
+ assert.equal(findings.length===0,accept,description+' '+findings.join('; '));
+}
+test('independent eight executable-context false acceptances are now rejected as exact raw specimens',()=>{
+ for(const id of ['A03','A04','A10','A11','A12','A13','A14','A15']){
+  const text=fs.readFileSync(new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/revision2/counterexamples/'+id+'.sql.txt',import.meta.url),'utf8');
+  structuralCase('independent exact '+id,text);
+ }
+});
+test('ordered preguard structure rejects every extra executable statement and psql bypass',()=>{
+ const boundary=fixtureSource.indexOf('DO $$\nDECLARE a text');
+ for(const executable of ["DO $x$ BEGIN DELETE FROM build_control.schema_migrations; END $x$;", "DO $x$ BEGIN CREATE TABLE public.ctrl004_probe(n integer); END $x$;",'SELECT 1;',"SELECT 'DO $$ BEGIN RAISE EXCEPTION THEN END $$';",'BEGIN;','COMMIT;','\\set ON_ERROR_STOP off','\\unset ON_ERROR_STOP','\\set on_error_stop on','\\gexec']){
+  for(const position of [0,boundary])structuralCase('extra preguard '+position+' '+executable,fixtureSource.slice(0,position)+executable+'\n'+fixtureSource.slice(position));
+ }
+ for(const from of ['\\set ON_ERROR_STOP on','\\set VERBOSITY verbose']){
+  structuralCase('remove setting '+from,fixtureSource.replace(from,''));
+  structuralCase('psql false around setting '+from,fixtureSource.replace(from,'\\if false\n'+from+'\n\\endif'));
+ }
+ for(const value of ['off','false','0',"'on'",':enabled'])structuralCase('unsupported error-stop '+value,fixtureSource.replace('\\set ON_ERROR_STOP on','\\set ON_ERROR_STOP '+value));
+ for(const name of ['on_error_stop','On_Error_Stop'])structuralCase('case-sensitive psql variable '+name,fixtureSource.replace('ON_ERROR_STOP',name));
+ for(const command of ['SET','Set'])structuralCase('case-sensitive psql command '+command,fixtureSource.replace('\\set ON_ERROR_STOP','\\'+command+' ON_ERROR_STOP'));
+ for(const condition of ['false','0',':do_state',':do_setup'])structuralCase('conditional whole guard '+condition,fixtureSource.replace('DO $$\nDECLARE a text',()=>'\\if '+condition+'\nDO $$\nDECLARE a text').replace("END $$;\nSELECT :'denial_action'",()=>"END $$;\n\\endif\nSELECT :'denial_action'"));
+});
+test('each mandatory containment and probe assertion has its real direct executable parent',()=>{
+ const guard=fixtureSource.slice(fixtureSource.indexOf('DO $$\nDECLARE a text'),fixtureSource.indexOf("SELECT :'denial_action'"));
+ const init=fixtureSource.split('\\if :do_init\n')[1].split('\\endif')[0];
+ const assertions=[...guard.split('\n'),...init.split('\n')].filter(l=>/^ IF .* THEN RAISE EXCEPTION .* END IF;$/.test(l));
+ assert.ok(assertions.length>=20);
+ for(const line of assertions){
+  for(const condition of ['false','NULL'])structuralCase('dead direct assertion '+condition+' '+line,fixtureSource.replace(line,' IF '+condition+' THEN\n'+line+'\n END IF;'));
+  structuralCase('unconditional return before assertion '+line,fixtureSource.replace(line,' RETURN;\n'+line));
+ }
+});
+test('complete payload queries and sole final return cannot move into dead or alternate contexts',()=>{
+ const start=fixtureSource.indexOf('CREATE FUNCTION pg_temp.ctrl004_denial_payload'),end=fixtureSource.indexOf('CREATE FUNCTION pg_temp.ctrl004_denial_state');
+ const body=fixtureSource.slice(start,end),queries=body.split('\n').filter(l=>/^ SELECT /.test(l));
+ assert.ok(queries.length>=30);
+ for(const line of queries.filter(l=>l.endsWith(';'))){
+  structuralCase('dead catalog query '+line,fixtureSource.replace(line,' IF false THEN\n'+line+'\n END IF;'));
+  structuralCase('return preceding catalog query '+line,fixtureSource.replace(line," RETURN '{}'::jsonb;\n"+line));
+ }
+ for(const value of ["'{}'::jsonb",'NULL','payload'])structuralCase('early payload return '+value,fixtureSource.slice(0,start)+body.replace('BEGIN\n','BEGIN\n RETURN '+value+';\n')+fixtureSource.slice(end));
+ structuralCase('return moved ahead of absence rejection',fixtureSource.replace(" IF EXISTS(SELECT FROM pg_class c WHERE c.oid=ANY(v_rel)"," RETURN payload;\n IF EXISTS(SELECT FROM pg_class c WHERE c.oid=ANY(v_rel)"));
+ structuralCase('snapshot selector routed to setup',fixtureSource.replace("IN('init','state','primary-state') AS do_snapshot","IN('setup','state','primary-state') AS do_snapshot"));
+ structuralCase('snapshot branch disabled',fixtureSource.replace('\\if :do_snapshot','\\if false'));
+ structuralCase('init branch disabled',fixtureSource.replace('\\if :do_init','\\if false'));
+});
+test('structural contract binds real rollback, witness order and exact query deltas',()=>{
+ for(const probe of ['sequence','default-acl']){
+  structuralCase('success before mutation '+probe,fixtureSource.replace("SELECT 'ctrl004-sensitivity-"+probe+"-ok';",'').replace("INSERT INTO pg_temp.ctrl004_sensitivity_baseline VALUES('"+probe+"'","SELECT 'ctrl004-sensitivity-"+probe+"-ok';\nINSERT INTO pg_temp.ctrl004_sensitivity_baseline VALUES('"+probe+"'"));
+ }
+ for(const change of [['ROLLBACK;','SELECT \'ROLLBACK;\';'],['v_mutated:=pg_temp.ctrl004_denial_payload();','v_mutated:=v_baseline;'],['RETURN payload;','RETURN payload; RETURN \'{}\'::jsonb;'],['WHERE s.seqrelid=ANY(v_rel)','WHERE s.seqrelid=ANY(v_rel) AND false'],['WHERE d.defaclnamespace=0;','WHERE d.defaclnamespace=0 AND false;']])structuralCase('complete statement altered '+change[0],fixtureSource.replace(...change));
+ const marker="IF v_mutated IS DISTINCT FROM v_expected THEN RAISE EXCEPTION 'sequence sensitivity unexpected logical delta'; END IF;";
+ structuralCase('assertion preserved only in quoted dynamic text',fixtureSource.replace(marker,"PERFORM '"+marker.replaceAll("'","''")+"';"));
+ structuralCase('exception handler bypasses guard',fixtureSource.replace("END $$;\nSELECT :'denial_action'",()=>"EXCEPTION WHEN OTHERS THEN NULL; END $$;\nSELECT :'denial_action'"));
+});
+test('supported structural safe equivalents are not one exact replacement spelling',()=>{
+ structuralCase('baseline',fixtureSource,true);
+ structuralCase('CRLF whitespace',fixtureSource.replaceAll('\n','\r\n'),true);
+ structuralCase('nested comments around outer SQL', '/* outer /* nested */ harmless */\n'+fixtureSource+'\n-- end',true);
+ for(const value of ['on','ON','true','TRUE','1'])structuralCase('psql documented enabled spelling '+value,fixtureSource.replace('ON_ERROR_STOP on','ON_ERROR_STOP '+value),true);
+ const guard=fixtureSource.slice(fixtureSource.indexOf('DO $$\nDECLARE a text'),fixtureSource.indexOf("SELECT :'denial_action'"));
+ const grouped=guard.replace(/^ IF (.*) THEN RAISE EXCEPTION (.*)$/gm,' IF (($1)) THEN RAISE EXCEPTION $2');
+ structuralCase('all complete containment predicates grouped',fixtureSource.replace(guard,()=>grouped),true);
+ const target="current_database()<>(CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END)";
+ for(const name of ['target','expected_target','closed_database']){
+  const s=fixtureSource.replace("c text:=current_setting('ctrl004.denial_case');","c text:=current_setting('ctrl004.denial_case'); "+name+' text;').replace(' IF '+target,name+":=(CASE a WHEN 'absent' THEN 'postgres' WHEN 'primary-state' THEN 'ctrl003_ci' ELSE 'ctrl004_ci_denials' END);\n IF (current_database()<>"+name+')');
+  structuralCase('fresh immediate target assignment '+name,s,true);
+ }
+ function caseAndTags(text,level=0){
+  let out='',offset=0,index=0;
+  for(const t of fixtureTokens(text)){
+   out+=text.slice(offset,t.start);let raw=t.raw;
+   const line=text.slice(text.lastIndexOf('\n',t.start-1)+1,text.indexOf('\n',t.start)<0?text.length:text.indexOf('\n',t.start));
+   if(t.kind==='dollar'){const tag='$level_'+level+'_'+index+++'$';raw=tag+caseAndTags(t.v,level+1)+tag;}
+   else if(t.kind==='word'&&!line.includes('\\'))raw=t.raw.toUpperCase();
+   out+=raw;offset=t.end;
+  }
+  return out+text.slice(offset);
+ }
+ structuralCase('SQL keyword/identifier case and independently renamed dollar delimiters',caseAndTags(fixtureSource),true);
+});
+test('psql raw arguments are not normalized as SQL comments or case-insensitive variable names',()=>{
+ for(const suffix of [' -- on',' /* on */',' -- ignored\n',' `echo on`',' :enabled',' \\set ON_ERROR_STOP off'])structuralCase('raw psql suffix '+suffix,fixtureSource.replace('\\set ON_ERROR_STOP on','\\set ON_ERROR_STOP on'+suffix));
+ for(const gap of [' /* inert only in SQL */ ','\u00a0','\ufeff'])structuralCase('raw psql gap '+gap,fixtureSource.replace('ON_ERROR_STOP on','ON_ERROR_STOP'+gap+'on'));
+ for(const gap of ['\u00a0','\ufeff'])structuralCase('non-ASCII executable SQL whitespace',fixtureSource.replace('SELECT set_config','SELECT'+gap+'set_config'));
+ for(const suffix of [' -- :do_init',' /* :do_init */'])structuralCase('psql condition comment suffix '+suffix,fixtureSource.replace('\\if :do_init','\\if :do_init'+suffix));
+});
+
+// Focused reviewed lexical maintenance: all earlier 52,459 bytes are retained.
+test('all six independently observed CR and interpolation false acceptances reject',()=>{
+ for(const id of ['B01','B02','B03','B19','B20','B21'])structuralCase('focused exact audit '+id,fs.readFileSync(new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/focused-lexical-20260913/counterexamples/'+id+'.sql.txt',import.meta.url),'utf8'));
+});
+test('SQL line comments terminate on CR LF or CRLF and remain inert through EOF',()=>{
+ for(const ending of ['\r','\n','\r\n']){
+  const raw='-- comment'+ending+'SELECT 1;',ts=fixtureTokens(raw);
+  assert.equal(ts[0].v,'select');assert.equal(ts[0].start,raw.indexOf('SELECT'));assert.equal(raw.slice(ts[0].start,ts[0].end),'SELECT');
+  structuralCase('safe leading comment '+JSON.stringify(ending),'-- inert'+ending+fixtureSource,true);
+  structuralCase('safe PL comment '+JSON.stringify(ending),fixtureSource.replace('BEGIN\n IF session_user','BEGIN\n -- inert'+ending+' IF session_user'),true);
+  structuralCase('visible preguard SQL after comment '+JSON.stringify(ending),'-- comment'+ending+'CREATE TABLE public.visible_after_comment(n integer);\n'+fixtureSource);
+  structuralCase('visible payload RETURN after comment '+JSON.stringify(ending),fixtureSource.replace('BEGIN\n SELECT array_agg(n.oid',"BEGIN\n -- comment"+ending+" RETURN '{}'::jsonb;\n SELECT array_agg(n.oid"));
+  structuralCase('visible false guard after comment '+JSON.stringify(ending),fixtureSource.replace('BEGIN\n IF session_user','BEGIN\n -- comment'+ending+' IF false THEN\n IF session_user').replace("END $$;\nSELECT :'denial_action'",()=> '-- comment'+ending+" END IF;\nEND $$;\nSELECT :'denial_action'"));
+ }
+ for(const nonEnd of [' ','\t','\f','\v']){
+  assert.deepEqual(fixtureTokens('-- still a comment'+nonEnd+'SELECT 1;'),[]);
+  structuralCase('non-newline comment whitespace '+JSON.stringify(nonEnd),'-- still a comment'+nonEnd+'CREATE TABLE public.inert(n integer);\n'+fixtureSource,true);
+ }
+ assert.deepEqual(fixtureTokens('-- comment at EOF'),[]);
+ structuralCase('trailing EOF comment',fixtureSource+'-- no final newline',true);
+});
+test('every required interpolation occurrence retains raw internal atom adjacency',()=>{
+ const atoms=fixtureTokens(fixtureSource).filter(t=>t.v===':').map(t=>({start:t.start,raw:fixtureSource.slice(t.start).match(/^:(?:[A-Za-z_0-9]+|'[A-Za-z_0-9]+'|"[A-Za-z_0-9]+"|\{\?[A-Za-z_0-9]+\})/)?.[0]}));
+ assert.ok(atoms.length>=15);assert.ok(atoms.every(a=>a.raw));
+ for(const atom of atoms){
+  const positions=atom.raw.startsWith(':{?')?[1,2,3,atom.raw.length-1]:atom.raw.startsWith(":'")||atom.raw.startsWith(':"')?[1,2,atom.raw.length-1]:[1,2];
+  for(const position of positions)for(const gap of [' ','\t','\r','\n','/* gap */','-- gap\r']){
+   const offset=atom.start+position,s=fixtureSource.slice(0,offset)+gap+fixtureSource.slice(offset);
+   structuralCase('broken required atom '+atom.start+' '+position+' '+JSON.stringify(gap),s);
+  }
+ }
+});
+test('complete atoms permit supported outside whitespace without changing the reference',()=>{
+ for(const gap of [' ','\t','  \t ']){
+  structuralCase('outside meta atom whitespace '+JSON.stringify(gap),fixtureSource.replace('\\if :do_init','\\if'+gap+':do_init'+gap),true);
+  structuralCase('outside existence atom whitespace '+JSON.stringify(gap),fixtureSource.replace('\\if :{?denial_action}','\\if'+gap+':{?denial_action}'+gap),true);
+ }
+ for(const gap of [' ','\t','\r','\n','/* outside atom */'])structuralCase('outside quoted SQL atom '+JSON.stringify(gap),fixtureSource.replace("set_config('ctrl004.denial_action',:'denial_action',false)","set_config('ctrl004.denial_action',"+gap+":'denial_action'"+gap+',false)'),true);
+ for(const raw of [':value',":'value'",':"value"',':{?value}','x::text','x:=1'])assert.ok(fixtureTokens(raw).length);
+ for(const raw of [':',': value',": 'value'",': "value"',': {?value}',':{ ?value}',':{? value}',':{?value }',":' value'",':"value "',':{?value',":'value",':"value'])assert.throws(()=>fixtureTokens(raw),undefined,raw);
+});
+test('quoted string identifier and dollar contents retain exact CR and colon bytes',()=>{
+ for(const raw of ["'-- comment\r : split'",'"-- comment\r : split"','$body$-- comment\r : split$body$',"E'-- comment\\r : split'"]){
+  const ts=fixtureTokens(raw),quoted=ts.find(t=>['string','identifier','dollar'].includes(t.kind));assert.ok(quoted);assert.equal(quoted.raw,raw.startsWith('E')?raw.slice(1):raw);
+ }
+ const raw="SELECT '-- comment\r : split', $body$-- comment\r : split$body$; -- EOF : broken";
+ assert.equal(fixtureTokens(raw).filter(t=>t.v===':').length,0);
+ for(const ending of ['\r','\n','\r\n'])assert.deepEqual(fixtureTokens('/* -- block'+ending+': broken */ SELECT 1;').map(t=>t.v),['select','1',';']);
+});
+
+// Terminal D3-04 command-boundary recovery. Every preceding byte is the
+// frozen 49-test prefix; these cases exercise only the finite source oracle.
+import {structuralModel} from './ctrl004-fixture-source-checks.mjs';
+test('raw slash command names bind immediately after backslash for all five families',()=>{
+ const examples=[['set','\\set ON_ERROR_STOP on'],['if','\\if :do_init'],['else','\\else'],['endif','\\endif'],['gset','\\gset']];
+ const mutate=(verb,original,replacement)=>verb==='gset'?fixtureSource.replace('\\gset',()=>replacement):fixtureSource.replace(original,()=>replacement);
+ for(const [verb,original] of examples){
+  for(const gap of [' ','\t','\r','\f','\v','\n','\\'])structuralCase('leading raw command delimiter '+verb+' '+JSON.stringify(gap),mutate(verb,original,'\\'+gap+original.slice(1)));
+  const tail=original.slice(verb.length+1);
+  for(const suffix of ['/*joined*/',"'joined'",':joined']){const joined='\\'+verb+suffix+tail;structuralCase('joined raw command suffix '+verb+' '+joined,mutate(verb,original,joined));}
+ }
+ for(const raw of ['\\SET ON_ERROR_STOP on','\\If :do_init','\\ELSE','\\ENDIF','\\GSET'])structuralCase('case-sensitive raw command '+raw,fixtureSource.replace(/\\(?:set ON_ERROR_STOP on|if :do_init|else|endif|gset)/,()=>raw));
+});
+test('first arguments require scanner separators while declared delimiter controls remain exact',()=>{
+ const conditions=[...new Set(fixtureSource.split('\n').filter(line=>/^\\if[ \t\r]+:/.test(line)))];
+ assert.equal(conditions.length,9);
+ for(const original of conditions){
+  structuralCase('joined conditional '+original,fixtureSource.replace(original,()=>original.replace(/^\\if[ \t\r]+:/,'\\if:')));
+  for(const separator of [' ','\t','\r','\f','\v',' \t\r\f\v '])structuralCase('safe conditional separator '+JSON.stringify(separator)+' '+original,fixtureSource.replace(original,()=>original.replace(/^\\if[ \t\r]+:/,'\\if'+separator+':')),true);
+  structuralCase('LF ends conditional before argument '+original,fixtureSource.replace(original,()=>original.replace(/^\\if[ \t\r]+:/,'\\if\n:')));
+  structuralCase('backslash ends conditional before argument '+original,fixtureSource.replace(original,()=>original.replace(/^\\if[ \t\r]+:/,'\\if\\:')));
+ }
+ for(const separator of [' ','\t','\r','\f','\v',' \t\r\f\v '])structuralCase('safe set separator '+JSON.stringify(separator),fixtureSource.replace('\\set ON_ERROR_STOP on',()=>`\\set${separator}ON_ERROR_STOP on`),true);
+ structuralCase('set missing first-argument separator',fixtureSource.replace('\\set ON_ERROR_STOP on','\\setON_ERROR_STOP on'));
+ structuralCase('set ends at LF before first argument',fixtureSource.replace('\\set ON_ERROR_STOP on','\\set\nON_ERROR_STOP on'));
+ for(const [verb,original] of [['else','\\else'],['endif','\\endif'],['gset','\\gset']])for(const separator of [' ','\t','\r','\f','\v'])structuralCase('safe no-argument delimiter '+verb+' '+JSON.stringify(separator),fixtureSource.replace(original,()=>original+separator),true);
+ structuralCase('EOF terminates exact endif command',fixtureSource.endsWith('\\endif\n')?fixtureSource.slice(0,-1):fixtureSource,true);
+ assert.deepEqual(structuralModel('\\set ON_ERROR_STOP on\n').body,[{kind:'meta',command:'set',arguments:[['word','ON_ERROR_STOP'],['word','on']]}]);
+ assert.throws(()=>structuralModel('\\setON_ERROR_STOP on\n'));
+ assert.throws(()=>structuralModel('\\set\nON_ERROR_STOP on\n'));
+});
+test('validator binds the committed xz evidence archive name exactly',()=>{
+ const validator=fs.readFileSync(new URL('../../scripts/validate-ctrl004.mjs',import.meta.url),'utf8');
+ assert.ok(validator.includes("archive=read(boundary+'/RAW_EVIDENCE.json.xz')"));
+ assert.ok(!validator.includes('RAW_EVIDENCE.json.gz'));
+});
+
+test('sequence rows use explicit fields instead of unsupported composite conversion',()=>{
+ const block="  IF v_relation.relkind='S' THEN\n   EXECUTE format('SELECT coalesce(jsonb_agg(jsonb_build_object(''last_value'',last_value,''log_cnt'',log_cnt,''is_called'',is_called) ORDER BY last_value,log_cnt,is_called),''[]''::jsonb) FROM %I.%I',v_relation.nspname,v_relation.relname) INTO rows;\n  ELSE\n   EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),''[]''::jsonb) FROM %I.%I t',v_relation.nspname,v_relation.relname) INTO rows;\n  END IF;";
+ assert.equal(fixtureSource.split(block).length-1,1);
+ for(const [from,to] of [["v_relation.relkind='S'","v_relation.relkind='r'"],["''last_value'',last_value","''last_value'',NULL"],["''log_cnt'',log_cnt","''log_cnt'',NULL"],["''is_called'',is_called","''is_called'',NULL"],["ORDER BY last_value,log_cnt,is_called","ORDER BY last_value"]])assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);
+});
+
+import {validateRuntimeRepairEvidence} from '../../scripts/validate-ctrl004.mjs';
+test('runtime repair evidence is an exact closed set with immutable observed failure bytes',()=>{
+ const prefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-sequence-recovery-20260913';
+ const paths=[prefix+'/before/db/tests/ctrl004_bootstrap_denials.sql',prefix+'/RUNTIME_FAILURE.json'];
+ const bytes=fs.readFileSync(new URL('../../'+paths[1],import.meta.url));
+ assert.equal(validateRuntimeRepairEvidence(paths,bytes),true);
+ for(const changed of [paths.slice(1),[...paths,prefix+'/UNBOUND.txt'],[...paths,prefix+'/fabricated/RUNTIME_FAILURE.json']])assert.throws(()=>validateRuntimeRepairEvidence(changed,bytes));
+ const failure=JSON.parse(bytes);
+ for(const key of Object.keys(failure)){
+  const changed=structuredClone(failure);delete changed[key];
+  assert.throws(()=>validateRuntimeRepairEvidence(paths,Buffer.from(JSON.stringify(changed))),undefined,key);
+ }
+ assert.throws(()=>validateRuntimeRepairEvidence(paths,Buffer.concat([bytes,Buffer.from('\n')])));
+ const fabricated=Buffer.from(JSON.stringify({...failure,status:'RUNTIME_PASSED'}));
+ assert.throws(()=>validateRuntimeRepairEvidence(paths,fabricated));
+});
+
+import {validateDefaultAclRuntimeRepairEvidence} from '../../scripts/validate-ctrl004.mjs';
+test('default ACL runtime failure is an exact closed two-file record',()=>{
+ const prefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-default-acl-recovery-20260913';
+ const paths=[prefix+'/before/db/tests/ctrl004_bootstrap_denials.sql',prefix+'/RUNTIME_FAILURE.json'];
+ const bytes=fs.readFileSync(new URL('../../'+paths[1],import.meta.url));
+ assert.equal(validateDefaultAclRuntimeRepairEvidence(paths,bytes),true);
+ for(const changed of [paths.slice(1),[...paths,prefix+'/UNBOUND.txt'],[...paths,prefix+'/fabricated/RUNTIME_FAILURE.json']])assert.throws(()=>validateDefaultAclRuntimeRepairEvidence(changed,bytes));
+ const failure=JSON.parse(bytes);
+ for(const key of Object.keys(failure)){
+  const changed=structuredClone(failure);delete changed[key];
+  assert.throws(()=>validateDefaultAclRuntimeRepairEvidence(paths,Buffer.from(JSON.stringify(changed))),undefined,key);
+ }
+ for(const changed of [{...failure,arbitrary:true},{...failure,artifacts:['fabricated']},{...failure,evidence:{...failure.evidence,files:1760}},{...failure,result:{...failure.result,status:'RUNTIME_PASSED'}},{...failure,cleanup:{...failure.cleanup,containers_remaining:1}},{...failure,completed_phases:[...failure.completed_phases,'fabricated']}])assert.throws(()=>validateDefaultAclRuntimeRepairEvidence(paths,Buffer.from(JSON.stringify(changed))));
+ assert.throws(()=>validateDefaultAclRuntimeRepairEvidence(paths,Buffer.concat([bytes,Buffer.from('\n')])),undefined,'trailing bytes');
+});
+
+test('default ACL row-set repair rejects missing extra changed or unpreserved rows',()=>{
+ const mutations=[
+  ["'grantee',0::oid,'privilege_type'","'grantee',0,'privilege_type'"],
+  ["to_jsonb(0::oid) THEN RAISE EXCEPTION 'global namespace zero required'","'0'::jsonb THEN RAISE EXCEPTION 'global namespace zero required'"],
+  [") a(value) WHERE a.value=v_public_acl)<>1",") a(value) WHERE a.value=v_public_acl)<1"],
+  ["jsonb_array_length(v_mutated->'postgres_global_table_acl')<>jsonb_array_length(v_baseline->'postgres_global_table_acl')+1","false"],
+  [")<>(SELECT count(*) FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') x(value)",")>(SELECT count(*) FROM jsonb_array_elements(v_baseline->'postgres_global_table_acl') x(value)"],
+  ["m.value IS DISTINCT FROM v_public_acl AND NOT EXISTS","false AND NOT EXISTS"],
+  ["'privilege_type','SELECT','is_grantable',false","'privilege_type','INSERT','is_grantable',false"],
+  ["(v_mutated-ARRAY['global_default_acls','postgres_global_table_acl']) IS DISTINCT FROM (v_baseline-ARRAY['global_default_acls','postgres_global_table_acl'])","false"]
+ ];
+ for(const [from,to] of mutations){assert.ok(fixtureSource.includes(from),from);assert.throws(()=>validateFixtureSource(fixtureSource.replace(from,to)),undefined,from);}
+ assert.ok(!fixtureSource.includes('v_expected_acl'),'repair must not construct an order-sensitive expected JSON array');
+});
+
+import {validateCanonicalCtrl004Fingerprint,validateRun004RestoreFingerprintRepairEvidence} from '../../scripts/validate-ctrl004.mjs';
+test('run004 restore mismatch is an exact closed two-file failure record',()=>{
+ const prefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run004-restore-fingerprint-recovery-20260913';
+ const paths=[prefix+'/before/db/tests/ctrl004_fingerprint.sql',prefix+'/RUNTIME_FAILURE.json'];
+ const failure=fs.readFileSync(new URL('../../'+paths[1],import.meta.url));
+ const before=fs.readFileSync(new URL('../../'+paths[0],import.meta.url));
+ const repaired=fs.readFileSync(new URL('../../db/tests/ctrl004_fingerprint.sql',import.meta.url));
+ assert.equal(validateRun004RestoreFingerprintRepairEvidence(paths,failure,before,repaired),true);
+ for(const changed of [paths.slice(1),[...paths,prefix+'/UNBOUND.txt'],[...paths,prefix+'/fabricated.json']])assert.throws(()=>validateRun004RestoreFingerprintRepairEvidence(changed,failure,before,repaired));
+ const record=JSON.parse(failure);
+ for(const key of Object.keys(record)){const changed=structuredClone(record);delete changed[key];assert.throws(()=>validateRun004RestoreFingerprintRepairEvidence(paths,Buffer.from(JSON.stringify(changed)),before,repaired),undefined,key);}
+ for(const changed of [{...record,status:'RUNTIME_PASSED'},{...record,restore_catalog:'FAIL'},{...record,completed_phases:[...record.completed_phases,'fingerprint-after-restore']},{...record,evidence:{...record.evidence,files:2610}},{...record,cleanup:{status:'COMPLETE',containers_remaining:1}}])assert.throws(()=>validateRun004RestoreFingerprintRepairEvidence(paths,Buffer.from(JSON.stringify(changed)),before,repaired));
+ assert.throws(()=>validateRun004RestoreFingerprintRepairEvidence(paths,Buffer.concat([failure,Buffer.from('\n')]),before,repaired));
+ assert.throws(()=>validateRun004RestoreFingerprintRepairEvidence(paths,failure,Buffer.concat([before,Buffer.from('\n')]),repaired));
+});
+
+test('restore fingerprint canonicalizes unordered ACLs and function config without dropping semantics',()=>{
+ const source=fs.readFileSync(new URL('../../db/tests/ctrl004_fingerprint.sql',import.meta.url),'utf8');
+ assert.equal(validateCanonicalCtrl004Fingerprint(source),true);
+ const mutations=[
+  ["jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)","jsonb_agg('{}'::jsonb ORDER BY to_jsonb(t)::text)"],
+  ["'name',n.nspname,'owner',n.nspowner::regrole::text,'acl'","'name',n.nspname,'owner','omitted','acl'"],
+  ["coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))","n.nspacl"],
+  ["c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,c.relowner::regrole::text","c.relname,c.relkind,false,c.relforcerowsecurity,c.relowner::regrole::text"],
+  ["a.attname,a.attnum,format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid)","a.attname,a.attnum,format_type(a.atttypid,a.atttypmod),false,a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid)"],
+  ["CASE WHEN pg_catalog.cardinality(a.attacl)=0 THEN NULL ELSE a.attacl END","'{}'::aclitem[]"],
+  ["'source',p.prosrc,'sql_body',CASE WHEN p.prosqlbody IS NULL THEN NULL ELSE pg_get_function_sqlbody(p.oid) END","'source',p.prosrc,'sql_body',NULL"],
+  ["pg_catalog.unnest(p.protrftypes) transform(transform_type)","pg_catalog.unnest(NULL::oid[]) transform(transform_type)"],
+  ["jsonb_agg(transform_type::regtype::text ORDER BY transform_type::regtype::text)","jsonb_agg(transform_type::regtype::text)"],
+  ["'language',l.lanname,'kind',p.prokind,'volatility',p.provolatile,'parallel',p.proparallel","'language','omitted','kind',p.prokind,'volatility',p.provolatile,'parallel',p.proparallel"],
+  ["c.conname,c.conrelid::regclass::text,pg_get_constraintdef(c.oid)","c.conname,c.conrelid::regclass::text,'omitted'"],
+  ["'permissive',polpermissive,'roles'","'permissive',true,'roles'"],
+  ["pg_catalog.unnest(polroles)","pg_catalog.unnest(ARRAY[]::oid[])"],
+  ["'command',polcmd,'using',pg_get_expr(polqual,polrelid),'with_check',pg_get_expr(polwithcheck,polrelid)","'command',polcmd,'using',NULL,'with_check',NULL"],
+  ["ORDER BY polrelid::regclass::text,polname","ORDER BY polname"],
+  ["'enabled',tgenabled,'definition',pg_get_triggerdef(oid)","'enabled','O','definition',pg_get_triggerdef(oid)"],
+  ["'definition',pg_get_triggerdef(oid)","'definition',tgname"],
+  ["CASE WHEN pg_catalog.cardinality(c.relacl)=0 THEN NULL ELSE coalesce(c.relacl","CASE WHEN pg_catalog.cardinality(c.relacl)=0 THEN NULL ELSE coalesce(NULL"],
+  ["pg_catalog.acldefault('s',c.relowner)","pg_catalog.acldefault('r',c.relowner)"],
+  ["WHEN x.grantee=0 THEN 'PUBLIC'","WHEN x.grantee=0 THEN 'postgres'"],
+  ["'privilege_type',x.privilege_type,'is_grantable',x.is_grantable","'privilege_type',x.privilege_type"],
+  ["END,x.privilege_type,x.is_grantable),'[]'::jsonb","END,x.is_grantable),'[]'::jsonb"],
+  ["pg_catalog.aclexplode(CASE WHEN pg_catalog.cardinality(d.defaclacl)=0 THEN NULL ELSE d.defaclacl END)","pg_catalog.aclexplode(NULL)"],
+  ["coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))","p.proacl"],
+  ["jsonb_agg(config.setting ORDER BY config.setting)","jsonb_agg(config.setting)"],
+  ["pg_catalog.unnest(p.proconfig)","pg_catalog.unnest(NULL::text[])"],
+  ["'ctrl004-components:'||value::text","'ctrl004-components:{}'"],
+ ];
+ for(const [from,to] of mutations){assert.ok(source.includes(from),from);assert.throws(()=>validateCanonicalCtrl004Fingerprint(source.replaceAll(from,to)),undefined,from);}
+ const normalize=rows=>[...rows].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+ const grants=[{grantor:'guardian',grantee:'actor',privilege_type:'EXECUTE',is_grantable:false},{grantor:'guardian',grantee:'issuer',privilege_type:'EXECUTE',is_grantable:false}];
+ assert.deepEqual(normalize(grants),normalize([...grants].reverse()));
+ assert.notDeepEqual(normalize(grants),normalize([{...grants[0],is_grantable:true},grants[1]]));
+ assert.notDeepEqual(normalize(grants),normalize([grants[0]]));
+ assert.ok(!source.includes('pg_get_functiondef('),'physical proconfig order must not leak through deparsed full DDL');
+});
+
+import {ACTIVATION_REVIEW_KEYS,GRANT_KEYS,validateGrant,selectAuthority,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,CONSUMED_AUTHORIZATION_ID,CONSUMED_COMMAND_ID,CONSUMED_RUNTIME_IDENTIFIERS,LATEST_PREDECESSOR_AUTHORIZATION_ID,LATEST_PREDECESSOR_COMMAND_ID,validateRuntimeSuccessorIdentifiers} from './ctrl004-runtime-contract.mjs';
+test('durable exact activation PASS is closed, connector-bound, and strictly before grant and ref update',()=>{
+ const f=authorityFixture(),select=(review=f.review,reviewCommentChange={},grantChange={},eventChange={})=>{
+  const reviewComment={...f.reviewComment,...reviewCommentChange,body:canonical(review)},grant={...f.grant,activation_review_body_sha256:sha(canonical(review)),...grantChange},comment={...f.comment,body:canonical(grant)},event={...f.event,pull_request:{...f.event.pull_request,...eventChange}};
+  return selectAuthority([[reviewComment,comment]],event,f.env,f.now);
+ };
+ assert.equal(select().review.review_id,f.review.review_id);
+ for(const key of ACTIVATION_REVIEW_KEYS){const review={...f.review};delete review[key];assert.throws(()=>select(review),undefined,key);}
+ for(const key of ['activation_parent','activation_review_id','activation_review_comment_id','activation_review_body_sha256','predecessor_authorization_id','predecessor_command_id']){const grant={...f.grant};delete grant[key];assert.throws(()=>validateGrant(grant,f.event,f.env,f.now),undefined,key);assert.ok(GRANT_KEYS.includes(key));}
+ for(const [key,value] of [['reviewer_context_id','root/ctrl004_implementer'],['reviewer_role','IMPLEMENTER'],['implementation_owner_state','ACTIVE'],['runtime_state','DISPATCHED'],['scope','SOURCE_ONLY'],['verdict','HOLD'],['status','DRAFT'],['task_state_claim','PASS'],['activation_commit','0'.repeat(40)],['activation_tree','0'.repeat(40)],['activation_parent','0'.repeat(40)],['workflow_sha256','0'.repeat(64)],['source_commit','0'.repeat(40)],['source_tree','0'.repeat(40)],['source_manifest_sha256','0'.repeat(64)]])assert.throws(()=>select({...f.review,[key]:value}),undefined,key);
+ assert.throws(()=>select(f.review,{updated_at:'2026-10-01T00:00:02Z'}),undefined,'edited review');
+ assert.throws(()=>select(f.review,{performed_via_github_app:null}),undefined,'non-connector review');
+ assert.throws(()=>select(f.review,{author_association:'CONTRIBUTOR'}),undefined,'non-owner review');
+ assert.throws(()=>select(f.review,{created_at:f.comment.created_at,updated_at:f.comment.created_at}),undefined,'review after/same as grant');
+ assert.throws(()=>select(f.review,{}, {},{updated_at:f.comment.created_at}),undefined,'grant after/same as ref update');
+ const duplicate={...f.reviewComment,id:99999,html_url:f.reviewComment.html_url.replace(String(f.reviewComment.id),'99999')};
+ assert.throws(()=>selectAuthority([[f.reviewComment,duplicate,f.comment]],f.event,f.env,f.now),undefined,'duplicate review');
+ assert.throws(()=>selectAuthority([[f.reviewComment,{...duplicate,body:'{"schema":"CTRL004-ACTIVATION-REVIEW/v1","authorization_id":"'+f.env.CTRL004_AUTHORIZATION_ID+'"'},f.comment]],f.event,f.env,f.now),/malformed authority record/,'malformed duplicate review');
+ assert.throws(()=>select(f.review,{}, {activation_review_comment_id:99999}),undefined,'review comment id mismatch');
+ assert.throws(()=>select(f.review,{}, {activation_review_body_sha256:'0'.repeat(64)}),undefined,'review body mismatch');
+ for(const [key,value] of [['predecessor_authorization_id','VXA-AUTH-CTRL004-RUNTIME-20260913-003'],['predecessor_command_id','VXA-CMD-CTRL004-RUNTIME-20260913-003']]){assert.throws(()=>validateGrant({...f.grant,[key]:value},f.event,f.env,f.now),/predecessor binding/,key);assert.throws(()=>select({...f.review,[key]:value}),undefined,key);}
+ assert.throws(()=>validateGrant({...f.grant,authorization_id:CONSUMED_AUTHORIZATION_ID},{...f.event},{...f.env,CTRL004_AUTHORIZATION_ID:CONSUMED_AUTHORIZATION_ID},f.now),/consumed runtime authority/);
+ assert.throws(()=>validateGrant({...f.grant,command_id:CONSUMED_COMMAND_ID},f.event,f.env,f.now),/consumed runtime authority/);
+ assert.throws(()=>select({...f.review,authorization_id:'VXA-AUTH-CTRL004-RUNTIME-SYNTHETIC-006'}),undefined,'review future authorization mismatch');
+ assert.throws(()=>select({...f.review,command_id:'VXA-CMD-CTRL004-RUNTIME-SYNTHETIC-006'}),undefined,'review future command mismatch');
+});
+
+test('Runtime010 exact prose collision is ignored without widening the canonical authority namespace',async()=>{
+ const {validateRuntime010SelectorFailureEvidence}=await import('../../scripts/validate-ctrl004.mjs');
+ const path=new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/runtime010-selector-prose-repair-20260914/RUNTIME_FAILURE.json',import.meta.url),raw=fs.readFileSync(path),evidence=JSON.parse(raw);
+ assert.equal(validateRuntime010SelectorFailureEvidence(raw),true);
+ const f=authorityFixture(),authorizationId=evidence.authority.authorization_id,commandId=evidence.authority.command_id;
+ f.env.CTRL004_AUTHORIZATION_ID=authorizationId;
+ Object.assign(f.review,{authorization_id:authorizationId,command_id:commandId});f.reviewComment.body=canonical(f.review);
+ Object.assign(f.grant,{authorization_id:authorizationId,command_id:commandId,activation_review_body_sha256:sha(f.reviewComment.body)});f.comment.body=canonical(f.grant);
+ const comment=(id,body,change={})=>({...f.reviewComment,id,body,html_url:`https://github.com/${evidence.repository}/pull/${f.event.pull_request.number}#issuecomment-${id}`,...change});
+ const prose=comment(evidence.preparation_comment.id,evidence.preparation_comment.body);
+ assert.ok(prose.body.includes(authorizationId));assert.throws(()=>JSON.parse(prose.body));
+ assert.equal(selectAuthority([[prose,f.reviewComment,f.comment]],f.event,f.env,f.now).grant.authorization_id,authorizationId);
+ assert.equal(selectAuthority([[prose,comment(5662318979,'Implementation evidence mentions '+authorizationId),comment(5662318980,canonical({schema:'CTRL004-RUNTIME-RESULT/v2',authorization_id:authorizationId,review_id:f.review.review_id})),f.reviewComment,f.comment]],f.event,f.env,f.now).review.review_id,f.review.review_id);
+ for(const body of [
+  '{"authorization_id":"'+authorizationId+'"',
+  'CTRL004-RUNTIME-GRANT/v2\nAuthorization: '+authorizationId,
+  '{ "schema":"CTRL004-RUNTIME-GRANT/v2","authorization_id":"'+authorizationId+'"}',
+  '["'+authorizationId+'"'
+ ])assert.throws(()=>selectAuthority([[comment(5662318990,body),f.reviewComment,f.comment]],f.event,f.env,f.now),/malformed authority record/);
+ const duplicateReview=comment(5662318991,f.reviewComment.body),duplicateGrant=comment(5662318992,f.comment.body);
+ assert.throws(()=>selectAuthority([[f.reviewComment,duplicateReview,f.comment]],f.event,f.env,f.now),/duplicate|unbound/);
+ assert.throws(()=>selectAuthority([[f.reviewComment,f.comment,duplicateGrant]],f.event,f.env,f.now),/duplicate/);
+ const wrongId=canonical({...f.grant,authorization_id:'VXA-AUTH-CTRL004-RUNTIME-20260914-011',command_id:'VXA-CMD-CTRL004-RUNTIME-20260914-011'}),wrongOwner=comment(5662318993,f.comment.body,{user:{id:1,login:'spoof'}});
+ assert.equal(selectAuthority([[comment(5662318994,wrongId),wrongOwner,prose,f.reviewComment,f.comment]],f.event,f.env,f.now).grant.authorization_id,authorizationId);
+ for(const changed of [{...evidence,status:'PASS'},{...evidence,task_state_claim:'PASS'},{...evidence,preparation_comment:{...evidence.preparation_comment,id:0}},{...evidence,effects:{...evidence.effects,postgres_started:true}}])assert.throws(()=>validateRuntime010SelectorFailureEvidence(Buffer.from(canonical(changed))));
+ assert.throws(()=>validateRuntime010SelectorFailureEvidence(Buffer.concat([raw,Buffer.from('\n')])));
+});
+
+test('canonical component evidence is bounded, digest-bound, and retains exact path old/new differences',()=>{
+ const payload={columns:[['build_action.grants','status',2,'text',true,'','','active']],relations:[['grants','r',true,true,'owner',[{grantor:'owner',grantee:'PUBLIC',privilege_type:'SELECT',is_grantable:false}]]],triggers:['CREATE TRIGGER exact'],functions:[['f()','CREATE FUNCTION f()','owner',[{grantor:'owner',grantee:'actor',privilege_type:'EXECUTE',is_grantable:false}],['search_path=pg_catalog']]],constraints:[['c','grants','CHECK (true)']],policies:[['p','grants','r','true','true']],default_acls:[],['data:grants']:[{id:'1',status:'active'}]};
+ const raw=JSON.stringify(payload),digest=sha(raw),stdout=`ctrl004-components:${raw}\nctrl004-fingerprint:${digest}\n`,before=parseCtrl004FingerprintEvidence(stdout);
+ assert.equal(before.digest,digest);assert.deepEqual(before.payload,payload);assert.equal(before.bytes,Buffer.byteLength(raw));
+ const changed=structuredClone(payload);changed.relations[0][2]=false;changed['data:grants'][0].status='cancelled';delete changed.columns[0][7];changed.triggers=[];
+ const changedRaw=JSON.stringify(changed),after=parseCtrl004FingerprintEvidence(`ctrl004-components:${changedRaw}\nctrl004-fingerprint:${sha(changedRaw)}\n`),comparison=compareCtrl004FingerprintEvidence(before,after);
+ assert.equal(comparison.equal,false);assert.deepEqual(comparison.differences.map(x=>x.path),['/columns/0/7','/data:grants/0/status','/relations/0/2','/triggers/0']);
+ assert.deepEqual(comparison.differences[0].old,{present:true,value:'active'});assert.deepEqual(comparison.differences[0].new,{present:true,value:null});
+ assert.throws(()=>parseCtrl004FingerprintEvidence(`ctrl004-components:${raw}\nctrl004-fingerprint:${'0'.repeat(64)}\n`),/digest mismatch/);
+ assert.throws(()=>parseCtrl004FingerprintEvidence(`ctrl004-components:${'x'.repeat(262145)}\nctrl004-fingerprint:${digest}\n`),/invalid or oversized/);
+ const bounded=compareCtrl004FingerprintEvidence(before,after,2);
+ assert.equal(bounded.schema,'CTRL004-FINGERPRINT-COMPARISON/v3');assert.equal(bounded.complete,false);assert.equal(bounded.overflow,true);assert.equal(bounded.overflow_at_least,3);assert.equal(bounded.differences.length,2);
+});
+
+test('fingerprint inequality saves bounded exact comparison evidence before either failure is thrown',()=>{
+ const base={};for(let i=0;i<520;i++)base['field'+String(i).padStart(3,'0')]=i;
+ const changed=Object.fromEntries(Object.entries(base).map(([k,v])=>[k,v+1])),before={payload:base,digest:sha(JSON.stringify(base))},after={payload:changed,digest:sha(JSON.stringify(changed))};
+ for(const [name,message] of [['noop','checksum noop changed catalog/data'],['restore','backup restore content/catalog mismatch']]){
+  const saved=[];
+  assert.throws(()=>saveAndEnforceFingerprintComparison({before,after,name,expectedDigest:before.digest,observedDigest:after.digest,save:(path,value)=>saved.push({path,value})}),new RegExp(message));
+  assert.equal(saved.length,1);assert.equal(saved[0].path,'fingerprint-comparison-'+name+'.json');assert.equal(saved[0].value.schema,'CTRL004-FINGERPRINT-COMPARISON/v3');assert.equal(saved[0].value.complete,false);assert.equal(saved[0].value.overflow,true);assert.equal(saved[0].value.overflow_at_least,513);assert.equal(saved[0].value.differences.length,512);assert.equal(saved[0].value.task_state_claim,'NONE');
+ }
+});
+
+test('failure comparison verifier reconstructs digest-bound payloads before accepting diagnostics',()=>{
+ const directory=fs.mkdtempSync(join(structuralEvidence,'ctrl004-fingerprint-failure-')),phases=[];
+ const payloads={
+  'fingerprint-before-backup':{relations:[{name:'grants',rls:true}]},
+  'fingerprint-after-restore':{relations:[{name:'grants',rls:false}]}
+ };
+ const parsed={};
+ for(const [name,payload] of Object.entries(payloads)){
+  const capture='commands/'+name+'/metadata.json',captureDir=dirname(join(directory,capture));fs.mkdirSync(captureDir,{recursive:true});
+  const raw=JSON.stringify(payload),digest=sha(raw),stdout=`ctrl004-components:${raw}\nctrl004-fingerprint:${digest}\n`;parsed[name]=parseCtrl004FingerprintEvidence(stdout);
+  fs.writeFileSync(join(captureDir,'metadata.json'),JSON.stringify({command:'psql'}));fs.writeFileSync(join(captureDir,'stdout.bin'),stdout);
+  fs.writeFileSync(join(directory,name+'.json'),canonical({schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase:name,digest,payload,payload_utf8_bytes:Buffer.byteLength(raw),task_state_claim:'NONE'}));phases.push({name,capture_paths:[capture]});
+ }
+ const comparison={...compareCtrl004FingerprintEvidence(parsed['fingerprint-before-backup'],parsed['fingerprint-after-restore']),task_state_claim:'NONE'},path=join(directory,'fingerprint-comparison-restore.json');fs.writeFileSync(path,canonical(comparison));
+ assert.deepEqual(verifyFingerprintComparisonEvidence(directory,phases,'restore'),comparison);
+ fs.writeFileSync(path,canonical({...comparison,before_digest:'0'.repeat(64)}));assert.throws(()=>verifyFingerprintComparisonEvidence(directory,phases,'restore'),/comparison evidence mismatch/);
+});
+
+import {readCtrl004FingerprintJSON,FINGERPRINT_LIMITS} from './ctrl004-runtime-contract.mjs';
+import {verifyCtrl004Evidence} from './ctrl004-evidence.mjs';
+function strictFingerprintFixture(beforePayload,afterPayload,name='restore'){
+ const directory=fs.mkdtempSync(join(structuralEvidence,'strict-fingerprint-')),phases=[],parsed=[];
+ const names=name==='restore'?['fingerprint-before-backup','fingerprint-after-restore']:['fingerprint-before-noop','fingerprint-after-noop'];
+ for(const [i,payload]of [beforePayload,afterPayload].entries()){
+  const phase=names[i],raw=JSON.stringify(payload),stdout='ctrl004-components:'+raw+'\nctrl004-fingerprint:'+sha(raw)+'\n',capture='commands/'+phase+'/metadata.json';
+  fs.mkdirSync(dirname(join(directory,capture)),{recursive:true});fs.writeFileSync(join(directory,capture),canonical({command:'psql'}));fs.writeFileSync(join(directory,dirname(capture),'stdout.bin'),stdout);
+  parsed.push(parseCtrl004FingerprintEvidence(stdout));
+  fs.writeFileSync(join(directory,phase+'.json'),canonical({schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase,digest:sha(raw),payload,payload_utf8_bytes:Buffer.byteLength(raw),task_state_claim:'NONE'}));
+  phases.push({schema:'CTRL004_PHASE_CAPTURE/v2',name:phase,status:i?'FAILED':'COMPLETE',finished_at:'2026-09-13T23:40:00Z',...(i?{error:'fingerprint mismatch'}:{}),capture_paths:[capture]});
+ }
+ const comparison={...compareCtrl004FingerprintEvidence(...parsed),task_state_claim:'NONE'},comparisonPath=join(directory,'fingerprint-comparison-'+name+'.json');
+ fs.writeFileSync(comparisonPath,canonical(comparison));fs.writeFileSync(join(directory,'phases.json'),canonical(phases));fs.writeFileSync(join(directory,'identity.json'),canonical({receipt:{grant:{schema:'CTRL004-RUNTIME-GRANT/v2'}}}));fs.writeFileSync(join(directory,'result.json'),canonical({status:'RUNTIME_FAILED',task_state_claim:'NONE'}));
+ return {directory,phases,comparison,comparisonPath,names};
+}
+test('F01 strict canonical reader rejects duplicate keys, hidden 513 rows, padding, UTF-8 and false failure COMPLETE',()=>{
+ for(const name of ['noop','restore']){
+  const f=strictFingerprintFixture({relations:[{name:'grants',rls:true}]},{relations:[{name:'grants',rls:false}]},name),raw=canonical(f.comparison);
+  assert.deepEqual(verifyFingerprintComparisonEvidence(f.directory,f.phases,name),f.comparison);
+  assert.equal(verifyCtrl004Evidence(f.directory,{allowFailure:true}).fingerprint_diagnostics,'COMPLETE');
+  const variants={
+   duplicate_top:'{"equal":true,'+raw.slice(1),
+   duplicate_nested:raw.replace('"value":true','"value":false,"value":true'),
+   duplicate_differences_hidden_513:'{"differences":'+JSON.stringify(Array(513).fill(f.comparison.differences[0]))+','+raw.slice(1),
+   whitespace_1MiB:raw+' '.repeat(1048576),
+   rows_513:canonical({...f.comparison,differences:Array(513).fill(f.comparison.differences[0])}),
+   duplicate_row:canonical({...f.comparison,differences:[...f.comparison.differences,...f.comparison.differences]}),
+   wrong_value:canonical({...f.comparison,differences:[{...f.comparison.differences[0],old:{present:true,value:false}}]}),
+   unknown_field:canonical({...f.comparison,hidden:true}),
+   wrong_size:canonical({...f.comparison,serialized_bytes:f.comparison.serialized_bytes+1}),
+   wrong_bound:canonical({...f.comparison,limits:{...f.comparison.limits,serialized_bytes:8388608}}),
+   invalid_utf8:Buffer.concat([Buffer.from(raw),Buffer.from([0xff])]),
+   noncanonical:JSON.stringify(f.comparison),
+  };
+  for(const [label,bytes]of Object.entries(variants)){
+   assert.notDeepEqual(bytes,raw,label);fs.writeFileSync(f.comparisonPath,bytes);fs.writeFileSync(join(f.directory,'preserved-'+label+'.json'),bytes);
+   assert.throws(()=>verifyFingerprintComparisonEvidence(f.directory,f.phases,name),undefined,label);
+   const failure=verifyCtrl004Evidence(f.directory,{allowFailure:true});assert.equal(failure.fingerprint_diagnostics,'INCOMPLETE',label);assert.ok(failure.fingerprint_diagnostic_error,label);
+  }
+  fs.writeFileSync(f.comparisonPath,raw);const payloadPath=join(f.directory,f.names[0]+'.json'),payloadRaw=fs.readFileSync(payloadPath,'utf8');
+  for(const bytes of ['{"payload":{},'+payloadRaw.slice(1),payloadRaw.replace('"rls":true','"rls":false,"rls":true'),payloadRaw+' '.repeat(1048576)]){
+   fs.writeFileSync(payloadPath,bytes);assert.throws(()=>verifyFingerprintComparisonEvidence(f.directory,f.phases,name));assert.equal(verifyCtrl004Evidence(f.directory,{allowFailure:true}).fingerprint_diagnostics,'INCOMPLETE');
+  }
+  const record=JSON.parse(payloadRaw);for(const changed of [{...record,payload_utf8_bytes:record.payload_utf8_bytes+1},{...record,digest:'0'.repeat(64)},{...record,extra:true}]){fs.writeFileSync(payloadPath,canonical(changed));assert.throws(()=>verifyFingerprintComparisonEvidence(f.directory,f.phases,name));}
+ }
+ for(const raw of ['{"x":1,"x":2}','{"x":{"n":1,"n":2}}','{"x":1,"\\u0078":2}','{"x":9007199254740993}','{"x":1e999}','{"x":"\\ud800"}']){
+  assert.throws(()=>readCtrl004FingerprintJSON(raw));assert.throws(()=>parseCtrl004FingerprintEvidence('ctrl004-components:'+raw+'\nctrl004-fingerprint:'+sha(raw)+'\n'));
+ }
+ assert.deepEqual(readCtrl004FingerprintJSON('{"x": 1.00}',{canonicalRequired:false}),{x:1});
+ assert.throws(()=>readCtrl004FingerprintJSON(Buffer.from([0xc0,0xaf])));
+});
+test('F02 exact 10285024-byte legacy comparison becomes a bounded verifiable prefix',()=>{
+ const key='k'.repeat(20000),a={[key]:Object.fromEntries(Array.from({length:512},(_,i)=>['x'+i,i]))},b={[key]:Object.fromEntries(Array.from({length:512},(_,i)=>['x'+i,i+1]))};
+ assert.equal(Buffer.byteLength(JSON.stringify(a)),25418);assert.equal(Buffer.byteLength(JSON.stringify(b)),25420);
+ const legacy={schema:'CTRL004-FINGERPRINT-COMPARISON/v2',before_digest:sha(JSON.stringify(a)),after_digest:sha(JSON.stringify(b)),equal:false,complete:true,overflow:false,overflow_at_least:0,differences:Object.keys(a[key]).sort().map(k=>({path:'/'+key+'/'+k,old:{present:true,value:a[key][k]},new:{present:true,value:b[key][k]}}))};
+ assert.equal(Buffer.byteLength(JSON.stringify(legacy)),10285024);
+ const f=strictFingerprintFixture(a,b),r=verifyFingerprintComparisonEvidence(f.directory,f.phases,'restore');
+ assert.equal(r.complete,false);assert.equal(r.overflow,true);assert.equal(r.truncation.reason,'PATH_BYTES');assert.equal(r.truncation.path_overflow,true);assert.equal(r.differences.length,0);
+ assert.equal(r.serialized_bytes,fs.statSync(f.comparisonPath).size);assert.ok(r.serialized_bytes<FINGERPRINT_LIMITS.comparison_bytes);assert.equal(verifyCtrl004Evidence(f.directory,{allowFailure:true}).fingerprint_diagnostics,'INCOMPLETE');
+ fs.writeFileSync(join(f.directory,'preserved-legacy-10285024.json'),JSON.stringify(legacy));
+});
+test('F02 cumulative serialized-byte, UTF-8 path, depth and row bounds reconstruct exactly',()=>{
+ const key='k'.repeat(1000),a={[key]:Object.fromEntries(Array.from({length:512},(_,i)=>['x'+i,i]))},b={[key]:Object.fromEntries(Array.from({length:512},(_,i)=>['x'+i,i+1]))};
+ const f=strictFingerprintFixture(a,b),r=verifyFingerprintComparisonEvidence(f.directory,f.phases,'restore');
+ assert.equal(r.truncation.reason,'BYTE_LIMIT');assert.equal(r.truncation.byte_overflow,true);assert.ok(r.differences.length>1&&r.differences.length<512);assert.equal(r.overflow_at_least,r.differences.length+1);assert.equal(r.serialized_bytes,fs.statSync(f.comparisonPath).size);assert.ok(r.serialized_bytes<=FINGERPRINT_LIMITS.comparison_bytes);
+ const all=Object.keys(a[key]).sort();assert.deepEqual(r.differences.map(d=>d.path),all.slice(0,r.differences.length).map(k=>'/'+key+'/'+k));assert.equal(r.truncation.next_path_sha256,sha('/'+key+'/'+all[r.differences.length]));
+ for(const changed of [{...r,complete:true},{...r,truncation:{...r.truncation,byte_overflow:false}},{...r,differences:[...r.differences].reverse()},{...r,differences:r.differences.slice(1)}]){fs.writeFileSync(f.comparisonPath,canonical(changed));assert.throws(()=>verifyFingerprintComparisonEvidence(f.directory,f.phases,'restore'));}
+ const nested=(depth,value)=>depth?{x:nested(depth-1,value)}:value;
+ for(const [a,b,reason]of [[nested(33,1),nested(33,2),'PATH_DEPTH'],[{['é'.repeat(512)]:1},{['é'.repeat(512)]:2},'PATH_BYTES'],[{x:'a'.repeat(262100)},{x:'b'.repeat(262100)},'BYTE_LIMIT']]){const f=strictFingerprintFixture(a,b),r=verifyFingerprintComparisonEvidence(f.directory,f.phases,'restore');assert.equal(r.truncation.reason,reason);assert.equal(r.complete,false);assert.equal(r.serialized_bytes,fs.statSync(f.comparisonPath).size);assert.equal(verifyCtrl004Evidence(f.directory,{allowFailure:true}).fingerprint_diagnostics,'INCOMPLETE');}
+ const sparse=Object.fromEntries(Array.from({length:513},(_,i)=>['f'+i,i])),changed=Object.fromEntries(Object.entries(sparse).map(([k,v])=>[k,v+1]));const rows=strictFingerprintFixture(sparse,changed);assert.equal(rows.comparison.truncation.reason,'ROW_LIMIT');assert.equal(rows.comparison.differences.length,512);
+ const pointers=strictFingerprintFixture({'a~/b':{x:null}},{'a~/b':{y:false}});assert.deepEqual(pointers.comparison.differences.map(d=>d.path),['/a~0~1b/x','/a~0~1b/y']);assert.equal(pointers.comparison.complete,true);
+ assert.ok(2*FINGERPRINT_LIMITS.comparison_bytes+4*FINGERPRINT_LIMITS.payload_record_bytes<8388608/2);
+});
+
+test('runtime007 is the exact latest predecessor and consumed004/005/007 cannot be replayed as current authority',()=>{
+ const f=authorityFixture(),authorization_id='VXA-AUTH-CTRL004-RUNTIME-20260914-008',command_id='VXA-CMD-CTRL004-RUNTIME-20260914-008';
+ const env={...f.env,CTRL004_AUTHORIZATION_ID:authorization_id},review={...f.review,authorization_id,command_id},reviewComment={...f.reviewComment,body:canonical(review)};
+ const grant={...f.grant,authorization_id,command_id,activation_review_body_sha256:sha(reviewComment.body)},comment={...f.comment,body:canonical(grant)};
+ assert.equal(grant.predecessor_authorization_id,LATEST_PREDECESSOR_AUTHORIZATION_ID);assert.equal(grant.predecessor_command_id,LATEST_PREDECESSOR_COMMAND_ID);
+ assert.equal(selectAuthority([[reviewComment,comment]],f.event,env,f.now).grant.authorization_id,authorization_id);
+ assert.deepEqual(CONSUMED_RUNTIME_IDENTIFIERS.map(x=>[x.authorization_id,x.command_id]),[
+  ['VXA-AUTH-CTRL004-RUNTIME-20260913-004','VXA-CMD-CTRL004-RUNTIME-20260913-004'],
+  ['VXA-AUTH-CTRL004-RUNTIME-20260914-005','VXA-CMD-CTRL004-RUNTIME-20260914-005'],
+  ['VXA-AUTH-CTRL004-RUNTIME-20260914-007','VXA-CMD-CTRL004-RUNTIME-20260914-007']
+ ]);
+ for(const {authorization_id:consumedAuth,command_id:consumedCommand} of CONSUMED_RUNTIME_IDENTIFIERS){
+  assert.throws(()=>validateGrant({...grant,authorization_id:consumedAuth},f.event,{...env,CTRL004_AUTHORIZATION_ID:consumedAuth},f.now),/consumed runtime authority/);
+  assert.throws(()=>validateGrant({...grant,command_id:consumedCommand},f.event,env,f.now),/consumed runtime authority/);
+ }
+ for(const [key,value] of [['predecessor_authorization_id','VXA-AUTH-CTRL004-RUNTIME-20260914-005'],['predecessor_command_id','VXA-CMD-CTRL004-RUNTIME-20260914-005']]){
+  assert.throws(()=>validateGrant({...grant,[key]:value},f.event,env,f.now),/predecessor binding/);
+  const staleReview={...review,[key]:value},staleComment={...reviewComment,body:canonical(staleReview)},boundGrant={...grant,activation_review_body_sha256:sha(staleComment.body)};
+  assert.throws(()=>selectAuthority([[staleComment,{...comment,body:canonical(boundGrant)}]],f.event,env,f.now));
+ }
+ for(const [auth,command]of [
+  ['VXA-AUTH-CTRL004-RUNTIME-20260914-007','VXA-CMD-CTRL004-RUNTIME-20260914-007'],
+  ['VXA-AUTH-CTRL004-RUNTIME-20260914-006','VXA-CMD-CTRL004-RUNTIME-20260914-006'],
+  ['VXA-AUTH-CTRL004-RUNTIME-20260914-008','VXA-CMD-CTRL004-RUNTIME-20260914-009'],
+  ['VXA-AUTH-CTRL004-RUNTIME-20260915-008','VXA-CMD-CTRL004-RUNTIME-20260914-008']
+ ])assert.throws(()=>validateRuntimeSuccessorIdentifiers(auth,command));
+});
+test('activation008 predecessor denial is preserved exactly and the repaired workflow binds predecessor007',async()=>{
+ const {validateActivation008PredecessorFailureEvidence}=await import('../../scripts/validate-ctrl004.mjs');
+ const failurePath=new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/runtime008-predecessor-binding-repair-20260914/ACTIVATION008_HOLD.json',import.meta.url),raw=fs.readFileSync(failurePath);
+ assert.equal(validateActivation008PredecessorFailureEvidence(raw),true);
+ const failure=JSON.parse(raw);assert.equal(failure.authority.required_predecessor_authorization_id,LATEST_PREDECESSOR_AUTHORIZATION_ID);assert.equal(failure.authority.required_predecessor_command_id,LATEST_PREDECESSOR_COMMAND_ID);
+ for(const changed of [{...failure,status:'PASS'},{...failure,authority:{...failure.authority,required_predecessor_authorization_id:'VXA-AUTH-CTRL004-RUNTIME-20260914-005'}},{...failure,detached_candidate:{...failure.detached_candidate,must_not_be_activated:false}}])assert.throws(()=>validateActivation008PredecessorFailureEvidence(Buffer.from(canonical(changed))));
+ const workflow=buildActivatedCtrl004Workflow({sourceCommit:'a'.repeat(40),authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260914-008',commandId:'VXA-CMD-CTRL004-RUNTIME-20260914-008'}).toString();
+ assert.ok(workflow.includes('predecessor '+LATEST_PREDECESSOR_AUTHORIZATION_ID+' / '+LATEST_PREDECESSOR_COMMAND_ID));assert.ok(workflow.includes('Consumed004,005,007 remain closed'));
+ assert.throws(()=>buildActivatedCtrl004Workflow({sourceCommit:'a'.repeat(40),authorizationId:LATEST_PREDECESSOR_AUTHORIZATION_ID,commandId:LATEST_PREDECESSOR_COMMAND_ID}));
+});
+test('run005 preserved independent failure bytes reject missing changed appended or false success evidence',async()=>{
+ const {validateRun005AclFailureEvidence}=await import('../../scripts/validate-ctrl004.mjs');
+ const raw=fs.readFileSync(new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json',import.meta.url));
+ assert.equal(validateRun005AclFailureEvidence(raw),true);const r=JSON.parse(raw);
+ for(const key of Object.keys(r)){const changed={...r};delete changed[key];assert.throws(()=>validateRun005AclFailureEvidence(Buffer.from(canonical(changed))),undefined,key);}
+ for(const changed of [{...r,authority_005:'ACTIVE'},{...r,run_id:34784740860},{...r,task_state_claim:'PASS'},{...r,cleanup:{status:'COMPLETE',containers_remaining:1}},{...r,cause:{...r.cause,error:'not the preserved defect'}}])assert.throws(()=>validateRun005AclFailureEvidence(Buffer.from(canonical(changed))));
+ assert.throws(()=>validateRun005AclFailureEvidence(Buffer.concat([raw,Buffer.from('\n')])));
+});
+test('run005 ACL arguments bypass NULL and zero-dimensional empty arrays without inventing grants',()=>{
+ const source=fs.readFileSync(new URL('../../db/tests/ctrl004_fingerprint.sql',import.meta.url),'utf8');
+ const args=[
+  ['a.attacl','a.attacl'],
+  ['n.nspacl',"coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))"],
+  ['c.relacl',"coalesce(c.relacl,CASE WHEN c.relkind='S' THEN pg_catalog.acldefault('s',c.relowner) ELSE pg_catalog.acldefault('r',c.relowner) END)"],
+  ['d.defaclacl','d.defaclacl'],
+  ['p.proacl',"coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))"]
+ ];
+ for(const [acl,otherwise]of args){
+  const safe=`CASE WHEN pg_catalog.cardinality(${acl})=0 THEN NULL ELSE ${otherwise} END`;
+  assert.ok(source.includes(`pg_catalog.aclexplode(${safe})`),acl+' must protect the argument, not filter rows after expansion');
+  for(const unsafe of [otherwise,`coalesce(${acl},'{}'::aclitem[])`, `CASE WHEN pg_catalog.cardinality(${acl})>0 THEN NULL ELSE ${otherwise} END`, `CASE WHEN pg_catalog.cardinality(${acl})=0 THEN ${otherwise} ELSE NULL END`]){
+   assert.throws(()=>validateCanonicalCtrl004Fingerprint(source.replace(safe,unsafe)),undefined,acl+' unsafe argument');
+  }
+ }
+});
+test('run005 ACL source/model preserves empty versus object defaults and every explicit grant tuple',()=>{
+ // Finite PostgreSQL-contract model, not native SQL execution. The source test
+ // above binds each CASE/default branch; PostgreSQL 17.11 rejects ndim != 1.
+ const zero={ndim:0,items:[]},one=items=>({ndim:1,items});
+ const explode=acl=>{if(acl===null)return [];if(acl.ndim!==1)throw Error('ACL arrays must be one-dimensional');return acl.items;};
+ const normalize=(acl,fallback=null)=>explode(acl?.items.length===0?null:(acl??fallback)).map(g=>({...g})).sort((a,b)=>{
+  for(const k of ['grantor','grantee','privilege_type','is_grantable']){if(a[k]<b[k])return -1;if(a[k]>b[k])return 1;}return 0;
+ });
+ const a={grantor:'owner',grantee:'PUBLIC',privilege_type:'SELECT',is_grantable:false},b={grantor:'owner',grantee:'actor',privilege_type:'UPDATE',is_grantable:true};
+ assert.throws(()=>explode(null??zero),/one-dimensional/);assert.throws(()=>explode(zero),/one-dimensional/);
+ assert.deepEqual(normalize(null),[]);assert.deepEqual(normalize(zero),[]);assert.deepEqual(normalize(one([])),[]);
+ for(const fallback of [null,one([a,b])]){
+  assert.deepEqual(normalize(zero,fallback),[]);assert.deepEqual(normalize(one([]),fallback),[]);
+  assert.deepEqual(normalize(null,fallback),fallback?normalize(fallback):[]);
+  assert.deepEqual(normalize(one([a,b]),fallback),normalize(one([b,a]),fallback));
+  for(const [field,value]of [['grantor','other'],['grantee','other'],['privilege_type','DELETE'],['is_grantable',true]])assert.notDeepEqual(normalize(one([a,b]),fallback),normalize(one([{...a,[field]:value},b]),fallback),field);
+  assert.notDeepEqual(normalize(one([a,b]),fallback),normalize(one([a]),fallback));
+ }
+ assert.notDeepEqual(normalize(null,one([a,b])),normalize(zero,one([a,b])),'explicit empty is NOT object default');
+ assert.throws(()=>normalize({ndim:2,items:[a]}),/one-dimensional/,'invalid nonempty arrays remain rejected');
+});
+test('run005 each ACL aggregate retains exact tuple fields and deterministic complete ordering',()=>{
+ const source=fs.readFileSync(new URL('../../db/tests/ctrl004_fingerprint.sql',import.meta.url),'utf8');
+ const lines=source.split('\n').filter(line=>line.includes('FROM pg_catalog.aclexplode('));assert.equal(lines.length,5);
+ const order="ORDER BY pg_catalog.pg_get_userbyid(x.grantor),CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(x.grantee) END,x.privilege_type,x.is_grantable";
+ for(const line of lines){
+  for(const [from,to]of [["'grantor',pg_catalog.pg_get_userbyid(x.grantor)","'grantor','omitted'"],["'grantee',CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(x.grantee) END","'grantee','omitted'"],["'privilege_type',x.privilege_type","'privilege_type','omitted'"],["'is_grantable',x.is_grantable","'is_grantable',false"],[order,'ORDER BY x.grantor']]){
+   assert.ok(line.includes(from));const changed=source.replace(line,line.replace(from,to));assert.notEqual(changed,source);assert.throws(()=>validateCanonicalCtrl004Fingerprint(changed));
+  }
+ }
+});
+
+test('semantic fingerprint model ignores only ACL/config order and NULL/default ACL representation',()=>{
+ const normalize=value=>{
+  const copy=structuredClone(value),sort=rows=>[...rows].sort((a,b)=>canonical(a).localeCompare(canonical(b)));
+  for(const schema of copy.schemas)schema.acl=sort(schema.acl??schema.default_acl);
+  for(const relation of copy.relations)relation.acl=sort(relation.acl??relation.default_acl);
+  for(const column of copy.columns)column.acl=sort(column.acl??[]);
+  for(const fn of copy.functions){fn.acl=sort(fn.acl??fn.default_acl);fn.config=sort(fn.config);fn.transform_types=sort(fn.transform_types);}
+  copy.default_acls=sort(copy.default_acls.map(row=>({...row,acl:sort(row.acl)})));
+  return canonical(copy);
+ };
+ const grantA={grantor:'owner',grantee:'PUBLIC',privilege_type:'SELECT',is_grantable:false},grantB={grantor:'owner',grantee:'actor',privilege_type:'UPDATE',is_grantable:true};
+ const state={schemas:[{name:'build_action',owner:'owner',acl:null,default_acl:[grantA,grantB]}],relations:[{name:'grants',kind:'r',rls:true,force_rls:true,owner:'owner',acl:null,default_acl:[grantA,grantB]}],columns:[{relation:'grants',name:'status',type:'text',not_null:true,acl:[]}],data:{grants:[{id:1,status:'active'}]},functions:[{name:'f()',definition:'RETURN 1',sql_body:'RETURN 1',owner:'owner',acl:[grantA,grantB],default_acl:[grantA],config:['search_path=pg_catalog','statement_timeout=1s'],transform_types:['integer','text']}],constraints:['CHECK true'],policies:[{name:'owner_only',roles:['owner'],permissive:true}],triggers:[{name:'audit',enabled:'O'}],default_acls:[{role:'owner',type:'r',acl:[grantA,grantB]}]};
+ const physical=structuredClone(state);physical.schemas[0].acl=[grantB,grantA];physical.relations[0].acl=[grantB,grantA];physical.columns[0].acl=null;physical.functions[0].acl.reverse();physical.functions[0].config.reverse();physical.functions[0].transform_types.reverse();physical.default_acls[0].acl.reverse();
+ assert.equal(normalize(state),normalize(physical),'physical order and NULL/default-equivalent ACL must normalize equally');
+ const changes=[x=>x.schemas[0].owner='other',x=>x.schemas[0].acl=[grantA],x=>x.relations[0].rls=false,x=>x.columns[0].name='other',x=>x.columns[0].acl=[grantA],x=>x.data.grants[0].status='cancelled',x=>x.functions[0].definition='RETURN 2',x=>x.functions[0].sql_body='RETURN 2',x=>x.functions[0].transform_types=['integer'],x=>x.constraints[0]='CHECK false',x=>x.policies[0].roles=['PUBLIC'],x=>x.policies[0].permissive=false,x=>x.triggers[0].name='other',x=>x.triggers[0].enabled='D',x=>x.functions[0].acl[0].is_grantable=true,x=>x.functions[0].config[0]='search_path=public'];
+ for(const change of changes){const changed=structuredClone(state);change(changed);assert.notEqual(normalize(state),normalize(changed));}
+});
+
+// Recovery successor: lost uncheckpointed work is not reused or claimed accepted.
+import {spawnSync as recoverySpawn} from 'node:child_process';
+import {buildActivatedCtrl004Workflow,validateActivatedCtrl004Workflow} from '../../scripts/validate-ctrl004.mjs';
+import {validateRuntimeIdentifiers} from './ctrl004-runtime-contract.mjs';
+import {validateSourceManifestReservation} from './ctrl004-runtime-contract.mjs';
+import {validateRuntimeSourceInventory} from '../../scripts/test-ctrl004-postgres.mjs';
+import {validateEvidenceSourceManifest} from './ctrl004-evidence.mjs';
+const recoverySource='11428217a0234ae2aaa048d8b364df6705c50fe9';
+const recoveryIds={authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260914-008',commandId:'VXA-CMD-CTRL004-RUNTIME-20260914-008'};
+const recoveryWorkflow=()=>buildActivatedCtrl004Workflow({sourceCommit:recoverySource,...recoveryIds});
+test('recovery successor binds full externally supplied source, exact workflow bytes and mode',()=>{
+ const bytes=recoveryWorkflow();assert.equal(validateActivatedCtrl004Workflow(bytes,'100644',recoverySource),true);
+ for(const expected of [undefined,'',recoverySource.slice(0,8),recoverySource.slice(0,8)+'f'.repeat(32),'f'.repeat(40)])assert.throws(()=>validateActivatedCtrl004Workflow(bytes,'100644',expected));
+ for(const mode of ['100755','120000','040000'])assert.throws(()=>validateActivatedCtrl004Workflow(bytes,mode,recoverySource));
+ for(const sourceCommit of [recoverySource.slice(0,8)+'f'.repeat(32),'f'.repeat(40)])assert.throws(()=>validateActivatedCtrl004Workflow(buildActivatedCtrl004Workflow({sourceCommit,...recoveryIds}),'100644',recoverySource));
+ assert.throws(()=>validateActivatedCtrl004Workflow(Buffer.from('name: wrong\non: push\njobs: {}\n'),'100644',recoverySource));
+});
+test('recovery successor requires real matching date and number in both identifiers',()=>{
+ for(const date of ['20260914','20280229','00010101'])for(const suffix of ['006','007','999'])assert.deepEqual(validateRuntimeIdentifiers('VXA-AUTH-CTRL004-RUNTIME-'+date+'-'+suffix,'VXA-CMD-CTRL004-RUNTIME-'+date+'-'+suffix),{date,suffix});
+ for(const date of ['20261399','20260229','20260431','00000101','20260900'])assert.throws(()=>validateRuntimeIdentifiers('VXA-AUTH-CTRL004-RUNTIME-'+date+'-006','VXA-CMD-CTRL004-RUNTIME-'+date+'-006'));
+ for(const suffix of ['003','004','005','6','BOGUS','006-extra','1000'])assert.throws(()=>validateRuntimeIdentifiers('VXA-AUTH-CTRL004-RUNTIME-20260914-'+suffix,'VXA-CMD-CTRL004-RUNTIME-20260914-'+suffix));
+ for(const commandId of ['VXA-CMD-CTRL004-RUNTIME-20260914-007','VXA-CMD-CTRL004-RUNTIME-20260915-006','VXA-CMD-CTRL004-RUNTIME-20261399-006'])assert.throws(()=>validateRuntimeIdentifiers(recoveryIds.authorizationId,commandId));
+});
+test('recovery successor actual PR11 authority selection rejects coordinated invalid identifiers',()=>{
+ const base=authorityFixture();
+ const select=(auth,command)=>{
+  const f=structuredClone(base);f.env.CTRL004_AUTHORIZATION_ID=auth;f.event.pull_request.number=11;
+  Object.assign(f.review,{authorization_id:auth,command_id:command,pr:11});
+  Object.assign(f.grant,{authorization_id:auth,command_id:command,pr:11});
+  for(const c of [f.reviewComment,f.comment])c.html_url=c.html_url.replace('/pull/6#','/pull/11#');
+  f.reviewComment.body=canonical(f.review);f.grant.activation_review_body_sha256=sha(f.reviewComment.body);f.comment.body=canonical(f.grant);
+  return selectAuthority([[f.reviewComment,f.comment]],f.event,f.env,f.now);
+ };
+ for(const suffix of ['008','009'])assert.equal(select('VXA-AUTH-CTRL004-RUNTIME-20260914-'+suffix,'VXA-CMD-CTRL004-RUNTIME-20260914-'+suffix).grant.pr,11);
+ const badPairs=[['20261399-008','20261399-008'],['20260229-008','20260229-008'],['20260914-008','20260914-009'],['20260914-008','20260914-003'],['20260914-008','BOGUS'],['20260914-008','20260915-008'],['20260913-004','20260913-004'],['20260914-005','20260914-005'],['20260914-006','20260914-006'],['20260914-007','20260914-007'],['20260914-008','20261399-008']];
+ for(const [a,c]of badPairs)assert.throws(()=>select('VXA-AUTH-CTRL004-RUNTIME-'+a,'VXA-CMD-CTRL004-RUNTIME-'+c),undefined,a+'/'+c);
+});
+test('recovery successor runtime and evidence callers supply authenticated full source',()=>{
+ const expected="['scripts/validate-ctrl004.mjs','--allow-activated-workflow','--expected-source-commit',grant.source_commit]";
+ assert.ok(runnerSource.includes(expected));assert.ok(evidenceSource.includes(expected));
+ assert.ok(runnerSource.includes('validateRuntimeSourceInventory({grant,ok,readFile:read,sourceRoot:root,save})'));
+ assert.ok(evidenceSource.includes('validateEvidenceSourceManifest(source,grant)'));
+ assert.ok(runnerSource.includes("!==grant.head+' '+grant.activation_parent"));
+});
+const recoveryCandidateRoot=fileURLToPath(new URL('../../',import.meta.url));
+const recoveryInventory=(()=>{const rows=[];const walk=(directory,prefix='')=>{for(const entry of fs.readdirSync(directory,{withFileTypes:true})){if(entry.name==='.git')continue;const relativePath=prefix?prefix+'/'+entry.name:entry.name,path=join(directory,entry.name);if(entry.isSymbolicLink())throw Error('test candidate symlink');if(entry.isDirectory())walk(path,relativePath);else if(entry.isFile()&&relativePath!=='.github/workflows/ctrl004.yml'){const bytes=fs.readFileSync(path);rows.push({path:relativePath,bytes:bytes.length,sha256:sha(bytes)});}else if(!entry.isFile())throw Error('test candidate non-file');}};walk(recoveryCandidateRoot);return rows.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);})();
+function exerciseActualRuntimeSourceCaller(rows,{sourceRoot=recoveryCandidateRoot,manifestSha256=sha(canonical(rows)),actualValidator=false}={}){
+ const workflow=recoveryWorkflow(),grant={head:'a'.repeat(40),tree:'b'.repeat(40),activation_parent:recoverySource,source_commit:recoverySource,source_tree:'c'.repeat(40),source_manifest_sha256:manifestSha256,workflow_sha256:sha(workflow)},calls=[];
+ const sourceNames=rows.map(row=>row.path),headNames=[...sourceNames,'.github/workflows/ctrl004.yml'].sort();
+ const readFile=path=>path===join(sourceRoot,'.github/workflows/ctrl004.yml')?workflow:fs.readFileSync(path);
+ const ok=(command,args,options={})=>{
+  calls.push({command,args});
+  if(command==='node'){
+   if(actualValidator){const result=recoverySpawn(process.execPath,[join(sourceRoot,args[0]),...args.slice(1)],{cwd:sourceRoot,encoding:'utf8',maxBuffer:8*1024*1024});if(result.status!==0)throw Error('actual validator rejected: '+result.stderr);return {stdout:result.stdout};}
+   return {stdout:canonical({status:'CTRL004_SOURCE_CHECKS_COMPLETE_AWAITING_AUDIT'})};
+  }
+  assert.equal(command,'git');
+  if(args[0]==='rev-parse')return {stdout:(args[1]==='HEAD'?grant.head:args[1]==='HEAD^{tree}'?grant.tree:grant.source_tree)+'\n'};
+  if(args[0]==='rev-list')return {stdout:grant.head+' '+grant.activation_parent+'\n'};
+  if(args[0]==='status'||args[0]==='merge-base')return {stdout:''};
+  if(args[0]==='ls-tree')return {stdout:(args.at(-1)==='HEAD'?headNames:sourceNames).join('\n')+'\n'};
+  if(args[0]==='show'){const path=args[1].slice(grant.source_commit.length+1),row=rows.find(item=>item.path===path);if(!row)throw Error('unexpected source path');const bytes=path==='zz-malicious-extra.txt'?Buffer.alloc(0):fs.readFileSync(join(sourceRoot,path));return {stdout:bytes};}
+  throw Error('unexpected source caller command');
+ };
+ const saved=[];const result=validateRuntimeSourceInventory({grant,ok,readFile,sourceRoot,save:(path,value)=>saved.push({path,value})});
+ return {calls,saved,result,grant};
+}
+test('real source and evidence callers have resource bounds without a stale semantic file-count ceiling',()=>{
+ assert.equal(recoveryInventory.length,329,'exact repair7 successor inventory includes preserved Runtime010 failure');
+ for(const count of [320,321,323,recoveryInventory.length]){
+  const rows=recoveryInventory.slice(0,count),runtime=exerciseActualRuntimeSourceCaller(rows);
+  assert.equal(runtime.result.sourceFiles.length,count);assert.equal(runtime.calls.filter(call=>call.command==='node').length,1);
+  assert.equal(runtime.saved.length,1);assert.deepEqual(runtime.saved[0].value,rows);
+  assert.equal(validateEvidenceSourceManifest(rows,runtime.grant).files,count);
+ }
+ const exact=exerciseActualRuntimeSourceCaller(recoveryInventory);assert.equal(exact.result.names.length,recoveryInventory.length+1);
+ const mismatch=structuredClone(recoveryInventory);mismatch[0].sha256='f'.repeat(64);assert.throws(()=>validateEvidenceSourceManifest(mismatch,exact.grant));
+ assert.throws(()=>validateEvidenceSourceManifest(recoveryInventory.slice(1),exact.grant));
+ const extra=[...recoveryInventory,{path:'zz-malicious-extra.txt',bytes:0,sha256:sha(Buffer.alloc(0))}];assert.throws(()=>validateEvidenceSourceManifest(extra,exact.grant));
+ assert.throws(()=>exerciseActualRuntimeSourceCaller(extra,{manifestSha256:exact.grant.source_manifest_sha256}));
+ assert.throws(()=>validateSourceManifestReservation([recoveryInventory[0],recoveryInventory[0]],sha(canonical([recoveryInventory[0],recoveryInventory[0]]))));
+ const oversize=[{path:'large.bin',bytes:8388609,sha256:'f'.repeat(64)}];assert.throws(()=>validateEvidenceSourceManifest(oversize,{source_manifest_sha256:sha(canonical(oversize))}));
+ const oversizedManifest=Array.from({length:260},(_,i)=>({path:String(i).padStart(3,'0')+'-'+('a'.repeat(4080)),bytes:0,sha256:'f'.repeat(64)}));assert.ok(Buffer.byteLength(canonical(oversizedManifest))>1048576);assert.throws(()=>validateEvidenceSourceManifest(oversizedManifest,{source_manifest_sha256:sha(canonical(oversizedManifest))}));
+});
+test('real source caller reaches the actual closed validator for exact activated, extra and missing inventories',()=>{
+ const evidence=process.env.CTRL004_TIME_TEST_EVIDENCE_DIR;assert.ok(evidence&&evidence.startsWith('/'));
+ const work=fs.mkdtempSync(join(evidence,'actual-source-caller-')),copy=join(work,'candidate');fs.cpSync(recoveryCandidateRoot,copy,{recursive:true});
+ const workflowPath=join(copy,'.github/workflows/ctrl004.yml');fs.mkdirSync(dirname(workflowPath),{recursive:true});fs.writeFileSync(workflowPath,recoveryWorkflow());
+ const exact=exerciseActualRuntimeSourceCaller(recoveryInventory,{sourceRoot:copy,actualValidator:true});assert.equal(exact.calls.filter(call=>call.command==='node').length,1);
+ const extraPath=join(copy,'zz-malicious-extra.txt');fs.writeFileSync(extraPath,'');const extra=[...recoveryInventory,{path:'zz-malicious-extra.txt',bytes:0,sha256:sha(Buffer.alloc(0))}];assert.throws(()=>exerciseActualRuntimeSourceCaller(extra,{sourceRoot:copy,manifestSha256:sha(canonical(extra)),actualValidator:true}),/actual validator rejected/);fs.unlinkSync(extraPath);
+ const holdPath='docs/evidence/ctrl004-fixture-recovery-20260912/activation-006-recovery-successor-20260914/REPAIR3_HOLD.json',missing=recoveryInventory.filter(row=>row.path!==holdPath);fs.unlinkSync(join(copy,holdPath));assert.throws(()=>exerciseActualRuntimeSourceCaller(missing,{sourceRoot:copy,manifestSha256:sha(canonical(missing)),actualValidator:true}),/actual validator rejected/);
+});
+test('recovery successor actual validator rejects source, workflow, path, count, mode and identifier attacks',()=>{
+ const evidence=process.env.CTRL004_TIME_TEST_EVIDENCE_DIR;
+ assert.ok(evidence&&evidence.startsWith('/'),'fresh absolute external evidence directory required');
+ const candidate=fileURLToPath(new URL('../../',import.meta.url));assert.ok(!evidence.startsWith(candidate));
+ const work=fs.mkdtempSync(join(evidence,'recovery-cli-')),copy=join(work,'candidate');fs.cpSync(candidate,copy,{recursive:true});
+ const workflowPath=join(copy,'.github/workflows/ctrl004.yml'),validator=join(copy,'scripts/validate-ctrl004.mjs');
+ fs.rmSync(workflowPath,{force:true});const bytes=recoveryWorkflow();
+ const results=[];
+ const run=(name,expectedExit,args=[])=>{
+  const argv=[validator,...args],r=recoverySpawn(process.execPath,argv,{cwd:copy,encoding:'utf8',maxBuffer:8*1024*1024});
+  fs.writeFileSync(join(work,name+'.log'),r.stdout+r.stderr);results.push({name,argv,exit:r.status,signal:r.signal,expected:expectedExit,output_sha256:sha(r.stdout+r.stderr)});
+  fs.writeFileSync(join(work,'results.json'),canonical(results));assert.equal(r.signal,null,name);assert.equal(r.status,expectedExit,name+'\n'+r.stderr);
+ };
+ const args=['--allow-activated-workflow','--expected-source-commit',recoverySource];
+ run('inert-exact',0);fs.writeFileSync(workflowPath,bytes,{mode:0o644});fs.chmodSync(workflowPath,0o644);run('activated-exact',0,args);
+ run('missing-binding',1,['--allow-activated-workflow']);run('prefix-binding',1,['--allow-activated-workflow','--expected-source-commit',recoverySource.slice(0,8)]);
+ run('wrong-external-binding',1,['--allow-activated-workflow','--expected-source-commit','f'.repeat(40)]);
+ run('activation-not-allowed',1);
+ for(const [name,text]of [
+  ['wrong-push','name: wrong\non: push\njobs: {}\n'],
+  ['same-prefix-source',bytes.toString().replaceAll(recoverySource,recoverySource.slice(0,8)+'f'.repeat(32))],
+  ['coordinated-source',bytes.toString().replaceAll(recoverySource,'f'.repeat(40))],
+  ['invalid-calendar',bytes.toString().replaceAll('20260914-008','20261399-008')],
+  ['mismatched-command',bytes.toString().replace(recoveryIds.commandId,'VXA-CMD-CTRL004-RUNTIME-20260914-007')],
+  ['lower-command',bytes.toString().replace(recoveryIds.commandId,'VXA-CMD-CTRL004-RUNTIME-20260914-003')],
+  ['malformed-command',bytes.toString().replace(recoveryIds.commandId,'VXA-CMD-CTRL004-RUNTIME-BOGUS')],
+  ['wrong-pr',bytes.toString().replace('number == 11','number == 12')],
+  ['wrong-predecessor',bytes.toString().replaceAll('20260914-007','20260914-005')],
+  ['wrong-trigger',bytes.toString().replace('types: [synchronize]','types: [opened]')],
+  ['increased-read-ceiling',bytes.toString().replace("'2000'","'2001'")],
+  ['extra-workflow-content',bytes.toString()+'# additional\n']
+ ]){fs.writeFileSync(workflowPath,text);run(name,1,args);}
+ fs.writeFileSync(workflowPath,bytes);fs.chmodSync(workflowPath,0o755);run('executable-workflow',1,args);fs.chmodSync(workflowPath,0o644);
+ for(const [name,p]of [['second-workflow','.github/workflows/other.yml'],['alternate-workflow','.github/workflows/ctrl004.yaml'],['unrelated','unrelated.txt'],['arbitrary-evidence','docs/evidence/ctrl004-fixture-recovery-20260912/arbitrary.json']]){
+  const file=join(copy,p);fs.writeFileSync(file,'unexpected');run(name,1,args);fs.unlinkSync(file);
+ }
+ const required=join(copy,'docs/evidence/ctrl004-fixture-recovery-20260912/activation-006-recovery-successor-20260914/REPAIR2_HOLD.json'),raw=fs.readFileSync(required);
+ fs.unlinkSync(required);run('missing-required-count-minus-one',1,args);const extra=join(copy,'docs/evidence/ctrl004-fixture-recovery-20260912/arbitrary.json');fs.writeFileSync(extra,raw);run('same-count-prefix-substitution',1,args);fs.unlinkSync(extra);fs.writeFileSync(required,Buffer.concat([raw,Buffer.from('\n')]));run('changed-preserved-hold',1,args);fs.writeFileSync(required,raw);
+ fs.writeFileSync(workflowPath,buildActivatedCtrl004Workflow({sourceCommit:recoverySource,authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260915-007',commandId:'VXA-CMD-CTRL004-RUNTIME-20260915-007'}));run('valid-future007',0,args);
+});

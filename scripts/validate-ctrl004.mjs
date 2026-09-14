@@ -26,7 +26,18 @@ const runtime008RepairPrefix='docs/evidence/ctrl004-fixture-recovery-20260912/ru
 recoveryEvidence.set(runtime008RepairPrefix+'/ACTIVATION008_HOLD.json',[14367,'d21bdfecd4325a62988fb4d188b612d06b5522a05dd6b232ad581ba09d76464f']);
 const runtime010SelectorRepairPrefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime010-selector-prose-repair-20260914';
 recoveryEvidence.set(runtime010SelectorRepairPrefix+'/RUNTIME_FAILURE.json',[6065,'a5fb2c055da0190f894bebe80e41451d3ff7229001b4a1280fb525c5d99cabb1']);
-const recoveryMutable=new Set(['scripts/validate-ctrl004.mjs','ci/regressions/ctrl004-tests.mjs','ci/regressions/ctrl004-runtime-contract.mjs','ci/regressions/ctrl004-boundary-tests.mjs','scripts/test-ctrl004-postgres.mjs','ci/regressions/ctrl004-evidence.mjs','docs/evidence/ctrl004-source-20260910/RUNTIME_CONTRACT.md']);
+const runtime011RepairPrefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime011-lease-race-harness-repair-20260914';
+const runtime011NewMutable=new Set(['scripts/test-ctrl003-postgres.mjs','db/tests/ctrl003_disjoint_contender_a.sql','db/tests/ctrl003_disjoint_contender_b.sql']);
+const runtime011Before=path=>runtime011RepairPrefix+'/before/'+path;
+const runtime011BeforeIdentity=new Map([
+ ['ci/regressions/ctrl004-tests.mjs',[124848,'df771e3f9b5d0926f62d520bbda2ee1e127518b0045ea3fc80955ed314d4e5df']],
+ ['db/tests/ctrl003_disjoint_contender_a.sql',[2195,'5befcdd15476daf1965dc7b0ca7c4f5d536ca6694e07ea8d788bdb7e38793e03']],
+ ['db/tests/ctrl003_disjoint_contender_b.sql',[1387,'6a079757dc269c94a3511dd49a0600de37df2941cbde5a4c811067b3226d33df']],
+ ['scripts/test-ctrl003-postgres.mjs',[27756,'25b5804739ef61e86b39c6842203e7662b9007ffdc774dcb836051e60a4788a2']],
+ ['scripts/validate-ctrl004.mjs',[62618,'95ec68dfbac367811f6f9cb920808b648f4aa17375dbd7cee329ffcac7b3ac93']]
+]);
+const runtime011EvidenceExpected=[runtime011RepairPrefix+'/REPAIR.md',runtime011RepairPrefix+'/RUNTIME_FAILURE.json',...[...runtime011BeforeIdentity.keys()].map(runtime011Before)].sort();
+const recoveryMutable=new Set(['scripts/validate-ctrl004.mjs','ci/regressions/ctrl004-tests.mjs','ci/regressions/ctrl004-runtime-contract.mjs','ci/regressions/ctrl004-boundary-tests.mjs','scripts/test-ctrl004-postgres.mjs','ci/regressions/ctrl004-evidence.mjs','docs/evidence/ctrl004-source-20260910/RUNTIME_CONTRACT.md',...runtime011NewMutable]);
 export function buildActivatedCtrl004Workflow({sourceCommit,authorizationId,commandId}){
  if(typeof sourceCommit!=='string'||!/^[0-9a-f]{40}$/.test(sourceCommit))throw Error('full external expected source commit required');
  validateRuntimeSuccessorIdentifiers(authorizationId,commandId);
@@ -54,7 +65,7 @@ export function validateActivatedCtrl004Workflow(bytes,mode,expectedSourceCommit
 export function validateRecoveryInventory(names,{allowActivatedWorkflow=false,expectedSourceCommit}={}){
  for(const [p,[size,digest]]of recoveryEvidence){const b=read(p);if(b.length!==size||sha(b)!==digest)throw Error('exact recovery evidence identity '+p);}
  const rows=JSON.parse(read(recoveryPrefix+'/REPAIR2_HOLD.json')).parent.rows;
- const expected=[...rows.map(r=>r.path),...recoveryEvidence.keys()].sort();
+ const expected=[...rows.map(r=>r.path),...recoveryEvidence.keys(),...runtime011EvidenceExpected].sort();
  if(rows.length!==320)throw Error('exact accepted source parent inventory');
  const workflowPath='.github/workflows/ctrl004.yml',active=names.includes(workflowPath),inert=names.filter(p=>p!==workflowPath);
  if(canonical(inert)!==canonical(expected))throw Error('exact closed inert source inventory');
@@ -94,7 +105,10 @@ const repairedFingerprintSha256='29f08518e48b4e96d4389d415e1cc25da11cafd80b89bbf
 const priorNamespaceMutation="[\"IF v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb\",\"IF false\"]";
 const oidTypedNamespaceMutation="[\"IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)\",\"IF false\"]";
 function restorePriorRegressionPrefix(bytes){
- let source=bytes.toString(),parts=source.split(oidTypedNamespaceMutation);
+ let source=bytes.toString(),parts=source.split("assert.equal(recoveryInventory.length,336,'exact repair8 successor inventory includes preserved Runtime010 and Runtime011 failures');");
+ if(parts.length!==2)throw Error('runtime011 recovery inventory edit must occur exactly once');
+ source=parts.join("assert.equal(recoveryInventory.length,329,'exact repair7 successor inventory includes preserved Runtime010 failure');");
+ parts=source.split(oidTypedNamespaceMutation);
  if(parts.length!==2)throw Error('OID-typed namespace regression must occur exactly once');
  source=parts.join(priorNamespaceMutation);
  const repair7Start=source.indexOf("test('Runtime010 exact prose collision is ignored without widening the canonical authority namespace'");
@@ -227,6 +241,14 @@ export function validateSource({allowActivatedWorkflow=false,expectedSourceCommi
  const predecessor=JSON.parse(bytes),history=JSON.parse(read(prefix+'/HISTORY_MANIFEST.json'));
  const names=list(root),known=new Set(predecessor.files.map(f=>f.path)),forward=new Set(predecessor.mutable_forward_paths);
  validateRecoveryInventory(names,{allowActivatedWorkflow,expectedSourceCommit});
+ const runtime011Names=names.filter(path=>path.startsWith(runtime011RepairPrefix+'/'));
+ check(canonical(runtime011Names)===canonical(runtime011EvidenceExpected),'exact Runtime011 harness-repair evidence inventory');
+ for(const [path,[size,digest]]of runtime011BeforeIdentity){const prior=read(runtime011Before(path));check(prior.length===size&&sha(prior)===digest,'Runtime011 exact prior byte '+path);}
+ const runtime011Failure=read(runtime011RepairPrefix+'/RUNTIME_FAILURE.json');
+ check(runtime011Failure.length===2567&&sha(runtime011Failure)==='efcde75d10f3414620c1e48ed28441dd86bda208bf648f6f7a09f4230efde0a6','Runtime011 failure evidence identity');
+ try{const failure=JSON.parse(runtime011Failure);check(failure.classification==='CAPTURE_PRELOAD_RACE_TIMING_DEFECT'&&failure.start_skew_ms===1429&&failure.requested_lease_seconds===1&&failure.contender_a.exit_status===0&&failure.contender_b.exit_status===0,'Runtime011 failure classification');}catch(e){failures.push('Runtime011 failure JSON '+e.message);}
+ const runtime011Repair=read(runtime011RepairPrefix+'/REPAIR.md');
+ check(runtime011Repair.length===1555&&sha(runtime011Repair)==='27b499fc7a524d3ad858ad5fc6e71d0fb0e3f2fe068c416dcf8dc0fea973299b','Runtime011 repair explanation identity');
  const repairPrefix='docs/evidence/ctrl004-fixture-recovery-20260912';
  const allowed=p=>known.has(p)||p.startsWith(prefix+'/')||p.startsWith(repairPrefix+'/')||/^db\/migrations\/004_build_control_action_authority\.sql$/.test(p)||/^db\/bootstrap\/bootstrap_ctrl004\.psql$/.test(p)||/^db\/tests\/(004_ctrl004|ctrl004_[a-z0-9_]+)\.sql$/.test(p)||/^scripts\/(validate-ctrl004|test-ctrl004-postgres)\.mjs$/.test(p)||/^ci\/regressions\/ctrl004-[a-z0-9-]+\.mjs$/.test(p)||p==='docs/tasks/CTRL-004.json'||(allowActivatedWorkflow&&p==='.github/workflows/ctrl004.yml');
  // Complete failed-activation closure, including every earlier repair/history byte.
@@ -238,7 +260,7 @@ export function validateSource({allowActivatedWorkflow=false,expectedSourceCommi
  check(repairBaseline.length===258,'exact failed activation inventory');
  for(const p of names)check(baselineNames.has(p)||p.startsWith(repairPrefix+'/')||p==='ci/regressions/ctrl004-fixture-source-checks.mjs','fixture recovery scope '+p);
  for(const f of repairBaseline){
-  const p=f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):repairMutable.has(f.path)?repairPrefix+'/before/'+f.path:f.path;
+  const p=runtime011NewMutable.has(f.path)?runtime011Before(f.path):f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):repairMutable.has(f.path)?repairPrefix+'/before/'+f.path:f.path;
   check(names.includes(p),'missing complete repair predecessor '+p);if(!names.includes(p))continue;
   const b=read(p),mode=(fs.statSync(join(root,p)).mode&0o111)?'100755':'100644';
   check(b.length===f.bytes&&sha(b)===f.sha256&&mode===f.mode,'frozen complete repair predecessor '+f.path);
@@ -280,9 +302,9 @@ export function validateSource({allowActivatedWorkflow=false,expectedSourceCommi
  const prior=JSON.parse(priorBytes),priorNames=new Set(prior.map(f=>f.path));
  const revised=new Set(['db/tests/ctrl004_bootstrap_denials.sql','ci/regressions/ctrl004-fixture-source-checks.mjs','ci/regressions/ctrl004-tests.mjs','scripts/validate-ctrl004.mjs']);
  check(prior.length===267,'complete first-specimen inventory');
- for(const p of names)check(priorNames.has(p)||p.startsWith(revision+'/')||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p.startsWith(run004RepairPath+'/')||p.startsWith(forwardRepairPath+'/')||p.startsWith(forwardRepair2Path+'/')||p==='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json'||recoveryEvidence.has(p)||p==='.github/workflows/ctrl004.yml','revision2/focused/boundary/runtime-only added paths '+p);
+ for(const p of names)check(priorNames.has(p)||p.startsWith(revision+'/')||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p.startsWith(run004RepairPath+'/')||p.startsWith(forwardRepairPath+'/')||p.startsWith(forwardRepair2Path+'/')||p.startsWith(runtime011RepairPrefix+'/')||p==='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json'||recoveryEvidence.has(p)||p==='.github/workflows/ctrl004.yml','revision2/focused/boundary/runtime-only added paths '+p);
  for(const f of prior){
-  const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):revised.has(f.path)?revision+'/before/'+f.path:f.path;
+  const p=runtime011NewMutable.has(f.path)?runtime011Before(f.path):f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):revised.has(f.path)?revision+'/before/'+f.path:f.path;
   check(names.includes(p),'missing first-specimen byte '+p);if(!names.includes(p))continue;
   const b=read(p),mode=(fs.statSync(join(root,p)).mode&0o111)?'100755':'100644';
   check(b.length===f.bytes&&sha(b)===f.sha256&&mode===f.mode,'frozen first-specimen byte '+f.path);
@@ -298,9 +320,9 @@ export function validateSource({allowActivatedWorkflow=false,expectedSourceCommi
  check(sha(focusedBytes)==="821cbb0cf292e878d87b0205a0ecb0e7cda9888e2dbe6fd783156240a40de2b3"&&focusedBytes.length===75795,'focused exact285 manifest identity');
  const focusedPrior=JSON.parse(focusedBytes),focusedNames=new Set(focusedPrior.map(f=>f.path));
  check(focusedPrior.length===285,'focused full285 source inventory');
- for(const p of names)check(focusedNames.has(p)||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p.startsWith(run004RepairPath+'/')||p.startsWith(forwardRepairPath+'/')||p.startsWith(forwardRepair2Path+'/')||p==='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json'||recoveryEvidence.has(p)||p==='.github/workflows/ctrl004.yml','focused/boundary/runtime-only new path '+p);
+ for(const p of names)check(focusedNames.has(p)||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p.startsWith(run004RepairPath+'/')||p.startsWith(forwardRepairPath+'/')||p.startsWith(forwardRepair2Path+'/')||p.startsWith(runtime011RepairPrefix+'/')||p==='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json'||recoveryEvidence.has(p)||p==='.github/workflows/ctrl004.yml','focused/boundary/runtime-only new path '+p);
  for(const f of focusedPrior){
-  const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):revised.has(f.path)?focused+'/before/'+f.path:f.path;
+  const p=runtime011NewMutable.has(f.path)?runtime011Before(f.path):f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):revised.has(f.path)?focused+'/before/'+f.path:f.path;
   check(names.includes(p),'missing focused predecessor '+p);if(!names.includes(p))continue;
   const b=read(p),mode=(fs.statSync(join(root,p)).mode&0o111)?'100755':'100644';
   check(b.length===f.bytes&&sha(b)===f.sha256&&mode===f.mode,'focused immutable predecessor '+f.path);
@@ -328,10 +350,10 @@ export function validateSource({allowActivatedWorkflow=false,expectedSourceCommi
  try{validateActivation008PredecessorFailureEvidence(read(runtime008RepairPrefix+'/ACTIVATION008_HOLD.json'));}catch(e){failures.push(e.message);}
  try{validateRuntime010SelectorFailureEvidence(read(runtime010SelectorRepairPrefix+'/RUNTIME_FAILURE.json'));}catch(e){failures.push(e.message);}
  check(canonical(names.filter(p=>p.startsWith('docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/')))===canonical(['docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json']),'exact run005 failure evidence inventory');
- check(names.filter(p=>p!=='.github/workflows/ctrl004.yml').length===320+recoveryEvidence.size,'fixture recovery derived exact inert source inventory');
+ check(names.filter(p=>p!=='.github/workflows/ctrl004.yml').length===320+recoveryEvidence.size+runtime011EvidenceExpected.length,'fixture recovery derived exact inert source inventory');
  try{validateFixtureSource(read('db/tests/ctrl004_bootstrap_denials.sql').toString());}catch(e){failures.push(e.message);}
  for(const p of names)check(allowed(p),'out-of-scope source path '+p);
- for(const f of predecessor.files){const path=forward.has(f.path)?prefix+'/history/'+f.path:f.path;check(names.includes(path),'missing predecessor '+f.path);if(!names.includes(path))continue;
+ for(const f of predecessor.files){const path=runtime011NewMutable.has(f.path)?runtime011Before(f.path):forward.has(f.path)?prefix+'/history/'+f.path:f.path;check(names.includes(path),'missing predecessor '+f.path);if(!names.includes(path))continue;
   if(f.path==='package.json'){
    const prior=JSON.parse(read(prefix+'/history-package.json')),current=JSON.parse(read('package.json'));check(sha(read(prefix+'/history-package.json'))===f.sha256,'prior package identity');
    check(canonical(Object.keys(prior).sort())===canonical(Object.keys(current).sort()),'package top-level fields changed');
