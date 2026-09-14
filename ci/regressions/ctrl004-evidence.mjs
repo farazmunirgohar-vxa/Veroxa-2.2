@@ -6,6 +6,18 @@ import {PHASES,SQL_PHASES,verifyPhaseOrder,selectAuthority,canonical,sha,parseCt
 import {verifyBootstrapCapture,BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,parseDenialState} from './ctrl004-source-contract.mjs';
 export function verifyBootstrapEvidence(r,id){return verifyBootstrapCapture(r,id);}
 import {verifyRequiredOperations,orderRecords,operationCounts} from './ctrl004-operations.mjs';
+export const AUTHORITY_TRANSPORT_LIMITS=Object.freeze({response_bytes:8*1024*1024,authority_bytes:16*1024*1024,overall_bytes:32*1024*1024});
+export function validateAuthorityTransportReservation(receipts){
+ if(!Array.isArray(receipts))throw Error('authority transport receipts must be an array');
+ let responseBytes=0,evidenceBytes=0;
+ for(const r of receipts){
+  if(r?.status!=='COMPLETE'||!Number.isSafeInteger(r.response_bytes)||r.response_bytes<0||typeof r.response_body!=='string'||Buffer.byteLength(r.response_body)!==r.response_bytes||sha(r.response_body)!==r.response_sha256)throw Error('incomplete authority transport receipt');
+  if(r.response_bytes>AUTHORITY_TRANSPORT_LIMITS.response_bytes)throw Error('authority response exceeds bounded transport reservation');
+  responseBytes+=r.response_bytes;evidenceBytes+=Buffer.byteLength(canonical(r));
+  if(!Number.isSafeInteger(responseBytes)||!Number.isSafeInteger(evidenceBytes)||responseBytes>AUTHORITY_TRANSPORT_LIMITS.authority_bytes||evidenceBytes>AUTHORITY_TRANSPORT_LIMITS.authority_bytes)throw Error('authority evidence exceeds 16 MiB transport reservation');
+ }
+ return {reads:receipts.length,response_bytes:responseBytes,evidence_bytes:evidenceBytes,remaining_evidence_bytes:AUTHORITY_TRANSPORT_LIMITS.authority_bytes-evidenceBytes};
+}
 const listFiles=directory=>{const out=[];if(fs.lstatSync(directory).isSymbolicLink())throw Error('symlink evidence');for(const e of fs.readdirSync(directory,{withFileTypes:true})){const p=join(directory,e.name);if(e.isSymbolicLink())throw Error('symlink evidence');if(e.isDirectory())out.push(...listFiles(p));else if(e.isFile())out.push(p);else throw Error('non-file evidence');}return out.sort();};
 const safeRelative=p=>typeof p==='string'&&/^[A-Za-z0-9._/-]+$/.test(p)&&!isAbsolute(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
 const strictJSON=b=>{const s=Buffer.isBuffer(b)?b.toString():b,v=JSON.parse(s);if(JSON.stringify(v)!==s)throw Error('noncanonical transport manifest');return v;};
@@ -31,7 +43,7 @@ export function verifyFingerprintComparisonEvidence(directory,phases,name){
  return expected;
 }
 export function validateTransportReservation({source,authority,other}){
- if(![source,authority,other].every(n=>Number.isSafeInteger(n)&&n>=0)||source>8388608||authority>16777216||other>8388608||source+authority+other>33554432)throw Error('complete proof exceeds source/authority/other transport reservation');
+ if(![source,authority,other].every(n=>Number.isSafeInteger(n)&&n>=0)||source>8388608||authority>AUTHORITY_TRANSPORT_LIMITS.authority_bytes||other>8388608||source+authority+other>AUTHORITY_TRANSPORT_LIMITS.overall_bytes)throw Error('complete proof exceeds source/authority/other transport reservation');
  return true;
 }
 // Complete evidence admission uses the same digest/shape/resource contract as
@@ -106,14 +118,14 @@ export function verifyCtrl004Evidence(directory,{allowFailure=false}={}){
  if(denialSummary.status!=='COMPLETE'||denialSummary.database!==DENIAL_DATABASE||denialSummary.positive_install_phase!=='install'||denialSummary.clone_absent!==true||denialSummary.primary_unchanged!==true||denialSummary.task_state_claim!=='NONE'||canonical(denialSummary.cases.map(x=>x.id))!==canonical(DENIAL_CASES)||denialSummary.cases.some(x=>x.status!=='COMPLETE'||x.baseline!==x.after))throw Error('native denial suite summary incomplete');
  const fp=name=>{const m=phaseRecords(phases.find(p=>p.name===name)).find(m=>m.command==='psql');return parseCtrl004Fingerprint(fs.readFileSync(join(dirname(m.path),'stdout.bin'),'utf8'));};
  for(const name of ['noop','restore']){const expected=verifyFingerprintComparisonEvidence(directory,phases,name);if(!expected.equal||!expected.complete||expected.differences.length)throw Error(name+' fingerprint changed or comparison evidence mismatch');}
- const receipts=all.filter(p=>relative(directory,p).startsWith('authority-reads/')).map(read),batches=new Map();
+ const receipts=all.filter(p=>relative(directory,p).startsWith('authority-reads/')).map(read),batches=new Map(),authorityTransport=validateAuthorityTransportReservation(receipts);
  if(!receipts.length||receipts.length>grant.max_github_reads||receipts.length>operationCounts().github_get_max||grant.max_github_reads<operationCounts().github_required_reserve)throw Error('authority request allocation');
  for(const r of receipts){if(r.status!=='COMPLETE'||!Number.isInteger(r.page)||typeof r.response_body!=='string'||sha(r.response_body)!==r.response_sha256||Buffer.byteLength(r.response_body)!==r.response_bytes)throw Error('incomplete authority read');const b=batches.get(r.batch_id)??[];b.push(r);batches.set(r.batch_id,b);}
  const event=read(join(directory,'event.json')),env={GITHUB_REPOSITORY:grant.repository,GITHUB_EVENT_NAME:'pull_request',GITHUB_RUN_ATTEMPT:'1',EXPECTED_HEAD_SHA:grant.head,CTRL004_AUTHORIZATION_ID:grant.authorization_id};
  const batchEnds=new Map();
  for(const [id,batch] of batches){
   batch.sort((a,b)=>a.page-b.page);const live=batch[0];
-  if(live.kind!=='pull'||live.page!==0||live.url!==`https://api.github.com/repos/${grant.repository}/pulls/${grant.pr}`||batch.length!==2||Buffer.byteLength(canonical(batch))>65536||batch.some((p,i)=>p.page!==i||p.http_status!==200))throw Error('authority PR/pagination gap');
+  if(live.kind!=='pull'||live.page!==0||live.url!==`https://api.github.com/repos/${grant.repository}/pulls/${grant.pr}`||batch.length!==2||batch.some((p,i)=>p.page!==i||p.http_status!==200))throw Error('authority PR/pagination gap');
   for(const r of batch.slice(1))if(r.kind!=='comments'||r.url!==`https://api.github.com/repos/${grant.repository}/issues/${grant.pr}/comments?per_page=100&page=${r.page}`)throw Error('authority target mismatch');
   const at=Date.parse(batch.at(-1).finished_at),pages=batch.slice(1).map(p=>JSON.parse(p.response_body));
   const selected=selectAuthority(pages,{...event,pull_request:JSON.parse(live.response_body)},env,at);selectAuthority(pages,event,env,at);
@@ -133,7 +145,7 @@ export function verifyCtrl004Evidence(directory,{allowFailure=false}={}){
  const bytePartition={source:0,authority:0,other:0};
  for(const path of all)bytePartition[sourceStdout.has(path)?'source':relative(directory,path).startsWith('authority-reads/')?'authority':'other']+=fs.statSync(path).size;
  validateTransportReservation(bytePartition);
- return {status:'RUNTIME_EVIDENCE_COMPLETE_NOT_TASK_PASS',api_reads:receipts.length,captures:metadata.length,transport_partition:bytePartition};
+ return {status:'RUNTIME_EVIDENCE_COMPLETE_NOT_TASK_PASS',api_reads:receipts.length,captures:metadata.length,authority_transport:authorityTransport,transport_partition:bytePartition};
 }
 
 export function decodeCtrl004Evidence(log, destination) {

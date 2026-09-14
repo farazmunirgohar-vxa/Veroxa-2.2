@@ -223,7 +223,7 @@ test('expanded resource reserve derives complete inventory and applies to direct
  const receipt=(batch,kind,page,body)=>({simulation:'SYNTHETIC',batch_id:String(batch),kind,page,status:'COMPLETE',response_body:body,response_bytes:Buffer.byteLength(body),response_sha256:sha(body)}),batch=n=>[receipt(n,'pull',0,'{}'),receipt(n,'comments',1,'[]')];
  assert.equal(validateAuthorityReserve([],471).remaining_batches,231);assert.equal(validateAuthorityReserve(batch(1),471).batches,1);
  for(const cap of [0,1,470,2001,NaN])assert.throws(()=>validateAuthorityReserve([],cap));
- assert.throws(()=>validateAuthorityReserve([...batch(1),receipt(1,'comments',2,'[]')],471));assert.throws(()=>validateAuthorityReserve([receipt(1,'pull',0,'{}'),receipt(1,'comments',1,JSON.stringify(Array(100).fill({})))],471));assert.throws(()=>validateAuthorityReserve([receipt(1,'pull',0,JSON.stringify({large:'x'.repeat(65536)})),receipt(1,'comments',1,'[]')],471));assert.throws(()=>validateAuthorityReserve([{...batch(1)[0],status:'FAILED'},batch(1)[1]],471));
+ assert.throws(()=>validateAuthorityReserve([...batch(1),receipt(1,'comments',2,'[]')],471));assert.throws(()=>validateAuthorityReserve([receipt(1,'pull',0,'{}'),receipt(1,'comments',1,JSON.stringify(Array(100).fill({})))],471));assert.throws(()=>validateAuthorityReserve([{...batch(1)[0],status:'FAILED'},batch(1)[1]],471));
  const full=Array.from({length:231},(_,i)=>batch(i)).flat();assert.throws(()=>validateAuthorityReserve(full,471));assert.equal(validateAuthorityReserve(full,471,{allowCurrent:true}).remaining_batches,0);
  assert.match(runnerSource,/readReservedAuthority\(readLiveAuthority\)/);const preload=fs.readFileSync(new URL('./ctrl004-preload.mjs',import.meta.url),'utf8');assert.match(preload,/runner\.pathname,'--authority-read'/);
 });
@@ -249,11 +249,11 @@ test('actual shared authority entry rejects pagination and byte growth with full
   for(const mode of ['valid','insufficient-cap','pagination-growth','response-growth']){
    const dir=join(root,mode);fs.mkdirSync(dir);const eventPath=join(dir,'event.json');fs.writeFileSync(eventPath,canonical(f.event));const requests=[];
    const filler=i=>({id:100000+i,user:{id:0},body:'SYNTHETIC inert unrelated comment'});
-   const pages=mode==='pagination-growth'?[[f.reviewComment,f.comment,...Array.from({length:98},(_,i)=>filler(i))],[]]:mode==='response-growth'?[[f.reviewComment,f.comment,{...filler(1),body:'SYNTHETIC '+ 'x'.repeat(70000)}]]:[[f.reviewComment,f.comment]];
+   const pages=mode==='pagination-growth'?[[f.reviewComment,f.comment,...Array.from({length:98},(_,i)=>filler(i))],[]]:mode==='response-growth'?[[f.reviewComment,f.comment,{...filler(1),body:'SYNTHETIC '+ 'x'.repeat(8*1024*1024)}]]:[[f.reviewComment,f.comment]];
    globalThis.fetch=async(url,options)=>{requests.push(url);assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,'Bearer SYNTHETIC-NONCREDENTIAL');const value=requests.length===1?f.event.pull_request:pages[requests.length-2];assert.notEqual(value,undefined);return new Response(canonical(value),{status:200});};
    const env={...f.env,GITHUB_TOKEN:'SYNTHETIC-NONCREDENTIAL',CTRL004_RUNTIME_EVIDENCE_DIR:dir,CTRL004_MAX_GITHUB_READS:mode==='insufficient-cap'?'470':'2000',GITHUB_EVENT_PATH:eventPath};let error,result;
    try{result=await readReservedAuthority(readLiveAuthority,env);}catch(e){error=e.message;}
-   if(mode==='valid'){assert.equal(error,undefined);assert.equal(result.body_sha256,sha(f.comment.body));}else assert.match(error,mode==='insufficient-cap'?/closed GitHub read reserve/:mode==='pagination-growth'?/one short comment page/:/64 KiB transport reserve/);
+   if(mode==='valid'){assert.equal(error,undefined);assert.equal(result.body_sha256,sha(f.comment.body));}else assert.match(error,mode==='insufficient-cap'?/closed GitHub read reserve/:mode==='pagination-growth'?/one short comment page/:/bounded transport reservation/);
    const captures=fs.existsSync(join(dir,'authority-reads'))?fs.readdirSync(join(dir,'authority-reads')).sort().map(p=>JSON.parse(fs.readFileSync(join(dir,'authority-reads',p)))):[];
    assert.equal(captures.length,mode==='insufficient-cap'?0:mode==='pagination-growth'?3:2);assert.equal(requests.length,captures.length);for(const c of captures){assert.equal(c.status,'COMPLETE');assert.equal(sha(c.response_body),c.response_sha256);assert.equal(Buffer.byteLength(c.response_body),c.response_bytes);}
    report.push({simulation:'SYNTHETIC',mode,error:error??null,requests,captures,network_calls:0,sql_executed:false});
@@ -330,7 +330,20 @@ test('fixed sensitivity witnesses reject marker-only, nonrollback, wrong delta a
  assert.equal((init.match(/pg_temp\.ctrl004_denial_payload\(\)/g)??[]).length,8,'every probe baseline/current/mutated/restored reads the shared complete payload');
 });
 
-import {validateTransportReservation} from './ctrl004-evidence.mjs';
+import {AUTHORITY_TRANSPORT_LIMITS,validateAuthorityTransportReservation,validateTransportReservation} from './ctrl004-evidence.mjs';
+test('runtime007 exact UTF-8 authority responses and full call count fit the shared bounded partition',()=>{
+ assert.match(runnerSource,/const transport=validateAuthorityTransportReservation\(receipts\)/);assert.match(evidenceSource,/authorityTransport=validateAuthorityTransportReservation\(receipts\)/);assert.doesNotMatch(runnerSource,/65536|64 KiB transport reserve/);assert.doesNotMatch(evidenceSource,/Buffer\.byteLength\(canonical\(batch\)\)>65536/);
+ const fixture=new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/runtime007-authority-transport-repair-20260914/authority-reads/',import.meta.url);
+ const captured=['00001.json','00002.json'].map(p=>JSON.parse(fs.readFileSync(new URL(p,fixture))));
+ assert.equal(Buffer.byteLength(canonical(captured)),82956);assert.equal(captured.reduce((n,r)=>n+r.response_bytes,0),75335);assert.ok(captured.every(r=>/[^\x00-\x7f]/.test(r.response_body)));assert.ok(captured[1].response_body.includes('\\"'));
+ const actual=validateAuthorityTransportReservation(captured);assert.deepEqual(actual,{reads:2,response_bytes:75335,evidence_bytes:82953,remaining_evidence_bytes:AUTHORITY_TRANSPORT_LIMITS.authority_bytes-82953});
+ assert.equal(validateAuthorityReserve(captured,471).transport.evidence_bytes,82953);
+ const receipt=(batch,kind,page,body)=>({simulation:'SYNTHETIC',batch_id:'full-'+batch,kind,page,status:'COMPLETE',response_body:body,response_bytes:Buffer.byteLength(body),response_sha256:sha(body)});
+ const remaining=Array.from({length:230},(_,i)=>[receipt(i,'pull',0,'{}'),receipt(i,'comments',1,'[]')]).flat(),full=[...captured,...remaining];
+ const complete=validateAuthorityReserve(full,471,{allowCurrent:true});assert.equal(complete.batches,231);assert.equal(complete.reads,462);assert.equal(complete.remaining_batches,0);assert.ok(complete.transport.evidence_bytes<AUTHORITY_TRANSPORT_LIMITS.authority_bytes);
+ const responseOverflow='x'.repeat(AUTHORITY_TRANSPORT_LIMITS.response_bytes+1),large=receipt('large','pull',0,responseOverflow);assert.throws(()=>validateAuthorityTransportReservation([large]),/response exceeds bounded/);
+ const aggregateBody='x'.repeat(6*1024*1024),aggregate=[0,1,2].map(i=>receipt('aggregate-'+i,'pull',0,aggregateBody));assert.throws(()=>validateAuthorityTransportReservation(aggregate),/exceeds 16 MiB/);
+});
 test('expanded transport reservation admits exact partition limits and rejects each overflow',()=>{
  assert.equal(validateTransportReservation({source:8388608,authority:16777216,other:8388608}),true);
  for(const key of ['source','authority','other'])for(const value of [-1,NaN,Infinity,null,undefined])assert.throws(()=>validateTransportReservation({source:0,authority:0,other:0,[key]:value}));
@@ -939,7 +952,7 @@ function exerciseActualRuntimeSourceCaller(rows,{sourceRoot=recoveryCandidateRoo
  return {calls,saved,result,grant};
 }
 test('real source and evidence callers have resource bounds without a stale semantic file-count ceiling',()=>{
- assert.equal(recoveryInventory.length,324,'exact repair4 successor inventory includes preserved repair3 HOLD');
+ assert.equal(recoveryInventory.length,327,'exact repair5 successor inventory includes preserved runtime007 failure receipts');
  for(const count of [320,321,323,recoveryInventory.length]){
   const rows=recoveryInventory.slice(0,count),runtime=exerciseActualRuntimeSourceCaller(rows);
   assert.equal(runtime.result.sourceFiles.length,count);assert.equal(runtime.calls.filter(call=>call.command==='node').length,1);
