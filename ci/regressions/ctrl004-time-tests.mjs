@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {fixture,INVALID_GRANT_TIMES,runTimeBoundaryTests} from './ctrl004-boundary-tests.mjs';
 import {canonical,sha} from './ctrl004-runtime-contract.mjs';
 import {readLiveAuthority} from './ctrl004-authority-adapter.mjs';
+import {readAuthorityResponseBody} from './ctrl004-evidence.mjs';
 
 test('both runtime timestamps have strict type, UTC grammar, calendar and precision boundaries',()=>assert.equal(runTimeBoundaryTests(),94));
 test('actual authority adapter rejects malformed times with complete mocked PR/comments and zero network',async()=>{
@@ -33,7 +34,7 @@ test('actual authority adapter rejects malformed times with complete mocked PR/c
    if(index<INVALID_GRANT_TIMES.length*2&&!accepted)assert.match(error,/runtime grant timestamp/,'malformed time must reject at timestamp validation');
    assert.deepEqual(requests,urls,'complete mocked responses consumed');
    const receipts=fs.readdirSync(join(evidence,'authority-reads')).sort().map(p=>JSON.parse(fs.readFileSync(join(evidence,'authority-reads',p))));
-   assert.equal(receipts.length,2);assert.ok(receipts.every(r=>r.status==='COMPLETE'&&r.http_status===200&&sha(r.response_body)===r.response_sha256));
+   assert.equal(receipts.length,2);assert.ok(receipts.every(r=>{const body=readAuthorityResponseBody(r,{root:evidence});return r.status==='COMPLETE'&&r.http_status===200&&sha(body)===r.response_sha256;}));
    rows.push({...c,accepted_observed:accepted,error,requests,receipts,network_calls:0,sql_executed:false});
   }
  }finally{globalThis.fetch=originalFetch;Date.now=originalNow;}

@@ -5,7 +5,7 @@ import {performance} from 'node:perf_hooks';
 import {createBoundaryCapture,transportEvidence,cleanupDisposable,verifySuiteInventory} from './test-ctrl003-r1-runtime.mjs';
 import {suiteOperations,verifyOperations} from '../ci/regressions/ctrl003-completion-phase-contract.mjs';
 import {IMAGE,PHASES,SQL_PHASES,canonical,sha,parseCtrl004Fingerprint,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,validateGrant,verifyPhaseOrder,validateSourceTree,validateSourceManifestReservation} from '../ci/regressions/ctrl004-runtime-contract.mjs';
-import {verifyCtrl004Evidence,decodeCtrl004Evidence,validateAuthorityTransportReservation} from '../ci/regressions/ctrl004-evidence.mjs';
+import {verifyCtrl004Evidence,decodeCtrl004Evidence,validateAuthorityTransportReservation,readAuthorityResponseBody} from '../ci/regressions/ctrl004-evidence.mjs';
 import {verifyBootstrapCapture,BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,parseDenialState} from '../ci/regressions/ctrl004-source-contract.mjs';
 export function verifyBootstrapResult(r,id){return verifyBootstrapCapture(r,id);}
 // Called only from the admitted checksum-conflict phase. Dependencies below are
@@ -42,16 +42,17 @@ import {orderRecords,operationCounts} from '../ci/regressions/ctrl004-operations
 // Closed resource reservation surrounds the unchanged live authority adapter.
 // Every caller (main runner and all predecessor preload/direct-FD paths) reaches
 // this same CLI boundary. No authority, time, HTTP, or grant-parser rule changes.
-export function validateAuthorityReserve(receipts,cap,{allowCurrent=false}={}){
+export function validateAuthorityReserve(receipts,cap,{allowCurrent=false,root}={}){
  const inventory=operationCounts();
  if(!Number.isSafeInteger(cap)||cap<inventory.github_required_reserve||cap>inventory.github_cap)throw Error('expanded denial inventory needs closed GitHub read reserve');
- const transport=validateAuthorityTransportReservation(receipts);
+ const transport=validateAuthorityTransportReservation(receipts,{root});
  const batches=new Map();
  for(const r of receipts){const batch=batches.get(r.batch_id)??[];batch.push(r);batches.set(r.batch_id,batch);}
  if(batches.size>inventory.authority_batches_max||!allowCurrent&&batches.size===inventory.authority_batches_max)throw Error('closed authority batch inventory exhausted');
  for(const batch of batches.values()){
   batch.sort((a,b)=>a.page-b.page);
-  if(batch.length!==2||batch[0].kind!=='pull'||batch[0].page!==0||batch[1].kind!=='comments'||batch[1].page!==1||!Array.isArray(JSON.parse(batch[1].response_body))||JSON.parse(batch[1].response_body).length>=100)throw Error('closed denial reserve requires one short comment page');
+  if(batch.length!==2||batch[0].kind!=='pull'||batch[0].page!==0||batch[1].kind!=='comments'||batch[1].page!==1)throw Error('closed denial reserve requires one short comment page');
+  const comments=JSON.parse(readAuthorityResponseBody(batch[1],{root}));if(!Array.isArray(comments)||comments.length>=100)throw Error('closed denial reserve requires one short comment page');
  }
  const remaining=inventory.authority_batches_max-batches.size;
  if(receipts.length+remaining*2+inventory.github_failure_page_reserve>cap)throw Error('insufficient remaining complete-proof read reserve');
@@ -60,9 +61,9 @@ export function validateAuthorityReserve(receipts,cap,{allowCurrent=false}={}){
 export async function readReservedAuthority(readAuthority,env=process.env){
  const dir=join(env.CTRL004_RUNTIME_EVIDENCE_DIR??'','authority-reads'),cap=Number(env.CTRL004_MAX_GITHUB_READS);
  const records=()=>fs.existsSync(dir)?fs.readdirSync(dir).sort().map(p=>JSON.parse(fs.readFileSync(join(dir,p),'utf8'))):[];
- validateAuthorityReserve(records(),cap);
+ validateAuthorityReserve(records(),cap,{root:resolve(env.CTRL004_RUNTIME_EVIDENCE_DIR)});
  const result=await readAuthority(env);
- validateAuthorityReserve(records(),cap,{allowCurrent:true});
+ validateAuthorityReserve(records(),cap,{allowCurrent:true,root:resolve(env.CTRL004_RUNTIME_EVIDENCE_DIR)});
  return result;
 }
 export function saveAndEnforceFingerprintComparison({before,after,name,expectedDigest,observedDigest,save}){

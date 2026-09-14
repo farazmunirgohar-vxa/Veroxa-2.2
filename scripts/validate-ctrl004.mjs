@@ -37,7 +37,9 @@ const runtime011BeforeIdentity=new Map([
  ['scripts/validate-ctrl004.mjs',[62618,'95ec68dfbac367811f6f9cb920808b648f4aa17375dbd7cee329ffcac7b3ac93']]
 ]);
 const runtime011EvidenceExpected=[runtime011RepairPrefix+'/REPAIR.md',runtime011RepairPrefix+'/RUNTIME_FAILURE.json',...[...runtime011BeforeIdentity.keys()].map(runtime011Before)].sort();
-const recoveryMutable=new Set(['scripts/validate-ctrl004.mjs','ci/regressions/ctrl004-tests.mjs','ci/regressions/ctrl004-runtime-contract.mjs','ci/regressions/ctrl004-boundary-tests.mjs','scripts/test-ctrl004-postgres.mjs','ci/regressions/ctrl004-evidence.mjs','docs/evidence/ctrl004-source-20260910/RUNTIME_CONTRACT.md',...runtime011NewMutable]);
+const runtime012RepairPrefix='docs/evidence/ctrl004-fixture-recovery-20260912/runtime012-authority-budget-repair-20260914';
+recoveryEvidence.set(runtime012RepairPrefix+'/RUNTIME012_TRANSPORT_FAILURE.json',[642,'9ec16c8d2a7ebd4416fdb536d5da6ba7be751da77ac4ac95c508a2edb7faac61']);
+const recoveryMutable=new Set(['scripts/validate-ctrl004.mjs','ci/regressions/ctrl004-tests.mjs','ci/regressions/ctrl004-time-tests.mjs','ci/regressions/ctrl004-runtime-contract.mjs','ci/regressions/ctrl004-boundary-tests.mjs','scripts/test-ctrl004-postgres.mjs','ci/regressions/ctrl004-evidence.mjs','ci/regressions/ctrl004-authority-adapter.mjs','docs/evidence/ctrl004-source-20260910/RUNTIME_CONTRACT.md',...runtime011NewMutable]);
 export function buildActivatedCtrl004Workflow({sourceCommit,authorizationId,commandId}){
  if(typeof sourceCommit!=='string'||!/^[0-9a-f]{40}$/.test(sourceCommit))throw Error('full external expected source commit required');
  validateRuntimeSuccessorIdentifiers(authorizationId,commandId);
@@ -105,7 +107,20 @@ const repairedFingerprintSha256='29f08518e48b4e96d4389d415e1cc25da11cafd80b89bbf
 const priorNamespaceMutation="[\"IF v_added->'defaclnamespace' IS DISTINCT FROM '0'::jsonb\",\"IF false\"]";
 const oidTypedNamespaceMutation="[\"IF v_added->'defaclnamespace' IS DISTINCT FROM to_jsonb(0::oid)\",\"IF false\"]";
 function restorePriorRegressionPrefix(bytes){
- let source=bytes.toString(),parts=source.split("assert.equal(recoveryInventory.length,336,'exact repair8 successor inventory includes preserved Runtime010 and Runtime011 failures');");
+ let source=bytes.toString(),parts=source.split("import {AUTHORITY_TRANSPORT_LIMITS,validateAuthorityTransportReservation,validateTransportReservation,persistAuthorityResponseBody,readAuthorityResponseBody} from './ctrl004-evidence.mjs';");
+ if(parts.length!==2)throw Error('runtime012 transport import edit must occur exactly once');
+ source=parts.join("import {AUTHORITY_TRANSPORT_LIMITS,validateAuthorityTransportReservation,validateTransportReservation} from './ctrl004-evidence.mjs';");
+ const runtime012Start=source.indexOf("test('runtime012 exact 120-file 17055480-byte cumulative failure is preserved and deduplicated without widening the reservation'");
+ const runtime012End=source.indexOf('// D3-04 strategy 2:',runtime012Start);
+ if(runtime012Start<0||runtime012End<0)throw Error('runtime012 regression block must occur exactly once');
+ source=source.slice(0,runtime012Start)+'\n'+source.slice(runtime012End);
+ parts=source.split("assert.equal(recoveryInventory.length,337,'exact Runtime012 transport repair successor inventory includes preserved Runtime010, Runtime011 and Runtime012 failures');");
+ if(parts.length!==2)throw Error('runtime012 recovery inventory edit must occur exactly once');
+ source=parts.join("assert.equal(recoveryInventory.length,336,'exact repair8 successor inventory includes preserved Runtime010 and Runtime011 failures');");
+ parts=source.split("assert.equal(captures.length,mode==='insufficient-cap'?0:mode==='pagination-growth'?3:2);assert.equal(requests.length,captures.length);for(const c of captures){if(mode==='response-growth'&&c===captures.at(-1)){assert.equal(c.status,'FAILED');assert.ok(c.response_bytes>AUTHORITY_TRANSPORT_LIMITS.response_bytes);assert.equal(c.response_body_path,undefined);continue;}const body=readAuthorityResponseBody(c,{root:dir});assert.equal(c.status,'COMPLETE');assert.equal(sha(body),c.response_sha256);assert.equal(Buffer.byteLength(body),c.response_bytes);}");
+ if(parts.length!==2)throw Error('runtime012 adapter regression edit must occur exactly once');
+ source=parts.join("assert.equal(captures.length,mode==='insufficient-cap'?0:mode==='pagination-growth'?3:2);assert.equal(requests.length,captures.length);for(const c of captures){assert.equal(c.status,'COMPLETE');assert.equal(sha(c.response_body),c.response_sha256);assert.equal(Buffer.byteLength(c.response_body),c.response_bytes);}");
+ parts=source.split("assert.equal(recoveryInventory.length,336,'exact repair8 successor inventory includes preserved Runtime010 and Runtime011 failures');");
  if(parts.length!==2)throw Error('runtime011 recovery inventory edit must occur exactly once');
  source=parts.join("assert.equal(recoveryInventory.length,329,'exact repair7 successor inventory includes preserved Runtime010 failure');");
  parts=source.split(oidTypedNamespaceMutation);
@@ -381,8 +396,9 @@ export function validateSource({allowActivatedWorkflow=false,expectedSourceCommi
  for(const part of ["schema:'CTRL004-FINGERPRINT-COMPARISON/v3'",'readCtrl004FingerprintJSON','duplicate fingerprint JSON key','canonicalRequired&&canonical(parsed)!==s','comparison_bytes:524288','path_bytes:1024','path_depth:32',"stop('ROW_LIMIT'","stop('BYTE_LIMIT'","stop('PATH_BYTES'","stop('PATH_DEPTH'",'size()+add+512>FINGERPRINT_LIMITS.comparison_bytes','result.serialized_bytes=bytes'])check(runtimeContract.includes(part),'bounded comparison schema '+part);
  for(const part of ['readCtrl004FingerprintJSON(fingerprintBytes(path,maxBytes),{maxBytes})','FINGERPRINT_LIMITS.payload_record_bytes','FINGERPRINT_LIMITS.comparison_bytes',"for(const name of ['noop','restore']){const expected=verifyFingerprintComparisonEvidence(directory,phases,name)","if(!comparison.complete)throw Error('verified bounded fingerprint prefix:"])check(evidenceVerifier.includes(part),'strict shared fingerprint verification '+part);
  for(const part of ['verifyFingerprintComparisonEvidence(directory,phases',"failed.name==='fingerprint-after-noop'?'noop':'restore'",'fingerprint_diagnostics:fingerprintDiagnostics'])check(evidenceVerifier.includes(part),'failure comparison verification '+part);
- for(const part of ['AUTHORITY_TRANSPORT_LIMITS','validateAuthorityTransportReservation(receipts)','response_bytes:8*1024*1024','authority_bytes:16*1024*1024','overall_bytes:32*1024*1024'])check(evidenceVerifier.includes(part),'shared authority transport reservation '+part);
- check(runner.includes('validateAuthorityTransportReservation')&&runner.includes('const transport=validateAuthorityTransportReservation(receipts)'),'runner uses shared authority transport reservation');
+ for(const part of ['AUTHORITY_TRANSPORT_LIMITS','validateAuthorityTransportReservation(receipts,{root:directory})','response_bytes:8*1024*1024','receipt_bytes:1024*1024','raw_response_bytes:512*1024*1024','authority_bytes:16*1024*1024','overall_bytes:32*1024*1024','persistAuthorityResponseBody','readAuthorityResponseBody','authority-bodies/${digest}.json','authority evidence exceeds bounded cumulative transport reservation'])check(evidenceVerifier.includes(part),'shared authority transport reservation '+part);
+ check(runner.includes('validateAuthorityTransportReservation')&&runner.includes('const transport=validateAuthorityTransportReservation(receipts,{root})'),'runner uses shared authority transport reservation');
+ check(adapter.includes('persistAuthorityResponseBody(evidence,raw)')&&adapter.includes('record.response_body_path=')&&!adapter.includes('response_body:raw'),'adapter preserves content-addressed authority responses without inline duplication');
  check(!runner.includes('authority batch response exceeds 64 KiB transport reserve')&&!evidenceVerifier.includes('Buffer.byteLength(canonical(batch))>65536'),'stale authority batch limit removed from both callers');
  check(runner.includes("ok('git',['rev-list','--parents','-n','1','HEAD']).stdout.trim()!==grant.head+' '+grant.activation_parent"),'runner exact sole parent proof');
  check(evidenceVerifier.includes("['git',['rev-list','--parents','-n','1','HEAD'],grant.head+' '+grant.activation_parent]"),'evidence exact sole parent reconstruction');

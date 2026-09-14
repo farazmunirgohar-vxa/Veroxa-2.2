@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {join,isAbsolute} from 'node:path';
 import {selectAuthority,MAX_PAGES,MAX_READS,REPOSITORY,canonical,sha} from './ctrl004-runtime-contract.mjs';
+import {persistAuthorityResponseBody} from './ctrl004-evidence.mjs';
 export async function readLiveAuthority(env=process.env){
  const evidence=env.CTRL004_RUNTIME_EVIDENCE_DIR,cap=Number(env.CTRL004_MAX_GITHUB_READS);
  if(!evidence||!isAbsolute(evidence)||!Number.isSafeInteger(cap)||cap<1||cap>MAX_READS||!env.GITHUB_TOKEN)throw Error('missing live authority adapter inputs');
@@ -16,7 +17,9 @@ export async function readLiveAuthority(env=process.env){
   const path=reserve(),record={batch_id,kind,page,url,started_at:new Date().toISOString(),status:'STARTED'};fs.writeFileSync(path,canonical(record));
   try{
    const response=await fetch(url,{headers:{Accept:'application/vnd.github+json',Authorization:`Bearer ${env.GITHUB_TOKEN}`,'X-GitHub-Api-Version':'2022-11-28'},signal:AbortSignal.timeout(10000),redirect:'error'});
-   const raw=await response.text();Object.assign(record,{http_status:response.status,response_bytes:Buffer.byteLength(raw),response_sha256:sha(raw),response_body:raw});
+   const raw=await response.text(),response_bytes=Buffer.byteLength(raw),response_sha256=sha(raw);Object.assign(record,{http_status:response.status,response_bytes,response_sha256});
+   if(response_bytes<=8*1024*1024)record.response_body_path=persistAuthorityResponseBody(evidence,raw);
+   else throw Error('authority response exceeds bounded transport reservation');
    if(!response.ok)throw Error('GitHub authority read failed');const data=JSON.parse(raw);record.status='COMPLETE';return data;
   }catch(e){record.status='FAILED';record.error=e.message;throw e;}
   finally{record.finished_at=new Date().toISOString();fs.writeFileSync(path,canonical(record));}

@@ -255,7 +255,7 @@ test('actual shared authority entry rejects pagination and byte growth with full
    try{result=await readReservedAuthority(readLiveAuthority,env);}catch(e){error=e.message;}
    if(mode==='valid'){assert.equal(error,undefined);assert.equal(result.body_sha256,sha(f.comment.body));}else assert.match(error,mode==='insufficient-cap'?/closed GitHub read reserve/:mode==='pagination-growth'?/one short comment page/:/bounded transport reservation/);
    const captures=fs.existsSync(join(dir,'authority-reads'))?fs.readdirSync(join(dir,'authority-reads')).sort().map(p=>JSON.parse(fs.readFileSync(join(dir,'authority-reads',p)))):[];
-   assert.equal(captures.length,mode==='insufficient-cap'?0:mode==='pagination-growth'?3:2);assert.equal(requests.length,captures.length);for(const c of captures){assert.equal(c.status,'COMPLETE');assert.equal(sha(c.response_body),c.response_sha256);assert.equal(Buffer.byteLength(c.response_body),c.response_bytes);}
+   assert.equal(captures.length,mode==='insufficient-cap'?0:mode==='pagination-growth'?3:2);assert.equal(requests.length,captures.length);for(const c of captures){if(mode==='response-growth'&&c===captures.at(-1)){assert.equal(c.status,'FAILED');assert.ok(c.response_bytes>AUTHORITY_TRANSPORT_LIMITS.response_bytes);assert.equal(c.response_body_path,undefined);continue;}const body=readAuthorityResponseBody(c,{root:dir});assert.equal(c.status,'COMPLETE');assert.equal(sha(body),c.response_sha256);assert.equal(Buffer.byteLength(body),c.response_bytes);}
    report.push({simulation:'SYNTHETIC',mode,error:error??null,requests,captures,network_calls:0,sql_executed:false});
   }
  }finally{globalThis.fetch=originalFetch;Date.now=originalNow;}
@@ -330,9 +330,9 @@ test('fixed sensitivity witnesses reject marker-only, nonrollback, wrong delta a
  assert.equal((init.match(/pg_temp\.ctrl004_denial_payload\(\)/g)??[]).length,8,'every probe baseline/current/mutated/restored reads the shared complete payload');
 });
 
-import {AUTHORITY_TRANSPORT_LIMITS,validateAuthorityTransportReservation,validateTransportReservation} from './ctrl004-evidence.mjs';
+import {AUTHORITY_TRANSPORT_LIMITS,validateAuthorityTransportReservation,validateTransportReservation,persistAuthorityResponseBody,readAuthorityResponseBody} from './ctrl004-evidence.mjs';
 test('runtime007 exact UTF-8 authority responses and full call count fit the shared bounded partition',()=>{
- assert.match(runnerSource,/const transport=validateAuthorityTransportReservation\(receipts\)/);assert.match(evidenceSource,/authorityTransport=validateAuthorityTransportReservation\(receipts\)/);assert.doesNotMatch(runnerSource,/65536|64 KiB transport reserve/);assert.doesNotMatch(evidenceSource,/Buffer\.byteLength\(canonical\(batch\)\)>65536/);
+ assert.match(runnerSource,/const transport=validateAuthorityTransportReservation\(receipts,\{root\}\)/);assert.match(evidenceSource,/authorityTransport=validateAuthorityTransportReservation\(receipts,\{root:directory\}\)/);assert.doesNotMatch(runnerSource,/65536|64 KiB transport reserve/);assert.doesNotMatch(evidenceSource,/Buffer\.byteLength\(canonical\(batch\)\)>65536/);
  const fixture=new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/runtime007-authority-transport-repair-20260914/authority-reads/',import.meta.url);
  const captured=['00001.json','00002.json'].map(p=>JSON.parse(fs.readFileSync(new URL(p,fixture))));
  assert.equal(Buffer.byteLength(canonical(captured)),82956);assert.equal(captured.reduce((n,r)=>n+r.response_bytes,0),75335);assert.ok(captured.every(r=>/[^\x00-\x7f]/.test(r.response_body)));assert.ok(captured[1].response_body.includes('\\"'));
@@ -342,12 +342,36 @@ test('runtime007 exact UTF-8 authority responses and full call count fit the sha
  const remaining=Array.from({length:230},(_,i)=>[receipt(i,'pull',0,'{}'),receipt(i,'comments',1,'[]')]).flat(),full=[...captured,...remaining];
  const complete=validateAuthorityReserve(full,471,{allowCurrent:true});assert.equal(complete.batches,231);assert.equal(complete.reads,462);assert.equal(complete.remaining_batches,0);assert.ok(complete.transport.evidence_bytes<AUTHORITY_TRANSPORT_LIMITS.authority_bytes);
  const responseOverflow='x'.repeat(AUTHORITY_TRANSPORT_LIMITS.response_bytes+1),large=receipt('large','pull',0,responseOverflow);assert.throws(()=>validateAuthorityTransportReservation([large]),/response exceeds bounded/);
- const aggregateBody='x'.repeat(6*1024*1024),aggregate=[0,1,2].map(i=>receipt('aggregate-'+i,'pull',0,aggregateBody));assert.throws(()=>validateAuthorityTransportReservation(aggregate),/exceeds 16 MiB/);
+ const aggregateBody='x'.repeat(6*1024*1024),aggregate=[0,1,2].map(i=>receipt('aggregate-'+i,'pull',0,aggregateBody));assert.throws(()=>validateAuthorityTransportReservation(aggregate),/per-file transport reservation/);
 });
 test('expanded transport reservation admits exact partition limits and rejects each overflow',()=>{
  assert.equal(validateTransportReservation({source:8388608,authority:16777216,other:8388608}),true);
  for(const key of ['source','authority','other'])for(const value of [-1,NaN,Infinity,null,undefined])assert.throws(()=>validateTransportReservation({source:0,authority:0,other:0,[key]:value}));
  for(const [key,limit]of [['source',8388608],['authority',16777216],['other',8388608]])assert.throws(()=>validateTransportReservation({source:0,authority:0,other:0,[key]:limit+1}));
+});
+test('runtime012 exact 120-file 17055480-byte cumulative failure is preserved and deduplicated without widening the reservation',()=>{
+ const failure=JSON.parse(fs.readFileSync(new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/runtime012-authority-budget-repair-20260914/RUNTIME012_TRANSPORT_FAILURE.json',import.meta.url)));
+ assert.deepEqual(failure,{authority_evidence_bytes:17055480,authority_read_files:120,authority_reservation_bytes:16777216,excess_bytes:278264,job_id:104059438986,job_log_bytes:7687732,job_log_sha256:'71a9f9cc002c5bad09aaeeade70e0364a4c8ce43b0ebdbd7c1234620d5387efb',product_sql_defect_established:false,run_attempt:1,run_id:34868847888,schema:'CTRL004_RUNTIME012_TRANSPORT_FAILURE/v1',status:'CUMULATIVE_AUTHORITY_EVIDENCE_TRANSPORT_RESERVATION_EXCEEDED',task_state_claim:'NONE',transport_decoded_bytes:25680239,transport_decoded_files:1544,transport_manifest_sha256:'8d8ece341c59ab4d915168c5609172f347ae7bff21df3c461f0c0a5de649cfec'});
+ const make=(i,pad)=>{const kind=i%2?'comments':'pull',body=kind==='comments'?JSON.stringify([{pad:'x'.repeat(pad)}]):JSON.stringify({pad:'x'.repeat(pad)});return {batch_id:'runtime012-'+String(Math.floor(i/2)).padStart(4,'0'),finished_at:'2026-09-14T16:30:00.000Z',http_status:200,kind,page:kind==='pull'?0:1,response_body:body,response_bytes:Buffer.byteLength(body),response_sha256:sha(body),started_at:'2026-09-14T16:29:59.000Z',status:'COMPLETE',url:'https://api.github.com/synthetic/'+i};};
+ const receipts=Array.from({length:120},(_,i)=>make(i,141000));let current=receipts.reduce((n,r)=>n+Buffer.byteLength(canonical(r)),0),pad=141000+(failure.authority_evidence_bytes-current);receipts[119]=make(119,pad);current=receipts.reduce((n,r)=>n+Buffer.byteLength(canonical(r)),0);if(current!==failure.authority_evidence_bytes){pad+=failure.authority_evidence_bytes-current;receipts[119]=make(119,pad);current=receipts.reduce((n,r)=>n+Buffer.byteLength(canonical(r)),0);}
+ assert.equal(current,failure.authority_evidence_bytes);assert.throws(()=>validateAuthorityTransportReservation(receipts),/bounded cumulative transport reservation/);
+ const root=fs.mkdtempSync(join(process.env.CTRL004_TIME_TEST_EVIDENCE_DIR,'runtime012-transport-'));
+ const compact=receipts.map(r=>{const response_body_path=persistAuthorityResponseBody(root,r.response_body),saved={...r,response_body_path};delete saved.response_body;return saved;});
+ assert.equal(fs.readdirSync(join(root,'authority-bodies')).length,3);const repaired=validateAuthorityTransportReservation(compact,{root});assert.equal(repaired.reads,120);assert.ok(repaired.evidence_bytes<failure.authority_reservation_bytes);assert.equal(repaired.response_bytes,receipts.reduce((n,r)=>n+r.response_bytes,0));assert.equal(validateAuthorityReserve(compact,471,{allowCurrent:true,root}).transport.reads,120);
+ for(let i=0;i<receipts.length;i++)assert.equal(readAuthorityResponseBody(compact[i],{root}),receipts[i].response_body);
+});
+test('content-addressed authority bodies fail closed on overflow, truncation, partial writes, unsafe references, duplicates and page disorder',()=>{
+ const root=fs.mkdtempSync(join(process.env.CTRL004_TIME_TEST_EVIDENCE_DIR,'authority-body-negatives-')),body='[{"id":1}]',response_sha256=sha(body),base={batch_id:'b',finished_at:'2026-09-14T16:30:00.000Z',http_status:200,kind:'comments',page:1,response_bytes:Buffer.byteLength(body),response_sha256,started_at:'2026-09-14T16:29:59.000Z',status:'COMPLETE',url:'https://api.github.com/synthetic'};
+ const response_body_path=persistAuthorityResponseBody(root,body);assert.equal(persistAuthorityResponseBody(root,body),response_body_path);assert.equal(fs.readdirSync(join(root,'authority-bodies')).length,1);
+ const compact={...base,response_body_path};assert.equal(readAuthorityResponseBody(compact,{root}),body);
+ assert.throws(()=>readAuthorityResponseBody({...compact,response_body:body},{root}),/ambiguous authority response body/);
+ assert.throws(()=>persistAuthorityResponseBody(root,'x'.repeat(AUTHORITY_TRANSPORT_LIMITS.response_bytes+1)),/bounded transport/);
+ assert.throws(()=>readAuthorityResponseBody({...compact,response_body_path:'../escape.json'},{root}),/missing authority response body reference/);
+ const path=join(root,response_body_path),saved=fs.readFileSync(path);fs.truncateSync(path,saved.length-1);assert.throws(()=>readAuthorityResponseBody(compact,{root}),/identity mismatch/);fs.writeFileSync(path,saved);
+ fs.writeFileSync(path,Buffer.alloc(AUTHORITY_TRANSPORT_LIMITS.response_bytes+1));assert.throws(()=>readAuthorityResponseBody(compact,{root}),/bounded transport/);fs.writeFileSync(path,saved);
+ const pullBody='{}',pull={...base,kind:'pull',page:0,response_body:pullBody,response_bytes:2,response_sha256:sha(pullBody)};
+ assert.throws(()=>validateAuthorityReserve([pull,{...base,response_body:body,page:2}],471),/one short comment page/);
+ assert.throws(()=>validateAuthorityReserve([pull,{...base,response_body:body}, {...base,response_body:body}],471),/one short comment page/);
 });
 
 // D3-04 strategy 2: retain all 37 earlier tests verbatim, then exercise actual
@@ -1000,7 +1024,7 @@ function exerciseActualRuntimeSourceCaller(rows,{sourceRoot=recoveryCandidateRoo
  return {calls,saved,result,grant};
 }
 test('real source and evidence callers have resource bounds without a stale semantic file-count ceiling',()=>{
- assert.equal(recoveryInventory.length,336,'exact repair8 successor inventory includes preserved Runtime010 and Runtime011 failures');
+ assert.equal(recoveryInventory.length,337,'exact Runtime012 transport repair successor inventory includes preserved Runtime010, Runtime011 and Runtime012 failures');
  for(const count of [320,321,323,recoveryInventory.length]){
   const rows=recoveryInventory.slice(0,count),runtime=exerciseActualRuntimeSourceCaller(rows);
   assert.equal(runtime.result.sourceFiles.length,count);assert.equal(runtime.calls.filter(call=>call.command==='node').length,1);
