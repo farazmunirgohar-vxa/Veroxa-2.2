@@ -648,7 +648,7 @@ test('restore fingerprint canonicalizes unordered ACLs and function config witho
  assert.ok(!source.includes('pg_get_functiondef('),'physical proconfig order must not leak through deparsed full DDL');
 });
 
-import {ACTIVATION_REVIEW_KEYS,GRANT_KEYS,validateGrant,selectAuthority,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,CONSUMED_AUTHORIZATION_ID,CONSUMED_COMMAND_ID} from './ctrl004-runtime-contract.mjs';
+import {ACTIVATION_REVIEW_KEYS,GRANT_KEYS,validateGrant,selectAuthority,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,CONSUMED_AUTHORIZATION_ID,CONSUMED_COMMAND_ID,CONSUMED_RUNTIME_IDENTIFIERS,LATEST_PREDECESSOR_AUTHORIZATION_ID,LATEST_PREDECESSOR_COMMAND_ID,validateRuntimeSuccessorIdentifiers} from './ctrl004-runtime-contract.mjs';
 test('durable exact activation PASS is closed, connector-bound, and strictly before grant and ref update',()=>{
  const f=authorityFixture(),select=(review=f.review,reviewCommentChange={},grantChange={},eventChange={})=>{
   const reviewComment={...f.reviewComment,...reviewCommentChange,body:canonical(review)},grant={...f.grant,activation_review_body_sha256:sha(canonical(review)),...grantChange},comment={...f.comment,body:canonical(grant)},event={...f.event,pull_request:{...f.event.pull_request,...eventChange}};
@@ -792,22 +792,42 @@ test('F02 cumulative serialized-byte, UTF-8 path, depth and row bounds reconstru
  assert.ok(2*FINGERPRINT_LIMITS.comparison_bytes+4*FINGERPRINT_LIMITS.payload_record_bytes<8388608/2);
 });
 
-test('run005 consumed IDs cannot be replayed and a future006 review/grant must bind predecessor005',()=>{
- const f=authorityFixture(),authorization_id='VXA-AUTH-CTRL004-RUNTIME-20260914-006',command_id='VXA-CMD-CTRL004-RUNTIME-20260914-006';
+test('runtime007 is the exact latest predecessor and consumed004/005/007 cannot be replayed as current authority',()=>{
+ const f=authorityFixture(),authorization_id='VXA-AUTH-CTRL004-RUNTIME-20260914-008',command_id='VXA-CMD-CTRL004-RUNTIME-20260914-008';
  const env={...f.env,CTRL004_AUTHORIZATION_ID:authorization_id},review={...f.review,authorization_id,command_id},reviewComment={...f.reviewComment,body:canonical(review)};
  const grant={...f.grant,authorization_id,command_id,activation_review_body_sha256:sha(reviewComment.body)},comment={...f.comment,body:canonical(grant)};
- assert.equal(grant.predecessor_authorization_id,'VXA-AUTH-CTRL004-RUNTIME-20260914-005');assert.equal(grant.predecessor_command_id,'VXA-CMD-CTRL004-RUNTIME-20260914-005');
+ assert.equal(grant.predecessor_authorization_id,LATEST_PREDECESSOR_AUTHORIZATION_ID);assert.equal(grant.predecessor_command_id,LATEST_PREDECESSOR_COMMAND_ID);
  assert.equal(selectAuthority([[reviewComment,comment]],f.event,env,f.now).grant.authorization_id,authorization_id);
- for(const suffix of ['20260913-004','20260914-005']){
-  const consumedAuth='VXA-AUTH-CTRL004-RUNTIME-'+suffix,consumedCommand='VXA-CMD-CTRL004-RUNTIME-'+suffix;
+ assert.deepEqual(CONSUMED_RUNTIME_IDENTIFIERS.map(x=>[x.authorization_id,x.command_id]),[
+  ['VXA-AUTH-CTRL004-RUNTIME-20260913-004','VXA-CMD-CTRL004-RUNTIME-20260913-004'],
+  ['VXA-AUTH-CTRL004-RUNTIME-20260914-005','VXA-CMD-CTRL004-RUNTIME-20260914-005'],
+  ['VXA-AUTH-CTRL004-RUNTIME-20260914-007','VXA-CMD-CTRL004-RUNTIME-20260914-007']
+ ]);
+ for(const {authorization_id:consumedAuth,command_id:consumedCommand} of CONSUMED_RUNTIME_IDENTIFIERS){
   assert.throws(()=>validateGrant({...grant,authorization_id:consumedAuth},f.event,{...env,CTRL004_AUTHORIZATION_ID:consumedAuth},f.now),/consumed runtime authority/);
   assert.throws(()=>validateGrant({...grant,command_id:consumedCommand},f.event,env,f.now),/consumed runtime authority/);
  }
- for(const [key,value] of [['predecessor_authorization_id','VXA-AUTH-CTRL004-RUNTIME-20260913-004'],['predecessor_command_id','VXA-CMD-CTRL004-RUNTIME-20260913-004']]){
+ for(const [key,value] of [['predecessor_authorization_id','VXA-AUTH-CTRL004-RUNTIME-20260914-005'],['predecessor_command_id','VXA-CMD-CTRL004-RUNTIME-20260914-005']]){
   assert.throws(()=>validateGrant({...grant,[key]:value},f.event,env,f.now),/predecessor binding/);
   const staleReview={...review,[key]:value},staleComment={...reviewComment,body:canonical(staleReview)},boundGrant={...grant,activation_review_body_sha256:sha(staleComment.body)};
   assert.throws(()=>selectAuthority([[staleComment,{...comment,body:canonical(boundGrant)}]],f.event,env,f.now));
  }
+ for(const [auth,command]of [
+  ['VXA-AUTH-CTRL004-RUNTIME-20260914-007','VXA-CMD-CTRL004-RUNTIME-20260914-007'],
+  ['VXA-AUTH-CTRL004-RUNTIME-20260914-006','VXA-CMD-CTRL004-RUNTIME-20260914-006'],
+  ['VXA-AUTH-CTRL004-RUNTIME-20260914-008','VXA-CMD-CTRL004-RUNTIME-20260914-009'],
+  ['VXA-AUTH-CTRL004-RUNTIME-20260915-008','VXA-CMD-CTRL004-RUNTIME-20260914-008']
+ ])assert.throws(()=>validateRuntimeSuccessorIdentifiers(auth,command));
+});
+test('activation008 predecessor denial is preserved exactly and the repaired workflow binds predecessor007',async()=>{
+ const {validateActivation008PredecessorFailureEvidence}=await import('../../scripts/validate-ctrl004.mjs');
+ const failurePath=new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/runtime008-predecessor-binding-repair-20260914/ACTIVATION008_HOLD.json',import.meta.url),raw=fs.readFileSync(failurePath);
+ assert.equal(validateActivation008PredecessorFailureEvidence(raw),true);
+ const failure=JSON.parse(raw);assert.equal(failure.authority.required_predecessor_authorization_id,LATEST_PREDECESSOR_AUTHORIZATION_ID);assert.equal(failure.authority.required_predecessor_command_id,LATEST_PREDECESSOR_COMMAND_ID);
+ for(const changed of [{...failure,status:'PASS'},{...failure,authority:{...failure.authority,required_predecessor_authorization_id:'VXA-AUTH-CTRL004-RUNTIME-20260914-005'}},{...failure,detached_candidate:{...failure.detached_candidate,must_not_be_activated:false}}])assert.throws(()=>validateActivation008PredecessorFailureEvidence(Buffer.from(canonical(changed))));
+ const workflow=buildActivatedCtrl004Workflow({sourceCommit:'a'.repeat(40),authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260914-008',commandId:'VXA-CMD-CTRL004-RUNTIME-20260914-008'}).toString();
+ assert.ok(workflow.includes('predecessor '+LATEST_PREDECESSOR_AUTHORIZATION_ID+' / '+LATEST_PREDECESSOR_COMMAND_ID));assert.ok(workflow.includes('Consumed004,005,007 remain closed'));
+ assert.throws(()=>buildActivatedCtrl004Workflow({sourceCommit:'a'.repeat(40),authorizationId:LATEST_PREDECESSOR_AUTHORIZATION_ID,commandId:LATEST_PREDECESSOR_COMMAND_ID}));
 });
 test('run005 preserved independent failure bytes reject missing changed appended or false success evidence',async()=>{
  const {validateRun005AclFailureEvidence}=await import('../../scripts/validate-ctrl004.mjs');
@@ -892,7 +912,7 @@ import {validateSourceManifestReservation} from './ctrl004-runtime-contract.mjs'
 import {validateRuntimeSourceInventory} from '../../scripts/test-ctrl004-postgres.mjs';
 import {validateEvidenceSourceManifest} from './ctrl004-evidence.mjs';
 const recoverySource='11428217a0234ae2aaa048d8b364df6705c50fe9';
-const recoveryIds={authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260914-006',commandId:'VXA-CMD-CTRL004-RUNTIME-20260914-006'};
+const recoveryIds={authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260914-008',commandId:'VXA-CMD-CTRL004-RUNTIME-20260914-008'};
 const recoveryWorkflow=()=>buildActivatedCtrl004Workflow({sourceCommit:recoverySource,...recoveryIds});
 test('recovery successor binds full externally supplied source, exact workflow bytes and mode',()=>{
  const bytes=recoveryWorkflow();assert.equal(validateActivatedCtrl004Workflow(bytes,'100644',recoverySource),true);
@@ -917,8 +937,8 @@ test('recovery successor actual PR11 authority selection rejects coordinated inv
   f.reviewComment.body=canonical(f.review);f.grant.activation_review_body_sha256=sha(f.reviewComment.body);f.comment.body=canonical(f.grant);
   return selectAuthority([[f.reviewComment,f.comment]],f.event,f.env,f.now);
  };
- for(const suffix of ['006','007'])assert.equal(select('VXA-AUTH-CTRL004-RUNTIME-20260914-'+suffix,'VXA-CMD-CTRL004-RUNTIME-20260914-'+suffix).grant.pr,11);
- const badPairs=[['20261399-006','20261399-006'],['20260229-006','20260229-006'],['20260914-006','20260914-007'],['20260914-006','20260914-003'],['20260914-006','BOGUS'],['20260914-006','20260915-006'],['20260913-004','20260913-004'],['20260914-005','20260914-005'],['20260914-006','20261399-006']];
+ for(const suffix of ['008','009'])assert.equal(select('VXA-AUTH-CTRL004-RUNTIME-20260914-'+suffix,'VXA-CMD-CTRL004-RUNTIME-20260914-'+suffix).grant.pr,11);
+ const badPairs=[['20261399-008','20261399-008'],['20260229-008','20260229-008'],['20260914-008','20260914-009'],['20260914-008','20260914-003'],['20260914-008','BOGUS'],['20260914-008','20260915-008'],['20260913-004','20260913-004'],['20260914-005','20260914-005'],['20260914-006','20260914-006'],['20260914-007','20260914-007'],['20260914-008','20261399-008']];
  for(const [a,c]of badPairs)assert.throws(()=>select('VXA-AUTH-CTRL004-RUNTIME-'+a,'VXA-CMD-CTRL004-RUNTIME-'+c),undefined,a+'/'+c);
 });
 test('recovery successor runtime and evidence callers supply authenticated full source',()=>{
@@ -952,7 +972,7 @@ function exerciseActualRuntimeSourceCaller(rows,{sourceRoot=recoveryCandidateRoo
  return {calls,saved,result,grant};
 }
 test('real source and evidence callers have resource bounds without a stale semantic file-count ceiling',()=>{
- assert.equal(recoveryInventory.length,327,'exact repair5 successor inventory includes preserved runtime007 failure receipts');
+ assert.equal(recoveryInventory.length,328,'exact repair6 successor inventory includes preserved activation008 failure');
  for(const count of [320,321,323,recoveryInventory.length]){
   const rows=recoveryInventory.slice(0,count),runtime=exerciseActualRuntimeSourceCaller(rows);
   assert.equal(runtime.result.sourceFiles.length,count);assert.equal(runtime.calls.filter(call=>call.command==='node').length,1);
@@ -998,12 +1018,12 @@ test('recovery successor actual validator rejects source, workflow, path, count,
   ['wrong-push','name: wrong\non: push\njobs: {}\n'],
   ['same-prefix-source',bytes.toString().replaceAll(recoverySource,recoverySource.slice(0,8)+'f'.repeat(32))],
   ['coordinated-source',bytes.toString().replaceAll(recoverySource,'f'.repeat(40))],
-  ['invalid-calendar',bytes.toString().replaceAll('20260914-006','20261399-006')],
+  ['invalid-calendar',bytes.toString().replaceAll('20260914-008','20261399-008')],
   ['mismatched-command',bytes.toString().replace(recoveryIds.commandId,'VXA-CMD-CTRL004-RUNTIME-20260914-007')],
   ['lower-command',bytes.toString().replace(recoveryIds.commandId,'VXA-CMD-CTRL004-RUNTIME-20260914-003')],
   ['malformed-command',bytes.toString().replace(recoveryIds.commandId,'VXA-CMD-CTRL004-RUNTIME-BOGUS')],
   ['wrong-pr',bytes.toString().replace('number == 11','number == 12')],
-  ['wrong-predecessor',bytes.toString().replaceAll('20260914-005','20260913-004')],
+  ['wrong-predecessor',bytes.toString().replaceAll('20260914-007','20260914-005')],
   ['wrong-trigger',bytes.toString().replace('types: [synchronize]','types: [opened]')],
   ['increased-read-ceiling',bytes.toString().replace("'2000'","'2001'")],
   ['extra-workflow-content',bytes.toString()+'# additional\n']

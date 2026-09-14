@@ -6,8 +6,17 @@ export const REPOSITORY_ID=1353041974;
 export const FOUNDER_ID=287048686;
 export const CONNECTOR_APP_ID=1144995;
 export const CONNECTOR_APP_SLUG='chatgpt-codex-connector';
-export const CONSUMED_AUTHORIZATION_ID='VXA-AUTH-CTRL004-RUNTIME-20260914-005';
-export const CONSUMED_COMMAND_ID='VXA-CMD-CTRL004-RUNTIME-20260914-005';
+export const LATEST_PREDECESSOR_AUTHORIZATION_ID='VXA-AUTH-CTRL004-RUNTIME-20260914-007';
+export const LATEST_PREDECESSOR_COMMAND_ID='VXA-CMD-CTRL004-RUNTIME-20260914-007';
+export const CONSUMED_RUNTIME_IDENTIFIERS=Object.freeze([
+ Object.freeze({authorization_id:'VXA-AUTH-CTRL004-RUNTIME-20260913-004',command_id:'VXA-CMD-CTRL004-RUNTIME-20260913-004'}),
+ Object.freeze({authorization_id:'VXA-AUTH-CTRL004-RUNTIME-20260914-005',command_id:'VXA-CMD-CTRL004-RUNTIME-20260914-005'}),
+ Object.freeze({authorization_id:LATEST_PREDECESSOR_AUTHORIZATION_ID,command_id:LATEST_PREDECESSOR_COMMAND_ID})
+]);
+export const CONSUMED_AUTHORIZATION_ID=LATEST_PREDECESSOR_AUTHORIZATION_ID;
+export const CONSUMED_COMMAND_ID=LATEST_PREDECESSOR_COMMAND_ID;
+const consumedAuthorizationIds=new Set(CONSUMED_RUNTIME_IDENTIFIERS.map(x=>x.authorization_id));
+const consumedCommandIds=new Set(CONSUMED_RUNTIME_IDENTIFIERS.map(x=>x.command_id));
 export const MAX_PAGES=10;
 export const MAX_READS=2000;
 export const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -125,8 +134,8 @@ export function parseGrantUtcTimestamp(value){
 export function validateGrant(g,event,env,now=Date.now()){
  exact(g,GRANT_KEYS);
  if(g.schema!=='CTRL004-RUNTIME-GRANT/v2'||g.sql_allowed!==true||g.status!=='active'||g.authorization_id!==env.CTRL004_AUTHORIZATION_ID||!/^VXA-AUTH-CTRL004-RUNTIME-[A-Z0-9-]+$/.test(g.authorization_id)||g.version!==2||!/^VXA-CMD-CTRL004-RUNTIME-[A-Z0-9-]+$/.test(g.command_id))throw Error('no exact runtime authority');
- if(g.predecessor_authorization_id!==CONSUMED_AUTHORIZATION_ID||g.predecessor_command_id!==CONSUMED_COMMAND_ID||g.authorization_id===CONSUMED_AUTHORIZATION_ID||g.command_id===CONSUMED_COMMAND_ID||g.authorization_id==='VXA-AUTH-CTRL004-RUNTIME-20260913-004'||g.command_id==='VXA-CMD-CTRL004-RUNTIME-20260913-004')throw Error('consumed runtime authority or predecessor binding');
- validateRuntimeIdentifiers(g.authorization_id,g.command_id);
+ if(g.predecessor_authorization_id!==LATEST_PREDECESSOR_AUTHORIZATION_ID||g.predecessor_command_id!==LATEST_PREDECESSOR_COMMAND_ID)throw Error('consumed runtime authority or predecessor binding');
+ validateRuntimeSuccessorIdentifiers(g.authorization_id,g.command_id);
  const pr=event?.pull_request;
  if(g.repository!==REPOSITORY||g.repository_id!==REPOSITORY_ID||env.GITHUB_REPOSITORY!==REPOSITORY||event.repository?.id!==REPOSITORY_ID||event.repository?.full_name!==REPOSITORY||!pr||pr.number!==g.pr||!Number.isSafeInteger(g.pr)||g.pr<=5||pr.state!=='open'||pr.draft!==true||pr.head?.repo?.id!==REPOSITORY_ID||pr.base?.repo?.id!==REPOSITORY_ID||pr.head.repo.full_name!==REPOSITORY||pr.base.repo.full_name!==REPOSITORY)throw Error('repository/PR identity mismatch');
  if(g.event!=='synchronize'||event.action!=='synchronize'||env.GITHUB_EVENT_NAME!=='pull_request'||g.run_attempt!==1||env.GITHUB_RUN_ATTEMPT!=='1'||pr.head.sha!==g.head||event.after!==g.head||env.EXPECTED_HEAD_SHA!==g.head||pr.base.sha!==g.base_sha||pr.base.ref!==g.base_ref||pr.head.ref!==g.head_ref||g.base_ref!=='fix/ctrl003-r1-manual-runtime-20260909'||g.base_sha!==SOURCE_COMMIT)throw Error('event/source identity mismatch');
@@ -146,6 +155,12 @@ export function validateRuntimeIdentifiers(authorizationId,commandId){
  parseGrantUtcTimestamp(`${a[1].slice(0,4)}-${a[1].slice(4,6)}-${a[1].slice(6,8)}T00:00:00Z`);
  return {date:a[1],suffix:a[2]};
 }
+export function validateRuntimeSuccessorIdentifiers(authorizationId,commandId){
+ if(consumedAuthorizationIds.has(authorizationId)||consumedCommandIds.has(commandId))throw Error('consumed runtime authority or predecessor binding');
+ const current=validateRuntimeIdentifiers(authorizationId,commandId),predecessor=validateRuntimeIdentifiers(LATEST_PREDECESSOR_AUTHORIZATION_ID,LATEST_PREDECESSOR_COMMAND_ID);
+ if(current.date<predecessor.date||current.date===predecessor.date&&Number(current.suffix)<=Number(predecessor.suffix))throw Error('runtime authority must advance beyond latest predecessor');
+ return current;
+}
 function validateCommentEnvelope(c,event,now,label){
  if(!Number.isSafeInteger(c.id)||c.id<=0||c.user?.id!==FOUNDER_ID||c.user?.login!=='farazmunirgohar-vxa'||c.author_association!=='OWNER'||c.performed_via_github_app?.id!==CONNECTOR_APP_ID||c.performed_via_github_app?.slug!==CONNECTOR_APP_SLUG)throw Error(label+' author/connector mismatch');
  const created=parseGrantUtcTimestamp(c.created_at);
@@ -156,7 +171,7 @@ function validateCommentEnvelope(c,event,now,label){
 export function validateActivationReview(review,comment,grant,event,now=Date.now()){
  exact(review,ACTIVATION_REVIEW_KEYS);
  const created=validateCommentEnvelope(comment,event,now,'activation review');
- if(review.schema!=='CTRL004-ACTIVATION-REVIEW/v1'||review.review_id!==grant.activation_review_id||!/^root\/ctrl004_[a-z0-9_]+_review$/.test(review.reviewer_context_id)||review.reviewer_role!=='FRESH_INDEPENDENT_ACTIVATION_REVIEWER'||review.implementation_owner_state!=='RELEASED'||review.runtime_state!=='NOT_DISPATCHED'||review.authorization_id!==grant.authorization_id||review.command_id!==grant.command_id||review.predecessor_authorization_id!==CONSUMED_AUTHORIZATION_ID||review.predecessor_command_id!==CONSUMED_COMMAND_ID||review.predecessor_authorization_id!==grant.predecessor_authorization_id||review.predecessor_command_id!==grant.predecessor_command_id||comment.id!==grant.activation_review_comment_id||sha(comment.body)!==grant.activation_review_body_sha256||review.repository!==REPOSITORY||review.repository_id!==REPOSITORY_ID||review.pr!==grant.pr||review.activation_commit!==grant.head||review.activation_tree!==grant.tree||review.activation_parent!==grant.activation_parent||review.workflow_sha256!==grant.workflow_sha256||review.source_commit!==grant.source_commit||review.source_tree!==grant.source_tree||review.source_manifest_sha256!==grant.source_manifest_sha256||review.scope!=='EXACT_ACTIVATION'||review.verdict!=='PASS'||review.status!=='FINAL'||review.task_state_claim!=='NONE')throw Error('activation review is not an exact final independent PASS');
+ if(review.schema!=='CTRL004-ACTIVATION-REVIEW/v1'||review.review_id!==grant.activation_review_id||!/^root\/ctrl004_[a-z0-9_]+_review$/.test(review.reviewer_context_id)||review.reviewer_role!=='FRESH_INDEPENDENT_ACTIVATION_REVIEWER'||review.implementation_owner_state!=='RELEASED'||review.runtime_state!=='NOT_DISPATCHED'||review.authorization_id!==grant.authorization_id||review.command_id!==grant.command_id||review.predecessor_authorization_id!==LATEST_PREDECESSOR_AUTHORIZATION_ID||review.predecessor_command_id!==LATEST_PREDECESSOR_COMMAND_ID||review.predecessor_authorization_id!==grant.predecessor_authorization_id||review.predecessor_command_id!==grant.predecessor_command_id||comment.id!==grant.activation_review_comment_id||sha(comment.body)!==grant.activation_review_body_sha256||review.repository!==REPOSITORY||review.repository_id!==REPOSITORY_ID||review.pr!==grant.pr||review.activation_commit!==grant.head||review.activation_tree!==grant.tree||review.activation_parent!==grant.activation_parent||review.workflow_sha256!==grant.workflow_sha256||review.source_commit!==grant.source_commit||review.source_tree!==grant.source_tree||review.source_manifest_sha256!==grant.source_manifest_sha256||review.scope!=='EXACT_ACTIVATION'||review.verdict!=='PASS'||review.status!=='FINAL'||review.task_state_claim!=='NONE')throw Error('activation review is not an exact final independent PASS');
  return created;
 }
 export function selectAuthority(pages,event,env,now=Date.now()){
