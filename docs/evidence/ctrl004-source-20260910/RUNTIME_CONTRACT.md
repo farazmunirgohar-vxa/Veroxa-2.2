@@ -31,7 +31,7 @@ The complete comment body is one canonical JSON object: recursively sorted objec
 | schema | CTRL004-RUNTIME-GRANT/v2 |
 | authorization_id, version | exact workflow authorization ID matching `^VXA-AUTH-CTRL004-RUNTIME-[A-Z0-9-]+$`, unequal to consumed `VXA-AUTH-CTRL004-RUNTIME-20260913-004`; integer 2 |
 | command_id | `^VXA-CMD-CTRL004-RUNTIME-[A-Z0-9-]+$`, unequal to consumed `VXA-CMD-CTRL004-RUNTIME-20260913-004` |
-| predecessor_authorization_id, predecessor_command_id | exact consumed predecessor IDs `VXA-AUTH-CTRL004-RUNTIME-20260913-004` and `VXA-CMD-CTRL004-RUNTIME-20260913-004`; both the grant and bound activation review carry these fields, mechanically binding the new IDs to the consumed predecessor without reusing it |
+| predecessor_authorization_id, predecessor_command_id | exact consumed immediate predecessor IDs `VXA-AUTH-CTRL004-RUNTIME-20260914-005` and `VXA-CMD-CTRL004-RUNTIME-20260914-005`; both the grant and bound activation review carry these fields, mechanically binding the new IDs to the consumed predecessor without reusing it. Authorization or command reuse of either consumed 004 or 005 is rejected. |
 | repository, repository_id | farazmunirgohar-vxa/Veroxa-2.2; integer 1353041974 |
 | pr | exact future integer > 5 |
 | head, tree, activation_parent | exact 40-hex activation commit, tree and audited source parent; activation_parent must equal source_commit |

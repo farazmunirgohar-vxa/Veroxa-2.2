@@ -603,7 +603,7 @@ test('restore fingerprint canonicalizes unordered ACLs and function config witho
   ["coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))","n.nspacl"],
   ["c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,c.relowner::regrole::text","c.relname,c.relkind,false,c.relforcerowsecurity,c.relowner::regrole::text"],
   ["a.attname,a.attnum,format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid)","a.attname,a.attnum,format_type(a.atttypid,a.atttypmod),false,a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid)"],
-  ["coalesce(a.attacl,'{}'::aclitem[])","'{}'::aclitem[]"],
+  ["CASE WHEN pg_catalog.cardinality(a.attacl)=0 THEN NULL ELSE a.attacl END","'{}'::aclitem[]"],
   ["'source',p.prosrc,'sql_body',CASE WHEN p.prosqlbody IS NULL THEN NULL ELSE pg_get_function_sqlbody(p.oid) END","'source',p.prosrc,'sql_body',NULL"],
   ["pg_catalog.unnest(p.protrftypes) transform(transform_type)","pg_catalog.unnest(NULL::oid[]) transform(transform_type)"],
   ["jsonb_agg(transform_type::regtype::text ORDER BY transform_type::regtype::text)","jsonb_agg(transform_type::regtype::text)"],
@@ -615,12 +615,12 @@ test('restore fingerprint canonicalizes unordered ACLs and function config witho
   ["ORDER BY polrelid::regclass::text,polname","ORDER BY polname"],
   ["'enabled',tgenabled,'definition',pg_get_triggerdef(oid)","'enabled','O','definition',pg_get_triggerdef(oid)"],
   ["'definition',pg_get_triggerdef(oid)","'definition',tgname"],
-  ["pg_catalog.aclexplode(coalesce(c.relacl","pg_catalog.aclexplode(c.relacl||coalesce("],
+  ["CASE WHEN pg_catalog.cardinality(c.relacl)=0 THEN NULL ELSE coalesce(c.relacl","CASE WHEN pg_catalog.cardinality(c.relacl)=0 THEN NULL ELSE coalesce(NULL"],
   ["pg_catalog.acldefault('s',c.relowner)","pg_catalog.acldefault('r',c.relowner)"],
   ["WHEN x.grantee=0 THEN 'PUBLIC'","WHEN x.grantee=0 THEN 'postgres'"],
   ["'privilege_type',x.privilege_type,'is_grantable',x.is_grantable","'privilege_type',x.privilege_type"],
   ["END,x.privilege_type,x.is_grantable),'[]'::jsonb","END,x.is_grantable),'[]'::jsonb"],
-  ["pg_catalog.aclexplode(d.defaclacl)","pg_catalog.aclexplode(NULL)"],
+  ["pg_catalog.aclexplode(CASE WHEN pg_catalog.cardinality(d.defaclacl)=0 THEN NULL ELSE d.defaclacl END)","pg_catalog.aclexplode(NULL)"],
   ["coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))","p.proacl"],
   ["jsonb_agg(config.setting ORDER BY config.setting)","jsonb_agg(config.setting)"],
   ["pg_catalog.unnest(p.proconfig)","pg_catalog.unnest(NULL::text[])"],
@@ -777,6 +777,80 @@ test('F02 cumulative serialized-byte, UTF-8 path, depth and row bounds reconstru
  const sparse=Object.fromEntries(Array.from({length:513},(_,i)=>['f'+i,i])),changed=Object.fromEntries(Object.entries(sparse).map(([k,v])=>[k,v+1]));const rows=strictFingerprintFixture(sparse,changed);assert.equal(rows.comparison.truncation.reason,'ROW_LIMIT');assert.equal(rows.comparison.differences.length,512);
  const pointers=strictFingerprintFixture({'a~/b':{x:null}},{'a~/b':{y:false}});assert.deepEqual(pointers.comparison.differences.map(d=>d.path),['/a~0~1b/x','/a~0~1b/y']);assert.equal(pointers.comparison.complete,true);
  assert.ok(2*FINGERPRINT_LIMITS.comparison_bytes+4*FINGERPRINT_LIMITS.payload_record_bytes<8388608/2);
+});
+
+test('run005 consumed IDs cannot be replayed and a future006 review/grant must bind predecessor005',()=>{
+ const f=authorityFixture(),authorization_id='VXA-AUTH-CTRL004-RUNTIME-20260914-006',command_id='VXA-CMD-CTRL004-RUNTIME-20260914-006';
+ const env={...f.env,CTRL004_AUTHORIZATION_ID:authorization_id},review={...f.review,authorization_id,command_id},reviewComment={...f.reviewComment,body:canonical(review)};
+ const grant={...f.grant,authorization_id,command_id,activation_review_body_sha256:sha(reviewComment.body)},comment={...f.comment,body:canonical(grant)};
+ assert.equal(grant.predecessor_authorization_id,'VXA-AUTH-CTRL004-RUNTIME-20260914-005');assert.equal(grant.predecessor_command_id,'VXA-CMD-CTRL004-RUNTIME-20260914-005');
+ assert.equal(selectAuthority([[reviewComment,comment]],f.event,env,f.now).grant.authorization_id,authorization_id);
+ for(const suffix of ['20260913-004','20260914-005']){
+  const consumedAuth='VXA-AUTH-CTRL004-RUNTIME-'+suffix,consumedCommand='VXA-CMD-CTRL004-RUNTIME-'+suffix;
+  assert.throws(()=>validateGrant({...grant,authorization_id:consumedAuth},f.event,{...env,CTRL004_AUTHORIZATION_ID:consumedAuth},f.now),/consumed runtime authority/);
+  assert.throws(()=>validateGrant({...grant,command_id:consumedCommand},f.event,env,f.now),/consumed runtime authority/);
+ }
+ for(const [key,value] of [['predecessor_authorization_id','VXA-AUTH-CTRL004-RUNTIME-20260913-004'],['predecessor_command_id','VXA-CMD-CTRL004-RUNTIME-20260913-004']]){
+  assert.throws(()=>validateGrant({...grant,[key]:value},f.event,env,f.now),/predecessor binding/);
+  const staleReview={...review,[key]:value},staleComment={...reviewComment,body:canonical(staleReview)},boundGrant={...grant,activation_review_body_sha256:sha(staleComment.body)};
+  assert.throws(()=>selectAuthority([[staleComment,{...comment,body:canonical(boundGrant)}]],f.event,env,f.now));
+ }
+});
+test('run005 preserved independent failure bytes reject missing changed appended or false success evidence',async()=>{
+ const {validateRun005AclFailureEvidence}=await import('../../scripts/validate-ctrl004.mjs');
+ const raw=fs.readFileSync(new URL('../../docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json',import.meta.url));
+ assert.equal(validateRun005AclFailureEvidence(raw),true);const r=JSON.parse(raw);
+ for(const key of Object.keys(r)){const changed={...r};delete changed[key];assert.throws(()=>validateRun005AclFailureEvidence(Buffer.from(canonical(changed))),undefined,key);}
+ for(const changed of [{...r,authority_005:'ACTIVE'},{...r,run_id:34784740860},{...r,task_state_claim:'PASS'},{...r,cleanup:{status:'COMPLETE',containers_remaining:1}},{...r,cause:{...r.cause,error:'not the preserved defect'}}])assert.throws(()=>validateRun005AclFailureEvidence(Buffer.from(canonical(changed))));
+ assert.throws(()=>validateRun005AclFailureEvidence(Buffer.concat([raw,Buffer.from('\n')])));
+});
+test('run005 ACL arguments bypass NULL and zero-dimensional empty arrays without inventing grants',()=>{
+ const source=fs.readFileSync(new URL('../../db/tests/ctrl004_fingerprint.sql',import.meta.url),'utf8');
+ const args=[
+  ['a.attacl','a.attacl'],
+  ['n.nspacl',"coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))"],
+  ['c.relacl',"coalesce(c.relacl,CASE WHEN c.relkind='S' THEN pg_catalog.acldefault('s',c.relowner) ELSE pg_catalog.acldefault('r',c.relowner) END)"],
+  ['d.defaclacl','d.defaclacl'],
+  ['p.proacl',"coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))"]
+ ];
+ for(const [acl,otherwise]of args){
+  const safe=`CASE WHEN pg_catalog.cardinality(${acl})=0 THEN NULL ELSE ${otherwise} END`;
+  assert.ok(source.includes(`pg_catalog.aclexplode(${safe})`),acl+' must protect the argument, not filter rows after expansion');
+  for(const unsafe of [otherwise,`coalesce(${acl},'{}'::aclitem[])`, `CASE WHEN pg_catalog.cardinality(${acl})>0 THEN NULL ELSE ${otherwise} END`, `CASE WHEN pg_catalog.cardinality(${acl})=0 THEN ${otherwise} ELSE NULL END`]){
+   assert.throws(()=>validateCanonicalCtrl004Fingerprint(source.replace(safe,unsafe)),undefined,acl+' unsafe argument');
+  }
+ }
+});
+test('run005 ACL source/model preserves empty versus object defaults and every explicit grant tuple',()=>{
+ // Finite PostgreSQL-contract model, not native SQL execution. The source test
+ // above binds each CASE/default branch; PostgreSQL 17.11 rejects ndim != 1.
+ const zero={ndim:0,items:[]},one=items=>({ndim:1,items});
+ const explode=acl=>{if(acl===null)return [];if(acl.ndim!==1)throw Error('ACL arrays must be one-dimensional');return acl.items;};
+ const normalize=(acl,fallback=null)=>explode(acl?.items.length===0?null:(acl??fallback)).map(g=>({...g})).sort((a,b)=>{
+  for(const k of ['grantor','grantee','privilege_type','is_grantable']){if(a[k]<b[k])return -1;if(a[k]>b[k])return 1;}return 0;
+ });
+ const a={grantor:'owner',grantee:'PUBLIC',privilege_type:'SELECT',is_grantable:false},b={grantor:'owner',grantee:'actor',privilege_type:'UPDATE',is_grantable:true};
+ assert.throws(()=>explode(null??zero),/one-dimensional/);assert.throws(()=>explode(zero),/one-dimensional/);
+ assert.deepEqual(normalize(null),[]);assert.deepEqual(normalize(zero),[]);assert.deepEqual(normalize(one([])),[]);
+ for(const fallback of [null,one([a,b])]){
+  assert.deepEqual(normalize(zero,fallback),[]);assert.deepEqual(normalize(one([]),fallback),[]);
+  assert.deepEqual(normalize(null,fallback),fallback?normalize(fallback):[]);
+  assert.deepEqual(normalize(one([a,b]),fallback),normalize(one([b,a]),fallback));
+  for(const [field,value]of [['grantor','other'],['grantee','other'],['privilege_type','DELETE'],['is_grantable',true]])assert.notDeepEqual(normalize(one([a,b]),fallback),normalize(one([{...a,[field]:value},b]),fallback),field);
+  assert.notDeepEqual(normalize(one([a,b]),fallback),normalize(one([a]),fallback));
+ }
+ assert.notDeepEqual(normalize(null,one([a,b])),normalize(zero,one([a,b])),'explicit empty is NOT object default');
+ assert.throws(()=>normalize({ndim:2,items:[a]}),/one-dimensional/,'invalid nonempty arrays remain rejected');
+});
+test('run005 each ACL aggregate retains exact tuple fields and deterministic complete ordering',()=>{
+ const source=fs.readFileSync(new URL('../../db/tests/ctrl004_fingerprint.sql',import.meta.url),'utf8');
+ const lines=source.split('\n').filter(line=>line.includes('FROM pg_catalog.aclexplode('));assert.equal(lines.length,5);
+ const order="ORDER BY pg_catalog.pg_get_userbyid(x.grantor),CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(x.grantee) END,x.privilege_type,x.is_grantable";
+ for(const line of lines){
+  for(const [from,to]of [["'grantor',pg_catalog.pg_get_userbyid(x.grantor)","'grantor','omitted'"],["'grantee',CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(x.grantee) END","'grantee','omitted'"],["'privilege_type',x.privilege_type","'privilege_type','omitted'"],["'is_grantable',x.is_grantable","'is_grantable',false"],[order,'ORDER BY x.grantor']]){
+   assert.ok(line.includes(from));const changed=source.replace(line,line.replace(from,to));assert.notEqual(changed,source);assert.throws(()=>validateCanonicalCtrl004Fingerprint(changed));
+  }
+ }
 });
 
 test('semantic fingerprint model ignores only ACL/config order and NULL/default ACL representation',()=>{

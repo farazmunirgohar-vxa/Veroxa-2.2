@@ -6,8 +6,8 @@ export const REPOSITORY_ID=1353041974;
 export const FOUNDER_ID=287048686;
 export const CONNECTOR_APP_ID=1144995;
 export const CONNECTOR_APP_SLUG='chatgpt-codex-connector';
-export const CONSUMED_AUTHORIZATION_ID='VXA-AUTH-CTRL004-RUNTIME-20260913-004';
-export const CONSUMED_COMMAND_ID='VXA-CMD-CTRL004-RUNTIME-20260913-004';
+export const CONSUMED_AUTHORIZATION_ID='VXA-AUTH-CTRL004-RUNTIME-20260914-005';
+export const CONSUMED_COMMAND_ID='VXA-CMD-CTRL004-RUNTIME-20260914-005';
 export const MAX_PAGES=10;
 export const MAX_READS=2000;
 export const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -111,7 +111,7 @@ export function parseGrantUtcTimestamp(value){
 export function validateGrant(g,event,env,now=Date.now()){
  exact(g,GRANT_KEYS);
  if(g.schema!=='CTRL004-RUNTIME-GRANT/v2'||g.sql_allowed!==true||g.status!=='active'||g.authorization_id!==env.CTRL004_AUTHORIZATION_ID||!/^VXA-AUTH-CTRL004-RUNTIME-[A-Z0-9-]+$/.test(g.authorization_id)||g.version!==2||!/^VXA-CMD-CTRL004-RUNTIME-[A-Z0-9-]+$/.test(g.command_id))throw Error('no exact runtime authority');
- if(g.predecessor_authorization_id!==CONSUMED_AUTHORIZATION_ID||g.predecessor_command_id!==CONSUMED_COMMAND_ID||g.authorization_id===CONSUMED_AUTHORIZATION_ID||g.command_id===CONSUMED_COMMAND_ID)throw Error('consumed runtime authority or predecessor binding');
+ if(g.predecessor_authorization_id!==CONSUMED_AUTHORIZATION_ID||g.predecessor_command_id!==CONSUMED_COMMAND_ID||g.authorization_id===CONSUMED_AUTHORIZATION_ID||g.command_id===CONSUMED_COMMAND_ID||g.authorization_id==='VXA-AUTH-CTRL004-RUNTIME-20260913-004'||g.command_id==='VXA-CMD-CTRL004-RUNTIME-20260913-004')throw Error('consumed runtime authority or predecessor binding');
  const pr=event?.pull_request;
  if(g.repository!==REPOSITORY||g.repository_id!==REPOSITORY_ID||env.GITHUB_REPOSITORY!==REPOSITORY||event.repository?.id!==REPOSITORY_ID||event.repository?.full_name!==REPOSITORY||!pr||pr.number!==g.pr||!Number.isSafeInteger(g.pr)||g.pr<=5||pr.state!=='open'||pr.draft!==true||pr.head?.repo?.id!==REPOSITORY_ID||pr.base?.repo?.id!==REPOSITORY_ID||pr.head.repo.full_name!==REPOSITORY||pr.base.repo.full_name!==REPOSITORY)throw Error('repository/PR identity mismatch');
  if(g.event!=='synchronize'||event.action!=='synchronize'||env.GITHUB_EVENT_NAME!=='pull_request'||g.run_attempt!==1||env.GITHUB_RUN_ATTEMPT!=='1'||pr.head.sha!==g.head||event.after!==g.head||env.EXPECTED_HEAD_SHA!==g.head||pr.base.sha!==g.base_sha||pr.base.ref!==g.base_ref||pr.head.ref!==g.head_ref||g.base_ref!=='fix/ctrl003-r1-manual-runtime-20260909'||g.base_sha!==SOURCE_COMMIT)throw Error('event/source identity mismatch');
