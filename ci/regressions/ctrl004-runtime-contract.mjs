@@ -12,6 +12,37 @@ export const MAX_PAGES=10;
 export const MAX_READS=2000;
 export const sha=b=>createHash('sha256').update(b).digest('hex');
 export const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+export const FINGERPRINT_LIMITS=Object.freeze({payload_bytes:262144,payload_record_bytes:263168,stdout_bytes:1048576,comparison_bytes:524288,differences:512,path_bytes:1024,path_depth:32,json_depth:128});
+const utf8=raw=>{
+ const bytes=Buffer.isBuffer(raw)?raw:typeof raw==='string'&&raw.isWellFormed()?Buffer.from(raw):null;
+ if(!bytes)throw Error('fingerprint evidence requires exact UTF-8');
+ return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
+};
+// One duplicate-aware reader for captured SQL JSON and canonical saved evidence.
+// SQL jsonb::text retains its original spacing/order and digest; saved records
+// must use canonical(). No byte normalization precedes duplicate/size checks.
+export function readCtrl004FingerprintJSON(raw,{maxBytes=FINGERPRINT_LIMITS.payload_record_bytes,canonicalRequired=true}={}){
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>FINGERPRINT_LIMITS.stdout_bytes||!(Buffer.isBuffer(raw)||typeof raw==='string')||Buffer.byteLength(raw)>maxBytes)throw Error('fingerprint JSON raw-byte bound');
+ const s=utf8(raw);let i=0;
+ const ws=()=>{while(/[ \t\r\n]/.test(s[i]??'!'))i++;};
+ const string=()=>{
+  const start=i++;while(i<s.length){const ch=s[i++];if(ch==='\\'){i++;continue;}if(ch==='"'){const value=JSON.parse(s.slice(start,i));if(!value.isWellFormed())throw Error('fingerprint JSON invalid Unicode');return value;}}
+  throw Error('fingerprint JSON unterminated string');
+ };
+ const decimal=s=>{const m=/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(s);let digits=(m[2]+(m[3]??'')).replace(/^0+/,'');if(!digits)return '0';let exponent=Number(m[4]??0)-(m[3]?.length??0);while(digits.endsWith('0')){digits=digits.slice(0,-1);exponent++;}return m[1]+digits+'e'+exponent;};
+ const value=depth=>{
+  if(depth>FINGERPRINT_LIMITS.json_depth)throw Error('fingerprint JSON depth bound');ws();const ch=s[i];
+  if(ch==='{'||ch==='['){i++;const object=ch==='{',end=object?'}':']',keys=new Set();ws();if(s[i]===end){i++;return;}
+   for(;;){if(object){if(s[i]!=='"')throw Error('fingerprint JSON object key');const key=string();if(keys.has(key))throw Error('duplicate fingerprint JSON key');keys.add(key);ws();if(s[i++]!==':')throw Error('fingerprint JSON colon');}value(depth+1);ws();if(s[i]===end){i++;return;}if(s[i++]!==',')throw Error('fingerprint JSON separator');ws();}
+  }
+  if(ch==='"'){string();return;}
+  const token=/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(s.slice(i))?.[0];
+  if(!token)throw Error('fingerprint JSON value');i+=token.length;
+  if(!['true','false','null'].includes(token)){const number=Number(token);if(!Number.isFinite(number)||decimal(token)!==decimal(JSON.stringify(number)))throw Error('fingerprint JSON lossy number');}
+ };
+ value(0);ws();if(i!==s.length)throw Error('fingerprint JSON trailing bytes');
+ const parsed=JSON.parse(s);if(canonicalRequired&&canonical(parsed)!==s)throw Error('noncanonical fingerprint JSON');return parsed;
+}
 // Parse aligned psql output without changing saved bytes or digest identity.
 export function parseCtrl004Fingerprint(stdout){
  if(typeof stdout!=='string'||/\r(?!\n)/.test(stdout))throw Error('fingerprint output requires text with LF or CRLF lines');
@@ -26,31 +57,44 @@ export function parseCtrl004Fingerprint(stdout){
  return match[1];
 }
 export function parseCtrl004FingerprintEvidence(stdout){
+ if(!(Buffer.isBuffer(stdout)||typeof stdout==='string')||Buffer.byteLength(stdout)>FINGERPRINT_LIMITS.stdout_bytes)throw Error('fingerprint stdout raw-byte bound');stdout=utf8(stdout);
  const marker=parseCtrl004Fingerprint(stdout);
  const lines=stdout.split(/\r?\n/),componentLines=lines.filter(line=>line.includes('ctrl004-components:'));
  if(componentLines.length!==1)throw Error('one exact canonical component payload required');
  const match=/^[ \t]*ctrl004-components:(\{.*\})[ \t]*$/.exec(componentLines[0]);
- if(!match||match[0]!==componentLines[0]||Buffer.byteLength(match[1])>262144)throw Error('invalid or oversized canonical component payload');
- let payload;try{payload=JSON.parse(match[1]);}catch{throw Error('canonical component payload JSON');}
+ if(!match||match[0]!==componentLines[0]||Buffer.byteLength(match[1])>FINGERPRINT_LIMITS.payload_bytes)throw Error('invalid or oversized canonical component payload');
+ const payload=readCtrl004FingerprintJSON(match[1],{maxBytes:FINGERPRINT_LIMITS.payload_bytes,canonicalRequired:false});
  if(!payload||Array.isArray(payload)||typeof payload!=='object'||sha(match[1])!==marker.slice('ctrl004-fingerprint:'.length))throw Error('canonical component payload digest mismatch');
  return {marker,digest:marker.slice('ctrl004-fingerprint:'.length),payload,payload_text:match[1],bytes:Buffer.byteLength(match[1])};
 }
 export function compareCtrl004FingerprintEvidence(before,after,maxDifferences=512){
- if(!Number.isSafeInteger(maxDifferences)||maxDifferences<1||maxDifferences>4096)throw Error('invalid fingerprint difference bound');
- const differences=[],escape=x=>String(x).replaceAll('~','~0').replaceAll('/','~1');
- const walk=(a,b,path,aPresent=true,bPresent=true)=>{
-  if(differences.length>maxDifferences)return;
+ if(!Number.isSafeInteger(maxDifferences)||maxDifferences<1||maxDifferences>FINGERPRINT_LIMITS.differences)throw Error('invalid fingerprint difference bound');
+ const differences=[],escape=x=>String(x).replaceAll('~','~0').replaceAll('/','~1');let rowsBytes=0;
+ const result={schema:'CTRL004-FINGERPRINT-COMPARISON/v3',before_digest:before.digest,after_digest:after.digest,equal:before.digest===after.digest,complete:true,overflow:false,overflow_at_least:0,limits:{differences:maxDifferences,serialized_bytes:FINGERPRINT_LIMITS.comparison_bytes,path_utf8_bytes:FINGERPRINT_LIMITS.path_bytes,path_depth:FINGERPRINT_LIMITS.path_depth},truncation:{reason:null,byte_overflow:false,path_overflow:false,next_path_sha256:null,next_path_utf8_bytes:null,next_path_depth:null},serialized_bytes:0,differences};
+ // Include the saved task-state field in the exact byte accounting. The empty
+ // array contributes two bytes already; rowsBytes includes its inner commas.
+ const size=()=>{let bytes=0;do{result.serialized_bytes=bytes;bytes=Buffer.byteLength(canonical({...result,differences:[],task_state_claim:'NONE'}))+rowsBytes;}while(bytes!==result.serialized_bytes);return bytes;};
+ const stop=(reason,path,depth)=>{result.complete=false;result.overflow=true;result.overflow_at_least=differences.length+1;result.truncation={reason,byte_overflow:reason==='BYTE_LIMIT',path_overflow:reason==='PATH_BYTES'||reason==='PATH_DEPTH',next_path_sha256:sha(path),next_path_utf8_bytes:Buffer.byteLength(path),next_path_depth:depth};};
+ const walk=(a,b,path,aPresent=true,bPresent=true,depth=0)=>{
+  if(result.overflow)return;
   if(aPresent&&bPresent&&canonical(a)===canonical(b))return;
+  if(depth>FINGERPRINT_LIMITS.path_depth){stop('PATH_DEPTH',path,depth);return;}
+  if(Buffer.byteLength(path)>FINGERPRINT_LIMITS.path_bytes){stop('PATH_BYTES',path,depth);return;}
   if(aPresent&&bPresent&&a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)){
    const keys=Array.isArray(a)?Array.from({length:Math.max(a.length,b.length)},(_,i)=>i):[...new Set([...Object.keys(a),...Object.keys(b)])].sort();
-   for(const key of keys)walk(a[key],b[key],path+'/'+escape(key),Object.hasOwn(a,key),Object.hasOwn(b,key));
+   for(const key of keys){walk(a[key],b[key],path+'/'+escape(key),Object.hasOwn(a,key),Object.hasOwn(b,key),depth+1);if(result.overflow)break;}
    return;
   }
-  differences.push({path,old:{present:aPresent,...(aPresent?{value:a}:{})},new:{present:bPresent,...(bPresent?{value:b}:{})}});
+  if(differences.length===maxDifferences){stop('ROW_LIMIT',path,depth);return;}
+  const row={path,old:{present:aPresent,...(aPresent?{value:a}:{})},new:{present:bPresent,...(bPresent?{value:b}:{})}},add=Buffer.byteLength(canonical(row))+(differences.length?1:0);
+  // Reserve 512 bytes for the worst-case truncation metadata before accepting
+  // a row, so even an incomplete record can always be saved within the bound.
+  if(size()+add+512>FINGERPRINT_LIMITS.comparison_bytes){stop('BYTE_LIMIT',path,depth);return;}
+  differences.push(row);rowsBytes+=add;
  };
  walk(before.payload,after.payload,'');
- const overflow=differences.length>maxDifferences;
- return {schema:'CTRL004-FINGERPRINT-COMPARISON/v2',before_digest:before.digest,after_digest:after.digest,equal:before.digest===after.digest,complete:!overflow,overflow,overflow_at_least:overflow?maxDifferences+1:0,differences:differences.slice(0,maxDifferences)};
+ if(size()>FINGERPRINT_LIMITS.comparison_bytes)throw Error('fingerprint comparison serialized-byte bound');
+ return result;
 }
 export function strictJSON(raw){const x=JSON.parse(raw);if(canonical(x)!==raw)throw Error('noncanonical or duplicate-key JSON');return x;}
 export function exact(x,keys){if(!x||Array.isArray(x)||typeof x!=='object'||Object.keys(x).sort().join('\0')!==[...keys].sort().join('\0'))throw Error('closed schema mismatch');}

@@ -673,7 +673,7 @@ test('canonical component evidence is bounded, digest-bound, and retains exact p
  assert.throws(()=>parseCtrl004FingerprintEvidence(`ctrl004-components:${raw}\nctrl004-fingerprint:${'0'.repeat(64)}\n`),/digest mismatch/);
  assert.throws(()=>parseCtrl004FingerprintEvidence(`ctrl004-components:${'x'.repeat(262145)}\nctrl004-fingerprint:${digest}\n`),/invalid or oversized/);
  const bounded=compareCtrl004FingerprintEvidence(before,after,2);
- assert.equal(bounded.schema,'CTRL004-FINGERPRINT-COMPARISON/v2');assert.equal(bounded.complete,false);assert.equal(bounded.overflow,true);assert.equal(bounded.overflow_at_least,3);assert.equal(bounded.differences.length,2);
+ assert.equal(bounded.schema,'CTRL004-FINGERPRINT-COMPARISON/v3');assert.equal(bounded.complete,false);assert.equal(bounded.overflow,true);assert.equal(bounded.overflow_at_least,3);assert.equal(bounded.differences.length,2);
 });
 
 test('fingerprint inequality saves bounded exact comparison evidence before either failure is thrown',()=>{
@@ -682,7 +682,7 @@ test('fingerprint inequality saves bounded exact comparison evidence before eith
  for(const [name,message] of [['noop','checksum noop changed catalog/data'],['restore','backup restore content/catalog mismatch']]){
   const saved=[];
   assert.throws(()=>saveAndEnforceFingerprintComparison({before,after,name,expectedDigest:before.digest,observedDigest:after.digest,save:(path,value)=>saved.push({path,value})}),new RegExp(message));
-  assert.equal(saved.length,1);assert.equal(saved[0].path,'fingerprint-comparison-'+name+'.json');assert.equal(saved[0].value.schema,'CTRL004-FINGERPRINT-COMPARISON/v2');assert.equal(saved[0].value.complete,false);assert.equal(saved[0].value.overflow,true);assert.equal(saved[0].value.overflow_at_least,513);assert.equal(saved[0].value.differences.length,512);assert.equal(saved[0].value.task_state_claim,'NONE');
+  assert.equal(saved.length,1);assert.equal(saved[0].path,'fingerprint-comparison-'+name+'.json');assert.equal(saved[0].value.schema,'CTRL004-FINGERPRINT-COMPARISON/v3');assert.equal(saved[0].value.complete,false);assert.equal(saved[0].value.overflow,true);assert.equal(saved[0].value.overflow_at_least,513);assert.equal(saved[0].value.differences.length,512);assert.equal(saved[0].value.task_state_claim,'NONE');
  }
 });
 
@@ -697,11 +697,86 @@ test('failure comparison verifier reconstructs digest-bound payloads before acce
   const capture='commands/'+name+'/metadata.json',captureDir=dirname(join(directory,capture));fs.mkdirSync(captureDir,{recursive:true});
   const raw=JSON.stringify(payload),digest=sha(raw),stdout=`ctrl004-components:${raw}\nctrl004-fingerprint:${digest}\n`;parsed[name]=parseCtrl004FingerprintEvidence(stdout);
   fs.writeFileSync(join(captureDir,'metadata.json'),JSON.stringify({command:'psql'}));fs.writeFileSync(join(captureDir,'stdout.bin'),stdout);
-  fs.writeFileSync(join(directory,name+'.json'),JSON.stringify({schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase:name,digest,payload,payload_utf8_bytes:Buffer.byteLength(raw),task_state_claim:'NONE'}));phases.push({name,capture_paths:[capture]});
+  fs.writeFileSync(join(directory,name+'.json'),canonical({schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase:name,digest,payload,payload_utf8_bytes:Buffer.byteLength(raw),task_state_claim:'NONE'}));phases.push({name,capture_paths:[capture]});
  }
- const comparison={...compareCtrl004FingerprintEvidence(parsed['fingerprint-before-backup'],parsed['fingerprint-after-restore']),task_state_claim:'NONE'},path=join(directory,'fingerprint-comparison-restore.json');fs.writeFileSync(path,JSON.stringify(comparison));
+ const comparison={...compareCtrl004FingerprintEvidence(parsed['fingerprint-before-backup'],parsed['fingerprint-after-restore']),task_state_claim:'NONE'},path=join(directory,'fingerprint-comparison-restore.json');fs.writeFileSync(path,canonical(comparison));
  assert.deepEqual(verifyFingerprintComparisonEvidence(directory,phases,'restore'),comparison);
- fs.writeFileSync(path,JSON.stringify({...comparison,before_digest:'0'.repeat(64)}));assert.throws(()=>verifyFingerprintComparisonEvidence(directory,phases,'restore'),/comparison evidence mismatch/);
+ fs.writeFileSync(path,canonical({...comparison,before_digest:'0'.repeat(64)}));assert.throws(()=>verifyFingerprintComparisonEvidence(directory,phases,'restore'),/comparison evidence mismatch/);
+});
+
+import {readCtrl004FingerprintJSON,FINGERPRINT_LIMITS} from './ctrl004-runtime-contract.mjs';
+import {verifyCtrl004Evidence} from './ctrl004-evidence.mjs';
+function strictFingerprintFixture(beforePayload,afterPayload,name='restore'){
+ const directory=fs.mkdtempSync(join(structuralEvidence,'strict-fingerprint-')),phases=[],parsed=[];
+ const names=name==='restore'?['fingerprint-before-backup','fingerprint-after-restore']:['fingerprint-before-noop','fingerprint-after-noop'];
+ for(const [i,payload]of [beforePayload,afterPayload].entries()){
+  const phase=names[i],raw=JSON.stringify(payload),stdout='ctrl004-components:'+raw+'\nctrl004-fingerprint:'+sha(raw)+'\n',capture='commands/'+phase+'/metadata.json';
+  fs.mkdirSync(dirname(join(directory,capture)),{recursive:true});fs.writeFileSync(join(directory,capture),canonical({command:'psql'}));fs.writeFileSync(join(directory,dirname(capture),'stdout.bin'),stdout);
+  parsed.push(parseCtrl004FingerprintEvidence(stdout));
+  fs.writeFileSync(join(directory,phase+'.json'),canonical({schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase,digest:sha(raw),payload,payload_utf8_bytes:Buffer.byteLength(raw),task_state_claim:'NONE'}));
+  phases.push({schema:'CTRL004_PHASE_CAPTURE/v2',name:phase,status:i?'FAILED':'COMPLETE',finished_at:'2026-09-13T23:40:00Z',...(i?{error:'fingerprint mismatch'}:{}),capture_paths:[capture]});
+ }
+ const comparison={...compareCtrl004FingerprintEvidence(...parsed),task_state_claim:'NONE'},comparisonPath=join(directory,'fingerprint-comparison-'+name+'.json');
+ fs.writeFileSync(comparisonPath,canonical(comparison));fs.writeFileSync(join(directory,'phases.json'),canonical(phases));fs.writeFileSync(join(directory,'identity.json'),canonical({receipt:{grant:{schema:'CTRL004-RUNTIME-GRANT/v2'}}}));fs.writeFileSync(join(directory,'result.json'),canonical({status:'RUNTIME_FAILED',task_state_claim:'NONE'}));
+ return {directory,phases,comparison,comparisonPath,names};
+}
+test('F01 strict canonical reader rejects duplicate keys, hidden 513 rows, padding, UTF-8 and false failure COMPLETE',()=>{
+ for(const name of ['noop','restore']){
+  const f=strictFingerprintFixture({relations:[{name:'grants',rls:true}]},{relations:[{name:'grants',rls:false}]},name),raw=canonical(f.comparison);
+  assert.deepEqual(verifyFingerprintComparisonEvidence(f.directory,f.phases,name),f.comparison);
+  assert.equal(verifyCtrl004Evidence(f.directory,{allowFailure:true}).fingerprint_diagnostics,'COMPLETE');
+  const variants={
+   duplicate_top:'{"equal":true,'+raw.slice(1),
+   duplicate_nested:raw.replace('"value":true','"value":false,"value":true'),
+   duplicate_differences_hidden_513:'{"differences":'+JSON.stringify(Array(513).fill(f.comparison.differences[0]))+','+raw.slice(1),
+   whitespace_1MiB:raw+' '.repeat(1048576),
+   rows_513:canonical({...f.comparison,differences:Array(513).fill(f.comparison.differences[0])}),
+   duplicate_row:canonical({...f.comparison,differences:[...f.comparison.differences,...f.comparison.differences]}),
+   wrong_value:canonical({...f.comparison,differences:[{...f.comparison.differences[0],old:{present:true,value:false}}]}),
+   unknown_field:canonical({...f.comparison,hidden:true}),
+   wrong_size:canonical({...f.comparison,serialized_bytes:f.comparison.serialized_bytes+1}),
+   wrong_bound:canonical({...f.comparison,limits:{...f.comparison.limits,serialized_bytes:8388608}}),
+   invalid_utf8:Buffer.concat([Buffer.from(raw),Buffer.from([0xff])]),
+   noncanonical:JSON.stringify(f.comparison),
+  };
+  for(const [label,bytes]of Object.entries(variants)){
+   assert.notDeepEqual(bytes,raw,label);fs.writeFileSync(f.comparisonPath,bytes);fs.writeFileSync(join(f.directory,'preserved-'+label+'.json'),bytes);
+   assert.throws(()=>verifyFingerprintComparisonEvidence(f.directory,f.phases,name),undefined,label);
+   const failure=verifyCtrl004Evidence(f.directory,{allowFailure:true});assert.equal(failure.fingerprint_diagnostics,'INCOMPLETE',label);assert.ok(failure.fingerprint_diagnostic_error,label);
+  }
+  fs.writeFileSync(f.comparisonPath,raw);const payloadPath=join(f.directory,f.names[0]+'.json'),payloadRaw=fs.readFileSync(payloadPath,'utf8');
+  for(const bytes of ['{"payload":{},'+payloadRaw.slice(1),payloadRaw.replace('"rls":true','"rls":false,"rls":true'),payloadRaw+' '.repeat(1048576)]){
+   fs.writeFileSync(payloadPath,bytes);assert.throws(()=>verifyFingerprintComparisonEvidence(f.directory,f.phases,name));assert.equal(verifyCtrl004Evidence(f.directory,{allowFailure:true}).fingerprint_diagnostics,'INCOMPLETE');
+  }
+  const record=JSON.parse(payloadRaw);for(const changed of [{...record,payload_utf8_bytes:record.payload_utf8_bytes+1},{...record,digest:'0'.repeat(64)},{...record,extra:true}]){fs.writeFileSync(payloadPath,canonical(changed));assert.throws(()=>verifyFingerprintComparisonEvidence(f.directory,f.phases,name));}
+ }
+ for(const raw of ['{"x":1,"x":2}','{"x":{"n":1,"n":2}}','{"x":1,"\\u0078":2}','{"x":9007199254740993}','{"x":1e999}','{"x":"\\ud800"}']){
+  assert.throws(()=>readCtrl004FingerprintJSON(raw));assert.throws(()=>parseCtrl004FingerprintEvidence('ctrl004-components:'+raw+'\nctrl004-fingerprint:'+sha(raw)+'\n'));
+ }
+ assert.deepEqual(readCtrl004FingerprintJSON('{"x": 1.00}',{canonicalRequired:false}),{x:1});
+ assert.throws(()=>readCtrl004FingerprintJSON(Buffer.from([0xc0,0xaf])));
+});
+test('F02 exact 10285024-byte legacy comparison becomes a bounded verifiable prefix',()=>{
+ const key='k'.repeat(20000),a={[key]:Object.fromEntries(Array.from({length:512},(_,i)=>['x'+i,i]))},b={[key]:Object.fromEntries(Array.from({length:512},(_,i)=>['x'+i,i+1]))};
+ assert.equal(Buffer.byteLength(JSON.stringify(a)),25418);assert.equal(Buffer.byteLength(JSON.stringify(b)),25420);
+ const legacy={schema:'CTRL004-FINGERPRINT-COMPARISON/v2',before_digest:sha(JSON.stringify(a)),after_digest:sha(JSON.stringify(b)),equal:false,complete:true,overflow:false,overflow_at_least:0,differences:Object.keys(a[key]).sort().map(k=>({path:'/'+key+'/'+k,old:{present:true,value:a[key][k]},new:{present:true,value:b[key][k]}}))};
+ assert.equal(Buffer.byteLength(JSON.stringify(legacy)),10285024);
+ const f=strictFingerprintFixture(a,b),r=verifyFingerprintComparisonEvidence(f.directory,f.phases,'restore');
+ assert.equal(r.complete,false);assert.equal(r.overflow,true);assert.equal(r.truncation.reason,'PATH_BYTES');assert.equal(r.truncation.path_overflow,true);assert.equal(r.differences.length,0);
+ assert.equal(r.serialized_bytes,fs.statSync(f.comparisonPath).size);assert.ok(r.serialized_bytes<FINGERPRINT_LIMITS.comparison_bytes);assert.equal(verifyCtrl004Evidence(f.directory,{allowFailure:true}).fingerprint_diagnostics,'INCOMPLETE');
+ fs.writeFileSync(join(f.directory,'preserved-legacy-10285024.json'),JSON.stringify(legacy));
+});
+test('F02 cumulative serialized-byte, UTF-8 path, depth and row bounds reconstruct exactly',()=>{
+ const key='k'.repeat(1000),a={[key]:Object.fromEntries(Array.from({length:512},(_,i)=>['x'+i,i]))},b={[key]:Object.fromEntries(Array.from({length:512},(_,i)=>['x'+i,i+1]))};
+ const f=strictFingerprintFixture(a,b),r=verifyFingerprintComparisonEvidence(f.directory,f.phases,'restore');
+ assert.equal(r.truncation.reason,'BYTE_LIMIT');assert.equal(r.truncation.byte_overflow,true);assert.ok(r.differences.length>1&&r.differences.length<512);assert.equal(r.overflow_at_least,r.differences.length+1);assert.equal(r.serialized_bytes,fs.statSync(f.comparisonPath).size);assert.ok(r.serialized_bytes<=FINGERPRINT_LIMITS.comparison_bytes);
+ const all=Object.keys(a[key]).sort();assert.deepEqual(r.differences.map(d=>d.path),all.slice(0,r.differences.length).map(k=>'/'+key+'/'+k));assert.equal(r.truncation.next_path_sha256,sha('/'+key+'/'+all[r.differences.length]));
+ for(const changed of [{...r,complete:true},{...r,truncation:{...r.truncation,byte_overflow:false}},{...r,differences:[...r.differences].reverse()},{...r,differences:r.differences.slice(1)}]){fs.writeFileSync(f.comparisonPath,canonical(changed));assert.throws(()=>verifyFingerprintComparisonEvidence(f.directory,f.phases,'restore'));}
+ const nested=(depth,value)=>depth?{x:nested(depth-1,value)}:value;
+ for(const [a,b,reason]of [[nested(33,1),nested(33,2),'PATH_DEPTH'],[{['é'.repeat(512)]:1},{['é'.repeat(512)]:2},'PATH_BYTES'],[{x:'a'.repeat(262100)},{x:'b'.repeat(262100)},'BYTE_LIMIT']]){const f=strictFingerprintFixture(a,b),r=verifyFingerprintComparisonEvidence(f.directory,f.phases,'restore');assert.equal(r.truncation.reason,reason);assert.equal(r.complete,false);assert.equal(r.serialized_bytes,fs.statSync(f.comparisonPath).size);assert.equal(verifyCtrl004Evidence(f.directory,{allowFailure:true}).fingerprint_diagnostics,'INCOMPLETE');}
+ const sparse=Object.fromEntries(Array.from({length:513},(_,i)=>['f'+i,i])),changed=Object.fromEntries(Object.entries(sparse).map(([k,v])=>[k,v+1]));const rows=strictFingerprintFixture(sparse,changed);assert.equal(rows.comparison.truncation.reason,'ROW_LIMIT');assert.equal(rows.comparison.differences.length,512);
+ const pointers=strictFingerprintFixture({'a~/b':{x:null}},{'a~/b':{y:false}});assert.deepEqual(pointers.comparison.differences.map(d=>d.path),['/a~0~1b/x','/a~0~1b/y']);assert.equal(pointers.comparison.complete,true);
+ assert.ok(2*FINGERPRINT_LIMITS.comparison_bytes+4*FINGERPRINT_LIMITS.payload_record_bytes<8388608/2);
 });
 
 test('semantic fingerprint model ignores only ACL/config order and NULL/default ACL representation',()=>{

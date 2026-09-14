@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import {join,dirname,resolve,relative,isAbsolute} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {verifyCaptureTree} from '../../scripts/test-ctrl003-r1-runtime.mjs';
-import {PHASES,SQL_PHASES,verifyPhaseOrder,selectAuthority,canonical,sha,parseCtrl004Fingerprint,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence} from './ctrl004-runtime-contract.mjs';
+import {PHASES,SQL_PHASES,verifyPhaseOrder,selectAuthority,canonical,sha,parseCtrl004Fingerprint,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,readCtrl004FingerprintJSON,FINGERPRINT_LIMITS} from './ctrl004-runtime-contract.mjs';
 import {verifyBootstrapCapture,BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,parseDenialState} from './ctrl004-source-contract.mjs';
 export function verifyBootstrapEvidence(r,id){return verifyBootstrapCapture(r,id);}
 import {verifyRequiredOperations,orderRecords,operationCounts} from './ctrl004-operations.mjs';
@@ -10,18 +10,23 @@ const listFiles=directory=>{const out=[];if(fs.lstatSync(directory).isSymbolicLi
 const safeRelative=p=>typeof p==='string'&&/^[A-Za-z0-9._/-]+$/.test(p)&&!isAbsolute(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
 const strictJSON=b=>{const s=Buffer.isBuffer(b)?b.toString():b,v=JSON.parse(s);if(JSON.stringify(v)!==s)throw Error('noncanonical transport manifest');return v;};
 const read=p=>JSON.parse(fs.readFileSync(p));
+function fingerprintBytes(path,maxBytes){
+ const fd=fs.openSync(path,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
+ try{const stat=fs.fstatSync(fd);if(!stat.isFile()||stat.size>maxBytes)throw Error('fingerprint evidence raw-byte bound');const bytes=Buffer.alloc(maxBytes+1);let size=0,n;while(size<bytes.length&&(n=fs.readSync(fd,bytes,size,bytes.length-size,null))>0)size+=n;if(size>maxBytes)throw Error('fingerprint evidence raw-byte bound');return bytes.subarray(0,size);}finally{fs.closeSync(fd);}
+}
+const fingerprintJSON=(path,maxBytes)=>readCtrl004FingerprintJSON(fingerprintBytes(path,maxBytes),{maxBytes});
 function fingerprintPayloadEvidence(directory,phases,name){
- const phase=phases.find(p=>p.name===name);if(!phase)throw Error('fingerprint phase missing '+name);
- const metadata=phase.capture_paths.map(p=>join(directory,p)).filter(p=>p.endsWith('/metadata.json')).map(p=>({...read(p),path:p})),record=metadata.find(m=>m.command==='psql');
- if(!record)throw Error('fingerprint psql capture missing '+name);
- const parsed=parseCtrl004FingerprintEvidence(fs.readFileSync(join(dirname(record.path),'stdout.bin'),'utf8')),saved=read(join(directory,name+'.json')),expected={schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase:name,digest:parsed.digest,payload:parsed.payload,payload_utf8_bytes:parsed.bytes,task_state_claim:'NONE'};
+ const matches=phases.filter(p=>p.name===name),phase=matches[0];if(matches.length!==1||!Array.isArray(phase.capture_paths)||phase.capture_paths.some(p=>!safeRelative(p))||new Set(phase.capture_paths).size!==phase.capture_paths.length)throw Error('fingerprint phase missing or ambiguous '+name);
+ const records=phase.capture_paths.map(p=>join(directory,p)).filter(p=>p.endsWith('/metadata.json')).map(p=>({...read(p),path:p})).filter(m=>m.command==='psql');
+ if(records.length!==1)throw Error('fingerprint psql capture missing or ambiguous '+name);const record=records[0];
+ const parsed=parseCtrl004FingerprintEvidence(fingerprintBytes(join(dirname(record.path),'stdout.bin'),FINGERPRINT_LIMITS.stdout_bytes)),saved=fingerprintJSON(join(directory,name+'.json'),FINGERPRINT_LIMITS.payload_record_bytes),expected={schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase:name,digest:parsed.digest,payload:parsed.payload,payload_utf8_bytes:parsed.bytes,task_state_claim:'NONE'};
  if(canonical(saved)!==canonical(expected))throw Error('canonical fingerprint payload evidence mismatch '+name);
  return parsed;
 }
 export function verifyFingerprintComparisonEvidence(directory,phases,name){
  const pair=name==='noop'?['fingerprint-before-noop','fingerprint-after-noop']:name==='restore'?['fingerprint-before-backup','fingerprint-after-restore']:null;
  if(!pair)throw Error('invalid fingerprint comparison name');
- const before=fingerprintPayloadEvidence(directory,phases,pair[0]),after=fingerprintPayloadEvidence(directory,phases,pair[1]),expected={...compareCtrl004FingerprintEvidence(before,after),task_state_claim:'NONE'},saved=read(join(directory,'fingerprint-comparison-'+name+'.json'));
+ const before=fingerprintPayloadEvidence(directory,phases,pair[0]),after=fingerprintPayloadEvidence(directory,phases,pair[1]),expected={...compareCtrl004FingerprintEvidence(before,after),task_state_claim:'NONE'},saved=fingerprintJSON(join(directory,'fingerprint-comparison-'+name+'.json'),FINGERPRINT_LIMITS.comparison_bytes);
  if(canonical(saved)!==canonical(expected))throw Error('fingerprint comparison evidence mismatch '+name);
  return expected;
 }
@@ -45,7 +50,7 @@ function inspectFailedEvidence(directory,all){
  const linkage=verifyFailureCaptureLinkage(phases,paths),registries=all.filter(p=>p.endsWith('/capture-inventory.json'));let captureIntegrity=registries.length?'COMPLETE':'NOT_STARTED',captureError=null;
  try{for(const p of registries)verifyCaptureTree(dirname(p));}catch(error){captureIntegrity='INCOMPLETE';captureError=error.message;}
  let fingerprintDiagnostics='NOT_APPLICABLE',fingerprintDiagnosticError=null;
- try{const identity=read(join(directory,'identity.json')),failed=phases.find(p=>p.status==='FAILED');if(identity.receipt?.grant?.schema==='CTRL004-RUNTIME-GRANT/v2'&&['fingerprint-after-noop','fingerprint-after-restore'].includes(failed?.name)){const comparison=verifyFingerprintComparisonEvidence(directory,phases,failed.name==='fingerprint-after-noop'?'noop':'restore');if(comparison.equal)throw Error('failed fingerprint phase has equal comparison');fingerprintDiagnostics='COMPLETE';}}
+ try{const identity=read(join(directory,'identity.json')),failed=phases.find(p=>p.status==='FAILED');if(identity.receipt?.grant?.schema==='CTRL004-RUNTIME-GRANT/v2'&&['fingerprint-after-noop','fingerprint-after-restore'].includes(failed?.name)){const comparison=verifyFingerprintComparisonEvidence(directory,phases,failed.name==='fingerprint-after-noop'?'noop':'restore');if(comparison.equal)throw Error('failed fingerprint phase has equal comparison');if(!comparison.complete)throw Error('verified bounded fingerprint prefix: '+comparison.truncation.reason);fingerprintDiagnostics='COMPLETE';}}
  catch(error){fingerprintDiagnostics='INCOMPLETE';fingerprintDiagnosticError=error.message;}
  return {status:'PRESERVED_FAILURE_NOT_COMPLETE_PROOF',runtime_complete:false,capture_integrity:captureIntegrity,capture_error:captureError,phase_linkage:linkage,fingerprint_diagnostics:fingerprintDiagnostics,fingerprint_diagnostic_error:fingerprintDiagnosticError};
 }
@@ -96,9 +101,7 @@ export function verifyCtrl004Evidence(directory,{allowFailure=false}={}){
  const denialSummary=read(join(directory,'bootstrap-denials.json'));
  if(denialSummary.status!=='COMPLETE'||denialSummary.database!==DENIAL_DATABASE||denialSummary.positive_install_phase!=='install'||denialSummary.clone_absent!==true||denialSummary.primary_unchanged!==true||denialSummary.task_state_claim!=='NONE'||canonical(denialSummary.cases.map(x=>x.id))!==canonical(DENIAL_CASES)||denialSummary.cases.some(x=>x.status!=='COMPLETE'||x.baseline!==x.after))throw Error('native denial suite summary incomplete');
  const fp=name=>{const m=phaseRecords(phases.find(p=>p.name===name)).find(m=>m.command==='psql');return parseCtrl004Fingerprint(fs.readFileSync(join(dirname(m.path),'stdout.bin'),'utf8'));};
- const fpEvidence=name=>{const m=phaseRecords(phases.find(p=>p.name===name)).find(m=>m.command==='psql'),parsed=parseCtrl004FingerprintEvidence(fs.readFileSync(join(dirname(m.path),'stdout.bin'),'utf8')),saved=read(join(directory,name+'.json')),expected={schema:'CTRL004-CANONICAL-FINGERPRINT/v1',phase:name,digest:parsed.digest,payload:parsed.payload,payload_utf8_bytes:parsed.bytes,task_state_claim:'NONE'};if(canonical(saved)!==canonical(expected))throw Error('canonical fingerprint payload evidence mismatch '+name);return parsed;};
- const noopBefore=fpEvidence('fingerprint-before-noop'),noopAfter=fpEvidence('fingerprint-after-noop'),restoreBefore=fpEvidence('fingerprint-before-backup'),restoreAfter=fpEvidence('fingerprint-after-restore');
- for(const [name,before,after] of [['noop',noopBefore,noopAfter],['restore',restoreBefore,restoreAfter]]){const expected={...compareCtrl004FingerprintEvidence(before,after),task_state_claim:'NONE'};if(canonical(read(join(directory,'fingerprint-comparison-'+name+'.json')))!==canonical(expected)||!expected.equal||expected.differences.length)throw Error(name+' fingerprint changed or comparison evidence mismatch');}
+ for(const name of ['noop','restore']){const expected=verifyFingerprintComparisonEvidence(directory,phases,name);if(!expected.equal||!expected.complete||expected.differences.length)throw Error(name+' fingerprint changed or comparison evidence mismatch');}
  const receipts=all.filter(p=>relative(directory,p).startsWith('authority-reads/')).map(read),batches=new Map();
  if(!receipts.length||receipts.length>grant.max_github_reads||receipts.length>operationCounts().github_get_max||grant.max_github_reads<operationCounts().github_required_reserve)throw Error('authority request allocation');
  for(const r of receipts){if(r.status!=='COMPLETE'||!Number.isInteger(r.page)||typeof r.response_body!=='string'||sha(r.response_body)!==r.response_sha256||Buffer.byteLength(r.response_body)!==r.response_bytes)throw Error('incomplete authority read');const b=batches.get(r.batch_id)??[];b.push(r);batches.set(r.batch_id,b);}
