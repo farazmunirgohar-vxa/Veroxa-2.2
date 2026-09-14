@@ -870,3 +870,136 @@ test('semantic fingerprint model ignores only ACL/config order and NULL/default 
  const changes=[x=>x.schemas[0].owner='other',x=>x.schemas[0].acl=[grantA],x=>x.relations[0].rls=false,x=>x.columns[0].name='other',x=>x.columns[0].acl=[grantA],x=>x.data.grants[0].status='cancelled',x=>x.functions[0].definition='RETURN 2',x=>x.functions[0].sql_body='RETURN 2',x=>x.functions[0].transform_types=['integer'],x=>x.constraints[0]='CHECK false',x=>x.policies[0].roles=['PUBLIC'],x=>x.policies[0].permissive=false,x=>x.triggers[0].name='other',x=>x.triggers[0].enabled='D',x=>x.functions[0].acl[0].is_grantable=true,x=>x.functions[0].config[0]='search_path=public'];
  for(const change of changes){const changed=structuredClone(state);change(changed);assert.notEqual(normalize(state),normalize(changed));}
 });
+
+// Recovery successor: lost uncheckpointed work is not reused or claimed accepted.
+import {spawnSync as recoverySpawn} from 'node:child_process';
+import {buildActivatedCtrl004Workflow,validateActivatedCtrl004Workflow} from '../../scripts/validate-ctrl004.mjs';
+import {validateRuntimeIdentifiers} from './ctrl004-runtime-contract.mjs';
+import {validateSourceManifestReservation} from './ctrl004-runtime-contract.mjs';
+import {validateRuntimeSourceInventory} from '../../scripts/test-ctrl004-postgres.mjs';
+import {validateEvidenceSourceManifest} from './ctrl004-evidence.mjs';
+const recoverySource='11428217a0234ae2aaa048d8b364df6705c50fe9';
+const recoveryIds={authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260914-006',commandId:'VXA-CMD-CTRL004-RUNTIME-20260914-006'};
+const recoveryWorkflow=()=>buildActivatedCtrl004Workflow({sourceCommit:recoverySource,...recoveryIds});
+test('recovery successor binds full externally supplied source, exact workflow bytes and mode',()=>{
+ const bytes=recoveryWorkflow();assert.equal(validateActivatedCtrl004Workflow(bytes,'100644',recoverySource),true);
+ for(const expected of [undefined,'',recoverySource.slice(0,8),recoverySource.slice(0,8)+'f'.repeat(32),'f'.repeat(40)])assert.throws(()=>validateActivatedCtrl004Workflow(bytes,'100644',expected));
+ for(const mode of ['100755','120000','040000'])assert.throws(()=>validateActivatedCtrl004Workflow(bytes,mode,recoverySource));
+ for(const sourceCommit of [recoverySource.slice(0,8)+'f'.repeat(32),'f'.repeat(40)])assert.throws(()=>validateActivatedCtrl004Workflow(buildActivatedCtrl004Workflow({sourceCommit,...recoveryIds}),'100644',recoverySource));
+ assert.throws(()=>validateActivatedCtrl004Workflow(Buffer.from('name: wrong\non: push\njobs: {}\n'),'100644',recoverySource));
+});
+test('recovery successor requires real matching date and number in both identifiers',()=>{
+ for(const date of ['20260914','20280229','00010101'])for(const suffix of ['006','007','999'])assert.deepEqual(validateRuntimeIdentifiers('VXA-AUTH-CTRL004-RUNTIME-'+date+'-'+suffix,'VXA-CMD-CTRL004-RUNTIME-'+date+'-'+suffix),{date,suffix});
+ for(const date of ['20261399','20260229','20260431','00000101','20260900'])assert.throws(()=>validateRuntimeIdentifiers('VXA-AUTH-CTRL004-RUNTIME-'+date+'-006','VXA-CMD-CTRL004-RUNTIME-'+date+'-006'));
+ for(const suffix of ['003','004','005','6','BOGUS','006-extra','1000'])assert.throws(()=>validateRuntimeIdentifiers('VXA-AUTH-CTRL004-RUNTIME-20260914-'+suffix,'VXA-CMD-CTRL004-RUNTIME-20260914-'+suffix));
+ for(const commandId of ['VXA-CMD-CTRL004-RUNTIME-20260914-007','VXA-CMD-CTRL004-RUNTIME-20260915-006','VXA-CMD-CTRL004-RUNTIME-20261399-006'])assert.throws(()=>validateRuntimeIdentifiers(recoveryIds.authorizationId,commandId));
+});
+test('recovery successor actual PR11 authority selection rejects coordinated invalid identifiers',()=>{
+ const base=authorityFixture();
+ const select=(auth,command)=>{
+  const f=structuredClone(base);f.env.CTRL004_AUTHORIZATION_ID=auth;f.event.pull_request.number=11;
+  Object.assign(f.review,{authorization_id:auth,command_id:command,pr:11});
+  Object.assign(f.grant,{authorization_id:auth,command_id:command,pr:11});
+  for(const c of [f.reviewComment,f.comment])c.html_url=c.html_url.replace('/pull/6#','/pull/11#');
+  f.reviewComment.body=canonical(f.review);f.grant.activation_review_body_sha256=sha(f.reviewComment.body);f.comment.body=canonical(f.grant);
+  return selectAuthority([[f.reviewComment,f.comment]],f.event,f.env,f.now);
+ };
+ for(const suffix of ['006','007'])assert.equal(select('VXA-AUTH-CTRL004-RUNTIME-20260914-'+suffix,'VXA-CMD-CTRL004-RUNTIME-20260914-'+suffix).grant.pr,11);
+ const badPairs=[['20261399-006','20261399-006'],['20260229-006','20260229-006'],['20260914-006','20260914-007'],['20260914-006','20260914-003'],['20260914-006','BOGUS'],['20260914-006','20260915-006'],['20260913-004','20260913-004'],['20260914-005','20260914-005'],['20260914-006','20261399-006']];
+ for(const [a,c]of badPairs)assert.throws(()=>select('VXA-AUTH-CTRL004-RUNTIME-'+a,'VXA-CMD-CTRL004-RUNTIME-'+c),undefined,a+'/'+c);
+});
+test('recovery successor runtime and evidence callers supply authenticated full source',()=>{
+ const expected="['scripts/validate-ctrl004.mjs','--allow-activated-workflow','--expected-source-commit',grant.source_commit]";
+ assert.ok(runnerSource.includes(expected));assert.ok(evidenceSource.includes(expected));
+ assert.ok(runnerSource.includes('validateRuntimeSourceInventory({grant,ok,readFile:read,sourceRoot:root,save})'));
+ assert.ok(evidenceSource.includes('validateEvidenceSourceManifest(source,grant)'));
+ assert.ok(runnerSource.includes("!==grant.head+' '+grant.activation_parent"));
+});
+const recoveryCandidateRoot=fileURLToPath(new URL('../../',import.meta.url));
+const recoveryInventory=(()=>{const rows=[];const walk=(directory,prefix='')=>{for(const entry of fs.readdirSync(directory,{withFileTypes:true})){if(entry.name==='.git')continue;const relativePath=prefix?prefix+'/'+entry.name:entry.name,path=join(directory,entry.name);if(entry.isSymbolicLink())throw Error('test candidate symlink');if(entry.isDirectory())walk(path,relativePath);else if(entry.isFile()&&relativePath!=='.github/workflows/ctrl004.yml'){const bytes=fs.readFileSync(path);rows.push({path:relativePath,bytes:bytes.length,sha256:sha(bytes)});}else if(!entry.isFile())throw Error('test candidate non-file');}};walk(recoveryCandidateRoot);return rows.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);})();
+function exerciseActualRuntimeSourceCaller(rows,{sourceRoot=recoveryCandidateRoot,manifestSha256=sha(canonical(rows)),actualValidator=false}={}){
+ const workflow=recoveryWorkflow(),grant={head:'a'.repeat(40),tree:'b'.repeat(40),activation_parent:recoverySource,source_commit:recoverySource,source_tree:'c'.repeat(40),source_manifest_sha256:manifestSha256,workflow_sha256:sha(workflow)},calls=[];
+ const sourceNames=rows.map(row=>row.path),headNames=[...sourceNames,'.github/workflows/ctrl004.yml'].sort();
+ const readFile=path=>path===join(sourceRoot,'.github/workflows/ctrl004.yml')?workflow:fs.readFileSync(path);
+ const ok=(command,args,options={})=>{
+  calls.push({command,args});
+  if(command==='node'){
+   if(actualValidator){const result=recoverySpawn(process.execPath,[join(sourceRoot,args[0]),...args.slice(1)],{cwd:sourceRoot,encoding:'utf8',maxBuffer:8*1024*1024});if(result.status!==0)throw Error('actual validator rejected: '+result.stderr);return {stdout:result.stdout};}
+   return {stdout:canonical({status:'CTRL004_SOURCE_CHECKS_COMPLETE_AWAITING_AUDIT'})};
+  }
+  assert.equal(command,'git');
+  if(args[0]==='rev-parse')return {stdout:(args[1]==='HEAD'?grant.head:args[1]==='HEAD^{tree}'?grant.tree:grant.source_tree)+'\n'};
+  if(args[0]==='rev-list')return {stdout:grant.head+' '+grant.activation_parent+'\n'};
+  if(args[0]==='status'||args[0]==='merge-base')return {stdout:''};
+  if(args[0]==='ls-tree')return {stdout:(args.at(-1)==='HEAD'?headNames:sourceNames).join('\n')+'\n'};
+  if(args[0]==='show'){const path=args[1].slice(grant.source_commit.length+1),row=rows.find(item=>item.path===path);if(!row)throw Error('unexpected source path');const bytes=path==='zz-malicious-extra.txt'?Buffer.alloc(0):fs.readFileSync(join(sourceRoot,path));return {stdout:bytes};}
+  throw Error('unexpected source caller command');
+ };
+ const saved=[];const result=validateRuntimeSourceInventory({grant,ok,readFile,sourceRoot,save:(path,value)=>saved.push({path,value})});
+ return {calls,saved,result,grant};
+}
+test('real source and evidence callers have resource bounds without a stale semantic file-count ceiling',()=>{
+ assert.equal(recoveryInventory.length,324,'exact repair4 successor inventory includes preserved repair3 HOLD');
+ for(const count of [320,321,323,recoveryInventory.length]){
+  const rows=recoveryInventory.slice(0,count),runtime=exerciseActualRuntimeSourceCaller(rows);
+  assert.equal(runtime.result.sourceFiles.length,count);assert.equal(runtime.calls.filter(call=>call.command==='node').length,1);
+  assert.equal(runtime.saved.length,1);assert.deepEqual(runtime.saved[0].value,rows);
+  assert.equal(validateEvidenceSourceManifest(rows,runtime.grant).files,count);
+ }
+ const exact=exerciseActualRuntimeSourceCaller(recoveryInventory);assert.equal(exact.result.names.length,recoveryInventory.length+1);
+ const mismatch=structuredClone(recoveryInventory);mismatch[0].sha256='f'.repeat(64);assert.throws(()=>validateEvidenceSourceManifest(mismatch,exact.grant));
+ assert.throws(()=>validateEvidenceSourceManifest(recoveryInventory.slice(1),exact.grant));
+ const extra=[...recoveryInventory,{path:'zz-malicious-extra.txt',bytes:0,sha256:sha(Buffer.alloc(0))}];assert.throws(()=>validateEvidenceSourceManifest(extra,exact.grant));
+ assert.throws(()=>exerciseActualRuntimeSourceCaller(extra,{manifestSha256:exact.grant.source_manifest_sha256}));
+ assert.throws(()=>validateSourceManifestReservation([recoveryInventory[0],recoveryInventory[0]],sha(canonical([recoveryInventory[0],recoveryInventory[0]]))));
+ const oversize=[{path:'large.bin',bytes:8388609,sha256:'f'.repeat(64)}];assert.throws(()=>validateEvidenceSourceManifest(oversize,{source_manifest_sha256:sha(canonical(oversize))}));
+ const oversizedManifest=Array.from({length:260},(_,i)=>({path:String(i).padStart(3,'0')+'-'+('a'.repeat(4080)),bytes:0,sha256:'f'.repeat(64)}));assert.ok(Buffer.byteLength(canonical(oversizedManifest))>1048576);assert.throws(()=>validateEvidenceSourceManifest(oversizedManifest,{source_manifest_sha256:sha(canonical(oversizedManifest))}));
+});
+test('real source caller reaches the actual closed validator for exact activated, extra and missing inventories',()=>{
+ const evidence=process.env.CTRL004_TIME_TEST_EVIDENCE_DIR;assert.ok(evidence&&evidence.startsWith('/'));
+ const work=fs.mkdtempSync(join(evidence,'actual-source-caller-')),copy=join(work,'candidate');fs.cpSync(recoveryCandidateRoot,copy,{recursive:true});
+ const workflowPath=join(copy,'.github/workflows/ctrl004.yml');fs.mkdirSync(dirname(workflowPath),{recursive:true});fs.writeFileSync(workflowPath,recoveryWorkflow());
+ const exact=exerciseActualRuntimeSourceCaller(recoveryInventory,{sourceRoot:copy,actualValidator:true});assert.equal(exact.calls.filter(call=>call.command==='node').length,1);
+ const extraPath=join(copy,'zz-malicious-extra.txt');fs.writeFileSync(extraPath,'');const extra=[...recoveryInventory,{path:'zz-malicious-extra.txt',bytes:0,sha256:sha(Buffer.alloc(0))}];assert.throws(()=>exerciseActualRuntimeSourceCaller(extra,{sourceRoot:copy,manifestSha256:sha(canonical(extra)),actualValidator:true}),/actual validator rejected/);fs.unlinkSync(extraPath);
+ const holdPath='docs/evidence/ctrl004-fixture-recovery-20260912/activation-006-recovery-successor-20260914/REPAIR3_HOLD.json',missing=recoveryInventory.filter(row=>row.path!==holdPath);fs.unlinkSync(join(copy,holdPath));assert.throws(()=>exerciseActualRuntimeSourceCaller(missing,{sourceRoot:copy,manifestSha256:sha(canonical(missing)),actualValidator:true}),/actual validator rejected/);
+});
+test('recovery successor actual validator rejects source, workflow, path, count, mode and identifier attacks',()=>{
+ const evidence=process.env.CTRL004_TIME_TEST_EVIDENCE_DIR;
+ assert.ok(evidence&&evidence.startsWith('/'),'fresh absolute external evidence directory required');
+ const candidate=fileURLToPath(new URL('../../',import.meta.url));assert.ok(!evidence.startsWith(candidate));
+ const work=fs.mkdtempSync(join(evidence,'recovery-cli-')),copy=join(work,'candidate');fs.cpSync(candidate,copy,{recursive:true});
+ const workflowPath=join(copy,'.github/workflows/ctrl004.yml'),validator=join(copy,'scripts/validate-ctrl004.mjs');
+ fs.rmSync(workflowPath,{force:true});const bytes=recoveryWorkflow();
+ const results=[];
+ const run=(name,expectedExit,args=[])=>{
+  const argv=[validator,...args],r=recoverySpawn(process.execPath,argv,{cwd:copy,encoding:'utf8',maxBuffer:8*1024*1024});
+  fs.writeFileSync(join(work,name+'.log'),r.stdout+r.stderr);results.push({name,argv,exit:r.status,signal:r.signal,expected:expectedExit,output_sha256:sha(r.stdout+r.stderr)});
+  fs.writeFileSync(join(work,'results.json'),canonical(results));assert.equal(r.signal,null,name);assert.equal(r.status,expectedExit,name+'\n'+r.stderr);
+ };
+ const args=['--allow-activated-workflow','--expected-source-commit',recoverySource];
+ run('inert-exact',0);fs.writeFileSync(workflowPath,bytes,{mode:0o644});fs.chmodSync(workflowPath,0o644);run('activated-exact',0,args);
+ run('missing-binding',1,['--allow-activated-workflow']);run('prefix-binding',1,['--allow-activated-workflow','--expected-source-commit',recoverySource.slice(0,8)]);
+ run('wrong-external-binding',1,['--allow-activated-workflow','--expected-source-commit','f'.repeat(40)]);
+ run('activation-not-allowed',1);
+ for(const [name,text]of [
+  ['wrong-push','name: wrong\non: push\njobs: {}\n'],
+  ['same-prefix-source',bytes.toString().replaceAll(recoverySource,recoverySource.slice(0,8)+'f'.repeat(32))],
+  ['coordinated-source',bytes.toString().replaceAll(recoverySource,'f'.repeat(40))],
+  ['invalid-calendar',bytes.toString().replaceAll('20260914-006','20261399-006')],
+  ['mismatched-command',bytes.toString().replace(recoveryIds.commandId,'VXA-CMD-CTRL004-RUNTIME-20260914-007')],
+  ['lower-command',bytes.toString().replace(recoveryIds.commandId,'VXA-CMD-CTRL004-RUNTIME-20260914-003')],
+  ['malformed-command',bytes.toString().replace(recoveryIds.commandId,'VXA-CMD-CTRL004-RUNTIME-BOGUS')],
+  ['wrong-pr',bytes.toString().replace('number == 11','number == 12')],
+  ['wrong-predecessor',bytes.toString().replaceAll('20260914-005','20260913-004')],
+  ['wrong-trigger',bytes.toString().replace('types: [synchronize]','types: [opened]')],
+  ['increased-read-ceiling',bytes.toString().replace("'2000'","'2001'")],
+  ['extra-workflow-content',bytes.toString()+'# additional\n']
+ ]){fs.writeFileSync(workflowPath,text);run(name,1,args);}
+ fs.writeFileSync(workflowPath,bytes);fs.chmodSync(workflowPath,0o755);run('executable-workflow',1,args);fs.chmodSync(workflowPath,0o644);
+ for(const [name,p]of [['second-workflow','.github/workflows/other.yml'],['alternate-workflow','.github/workflows/ctrl004.yaml'],['unrelated','unrelated.txt'],['arbitrary-evidence','docs/evidence/ctrl004-fixture-recovery-20260912/arbitrary.json']]){
+  const file=join(copy,p);fs.writeFileSync(file,'unexpected');run(name,1,args);fs.unlinkSync(file);
+ }
+ const required=join(copy,'docs/evidence/ctrl004-fixture-recovery-20260912/activation-006-recovery-successor-20260914/REPAIR2_HOLD.json'),raw=fs.readFileSync(required);
+ fs.unlinkSync(required);run('missing-required-count-minus-one',1,args);const extra=join(copy,'docs/evidence/ctrl004-fixture-recovery-20260912/arbitrary.json');fs.writeFileSync(extra,raw);run('same-count-prefix-substitution',1,args);fs.unlinkSync(extra);fs.writeFileSync(required,Buffer.concat([raw,Buffer.from('\n')]));run('changed-preserved-hold',1,args);fs.writeFileSync(required,raw);
+ fs.writeFileSync(workflowPath,buildActivatedCtrl004Workflow({sourceCommit:recoverySource,authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260915-007',commandId:'VXA-CMD-CTRL004-RUNTIME-20260915-007'}));run('valid-future007',0,args);
+});

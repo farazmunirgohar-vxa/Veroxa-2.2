@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {performance} from 'node:perf_hooks';
 import {createBoundaryCapture,transportEvidence,cleanupDisposable,verifySuiteInventory} from './test-ctrl003-r1-runtime.mjs';
 import {suiteOperations,verifyOperations} from '../ci/regressions/ctrl003-completion-phase-contract.mjs';
-import {IMAGE,PHASES,SQL_PHASES,canonical,sha,parseCtrl004Fingerprint,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,validateGrant,verifyPhaseOrder,validateSourceTree} from '../ci/regressions/ctrl004-runtime-contract.mjs';
+import {IMAGE,PHASES,SQL_PHASES,canonical,sha,parseCtrl004Fingerprint,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,validateGrant,verifyPhaseOrder,validateSourceTree,validateSourceManifestReservation} from '../ci/regressions/ctrl004-runtime-contract.mjs';
 import {verifyCtrl004Evidence,decodeCtrl004Evidence} from '../ci/regressions/ctrl004-evidence.mjs';
 import {verifyBootstrapCapture,BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,parseDenialState} from '../ci/regressions/ctrl004-source-contract.mjs';
 export function verifyBootstrapResult(r,id){return verifyBootstrapCapture(r,id);}
@@ -75,6 +75,22 @@ export function saveAndEnforceFingerprintComparison({before,after,name,expectedD
 const self=fileURLToPath(import.meta.url),root=resolve(dirname(self),'..');
 const read=p=>fs.readFileSync(p),json=p=>JSON.parse(read(p));
 const files=d=>{const result=[];for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=join(d,e.name);if(e.isSymbolicLink())throw Error('symlink evidence');if(e.isDirectory())result.push(...files(p));else if(e.isFile())result.push(p);else throw Error('unsupported evidence entry');}return result.sort();};
+// This is the real source-phase caller. Tests may supply inert command/read
+// adapters, but they exercise this exact predicate and its validator callback.
+export function validateRuntimeSourceInventory({grant,ok,readFile=read,sourceRoot=root,save,validateTree=validateSourceTree}){
+ if(ok('git',['rev-parse','HEAD']).stdout.trim()!==grant.head||ok('git',['rev-parse','HEAD^{tree}']).stdout.trim()!==grant.tree||ok('git',['rev-list','--parents','-n','1','HEAD']).stdout.trim()!==grant.head+' '+grant.activation_parent||ok('git',['status','--porcelain']).stdout.trim())throw Error('runtime source identity/sole-parent/cleanliness');
+ ok('git',['merge-base','--is-ancestor',grant.source_commit,grant.head]);
+ if(ok('git',['rev-parse',grant.source_commit+'^{tree}']).stdout.trim()!==grant.source_tree)throw Error('audited source tree');
+ const rawNames=ok('git',['ls-tree','-r','--name-only',grant.source_commit]).stdout.trim();
+ const sourceNames=rawNames?rawNames.split('\n').sort():[];
+ const sourceFiles=sourceNames.map(path=>{const b=ok('git',['show',grant.source_commit+':'+path],{encoding:undefined}).stdout;return {path,bytes:b.length,sha256:sha(b)};});
+ validateSourceManifestReservation(sourceFiles,grant.source_manifest_sha256);
+ const rawHeadNames=ok('git',['ls-tree','-r','--name-only','HEAD']).stdout.trim();
+ const names=rawHeadNames?rawHeadNames.split('\n').sort():[];const map=new Map(names.map(p=>[p,readFile(join(sourceRoot,p))]));
+ validateTree(map,sourceFiles,sha(readFile(join(sourceRoot,'.github/workflows/ctrl004.yml'))),grant);save('source-manifest.json',sourceFiles);
+ ok('node',['scripts/validate-ctrl004.mjs','--allow-activated-workflow','--expected-source-commit',grant.source_commit]);
+ return {sourceFiles,names};
+}
 export async function main(){
  if(process.versions.node!=='24.19.0'||process.env.CTRL004_LIVE_RUNTIME!=='YES')throw Error('separate live runtime authority required; exact Node24.19.0');
  const evidence=process.env.CTRL004_RUNTIME_EVIDENCE_DIR;if(!isAbsolute(evidence??''))throw Error('absolute evidence path required');
@@ -106,18 +122,9 @@ export async function main(){
  const directRecords=()=>files(evidence).filter(p=>p.endsWith('/metadata.json')).map(p=>({...json(p),record_path:p}));
  try{
   await phase('admission',()=>{receipt=authority();grant=receipt.grant;const now=Date.now();hardEnd=Math.min(Date.parse(grant.expires_at),now+grant.max_job_ms,Number(process.env.CTRL004_JOB_DEADLINE_EPOCH_MS));if(!Number.isSafeInteger(hardEnd)||hardEnd>now+1200000)throw Error('missing conservative job deadline');workEnd=hardEnd-120000;monotonicEnd=performance.now()+(workEnd-now);if(workEnd<=now)throw Error('insufficient admitted runtime');process.env.CTRL004_ADMITTED_GRANT_SHA256=receipt.body_sha256;process.env.CTRL004_WORK_DEADLINE_EPOCH_MS=String(workEnd);save('identity.json',{receipt,run_id:process.env.GITHUB_RUN_ID,run_attempt:process.env.GITHUB_RUN_ATTEMPT,root,hard_end:hardEnd,work_end:workEnd,task_state_claim:'NONE'});save('plan.json',{phases:PHASES,sql_phases:SQL_PHASES,task_state_claim:'NONE'});});
-  await phase('source',()=>{
-   if(ok('git',['rev-parse','HEAD']).stdout.trim()!==grant.head||ok('git',['rev-parse','HEAD^{tree}']).stdout.trim()!==grant.tree||ok('git',['rev-list','--parents','-n','1','HEAD']).stdout.trim()!==grant.head+' '+grant.activation_parent||ok('git',['status','--porcelain']).stdout.trim())throw Error('runtime source identity/sole-parent/cleanliness');
-   ok('git',['merge-base','--is-ancestor',grant.source_commit,grant.head]);
-   if(ok('git',['rev-parse',grant.source_commit+'^{tree}']).stdout.trim()!==grant.source_tree)throw Error('audited source tree');
-   const sourceNames=ok('git',['ls-tree','-r','--name-only',grant.source_commit]).stdout.trim().split('\n').sort();
-   if(sourceNames.length>320)throw Error('source file inventory exceeds closed transport reserve');
-   const sourceFiles=sourceNames.map(path=>{const b=ok('git',['show',grant.source_commit+':'+path],{encoding:undefined}).stdout;return {path,bytes:b.length,sha256:sha(b)};});
-   if(sourceFiles.reduce((n,f)=>n+f.bytes,0)>8388608)throw Error('source bytes exceed 8 MiB transport reserve');
-   const names=ok('git',['ls-tree','-r','--name-only','HEAD']).stdout.trim().split('\n').sort();const map=new Map(names.map(p=>[p,read(join(root,p))]));
-   validateSourceTree(map,sourceFiles,sha(read(join(root,'.github/workflows/ctrl004.yml'))),grant);save('source-manifest.json',sourceFiles);
-   ok('node',['scripts/validate-ctrl004.mjs','--allow-activated-workflow']);
-  });
+	  await phase('source',()=>{
+	   validateRuntimeSourceInventory({grant,ok,readFile:read,sourceRoot:root,save});
+	  });
   await phase('start',async()=>{
    ok('docker',['pull',IMAGE],{timeout:90000});containerName=`ctrl004-${process.env.GITHUB_RUN_ID}`;if(!/^ctrl004-[0-9]+$/.test(containerName))throw Error('run identity invalid');
    const r=ok('docker',['run','--name',containerName,'--detach','--rm','--publish','127.0.0.1:5432:5432','--env','POSTGRES_HOST_AUTH_METHOD=trust','--env','POSTGRES_DB=ctrl003_ci',IMAGE]);container=r.stdout.trim();if(!/^[a-f0-9]{64}$/.test(container))throw Error('invalid container');

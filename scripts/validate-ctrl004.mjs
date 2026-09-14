@@ -3,12 +3,57 @@ import {resolve,join,relative,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {validateSql} from '../ci/regressions/ctrl004-source-contract.mjs';
-import {canonical} from '../ci/regressions/ctrl004-runtime-contract.mjs';
+import {canonical,validateRuntimeIdentifiers} from '../ci/regressions/ctrl004-runtime-contract.mjs';
 import {validateFixtureSource} from '../ci/regressions/ctrl004-fixture-source-checks.mjs';
 const root=resolve(import.meta.dirname,'..'),prefix='docs/evidence/ctrl004-source-20260910';
 const sha=b=>createHash('sha256').update(b).digest('hex'),read=p=>fs.readFileSync(join(root,p));
 const list=d=>{const a=[];for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.name==='.git')continue;const p=join(d,e.name);if(e.isSymbolicLink())throw Error('source symlink forbidden');if(e.isDirectory())a.push(...list(p));else if(e.isFile())a.push(relative(root,p));}return a.sort();};
 const runtimeRepairPath='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-sequence-recovery-20260913';
+const recoveryPrefix='docs/evidence/ctrl004-fixture-recovery-20260912/activation-006-recovery-successor-20260914';
+const recoveryEvidence=new Map([
+ [recoveryPrefix+'/PREPARATION_FAILURE.json',[4423,'66309db27e945f56b86b8f533f19a39ef2b062adb7b2bf431a7515b33779b49c']],
+ [recoveryPrefix+'/REPAIR1_HOLD.json',[53780,'8a24064bcd84915e4c4c319f99c1f06bf8c840797d708adba241371c1e5a3bc1']],
+ [recoveryPrefix+'/REPAIR2_HOLD.json',[512027,'1d76db4b19390bf8f908fdc24369f88aac4cda94be95803df7670e2232af7e80']],
+ [recoveryPrefix+'/REPAIR3_HOLD.json',[832990,'2f1bcca799889dfa362512f156e719fa85cdf81cf9b139fe1a1b7754a4e06d19']]
+]);
+const recoveryMutable=new Set(['scripts/validate-ctrl004.mjs','ci/regressions/ctrl004-tests.mjs','ci/regressions/ctrl004-runtime-contract.mjs','ci/regressions/ctrl004-boundary-tests.mjs','scripts/test-ctrl004-postgres.mjs','ci/regressions/ctrl004-evidence.mjs','docs/evidence/ctrl004-source-20260910/RUNTIME_CONTRACT.md']);
+export function buildActivatedCtrl004Workflow({sourceCommit,authorizationId,commandId}){
+ if(typeof sourceCommit!=='string'||!/^[0-9a-f]{40}$/.test(sourceCommit))throw Error('full external expected source commit required');
+ validateRuntimeIdentifiers(authorizationId,commandId);
+ let text=read(prefix+'/ctrl004-workflow.yml.txt').toString();
+ const edits=[
+  ['# INERT SOURCE-ONLY TEXT. Activation is a separately reviewed source change.\n# Replace only the documented future PR, authorization ID and API-read allocation.',`# One-use reviewed activation from exact source ${sourceCommit}.\n# Grant v2; predecessor VXA-AUTH-CTRL004-RUNTIME-20260914-005 / VXA-CMD-CTRL004-RUNTIME-20260914-005.\n# Consumed004 and005 remain closed; review must precede grant and ref update.`],
+  ['github.event.pull_request.number == 0','github.event.pull_request.number == 11'],
+  ['github.event.after == github.event.pull_request.head.sha',`github.head_ref == 'build/gate1-ctrl004-runtime-recovery-20260913-001' &&\n      github.event.before == '${sourceCommit}' &&\n      github.event.after == github.event.pull_request.head.sha`],
+  ["CTRL004_AUTHORIZATION_ID: 'NO_RUNTIME_AUTHORITY'",`CTRL004_AUTHORIZATION_ID: '${authorizationId}'\n      CTRL004_COMMAND_ID: '${commandId}'`],
+  ["CTRL004_MAX_GITHUB_READS: '0'","CTRL004_MAX_GITHUB_READS: '2000'"]
+ ];
+ for(const [before,after]of edits){const parts=text.split(before);if(parts.length!==2)throw Error('activation template occurrence');text=parts.join(after);}
+ return Buffer.from(text);
+}
+export function validateActivatedCtrl004Workflow(bytes,mode,expectedSourceCommit){
+ if(mode!=='100644')throw Error('activated workflow mode must be 100644');
+ if(typeof expectedSourceCommit!=='string'||!/^[0-9a-f]{40}$/.test(expectedSourceCommit))throw Error('full external expected source commit required');
+ const text=bytes.toString(),auth=[...text.matchAll(/^      CTRL004_AUTHORIZATION_ID: '([^']+)'$/gm)],command=[...text.matchAll(/^      CTRL004_COMMAND_ID: '([^']+)'$/gm)];
+ if(auth.length!==1||command.length!==1)throw Error('exact workflow identifier fields required');
+ const expected=buildActivatedCtrl004Workflow({sourceCommit:expectedSourceCommit,authorizationId:auth[0][1],commandId:command[0][1]});
+ if(!bytes.equals(expected))throw Error('activated workflow exact content and external source contract');
+ return true;
+}
+export function validateRecoveryInventory(names,{allowActivatedWorkflow=false,expectedSourceCommit}={}){
+ for(const [p,[size,digest]]of recoveryEvidence){const b=read(p);if(b.length!==size||sha(b)!==digest)throw Error('exact recovery evidence identity '+p);}
+ const rows=JSON.parse(read(recoveryPrefix+'/REPAIR2_HOLD.json')).parent.rows;
+ const expected=[...rows.map(r=>r.path),...recoveryEvidence.keys()].sort();
+ if(rows.length!==320)throw Error('exact accepted source parent inventory');
+ const workflowPath='.github/workflows/ctrl004.yml',active=names.includes(workflowPath),inert=names.filter(p=>p!==workflowPath);
+ if(canonical(inert)!==canonical(expected))throw Error('exact closed inert source inventory');
+ if(active){
+  if(!allowActivatedWorkflow)throw Error('runnable workflow in source candidate');
+  validateActivatedCtrl004Workflow(read(workflowPath),(fs.statSync(join(root,workflowPath)).mode&0o111)?'100755':'100644',expectedSourceCommit);
+ }
+ for(const r of rows){if(recoveryMutable.has(r.path))continue;const b=read(r.path),mode=(fs.statSync(join(root,r.path)).mode&0o111)?'100755':'100644';if(b.length!==r.bytes||sha(b)!==r.sha256||mode!==r.mode)throw Error('accepted source immutable byte/mode '+r.path);}
+ return {inert_files:inert.length,activated:active};
+}
 const runtimeBeforePath=runtimeRepairPath+'/before/db/tests/ctrl004_bootstrap_denials.sql';
 const runtimeFailurePath=runtimeRepairPath+'/RUNTIME_FAILURE.json';
 const runtimeFailureSha256='10753c910d1f12c08ffa18fde5c11d2b6ca1510936ffa341d5b932c52cf617c9';
@@ -102,14 +147,15 @@ export function validateRun005AclFailureEvidence(bytes){
  const failure=JSON.parse(bytes);if(failure.run_id!==34795368192||failure.authority_005!=='CONSUMED_NO_RERUN'||failure.task_state_claim!=='NONE')throw Error('run005 failure state');
  return true;
 }
-export function validateSource(){
+export function validateSource({allowActivatedWorkflow=false,expectedSourceCommit}={}){
  if(process.versions.node!=='24.19.0')throw Error('exact Node24.19.0 required');
  const failures=[],check=(p,m)=>{if(!p)failures.push(m);};
  const bytes=read(prefix+'/PREDECESSOR_INVENTORY.json');check(sha(bytes)==='2211d79f4a4279f11ad14931ee046e529a5a8a546a5d881aaf2bd11121a0e239','predecessor inventory immutable identity');
  const predecessor=JSON.parse(bytes),history=JSON.parse(read(prefix+'/HISTORY_MANIFEST.json'));
  const names=list(root),known=new Set(predecessor.files.map(f=>f.path)),forward=new Set(predecessor.mutable_forward_paths);
+ validateRecoveryInventory(names,{allowActivatedWorkflow,expectedSourceCommit});
  const repairPrefix='docs/evidence/ctrl004-fixture-recovery-20260912';
- const allowed=p=>known.has(p)||p.startsWith(prefix+'/')||p.startsWith(repairPrefix+'/')||/^db\/migrations\/004_build_control_action_authority\.sql$/.test(p)||/^db\/bootstrap\/bootstrap_ctrl004\.psql$/.test(p)||/^db\/tests\/(004_ctrl004|ctrl004_[a-z0-9_]+)\.sql$/.test(p)||/^scripts\/(validate-ctrl004|test-ctrl004-postgres)\.mjs$/.test(p)||/^ci\/regressions\/ctrl004-[a-z0-9-]+\.mjs$/.test(p)||p==='docs/tasks/CTRL-004.json'||(process.argv.includes('--allow-activated-workflow')&&p==='.github/workflows/ctrl004.yml');
+ const allowed=p=>known.has(p)||p.startsWith(prefix+'/')||p.startsWith(repairPrefix+'/')||/^db\/migrations\/004_build_control_action_authority\.sql$/.test(p)||/^db\/bootstrap\/bootstrap_ctrl004\.psql$/.test(p)||/^db\/tests\/(004_ctrl004|ctrl004_[a-z0-9_]+)\.sql$/.test(p)||/^scripts\/(validate-ctrl004|test-ctrl004-postgres)\.mjs$/.test(p)||/^ci\/regressions\/ctrl004-[a-z0-9-]+\.mjs$/.test(p)||p==='docs/tasks/CTRL-004.json'||(allowActivatedWorkflow&&p==='.github/workflows/ctrl004.yml');
  // Complete failed-activation closure, including every earlier repair/history byte.
  const repairBaselineBytes=read(repairPrefix+'/BASELINE_MANIFEST.json');
  check(sha(repairBaselineBytes)==='ed909cfc18874179a214ff4fc235cd0556fb793a860a6c7a4943ac0dcb8726bc'&&repairBaselineBytes.length===68104,'exact failed activation manifest identity');
@@ -161,7 +207,7 @@ export function validateSource(){
  const prior=JSON.parse(priorBytes),priorNames=new Set(prior.map(f=>f.path));
  const revised=new Set(['db/tests/ctrl004_bootstrap_denials.sql','ci/regressions/ctrl004-fixture-source-checks.mjs','ci/regressions/ctrl004-tests.mjs','scripts/validate-ctrl004.mjs']);
  check(prior.length===267,'complete first-specimen inventory');
- for(const p of names)check(priorNames.has(p)||p.startsWith(revision+'/')||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p.startsWith(run004RepairPath+'/')||p.startsWith(forwardRepairPath+'/')||p.startsWith(forwardRepair2Path+'/')||p==='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json'||p==='.github/workflows/ctrl004.yml','revision2/focused/boundary/runtime-only added paths '+p);
+ for(const p of names)check(priorNames.has(p)||p.startsWith(revision+'/')||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p.startsWith(run004RepairPath+'/')||p.startsWith(forwardRepairPath+'/')||p.startsWith(forwardRepair2Path+'/')||p==='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json'||recoveryEvidence.has(p)||p==='.github/workflows/ctrl004.yml','revision2/focused/boundary/runtime-only added paths '+p);
  for(const f of prior){
   const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):revised.has(f.path)?revision+'/before/'+f.path:f.path;
   check(names.includes(p),'missing first-specimen byte '+p);if(!names.includes(p))continue;
@@ -179,7 +225,7 @@ export function validateSource(){
  check(sha(focusedBytes)==="821cbb0cf292e878d87b0205a0ecb0e7cda9888e2dbe6fd783156240a40de2b3"&&focusedBytes.length===75795,'focused exact285 manifest identity');
  const focusedPrior=JSON.parse(focusedBytes),focusedNames=new Set(focusedPrior.map(f=>f.path));
  check(focusedPrior.length===285,'focused full285 source inventory');
- for(const p of names)check(focusedNames.has(p)||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p.startsWith(run004RepairPath+'/')||p.startsWith(forwardRepairPath+'/')||p.startsWith(forwardRepair2Path+'/')||p==='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json'||p==='.github/workflows/ctrl004.yml','focused/boundary/runtime-only new path '+p);
+ for(const p of names)check(focusedNames.has(p)||p.startsWith(focused+'/')||p.startsWith(boundary+'/')||p.startsWith(runtimeRepair+'/')||p.startsWith(defaultAclRepair+'/')||p.startsWith(run004RepairPath+'/')||p.startsWith(forwardRepairPath+'/')||p.startsWith(forwardRepair2Path+'/')||p==='docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json'||recoveryEvidence.has(p)||p==='.github/workflows/ctrl004.yml','focused/boundary/runtime-only new path '+p);
  for(const f of focusedPrior){
   const p=f.path==='db/tests/ctrl004_bootstrap_denials.sql'?runtimeBefore:f.path==='db/tests/ctrl004_fingerprint.sql'?run004BeforePath:forwardMutable.has(f.path)?forwardBefore(f.path):revised.has(f.path)?focused+'/before/'+f.path:f.path;
   check(names.includes(p),'missing focused predecessor '+p);if(!names.includes(p))continue;
@@ -207,7 +253,7 @@ export function validateSource(){
  }
  try{validateRun005AclFailureEvidence(read('docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json'));}catch(e){failures.push(e.message);}
  check(canonical(names.filter(p=>p.startsWith('docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/')))===canonical(['docs/evidence/ctrl004-fixture-recovery-20260912/runtime-run005-acl-recovery-20260914/RUNTIME_FAILURE.json']),'exact run005 failure evidence inventory');
- check(names.length<=320,'fixture recovery source count ceiling');
+ check(names.filter(p=>p!=='.github/workflows/ctrl004.yml').length===320+recoveryEvidence.size,'fixture recovery derived exact inert source inventory');
  try{validateFixtureSource(read('db/tests/ctrl004_bootstrap_denials.sql').toString());}catch(e){failures.push(e.message);}
  for(const p of names)check(allowed(p),'out-of-scope source path '+p);
  for(const f of predecessor.files){const path=forward.has(f.path)?prefix+'/history/'+f.path:f.path;check(names.includes(path),'missing predecessor '+f.path);if(!names.includes(path))continue;
@@ -225,7 +271,7 @@ export function validateSource(){
  for(const p of jsonRoutes){const x=JSON.parse(read(p));for(const k of ['record_id','record_type','version','status','owner','created_at','updated_at','supersedes','superseded_by'])check(Object.hasOwn(x,k),'record lacks '+k+' '+p);check(x.task_pass_claim===false&&x.runtime_proof==='NOT_YET_EXECUTED'&&x.gate_count.accepted===3&&x.gate_count.total===8,'forward status '+p);}
  check(JSON.parse(read('docs/tasks/CTRL-004.json')).status==='IMPLEMENTED_AWAITING_ACCEPTANCE','CTRL004 task must await acceptance');
  for(const p of ['AGENTS.md','README.md','docs/ACTIVE_DOCS_INDEX.md'])check(read(p).toString().includes('3/8')&&read(p).toString().includes('Prompt Launcher is retired')&&read(p).toString().includes('NOT YET EXECUTED'),'routing posture '+p);
- check(!names.includes('.github/workflows/ctrl004.yml')||process.argv.includes('--allow-activated-workflow'),'runnable workflow in source candidate');
+ check(!names.includes('.github/workflows/ctrl004.yml')||allowActivatedWorkflow,'runnable workflow in source candidate');
  try{validateSql(read('db/migrations/004_build_control_action_authority.sql').toString());}catch(e){failures.push(e.message);}
  const workflow=read(prefix+'/ctrl004-workflow.yml.txt').toString();check(workflow.includes('github.event.pull_request.number == 0')&&workflow.includes('contents: read')&&workflow.includes('issues: read')&&workflow.includes('pull-requests: read')&&!/workflow_dispatch|pull_request_target|schedule:|push:/.test(workflow),'inert workflow trigger/permissions');
  const runtimeContract=read('ci/regressions/ctrl004-runtime-contract.mjs').toString(),adapter=read('ci/regressions/ctrl004-authority-adapter.mjs').toString(),runner=read('scripts/test-ctrl004-postgres.mjs').toString(),evidenceVerifier=read('ci/regressions/ctrl004-evidence.mjs').toString(),runtimeDoc=read(prefix+'/RUNTIME_CONTRACT.md').toString();
@@ -243,4 +289,8 @@ export function validateSource(){
  if(failures.length)throw Error(failures.join('\n'));
  return {status:'CTRL004_SOURCE_CHECKS_COMPLETE_AWAITING_AUDIT',immutable_predecessor_files:predecessor.files.length,source_files:names.length,sql_executed:false,task_state_claim:'NONE'};
 }
-if(process.argv[1]&&resolve(process.argv[1])===resolve(import.meta.filename))console.log(JSON.stringify(validateSource()));
+if(process.argv[1]&&resolve(process.argv[1])===resolve(import.meta.filename)){
+ const args=process.argv.slice(2);let allowActivatedWorkflow=false,expectedSourceCommit;
+ while(args.length){const arg=args.shift();if(arg==='--allow-activated-workflow'&&!allowActivatedWorkflow)allowActivatedWorkflow=true;else if(arg==='--expected-source-commit'&&expectedSourceCommit===undefined)expectedSourceCommit=args.shift();else throw Error('unknown or duplicate validator option');}
+ console.log(JSON.stringify(validateSource({allowActivatedWorkflow,expectedSourceCommit})));
+}

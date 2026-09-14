@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import {join,dirname,resolve,relative,isAbsolute} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {verifyCaptureTree} from '../../scripts/test-ctrl003-r1-runtime.mjs';
-import {PHASES,SQL_PHASES,verifyPhaseOrder,selectAuthority,canonical,sha,parseCtrl004Fingerprint,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,readCtrl004FingerprintJSON,FINGERPRINT_LIMITS} from './ctrl004-runtime-contract.mjs';
+import {PHASES,SQL_PHASES,verifyPhaseOrder,selectAuthority,canonical,sha,parseCtrl004Fingerprint,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,readCtrl004FingerprintJSON,FINGERPRINT_LIMITS,validateSourceManifestReservation} from './ctrl004-runtime-contract.mjs';
 import {verifyBootstrapCapture,BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,parseDenialState} from './ctrl004-source-contract.mjs';
 export function verifyBootstrapEvidence(r,id){return verifyBootstrapCapture(r,id);}
 import {verifyRequiredOperations,orderRecords,operationCounts} from './ctrl004-operations.mjs';
@@ -34,6 +34,10 @@ export function validateTransportReservation({source,authority,other}){
  if(![source,authority,other].every(n=>Number.isSafeInteger(n)&&n>=0)||source>8388608||authority>16777216||other>8388608||source+authority+other>33554432)throw Error('complete proof exceeds source/authority/other transport reservation');
  return true;
 }
+// Complete evidence admission uses the same digest/shape/resource contract as
+// the live source phase. Inventory size is derived from the bound manifest;
+// path closure is then proved by the exact captured git and validator calls.
+export function validateEvidenceSourceManifest(source,grant){return validateSourceManifestReservation(source,grant?.source_manifest_sha256);}
 export function verifyFailureCaptureLinkage(phases,metadataPaths){
  const modern=phases.some(p=>p.schema==='CTRL004_PHASE_CAPTURE/v2'),seen=new Set(),actual=new Set(metadataPaths);
  if(actual.size!==metadataPaths.length)throw Error('duplicate raw failure capture');
@@ -68,13 +72,13 @@ export function verifyCtrl004Evidence(directory,{allowFailure=false}={}){
  const payload=p=>phaseRecords(p).filter(m=>!m.args.includes('--authority-read'));
  const startRecords=payload(phases.find(p=>p.name==='start')),container=readStream(startRecords[1],'stdout').trim();
  if(!/^[a-f0-9]{64}$/.test(container))throw Error('container identity absent');
- const source=read(join(directory,'source-manifest.json'));if(source.length>320||source.reduce((n,f)=>n+f.bytes,0)>8388608||sha(canonical(source))!==grant.source_manifest_sha256)throw Error('source manifest binding');
+ const source=read(join(directory,'source-manifest.json'));validateEvidenceSourceManifest(source,grant);
  const migrationNames=['001_build_control_ctrl001.sql','002_build_control_program_dag.sql','003_build_control_coordinator_safety.sql','004_build_control_action_authority.sql'];
  const bindings={root:identity.root,run_id:identity.run_id,container,hashes:migrationNames.map(n=>source.find(f=>f.path==='db/migrations/'+n)?.sha256)};
  if(bindings.hashes.some(h=>!h))throw Error('migration hashes missing');
  for(const p of phases)if(!['source','admission'].includes(p.name))verifyRequiredOperations(p.name,bindings,payload(p),readStream);
  const sourceOps=payload(phases.find(p=>p.name==='source')),names=source.map(f=>f.path);
- const expectedSource=[['git',['rev-parse','HEAD'],grant.head],['git',['rev-parse','HEAD^{tree}'],grant.tree],['git',['rev-list','--parents','-n','1','HEAD'],grant.head+' '+grant.activation_parent],['git',['status','--porcelain'],''],['git',['merge-base','--is-ancestor',grant.source_commit,grant.head],''],['git',['rev-parse',grant.source_commit+'^{tree}'],grant.source_tree],['git',['ls-tree','-r','--name-only',grant.source_commit],names.join('\n')],...source.map(f=>['git',['show',grant.source_commit+':'+f.path],null,f]),['git',['ls-tree','-r','--name-only','HEAD'],[...names,'.github/workflows/ctrl004.yml'].sort().join('\n')],['node',['scripts/validate-ctrl004.mjs','--allow-activated-workflow'],null]];
+ const expectedSource=[['git',['rev-parse','HEAD'],grant.head],['git',['rev-parse','HEAD^{tree}'],grant.tree],['git',['rev-list','--parents','-n','1','HEAD'],grant.head+' '+grant.activation_parent],['git',['status','--porcelain'],''],['git',['merge-base','--is-ancestor',grant.source_commit,grant.head],''],['git',['rev-parse',grant.source_commit+'^{tree}'],grant.source_tree],['git',['ls-tree','-r','--name-only',grant.source_commit],names.join('\n')],...source.map(f=>['git',['show',grant.source_commit+':'+f.path],null,f]),['git',['ls-tree','-r','--name-only','HEAD'],[...names,'.github/workflows/ctrl004.yml'].sort().join('\n')],['node',['scripts/validate-ctrl004.mjs','--allow-activated-workflow','--expected-source-commit',grant.source_commit],null]];
  if(sourceOps.length!==expectedSource.length)throw Error('source operation inventory');
  for(let i=0;i<sourceOps.length;i++){const m=sourceOps[i],[command,args,value,file]=expectedSource[i],raw=fs.readFileSync(join(dirname(m.path),'stdout.bin'));if(m.command!==command||canonical(m.args)!==canonical(args)||m.exit_status!==0||m.cwd!==identity.root||value!==null&&raw.toString().trim()!==value||file&&(sha(raw)!==file.sha256||raw.length!==file.bytes))throw Error('source operation identity/output');}
  if(JSON.parse(readStream(sourceOps.at(-1),'stdout')).status!=='CTRL004_SOURCE_CHECKS_COMPLETE_AWAITING_AUDIT')throw Error('source validation evidence');

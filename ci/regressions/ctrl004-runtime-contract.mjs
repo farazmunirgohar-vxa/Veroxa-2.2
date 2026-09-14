@@ -12,6 +12,20 @@ export const MAX_PAGES=10;
 export const MAX_READS=2000;
 export const sha=b=>createHash('sha256').update(b).digest('hex');
 export const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+export const SOURCE_MANIFEST_LIMITS=Object.freeze({source_bytes:8388608,manifest_bytes:1048576,path_bytes:4096});
+export function validateSourceManifestReservation(source,expectedManifestSha256){
+ if(!Array.isArray(source)||!source.length||!/^[a-f0-9]{64}$/.test(expectedManifestSha256??''))throw Error('source manifest binding');
+ const encoded=canonical(source);
+ if(Buffer.byteLength(encoded)>SOURCE_MANIFEST_LIMITS.manifest_bytes)throw Error('source manifest resource bound');
+ let total=0,last='';
+ for(const row of source){
+  exact(row,['path','bytes','sha256']);
+  if(typeof row.path!=='string'||Buffer.byteLength(row.path)>SOURCE_MANIFEST_LIMITS.path_bytes||!/^[A-Za-z0-9._/-]+$/.test(row.path)||row.path.startsWith('/')||row.path.split('/').some(x=>!x||x==='.'||x==='..')||row.path<=last||!Number.isSafeInteger(row.bytes)||row.bytes<0||row.bytes>SOURCE_MANIFEST_LIMITS.source_bytes||!/^[a-f0-9]{64}$/.test(row.sha256))throw Error('source manifest inventory');
+  total+=row.bytes;if(!Number.isSafeInteger(total)||total>SOURCE_MANIFEST_LIMITS.source_bytes)throw Error('source bytes exceed 8 MiB transport reserve');last=row.path;
+ }
+ if(sha(encoded)!==expectedManifestSha256)throw Error('source manifest binding');
+ return {files:source.length,bytes:total,manifest_bytes:Buffer.byteLength(encoded)};
+}
 export const FINGERPRINT_LIMITS=Object.freeze({payload_bytes:262144,payload_record_bytes:263168,stdout_bytes:1048576,comparison_bytes:524288,differences:512,path_bytes:1024,path_depth:32,json_depth:128});
 const utf8=raw=>{
  const bytes=Buffer.isBuffer(raw)?raw:typeof raw==='string'&&raw.isWellFormed()?Buffer.from(raw):null;
@@ -112,6 +126,7 @@ export function validateGrant(g,event,env,now=Date.now()){
  exact(g,GRANT_KEYS);
  if(g.schema!=='CTRL004-RUNTIME-GRANT/v2'||g.sql_allowed!==true||g.status!=='active'||g.authorization_id!==env.CTRL004_AUTHORIZATION_ID||!/^VXA-AUTH-CTRL004-RUNTIME-[A-Z0-9-]+$/.test(g.authorization_id)||g.version!==2||!/^VXA-CMD-CTRL004-RUNTIME-[A-Z0-9-]+$/.test(g.command_id))throw Error('no exact runtime authority');
  if(g.predecessor_authorization_id!==CONSUMED_AUTHORIZATION_ID||g.predecessor_command_id!==CONSUMED_COMMAND_ID||g.authorization_id===CONSUMED_AUTHORIZATION_ID||g.command_id===CONSUMED_COMMAND_ID||g.authorization_id==='VXA-AUTH-CTRL004-RUNTIME-20260913-004'||g.command_id==='VXA-CMD-CTRL004-RUNTIME-20260913-004')throw Error('consumed runtime authority or predecessor binding');
+ validateRuntimeIdentifiers(g.authorization_id,g.command_id);
  const pr=event?.pull_request;
  if(g.repository!==REPOSITORY||g.repository_id!==REPOSITORY_ID||env.GITHUB_REPOSITORY!==REPOSITORY||event.repository?.id!==REPOSITORY_ID||event.repository?.full_name!==REPOSITORY||!pr||pr.number!==g.pr||!Number.isSafeInteger(g.pr)||g.pr<=5||pr.state!=='open'||pr.draft!==true||pr.head?.repo?.id!==REPOSITORY_ID||pr.base?.repo?.id!==REPOSITORY_ID||pr.head.repo.full_name!==REPOSITORY||pr.base.repo.full_name!==REPOSITORY)throw Error('repository/PR identity mismatch');
  if(g.event!=='synchronize'||event.action!=='synchronize'||env.GITHUB_EVENT_NAME!=='pull_request'||g.run_attempt!==1||env.GITHUB_RUN_ATTEMPT!=='1'||pr.head.sha!==g.head||event.after!==g.head||env.EXPECTED_HEAD_SHA!==g.head||pr.base.sha!==g.base_sha||pr.base.ref!==g.base_ref||pr.head.ref!==g.head_ref||g.base_ref!=='fix/ctrl003-r1-manual-runtime-20260909'||g.base_sha!==SOURCE_COMMIT)throw Error('event/source identity mismatch');
@@ -124,6 +139,12 @@ export function validateGrant(g,event,env,now=Date.now()){
  if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end||now<start||now>=end)throw Error('runtime grant expired or not yet active');
  if(g.hosted_invocations!==1||g.external_spend_usd!==0||g.postgres_image!==IMAGE||g.node_version!=='24.19.0'||!Number.isSafeInteger(g.max_job_ms)||g.max_job_ms<180000||g.max_job_ms>1200000||!Number.isSafeInteger(g.max_command_ms)||g.max_command_ms<1000||g.max_command_ms>180000||!Number.isSafeInteger(g.max_github_reads)||g.max_github_reads<1||g.max_github_reads>MAX_READS)throw Error('runtime resource/pin mismatch');
  return g;
+}
+export function validateRuntimeIdentifiers(authorizationId,commandId){
+ const a=/^VXA-AUTH-CTRL004-RUNTIME-(\d{8})-(\d{3})$/.exec(authorizationId),c=/^VXA-CMD-CTRL004-RUNTIME-(\d{8})-(\d{3})$/.exec(commandId);
+ if(!a||!c||a[1]!==c[1]||a[2]!==c[2]||Number(a[2])<6)throw Error('runtime identifiers require matching calendar date and suffix >=006');
+ parseGrantUtcTimestamp(`${a[1].slice(0,4)}-${a[1].slice(4,6)}-${a[1].slice(6,8)}T00:00:00Z`);
+ return {date:a[1],suffix:a[2]};
 }
 function validateCommentEnvelope(c,event,now,label){
  if(!Number.isSafeInteger(c.id)||c.id<=0||c.user?.id!==FOUNDER_ID||c.user?.login!=='farazmunirgohar-vxa'||c.author_association!=='OWNER'||c.performed_via_github_app?.id!==CONNECTOR_APP_ID||c.performed_via_github_app?.slug!==CONNECTOR_APP_SLUG)throw Error(label+' author/connector mismatch');
