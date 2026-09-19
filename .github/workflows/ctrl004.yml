@@ -1,0 +1,64 @@
+# One-use reviewed activation from exact source fb6f25ccc4bacca70f4bd73a5d3d5cd23062a2ef.
+# Grant v2; predecessor VXA-AUTH-CTRL004-RUNTIME-20260914-007 / VXA-CMD-CTRL004-RUNTIME-20260914-007.
+# Consumed004,005,007 remain closed; review must precede grant and ref update.
+name: CTRL-004 bounded disposable authorization proof
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [fix/ctrl003-r1-manual-runtime-20260909]
+    paths:
+      - .github/workflows/ctrl004.yml
+      - db/**
+      - scripts/test-ctrl004-postgres.mjs
+      - ci/regressions/ctrl004-*.mjs
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+concurrency:
+  group: ctrl004-runtime-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  runtime:
+    if: >-
+      github.event.action == 'synchronize' &&
+      github.run_attempt == 1 &&
+      github.event.pull_request.number == 11 &&
+      github.event.pull_request.state == 'open' &&
+      github.event.pull_request.draft == true &&
+      github.repository == 'farazmunirgohar-vxa/Veroxa-2.2' &&
+      github.event.pull_request.head.repo.id == 1353041974 &&
+      github.event.pull_request.base.repo.id == 1353041974 &&
+      github.base_ref == 'fix/ctrl003-r1-manual-runtime-20260909' &&
+      github.event.pull_request.base.sha == 'f6ef6f09f76fc6a519ac30f6d774043c0887d4de' &&
+      github.head_ref == 'build/gate1-ctrl004-runtime-recovery-20260913-001' &&
+      github.event.before == 'fb6f25ccc4bacca70f4bd73a5d3d5cd23062a2ef' &&
+      github.event.after == github.event.pull_request.head.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CTRL004_LIVE_RUNTIME: 'YES'
+      CTRL004_AUTHORIZATION_ID: 'VXA-AUTH-CTRL004-RUNTIME-20260919-013'
+      CTRL004_COMMAND_ID: 'VXA-CMD-CTRL004-RUNTIME-20260919-013'
+      CTRL004_MAX_GITHUB_READS: '2000'
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Establish conservative job deadline
+        run: echo "CTRL004_JOB_DEADLINE_EPOCH_MS=$(($(date +%s) * 1000 + 1080000))" >> "$GITHUB_ENV"
+      - name: Check out exact event head and audited history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Use exact Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.19.0
+      - name: Execute the independently admitted disposable proof
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CTRL004_RUNTIME_EVIDENCE_DIR: ${{ runner.temp }}/ctrl004-runtime-evidence
+        run: node scripts/test-ctrl004-postgres.mjs
+# No services start before the runner authenticates its separate future grant.
+# No writable token permissions, external provider, artifact upload or cache.
