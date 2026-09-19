@@ -22,8 +22,10 @@ export const MAX_READS=2000;
 export const sha=b=>createHash('sha256').update(b).digest('hex');
 export const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
 export const SOURCE_MANIFEST_LIMITS=Object.freeze({source_bytes:8388608,manifest_bytes:1048576,path_bytes:4096});
-export function validateSourceManifestReservation(source,expectedManifestSha256){
- if(!Array.isArray(source)||!source.length||!/^[a-f0-9]{64}$/.test(expectedManifestSha256??''))throw Error('source manifest binding');
+// Activation preparation and the live runtime caller must consume this same
+// canonical binding. Object insertion order is never a manifest identity.
+export function establishSourceManifestBinding(source){
+ if(!Array.isArray(source)||!source.length)throw Error('source manifest binding');
  const encoded=canonical(source);
  if(Buffer.byteLength(encoded)>SOURCE_MANIFEST_LIMITS.manifest_bytes)throw Error('source manifest resource bound');
  let total=0,last='';
@@ -32,8 +34,13 @@ export function validateSourceManifestReservation(source,expectedManifestSha256)
   if(typeof row.path!=='string'||Buffer.byteLength(row.path)>SOURCE_MANIFEST_LIMITS.path_bytes||!/^[A-Za-z0-9._/-]+$/.test(row.path)||row.path.startsWith('/')||row.path.split('/').some(x=>!x||x==='.'||x==='..')||row.path<=last||!Number.isSafeInteger(row.bytes)||row.bytes<0||row.bytes>SOURCE_MANIFEST_LIMITS.source_bytes||!/^[a-f0-9]{64}$/.test(row.sha256))throw Error('source manifest inventory');
   total+=row.bytes;if(!Number.isSafeInteger(total)||total>SOURCE_MANIFEST_LIMITS.source_bytes)throw Error('source bytes exceed 8 MiB transport reserve');last=row.path;
  }
- if(sha(encoded)!==expectedManifestSha256)throw Error('source manifest binding');
- return {files:source.length,bytes:total,manifest_bytes:Buffer.byteLength(encoded)};
+ return {manifest_sha256:sha(encoded),files:source.length,bytes:total,manifest_bytes:Buffer.byteLength(encoded)};
+}
+export function validateSourceManifestReservation(source,expectedManifestSha256){
+ if(!/^[a-f0-9]{64}$/.test(expectedManifestSha256??''))throw Error('source manifest binding');
+ const binding=establishSourceManifestBinding(source);
+ if(binding.manifest_sha256!==expectedManifestSha256)throw Error('source manifest binding');
+ return binding;
 }
 export const FINGERPRINT_LIMITS=Object.freeze({payload_bytes:262144,payload_record_bytes:263168,stdout_bytes:1048576,comparison_bytes:524288,differences:512,path_bytes:1024,path_depth:32,json_depth:128});
 const utf8=raw=>{
@@ -208,7 +215,7 @@ export const PHASES=Object.freeze(['admission','source','start','predecessor-001
 export const SQL_PHASES=Object.freeze({absence:'ctrl004_absent.sql',failure:'bootstrap_ctrl004.psql','failure-absence':'ctrl004_absent.sql',install:'bootstrap_ctrl004.psql','fingerprint-before-noop':'ctrl004_fingerprint.sql',noop:'bootstrap_ctrl004.psql','fingerprint-after-noop':'ctrl004_fingerprint.sql','checksum-conflict':'bootstrap_ctrl004.psql',setup:'ctrl004_setup.sql','role-forgery':'ctrl004_principal_forgery.sql',adversarial:'004_ctrl004.sql','race-setup':'ctrl004_race_setup.sql','race-verify':'ctrl004_race_verify.sql','fingerprint-before-backup':'ctrl004_fingerprint.sql','restore-catalog':'ctrl004_catalog_readback.sql','fingerprint-after-restore':'ctrl004_fingerprint.sql'});
 export function verifyPhaseOrder(phases){if(canonical(phases.map(p=>p.name))!==canonical(PHASES)||phases.some(p=>p.status!=='COMPLETE'))throw Error('runtime phase omitted, reordered, duplicated or failed');return true;}
 export function validateSourceTree(files,sourceFiles,workflowHash,grant){
- if(sha(canonical(sourceFiles))!==grant.source_manifest_sha256)throw Error('audited manifest digest mismatch');
+ if(establishSourceManifestBinding(sourceFiles).manifest_sha256!==grant.source_manifest_sha256)throw Error('audited manifest digest mismatch');
  const names=new Set(sourceFiles.map(x=>x.path));if(names.size!==sourceFiles.length)throw Error('duplicate audited path');
  for(const f of sourceFiles)if(!files.has(f.path)||sha(files.get(f.path))!==f.sha256||files.get(f.path).length!==f.bytes)throw Error('audited source changed: '+f.path);
  const extra=[...files.keys()].filter(x=>!names.has(x));

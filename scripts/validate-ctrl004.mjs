@@ -3,7 +3,7 @@ import {resolve,join,relative,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {validateSql} from '../ci/regressions/ctrl004-source-contract.mjs';
-import {canonical,validateRuntimeIdentifiers,validateRuntimeSuccessorIdentifiers,LATEST_PREDECESSOR_AUTHORIZATION_ID,LATEST_PREDECESSOR_COMMAND_ID,CONSUMED_RUNTIME_IDENTIFIERS} from '../ci/regressions/ctrl004-runtime-contract.mjs';
+import {canonical,establishSourceManifestBinding,validateRuntimeIdentifiers,validateRuntimeSuccessorIdentifiers,LATEST_PREDECESSOR_AUTHORIZATION_ID,LATEST_PREDECESSOR_COMMAND_ID,CONSUMED_RUNTIME_IDENTIFIERS} from '../ci/regressions/ctrl004-runtime-contract.mjs';
 import {validateFixtureSource} from '../ci/regressions/ctrl004-fixture-source-checks.mjs';
 const root=resolve(import.meta.dirname,'..'),prefix='docs/evidence/ctrl004-source-20260910';
 const sha=b=>createHash('sha256').update(b).digest('hex'),read=p=>fs.readFileSync(join(root,p));
@@ -54,6 +54,11 @@ export function buildActivatedCtrl004Workflow({sourceCommit,authorizationId,comm
  ];
  for(const [before,after]of edits){const parts=text.split(before);if(parts.length!==2)throw Error('activation template occurrence');text=parts.join(after);}
  return Buffer.from(text);
+}
+export function buildActivatedCtrl004WorkflowBinding({sourceCommit,authorizationId,commandId,sourceFiles}){
+ const workflow=buildActivatedCtrl004Workflow({sourceCommit,authorizationId,commandId});
+ const source=establishSourceManifestBinding(sourceFiles);
+ return {workflow,workflow_sha256:sha(workflow),source_manifest_sha256:source.manifest_sha256,source_files:source.files,source_bytes:source.bytes,source_manifest_bytes:source.manifest_bytes};
 }
 export function validateActivatedCtrl004Workflow(bytes,mode,expectedSourceCommit){
  if(mode!=='100644')throw Error('activated workflow mode must be 100644');
@@ -394,6 +399,8 @@ export function validateSource({allowActivatedWorkflow=false,expectedSourceCommi
  for(const part of ['CTRL004-RUNTIME-GRANT/v2','CTRL004-ACTIVATION-REVIEW/v1','activation_review_comment_id','activation_review_body_sha256','FRESH_INDEPENDENT_ACTIVATION_REVIEWER','NOT_DISPATCHED','reviewCreated>=grantCreated||grantCreated>=refUpdated',"LATEST_PREDECESSOR_AUTHORIZATION_ID='VXA-AUTH-CTRL004-RUNTIME-20260914-007'","LATEST_PREDECESSOR_COMMAND_ID='VXA-CMD-CTRL004-RUNTIME-20260914-007'","authorization_id:'VXA-AUTH-CTRL004-RUNTIME-20260913-004'","authorization_id:'VXA-AUTH-CTRL004-RUNTIME-20260914-005'",'consumedAuthorizationIds.has(authorizationId)||consumedCommandIds.has(commandId)','runtime authority must advance beyond latest predecessor','review.predecessor_authorization_id!==LATEST_PREDECESSOR_AUTHORIZATION_ID','review.predecessor_command_id!==LATEST_PREDECESSOR_COMMAND_ID','review.predecessor_authorization_id!==grant.predecessor_authorization_id','review.predecessor_command_id!==grant.predecessor_command_id'])check(runtimeContract.includes(part),'activation review admission '+part);
  const activationProbe=buildActivatedCtrl004Workflow({sourceCommit:'f'.repeat(40),authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260914-008',commandId:'VXA-CMD-CTRL004-RUNTIME-20260914-008'}).toString();
  check(activationProbe.includes(`predecessor ${LATEST_PREDECESSOR_AUTHORIZATION_ID} / ${LATEST_PREDECESSOR_COMMAND_ID}`)&&activationProbe.includes('Consumed004,005,007 remain closed'),'activation workflow predecessor007 binding');
+ const activationBindingProbe=buildActivatedCtrl004WorkflowBinding({sourceCommit:'f'.repeat(40),authorizationId:'VXA-AUTH-CTRL004-RUNTIME-20260914-008',commandId:'VXA-CMD-CTRL004-RUNTIME-20260914-008',sourceFiles:[{path:'probe',bytes:1,sha256:'f'.repeat(64)}]});
+ check(activationBindingProbe.source_manifest_sha256===sha(canonical([{path:'probe',bytes:1,sha256:'f'.repeat(64)}]))&&activationBindingProbe.workflow_sha256===sha(activationBindingProbe.workflow),'activation generator canonical source/workflow binding');
  check(adapter.includes('activation_review:{review:selected.review,comment_id:selected.review_comment.id,body_sha256:sha(selected.review_comment.body)'),'activation review receipt preservation');
  for(const part of ['parseCtrl004FingerprintEvidence','compareCtrl004FingerprintEvidence','saveAndEnforceFingerprintComparison',"save('fingerprint-comparison-'+name",'if(observedDigest!==expectedDigest||!comparison.equal)throw Error',"name:'noop'", "name:'restore'"])check(runner.includes(part),'diagnostic component preservation '+part);
  check(runner.indexOf("save('fingerprint-comparison-'+name")<runner.indexOf('if(observedDigest!==expectedDigest||!comparison.equal)throw Error'),'fingerprint comparison must save before inequality throw');

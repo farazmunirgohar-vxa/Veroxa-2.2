@@ -994,9 +994,9 @@ test('semantic fingerprint model ignores only ACL/config order and NULL/default 
 
 // Recovery successor: lost uncheckpointed work is not reused or claimed accepted.
 import {spawnSync as recoverySpawn} from 'node:child_process';
-import {buildActivatedCtrl004Workflow,validateActivatedCtrl004Workflow} from '../../scripts/validate-ctrl004.mjs';
+import {buildActivatedCtrl004Workflow,buildActivatedCtrl004WorkflowBinding,validateActivatedCtrl004Workflow} from '../../scripts/validate-ctrl004.mjs';
 import {validateRuntimeIdentifiers} from './ctrl004-runtime-contract.mjs';
-import {validateSourceManifestReservation} from './ctrl004-runtime-contract.mjs';
+import {establishSourceManifestBinding,validateSourceManifestReservation} from './ctrl004-runtime-contract.mjs';
 import {validateRuntimeSourceInventory} from '../../scripts/test-ctrl004-postgres.mjs';
 import {validateEvidenceSourceManifest} from './ctrl004-evidence.mjs';
 const recoverySource='11428217a0234ae2aaa048d8b364df6705c50fe9';
@@ -1059,6 +1059,24 @@ function exerciseActualRuntimeSourceCaller(rows,{sourceRoot=recoveryCandidateRoo
  const saved=[];const result=validateRuntimeSourceInventory({grant,ok,readFile,sourceRoot,save:(path,value)=>saved.push({path,value})});
  return {calls,saved,result,grant};
 }
+test('activation generator canonical manifest binding passes the actual runtime caller across key insertion orders',()=>{
+ const variants=[
+  recoveryInventory.map(({path,bytes,sha256})=>({path,bytes,sha256})),
+  recoveryInventory.map(({path,bytes,sha256})=>({bytes,path,sha256})),
+  recoveryInventory.map(({path,bytes,sha256})=>({sha256,path,bytes}))
+ ];
+ const bindings=variants.map(sourceFiles=>buildActivatedCtrl004WorkflowBinding({sourceCommit:recoverySource,...recoveryIds,sourceFiles}));
+ assert.ok(bindings.every(binding=>binding.source_manifest_sha256===bindings[0].source_manifest_sha256));
+ assert.ok(bindings.every(binding=>binding.workflow.equals(bindings[0].workflow)&&binding.workflow_sha256===sha(binding.workflow)));
+ assert.equal(bindings[0].source_manifest_sha256,establishSourceManifestBinding(recoveryInventory).manifest_sha256);
+ assert.notEqual(sha(JSON.stringify(variants[0])),bindings[0].source_manifest_sha256,'observed insertion-order generator defect must remain detectable');
+ const actual=exerciseActualRuntimeSourceCaller(recoveryInventory,{manifestSha256:bindings[0].source_manifest_sha256});
+ assert.equal(actual.result.sourceFiles.length,recoveryInventory.length);assert.equal(actual.saved.length,1);
+ for(const sourceFiles of variants)assert.deepEqual(validateSourceManifestReservation(sourceFiles,bindings[0].source_manifest_sha256),establishSourceManifestBinding(sourceFiles));
+ for(const mismatch of ['0'.repeat(64),sha(JSON.stringify(variants[0])),sha(canonical(recoveryInventory.slice(1)))]){
+  assert.notEqual(mismatch,bindings[0].source_manifest_sha256);assert.throws(()=>exerciseActualRuntimeSourceCaller(recoveryInventory,{manifestSha256:mismatch}),/source manifest binding/);
+ }
+});
 test('real source and evidence callers have resource bounds without a stale semantic file-count ceiling',()=>{
  assert.equal(recoveryInventory.length,337,'exact Runtime012 transport repair successor inventory includes preserved Runtime010, Runtime011 and Runtime012 failures');
  for(const count of [320,321,323,recoveryInventory.length]){
