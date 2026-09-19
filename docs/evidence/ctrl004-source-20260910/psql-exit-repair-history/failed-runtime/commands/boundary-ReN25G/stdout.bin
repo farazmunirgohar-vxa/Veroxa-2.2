@@ -1,0 +1,9 @@
+BEGIN
+ pg_advisory_xact_lock 
+-----------------------
+ 
+(1 row)
+
+DO
+checksum conflict
+ROLLBACK

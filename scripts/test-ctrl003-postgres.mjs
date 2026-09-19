@@ -17,9 +17,40 @@ export const createProcessEvidence = directory => {
       let error;child.on('error',e=>{error=e;});child.stdin?.end();
       child.on('close',(status,signal)=>{try{
         const m=JSON.parse(readFileSync(child.captureEvidence,'utf8'));
-        done({status,signal,error:error??m.error,pid:child.pid,stdout:readFileSync(m.stdout_path,'utf8'),stderr:readFileSync(m.stderr_path,'utf8'),evidence:child.captureEvidence,captureComplete:m.capture_complete});
+        done({status,signal,error:error??m.error,pid:child.pid,stdout:readFileSync(m.stdout_path,'utf8'),stderr:readFileSync(m.stderr_path,'utf8'),evidence:child.captureEvidence,captureComplete:m.capture_complete,startedAt:m.started_at,finishedAt:m.finished_at});
       }catch(e){reject(e);}});
     })};
+};
+
+export const leaseRaceTiming = Object.freeze({
+  leaseSeconds: 10,
+  minimumOverlapMs: 3000,
+  expirySlackMs: 500
+});
+
+export const validateLeaseRaceLaunchWindow = (results, timing = leaseRaceTiming) => {
+  if (!Array.isArray(results) || results.length !== 2
+    || !Number.isSafeInteger(timing.leaseSeconds) || timing.leaseSeconds < 1
+    || !Number.isSafeInteger(timing.minimumOverlapMs) || timing.minimumOverlapMs < 1
+    || !Number.isSafeInteger(timing.expirySlackMs) || timing.expirySlackMs < 0) {
+    throw new Error('Invalid task-lease race timing evidence or policy.');
+  }
+  const starts = results.map((result) => Date.parse(result.startedAt));
+  const finishes = results.map((result) => Date.parse(result.finishedAt));
+  if (starts.some((value) => !Number.isFinite(value))
+    || finishes.some((value, index) => !Number.isFinite(value) || value < starts[index])) {
+    throw new Error('Task-lease race capture timestamps are incomplete or non-monotonic.');
+  }
+  const launchSkewMs = Math.max(...starts) - Math.min(...starts);
+  const overlapBudgetMs = timing.leaseSeconds * 1000 - launchSkewMs;
+  if (overlapBudgetMs < timing.minimumOverlapMs) {
+    throw new Error(`Task-lease race preload skew exceeded safe overlap window: ${launchSkewMs}ms skew leaves ${overlapBudgetMs}ms.`);
+  }
+  return {
+    launchSkewMs,
+    overlapBudgetMs,
+    waitUntilMs: Math.max(...finishes) + timing.leaseSeconds * 1000 + timing.expirySlackMs
+  };
 };
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -423,9 +454,14 @@ if (leaderWinners.length !== 1 || leaderLosers.length !== 1) {
   throw new Error(`Two-runner leader race lacked exactly one winner: ${leaderResults.map((r) => r.code).join(',')}`);
 }
 const leaseRaceResults = await Promise.all([
-  runAsync(resolve(root, 'db/tests/ctrl003_disjoint_contender_a.sql'), { lease_race: '1' }),
-  runAsync(resolve(root, 'db/tests/ctrl003_disjoint_contender_b.sql'), { lease_race: '1' })
+  runAsync(resolve(root, 'db/tests/ctrl003_disjoint_contender_a.sql'), {
+    lease_race: '1', lease_race_seconds: String(leaseRaceTiming.leaseSeconds)
+  }),
+  runAsync(resolve(root, 'db/tests/ctrl003_disjoint_contender_b.sql'), {
+    lease_race: '1', lease_race_seconds: String(leaseRaceTiming.leaseSeconds)
+  })
 ]);
+const leaseRaceWindow = validateLeaseRaceLaunchWindow(leaseRaceResults);
 const leaseRaceWinners = leaseRaceResults.filter((result) => result.code === 0
   && /ctrl003-lease-race-contender-[ab]-ok/.test(result.stdout));
 const leaseRaceLosers = leaseRaceResults.filter((result) => result.code !== 0
@@ -437,6 +473,10 @@ await new Promise((resolvePromise) => setTimeout(resolvePromise, 800));
 runSync(resolve(root, 'db/tests/ctrl003_overlap_contender.sql'), {
   expectFailure: /23P01.*overlap|overlap.*23P01/is
 });
+const leaseRaceExpiryWaitMs = leaseRaceWindow.waitUntilMs - Date.now();
+if (leaseRaceExpiryWaitMs > 0) {
+  await new Promise((resolvePromise) => setTimeout(resolvePromise, leaseRaceExpiryWaitMs));
+}
 const disjointResults = await Promise.all([
   runAsync(resolve(root, 'db/tests/ctrl003_disjoint_contender_a.sql')),
   runAsync(resolve(root, 'db/tests/ctrl003_disjoint_contender_b.sql'))

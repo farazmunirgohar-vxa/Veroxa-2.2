@@ -32,7 +32,7 @@ ORDER BY runtime_generation DESC LIMIT 1 \gset
     'COORD-ADMISSION-RACE-831', :'leader_lease_id', 'PROGRAM-COORD-RACE',
     'WAVE-COORD-RACE-001', 1, 'CTRL-831', 1, 'ATTEMPT-CTRL-831-RACE',
     :'leader_coordinator', 1, :leader_fence, 'A_COORDINATOR_MUTATION',
-    ARRAY['task:ctrl-831','file:race/disjoint-a'], 1,
+    ARRAY['task:ctrl-831','file:race/disjoint-a'], :lease_race_seconds,
     'coord-acquire:race-task-a', repeat('1',64)
   )).lease_id;
   SELECT pg_sleep(0.35);
