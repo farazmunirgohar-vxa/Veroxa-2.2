@@ -374,6 +374,42 @@ test('content-addressed authority bodies fail closed on overflow, truncation, pa
  assert.throws(()=>validateAuthorityReserve([pull,{...base,response_body:body}, {...base,response_body:body}],471),/one short comment page/);
 });
 
+test('authority body raw identities reject replacement-decoding corruption in reads and persistence',()=>{
+ const root=fs.mkdtempSync(join(process.env.CTRL004_TIME_TEST_EVIDENCE_DIR,'authority-raw-')),body='["\ufffd"]',reference=persistAuthorityResponseBody(root,body),path=join(root,reference),original=Buffer.from(body),receipt={status:'COMPLETE',response_body_path:reference,response_bytes:original.length,response_sha256:sha(original)};
+ // Independent audit's exact counterexample: 7 valid bytes become 5 invalid bytes.
+ for(const corrupt of [Buffer.from([0x5b,0x22,0xff,0x22,0x5d]),Buffer.from('["abc"]'),Buffer.concat([original,Buffer.from(' ')])]){
+  fs.writeFileSync(path,corrupt);
+  assert.throws(()=>readAuthorityResponseBody(receipt,{root}),/identity mismatch/);
+  assert.throws(()=>validateAuthorityTransportReservation([receipt],{root}),/identity mismatch/);
+  assert.throws(()=>persistAuthorityResponseBody(root,body),/existing authority response body identity mismatch/);
+  assert.deepEqual(fs.readFileSync(path),corrupt,'failed deduplication never overwrites evidence');
+ }
+ fs.writeFileSync(path,original);
+ assert.throws(()=>readAuthorityResponseBody({...receipt,response_bytes:original.length+1},{root}),/identity mismatch/);
+ assert.equal(persistAuthorityResponseBody(root,body),reference);
+ assert.equal(readAuthorityResponseBody(receipt,{root}),body);
+});
+test('authority body readers reject malformed UTF-8 even with matching raw size and hash',()=>{
+ const root=fs.mkdtempSync(join(process.env.CTRL004_TIME_TEST_EVIDENCE_DIR,'authority-utf8-'));fs.mkdirSync(join(root,'authority-bodies'));
+ const invalid=[['invalid leading byte',[0xff]],['lone continuation',[0x80]],['invalid continuation',[0xc2,0x20]],['overlong',[0xc0,0xaf]],['truncated',[0xe2,0x82]],['surrogate',[0xed,0xa0,0x80]],['out of Unicode range',[0xf4,0x90,0x80,0x80]]];
+ for(const [label,sequence]of invalid){
+  const raw=Buffer.from([0x5b,0x22,...sequence,0x22,0x5d]),response_sha256=sha(raw),response_body_path=`authority-bodies/${response_sha256}.json`,receipt={status:'COMPLETE',response_body_path,response_bytes:raw.length,response_sha256};fs.writeFileSync(join(root,response_body_path),raw);
+  assert.throws(()=>readAuthorityResponseBody(receipt,{root}),/encoded data was not valid/,label);
+  assert.throws(()=>validateAuthorityTransportReservation([receipt],{root}),/encoded data was not valid/,label);
+ }
+});
+test('authority bodies preserve legitimate Unicode and BOM bytes through write read and deduplication',()=>{
+ const root=fs.mkdtempSync(join(process.env.CTRL004_TIME_TEST_EVIDENCE_DIR,'authority-unicode-'));
+ for(const body of ['', '[]', '["\ufffd"]', '["é اردو 中文 😀"]', '\ufeff[]', '\ufeff\ufeff["\ufeff"]']){
+  const raw=Buffer.from(body),response_body_path=persistAuthorityResponseBody(root,body),receipt={status:'COMPLETE',response_body_path,response_bytes:raw.length,response_sha256:sha(raw)};
+  assert.deepEqual(fs.readFileSync(join(root,response_body_path)),raw);
+  assert.equal(readAuthorityResponseBody(receipt,{root}),body);
+  assert.equal(persistAuthorityResponseBody(root,body),response_body_path);
+  assert.equal(validateAuthorityTransportReservation([receipt],{root}).response_bytes,raw.length);
+ }
+ for(const body of ['\ud800','\udc00'])assert.throws(()=>persistAuthorityResponseBody(root,body),/not lossless UTF-8/);
+});
+
 // D3-04 strategy 2: retain all 37 earlier tests verbatim, then exercise actual
 // statement ownership. Specimens are source text only; none is sent to SQL.
 const structuralEvidence=process.env.CTRL004_TIME_TEST_EVIDENCE_DIR;

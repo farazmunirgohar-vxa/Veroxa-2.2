@@ -10,14 +10,15 @@ export const AUTHORITY_TRANSPORT_LIMITS=Object.freeze({response_bytes:8*1024*102
 const authorityBodyReference=r=>typeof r?.response_body_path==='string'&&/^authority-bodies\/[a-f0-9]{64}\.json$/.test(r.response_body_path)&&r.response_body_path===`authority-bodies/${r.response_sha256}.json`?r.response_body_path:null;
 function boundedAuthorityBody(path){
  const fd=fs.openSync(path,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
- try{const stat=fs.fstatSync(fd);if(!stat.isFile()||stat.size>AUTHORITY_TRANSPORT_LIMITS.response_bytes)throw Error('authority response exceeds bounded transport reservation');const bytes=Buffer.alloc(stat.size);let size=0,n;while(size<bytes.length&&(n=fs.readSync(fd,bytes,size,bytes.length-size,null))>0)size+=n;if(size!==bytes.length)throw Error('partial authority response body');return bytes.toString();}finally{fs.closeSync(fd);}
+ try{const stat=fs.fstatSync(fd);if(!stat.isFile()||stat.size>AUTHORITY_TRANSPORT_LIMITS.response_bytes)throw Error('authority response exceeds bounded transport reservation');const bytes=Buffer.alloc(stat.size);let size=0,n;while(size<bytes.length&&(n=fs.readSync(fd,bytes,size,bytes.length-size,null))>0)size+=n;if(size!==bytes.length)throw Error('partial authority response body');return bytes;}finally{fs.closeSync(fd);}
 }
 export function persistAuthorityResponseBody(evidence,body){
  if(typeof evidence!=='string'||!isAbsolute(evidence)||typeof body!=='string'||Buffer.byteLength(body)>AUTHORITY_TRANSPORT_LIMITS.response_bytes)throw Error('authority response exceeds bounded transport reservation');
- const digest=sha(body),reference=`authority-bodies/${digest}.json`,path=join(evidence,reference),bodyDirectory=dirname(path);fs.mkdirSync(bodyDirectory,{recursive:true});
+ const bytes=Buffer.from(body,'utf8');if(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)!==body)throw Error('authority response body is not lossless UTF-8');
+ const digest=sha(bytes),reference=`authority-bodies/${digest}.json`,path=join(evidence,reference),bodyDirectory=dirname(path);fs.mkdirSync(bodyDirectory,{recursive:true});
  if(fs.lstatSync(bodyDirectory).isSymbolicLink())throw Error('symlink authority response body directory');
- try{const fd=fs.openSync(path,'wx',0o600);try{fs.writeFileSync(fd,body);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
- catch(error){if(error.code!=='EEXIST')throw error;const saved=boundedAuthorityBody(path);if(Buffer.byteLength(saved)!==Buffer.byteLength(body)||sha(saved)!==digest||saved!==body)throw Error('existing authority response body identity mismatch');}
+ try{const fd=fs.openSync(path,'wx',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+ catch(error){if(error.code!=='EEXIST')throw error;const saved=boundedAuthorityBody(path);if(saved.length!==bytes.length||sha(saved)!==digest||!saved.equals(bytes))throw Error('existing authority response body identity mismatch');}
  return reference;
 }
 export function readAuthorityResponseBody(receipt,{root}={}){
@@ -25,9 +26,10 @@ export function readAuthorityResponseBody(receipt,{root}={}){
  if(inline&&hasReference)throw Error('ambiguous authority response body');
  if(inline)return receipt.response_body;
  const reference=authorityBodyReference(receipt);if(!reference||typeof root!=='string')throw Error('missing authority response body reference');
- const body=boundedAuthorityBody(join(resolve(root),reference));
- if(Buffer.byteLength(body)!==receipt.response_bytes||sha(body)!==receipt.response_sha256)throw Error('authority response body identity mismatch');
- return body;
+ const bytes=boundedAuthorityBody(join(resolve(root),reference));
+ if(bytes.length!==receipt.response_bytes||sha(bytes)!==receipt.response_sha256)throw Error('authority response body identity mismatch');
+ // Fatal decoding preserves byte identity; ignoreBOM keeps a literal leading U+FEFF.
+ return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
 }
 export function validateAuthorityTransportReservation(receipts,{root}={}){
  if(!Array.isArray(receipts))throw Error('authority transport receipts must be an array');
