@@ -3,7 +3,6 @@ import {join,resolve,dirname,isAbsolute,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {performance} from 'node:perf_hooks';
 import {createBoundaryCapture,transportEvidence,cleanupDisposable,verifySuiteInventory} from './test-ctrl003-r1-runtime.mjs';
-import {suiteOperations,verifyOperations} from '../ci/regressions/ctrl003-completion-phase-contract.mjs';
 import {IMAGE,PHASES,SQL_PHASES,canonical,sha,parseCtrl004Fingerprint,parseCtrl004FingerprintEvidence,compareCtrl004FingerprintEvidence,validateGrant,verifyPhaseOrder,validateSourceTree,validateSourceManifestReservation} from '../ci/regressions/ctrl004-runtime-contract.mjs';
 import {verifyCtrl004Evidence,decodeCtrl004Evidence,validateAuthorityTransportReservation,readAuthorityResponseBody} from '../ci/regressions/ctrl004-evidence.mjs';
 import {verifyBootstrapCapture,BOOTSTRAP_DENIALS,DENIAL_CASES,DENIAL_DATABASE,DENIAL_FIXTURE,denialVariables,parseDenialState} from '../ci/regressions/ctrl004-source-contract.mjs';
@@ -38,7 +37,16 @@ export function runBootstrapDenialSuite({vars,sql,run,ok,marker,container,save})
  // container removal/absence path, which also disposes the clone without new work.
  return true;
 }
-import {orderRecords,operationCounts} from '../ci/regressions/ctrl004-operations.mjs';
+import {orderRecords,operationCounts,verifyRequiredOperations} from '../ci/regressions/ctrl004-operations.mjs';
+// This is the exact predecessor verifier used by the live runner. Keeping the
+// call boundary exported lets regressions replay captured runtime evidence
+// through the same path instead of testing only the underlying helper.
+export function verifyLivePredecessorOperations({name,script,binding,records,read}){
+ const scripts=['test-postgres.mjs','test-ctrl002-postgres.mjs','test-ctrl003-postgres.mjs'];
+ if(name!=='predecessor-00'+(scripts.indexOf(script)+1))throw Error('closed live predecessor phase');
+ verifySuiteInventory('repaired/'+script,records);
+ return verifyRequiredOperations(name,binding,records,read);
+}
 // Closed resource reservation surrounds the unchanged live authority adapter.
 // Every caller (main runner and all predecessor preload/direct-FD paths) reaches
 // this same CLI boundary. No authority, time, HTTP, or grant-parser rule changes.
@@ -138,8 +146,7 @@ export async function main(){
    const env={...process.env,TEST_DATABASE_URL:'postgresql://postgres@127.0.0.1:5432/ctrl003_ci',CTRL004_LIVE_CHILD:'YES',CTRL001_DISPOSABLE_DATABASE:'YES',CTRL001_ISOLATED_CLUSTER:'YES',CTRL002_DISPOSABLE_DATABASE:'YES',CTRL002_ISOLATED_CLUSTER:'YES',CTRL003_DISPOSABLE_DATABASE:'YES',CTRL003_ISOLATED_CLUSTER:'YES',CTRL001_POSTGRES_SERVICE_CONTAINER_ID:container,CTRL003_POSTGRES_SERVICE_CONTAINER_ID:container,CTRL003_CAPTURE_HOOK:'YES',CTRL003_WORK_DEADLINE_EPOCH_MS:String(workEnd),CTRL003_BOUNDARY_DIR:join(evidence,script,'boundary'),CTRL003_PROCESS_EVIDENCE_DIR:join(evidence,script,'process')};
    const result=ok('node',['--import',join(root,'ci/regressions/ctrl004-preload.mjs'),join(root,'scripts',script)],{env,timeout:180000});
    const records=orderRecords(directRecords().filter(m=>!before.has(m.record_path)&&!m.args.includes('--authority-read')));
-   const expected=suiteOperations('repaired/'+script,{root,hashes:{repaired:hashes},containers:{repaired:container}});expected[0].args=['--import',join(root,'ci/regressions/ctrl004-preload.mjs'),join(root,'scripts',script)];
-   verifySuiteInventory('repaired/'+script,records);verifyOperations(expected,records,(m,s)=>fs.readFileSync(join(dirname(m.record_path),s+'.bin'),'utf8'));
+   verifyLivePredecessorOperations({name:'predecessor-00'+(i+1),script,binding:{root,hashes,container,run_id:process.env.GITHUB_RUN_ID},records,read:(m,s)=>fs.readFileSync(join(dirname(m.record_path),s+'.bin'),'utf8')});
   });
   const vars=Object.fromEntries(hashes.map((h,i)=>['ctrl00'+(i+1)+'_migration_sha256',h]));let fp,fpEvidence;
   for(const name of ['absence','failure','failure-absence','install','fingerprint-before-noop','noop','fingerprint-after-noop','checksum-conflict','setup','role-forgery','adversarial','race-setup'])await phase(name,()=>{
