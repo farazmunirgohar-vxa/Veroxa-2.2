@@ -15,6 +15,12 @@ export function expectedOperations(name,b,records,read){
  if(name.startsWith('predecessor-')){
   const script=['test-postgres.mjs','test-ctrl002-postgres.mjs','test-ctrl003-postgres.mjs'][Number(name.at(-1))-1];
   const expected=suiteOperations('repaired/'+script,{root,hashes:{repaired:hashes},containers:{repaired:container}});
+  // CTRL004 executes the Runtime011 lease harness with a fixed ten-second
+  // lease. Keep the historical CTRL003 completion protocol unchanged; update
+  // both named lease contenders here, without deriving expectations from captures.
+  if(name==='predecessor-003')for(const e of expected){
+   if(e.group==='lease')e.args=['-X','--set','ON_ERROR_STOP=1','--dbname','postgresql://postgres@127.0.0.1:5432/ctrl003_ci','--set','lease_race=1','--set','lease_race_seconds=10','--file',join(root,'db/tests',e.value.marker==='ctrl003-lease-race-contender-a-ok'?'ctrl003_disjoint_contender_a.sql':'ctrl003_disjoint_contender_b.sql')];
+  }
   expected[0].args=['--import',join(root,'ci/regressions/ctrl004-preload.mjs'),join(root,'scripts',script)];return expected;
  }
  if(name==='start'){

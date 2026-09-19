@@ -75,7 +75,11 @@ export function validateRecoveryInventory(names,{allowActivatedWorkflow=false,ex
   if(!allowActivatedWorkflow)throw Error('runnable workflow in source candidate');
   validateActivatedCtrl004Workflow(read(workflowPath),(fs.statSync(join(root,workflowPath)).mode&0o111)?'100755':'100644',expectedSourceCommit);
  }
- for(const r of rows){if(recoveryMutable.has(r.path))continue;const b=read(r.path),mode=(fs.statSync(join(root,r.path)).mode&0o111)?'100755':'100644';if(b.length!==r.bytes||sha(b)!==r.sha256||mode!==r.mode)throw Error('accepted source immutable byte/mode '+r.path);}
+ // Runtime013 aligns the current predecessor lease argv; every other parent
+ // byte remains frozen. Pin this one reviewed forward repair exactly.
+ const repairedOperations=read('ci/regressions/ctrl004-operations.mjs');
+ if(repairedOperations.length!==10717||sha(repairedOperations)!=='60fe8c4013b93eaec665c2d4dd1a7f30359430d9caa65d57b2653f9277e26323'||(fs.statSync(join(root,'ci/regressions/ctrl004-operations.mjs')).mode&0o111))throw Error('Runtime013 exact operation contract repair');
+ for(const r of rows){if(r.path==='ci/regressions/ctrl004-operations.mjs'||recoveryMutable.has(r.path))continue;const b=read(r.path),mode=(fs.statSync(join(root,r.path)).mode&0o111)?'100755':'100644';if(b.length!==r.bytes||sha(b)!==r.sha256||mode!==r.mode)throw Error('accepted source immutable byte/mode '+r.path);}
  return {inert_files:inert.length,activated:active};
 }
 const runtimeBeforePath=runtimeRepairPath+'/before/db/tests/ctrl004_bootstrap_denials.sql';
