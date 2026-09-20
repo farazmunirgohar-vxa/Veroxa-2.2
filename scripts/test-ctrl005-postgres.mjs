@@ -51,7 +51,7 @@ export async function main(){
   const vars=Object.fromEntries(files.map((p,i)=>[`ctrl00${i+1}_migration_sha256`,sha(p)]));
   // Target creation and PostgreSQL provisioning are deliberately outside this
   // bounded runner. The caller supplies one already-disposable empty database.
-  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{ctrl001_migration_sha256:vars.ctrl001_migration_sha256});
+  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});
   psql(url,'db/bootstrap/bootstrap_ctrl002.psql',vars);
   psql(url,'db/bootstrap/bootstrap_ctrl003.psql',vars);
   psql(url,'db/bootstrap/bootstrap_ctrl004.psql',vars);

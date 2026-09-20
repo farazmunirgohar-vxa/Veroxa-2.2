@@ -103,7 +103,31 @@ export function validateDbTests(s){
 }
 
 export function validateRunner(s){
+  if(sha(Buffer.from(s))!=='de2635e813119771718fc3b871c3aa1f1357cd0d846dcf7f203d3b679750629f')
+    throw Error('runner bytes do not match the exact reviewed fail-closed candidate');
+  const exactRunHelper=[
+    'const run=(cmd,args,options={})=>{',
+    "  const r=spawnSync(cmd,args,{cwd:root,encoding:'utf8',timeout:60000,env:{...process.env,PSQLRC:'/dev/null',PGOPTIONS:'-c statement_timeout=45000 -c lock_timeout=15000'},...options});",
+    '  if(r.status!==0)throw Error(`${cmd} failed ${r.status}: ${r.stderr}`); return r;',
+    '};'
+  ].join('\n');
+  const exactPsqlHelper="const psql=(url,file,vars={})=>run('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,...Object.entries(vars).flatMap(([k,v])=>['--set',`${k}=${v}`]),'--file',path.join(root,file)]);";
+  const mainStart='export async function main(){';
+  const mainEnd="\n}\n\nif(process.argv[2]==='--self-test-target-safety')";
+  const bootstrapSequence="  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});\n  psql(url,'db/bootstrap/bootstrap_ctrl002.psql',vars);";
+  const exactBootstrapPrelude=[
+    mainStart,
+    "  const url=assertSafeTarget(process.env.TEST_DATABASE_URL??'',process.env);",
+    "  const files=[1,2,3,4,5].map(n=>`db/migrations/00${n}_build_control_${['ctrl001','program_dag','coordinator_safety','action_authority','execution_atomic_pass'][n-1]}.sql`);",
+    '  const vars=Object.fromEntries(files.map((p,i)=>[`ctrl00${i+1}_migration_sha256`,sha(p)]));',
+    '  // Target creation and PostgreSQL provisioning are deliberately outside this',
+    '  // bounded runner. The caller supplies one already-disposable empty database.',
+    bootstrapSequence
+  ].join('\n');
+  const exactMainInvocation="else if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();";
   required(s,['--self-test-target-safety','127.0.0.1','ctrl005_test_fail_after_migration','ctrl005_absent.sql',
+    bootstrapSequence,
+    'if(r.status!==0)throw Error(`${cmd} failed ${r.status}: ${r.stderr}`)',
     '005_ctrl005.sql','Promise.all','close_execution_pass_atomic','consume_successor_outbox',
     '/CTRL-EVT-[0-9a-f]{64}/g','closeEventIds[0]!==closeEventIds[1]',
     'build_control.current_state_invalidations',"event_type='build.task.passed.successor_projection'",
@@ -111,8 +135,31 @@ export function validateRunner(s){
     "r.consumer_principal_id='PRINCIPAL-TEST-ACTOR' AND r.receipt_sha256=repeat('5',64)",
     "(SELECT count(*) FROM build_control.task_versions WHERE task_id='CTRL-850' AND version=2 AND status='verified_candidate')",
     "verifyBundle!=='1|1|1|1|1|1|1|1|1'",'verifyReceipt.stdout.trim()', 'ctrl005-concurrency-ok'],'runner');
+  if(!s.includes(`${exactRunHelper}\n${exactPsqlHelper}`))
+    throw Error('run and psql helpers must be adjacent exact fail-closed implementations');
+  if(s.split(exactRunHelper).length-1!==1||s.split(exactPsqlHelper).length-1!==1)
+    throw Error('run and psql helpers must each have one exact implementation');
+  if(s.split(mainStart).length-1!==1||s.split(mainEnd).length-1!==1)
+    throw Error('runner must have one exact main scope');
+  const main=s.slice(s.indexOf(mainStart),s.indexOf(mainEnd)+2);
+  if(!main.startsWith(exactBootstrapPrelude))
+    throw Error('predecessor bootstraps must be unconditionally reached in the exact main prelude');
+  if(s.split(exactMainInvocation).length-1!==1)
+    throw Error('main invocation must propagate every synchronous or asynchronous failure');
+  const lexicalMain=main.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`/g,m=>' '.repeat(m.length));
+  if(/\\u(?:[\da-fA-F]{4}|\{[\da-fA-F]+\})/.test(lexicalMain))
+    throw Error('escaped identifiers are forbidden in main');
+  const psqlTokens=[...lexicalMain.matchAll(/\bpsql\b/g)];
+  if(psqlTokens.length!==13||psqlTokens.some(m=>!/^\s*\(/.test(lexicalMain.slice(m.index+m[0].length))))
+    throw Error('main must contain only the 13 direct calls to the top-level psql helper');
+  if(/\b(?:try|catch)\b/.test(lexicalMain))
+    throw Error('main must not catch or swallow synchronous bootstrap failures');
   for(const stale of ['pass-event:','build_control.dependent_task_invalidations','event_kind=\'PASS\'','build_control.task_transition_outbox'])
     if(s.includes(stale))throw Error('runner uses noncanonical runtime readback: '+stale);
+  if(!/^  psql\(url,'db\/bootstrap\/bootstrap_ctrl001\.psql',\{migration_sha256:vars\.ctrl001_migration_sha256\}\);$/m.test(s))
+    throw Error('bootstrap001 must be a direct exact-key fail-closed call');
+  if((s.match(/bootstrap_ctrl001\.psql/g)||[]).length!==1)throw Error('bootstrap001 must execute exactly once');
+  if(s.includes('{ctrl001_migration_sha256:vars.ctrl001_migration_sha256}'))throw Error('bootstrap001 wrong variable name');
   if(s.includes('shell:true'))throw Error('runner must not use a shell');
   return true;
 }

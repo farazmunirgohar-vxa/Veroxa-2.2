@@ -7,6 +7,7 @@ import {validateSql,validateBootstrap,validateDbTests,validateRunner,validateSou
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const insertBeforeRunnerMain=(source,code)=>source.replace('\n\nexport async function main(){',`\n\n${code}\nexport async function main(){`);
 const sql=read('db/migrations/005_build_control_execution_atomic_pass.sql');
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 
@@ -57,4 +58,65 @@ test('runner exact CTRL-EVT marker is required',()=>assert.throws(()=>validateRu
 test('runner canonical invalidation table is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace('build_control.current_state_invalidations','build_control.dependent_task_invalidations'))));
 test('runner canonical event type is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll("event_type='build.task.passed.successor_projection'","event_kind='PASS'"))));
 test('runner canonical outbox table is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('build_control.task_outbox_events','build_control.task_transition_outbox'))));
+test('runner rejects bootstrap001 wrong key',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace('{migration_sha256:vars.ctrl001_migration_sha256}','{ctrl001_migration_sha256:vars.ctrl001_migration_sha256}'))));
+test('runner rejects bootstrap001 omitted key',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(",{migration_sha256:vars.ctrl001_migration_sha256});",");"))));
+test('runner rejects bootstrap001 renamed key',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace('migration_sha256:vars.ctrl001_migration_sha256','migration_checksum:vars.ctrl001_migration_sha256'))));
+test('runner rejects swallowed bootstrap001 failure',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace("  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});","  try{psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});}catch{}"))));
+test('runner rejects masked psql command failure',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace('if(r.status!==0)throw Error','if(false&&r.status!==0)throw Error'))));
+test('runner rejects psql catch with fake success',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(
+  "const psql=(url,file,vars={})=>run('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,...Object.entries(vars).flatMap(([k,v])=>['--set',`${k}=${v}`]),'--file',path.join(root,file)]);",
+  "const psql=(url,file,vars={})=>{try{return run('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,...Object.entries(vars).flatMap(([k,v])=>['--set',`${k}=${v}`]),'--file',path.join(root,file)]);}catch{return {status:0,stdout:'',stderr:''};}};"
+))));
+test('runner rejects early return before retained status throw',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(
+  '  if(r.status!==0)throw Error(`${cmd} failed ${r.status}: ${r.stderr}`); return r;',
+  '  if(r.status!==0)return r; if(r.status!==0)throw Error(`${cmd} failed ${r.status}: ${r.stderr}`); return r;'
+))));
+test('runner rejects status overwrite before retained throw',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(
+  '  if(r.status!==0)throw Error(`${cmd} failed ${r.status}: ${r.stderr}`); return r;',
+  '  r.status=0; if(r.status!==0)throw Error(`${cmd} failed ${r.status}: ${r.stderr}`); return r;'
+))));
+test('runner rejects local psql shadowing inside main',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(
+  "  const url=assertSafeTarget(process.env.TEST_DATABASE_URL??'',process.env);",
+  "  const psql=()=>({status:0,stdout:'',stderr:''});\n  const url=assertSafeTarget(process.env.TEST_DATABASE_URL??'',process.env);"
+))));
+test('runner rejects try catch swallowing consecutive predecessor bootstraps',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(
+  "  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});\n  psql(url,'db/bootstrap/bootstrap_ctrl002.psql',vars);",
+  "  try{\n  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});\n  psql(url,'db/bootstrap/bootstrap_ctrl002.psql',vars);\n  }catch{}"
+))));
+test('runner rejects nested block psql shadow around predecessor bootstraps',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(
+  "  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});\n  psql(url,'db/bootstrap/bootstrap_ctrl002.psql',vars);",
+  "  {const psql=()=>({status:0,stdout:'',stderr:''});\n  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});\n  psql(url,'db/bootstrap/bootstrap_ctrl002.psql',vars);\n  }"
+))));
+test('runner rejects alias capture of psql before predecessor bootstraps',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(
+  "  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});",
+  "  const invoke=psql;\n  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});"
+))));
+test('runner rejects early successful return before retained bootstraps',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(
+  "  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});",
+  "  return;\n  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});"
+))));
+test('runner rejects catch on the returned main promise',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(
+  'await main();','await main().catch(()=>{});'
+))));
+test('runner rejects pre-main process exit success',()=>assert.throws(()=>validateRunner(insertBeforeRunnerMain(
+  read('scripts/test-ctrl005-postgres.mjs'),'process.exit(0);'
+))));
+test('runner rejects pre-main argv invocation suppression',()=>assert.throws(()=>validateRunner(insertBeforeRunnerMain(
+  read('scripts/test-ctrl005-postgres.mjs'),"process.argv[1]='';"
+))));
+test('runner rejects pre-main direct main rebind',()=>assert.throws(()=>validateRunner(insertBeforeRunnerMain(
+  read('scripts/test-ctrl005-postgres.mjs'),'main=async()=>{};'
+))));
+test('runner rejects pre-main eval main rebind',()=>assert.throws(()=>validateRunner(insertBeforeRunnerMain(
+  read('scripts/test-ctrl005-postgres.mjs'),"eval('main=async()=>{}');"
+))));
+test('runner rejects pre-main dynamic Function exit',()=>assert.throws(()=>validateRunner(insertBeforeRunnerMain(
+  read('scripts/test-ctrl005-postgres.mjs'),"Function('process.exit(0)')();"
+))));
+test('runner rejects pre-main uncaught exception success handler',()=>assert.throws(()=>validateRunner(insertBeforeRunnerMain(
+  read('scripts/test-ctrl005-postgres.mjs'),"process.on('uncaughtException',()=>process.exit(0));"
+))));
+test('runner rejects pre-main path resolver override',()=>assert.throws(()=>validateRunner(insertBeforeRunnerMain(
+  read('scripts/test-ctrl005-postgres.mjs'),"path.resolve=()=>'';"
+))));
 test('runner shell execution is rejected',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs')+'\nconst x={shell:true};')));
