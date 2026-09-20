@@ -206,7 +206,23 @@ SELECT pg_temp.assert_true(NOT build_execution.execution_journal_complete('EXEC-
 ROLLBACK TO SAVEPOINT corrupt_journal;
 
 SET SESSION AUTHORIZATION ctrl004_test_actor;
-SELECT pg_temp.expect_failure($q$SELECT build_execution.attest_execution_pass('EXEC-ATTEMPT-CTRL005-001','{}')$q$,'42501:permission denied for function attest_execution_pass');
+DO $actor_attest_acl$
+DECLARE
+  denied_state text;
+  denied_message text;
+BEGIN
+  BEGIN
+    PERFORM build_execution.attest_execution_pass('EXEC-ATTEMPT-CTRL005-001','{}'::jsonb);
+    RAISE EXCEPTION 'actor direct attest_execution_pass unexpectedly succeeded' USING ERRCODE='P0001';
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    GET STACKED DIAGNOSTICS denied_state = RETURNED_SQLSTATE, denied_message = MESSAGE_TEXT;
+    IF denied_state <> '42501'
+      OR denied_message <> 'permission denied for function attest_execution_pass' THEN
+      RAISE EXCEPTION 'unexpected actor attestation denial: [%] %',denied_state,denied_message USING ERRCODE='P0001';
+    END IF;
+  END;
+END
+$actor_attest_acl$;
 RESET SESSION AUTHORIZATION;
 SET ROLE veroxa_action_attestor;
 SELECT pg_temp.expect_failure($q$SELECT build_execution.attest_execution_pass('EXEC-ATTEMPT-CTRL005-001','{}')$q$,'42501:unauthenticated action principal');
