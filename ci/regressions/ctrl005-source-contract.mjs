@@ -79,6 +79,26 @@ const actorAttestationBoundary=[
   'RESET SESSION AUTHORIZATION;'
 ].join('\n');
 
+const childEligibilityBoundary=[
+  'SELECT pg_temp.assert_true(',
+  " NOT EXISTS(SELECT FROM build_control.project_eligible_set('WAVE-CTRL005-001',1) WHERE task_id='CTRL-851' AND task_version=1)",
+  " AND EXISTS(SELECT FROM build_control.project_eligible_set('WAVE-CTRL005-001',1) WHERE task_id='CTRL-852' AND task_version=1),",
+  " 'dependent successor is ineligible and independent child proof is eligible before acquisition');"
+].join('\n');
+
+const childAcquireBoundary=[
+  'SELECT (build_control.acquire_coordinator_task_lease(',
+  " 'COORD-ADMISSION-CTRL005-852',:'leader_lease_id','PROGRAM-CTRL005-PROOF','WAVE-CTRL005-001',1,'CTRL-852',1,",
+  " 'ATTEMPT-CTRL005-852','COORDINATOR-CTRL005',1,(:'leader_leader_fence_token')::bigint,'A_COORDINATOR_MUTATION',",
+  " ARRAY['task:ctrl-852','file:ctrl005/helper'],720,'coord-acquire:ctrl005-helper-child',repeat('d',64))).lease_id child_lease_id \\gset"
+].join('\n');
+
+const childReleaseBoundary=[
+  "SELECT build_control.release_coordinator_lease(:'child_lease_id','CTRL-852','ATTEMPT-CTRL005-852',1,",
+  " (:'child_leader_fence_token')::bigint,(:'child_fence_token')::bigint,'TEST-AUTH-CTRL005-COORD-C',1,",
+  " 'A_COORDINATOR_MUTATION',:'child_lock_set_sha256','coord-event:ctrl005-helper-child-release',repeat('e',64));"
+].join('\n');
+
 export function validateSql(sql){
   if(sha(Buffer.from(sql))!=='095b5bd558162bcfb862e673a244ebef5d7dd0468f2a01616fb2c8a3a788d00c')
     throw Error('migration005 bytes do not match the exact reviewed parenthesized-CASE candidate');
@@ -138,8 +158,8 @@ export function validateBootstrap(s){
 }
 
 export function validateDbTests(s){
-  if(sha(Buffer.from(s))!=='90d9a695299f965505ed5bc1bc2289d8882708a6688c07db43ef1c3dbe3afddd')
-    throw Error('database fixture bytes do not match the exact post-Attempt007 attestation ACL repair candidate');
+  if(sha(Buffer.from(s))!=='1ba7b0cb20bb6c52e224b69b91f6904f52554913e47146ef412888709d81d03e')
+    throw Error('database fixture bytes do not match the exact post-Attempt008 child-lease repair candidate');
   required(s,[
     'journal stage skipped','tests_passed',
     'ctrl005_fault_candidate','ctrl005_fault_authorization','ctrl005_fault_closeout','ctrl005_fault_link',
@@ -158,8 +178,30 @@ export function validateDbTests(s){
     "actor append journal API success after expected 42501 private read denial",
     actorCompletenessBoundary,
     actorAttestationBoundary,
+    "('CTRL-851','GATE-850','WAVE-CTRL005-001',1,'ctrl005-successor',2,2,",
+    "('CTRL-852','GATE-850','WAVE-CTRL005-001',1,'ctrl005-independent-child-proof',3,3,",
+    "('CTRL-852',1,'planned','2026-09-20T00:00:10Z')",
+    "INSERT INTO build_control.task_dependencies(task_id,depends_on_task_id,created_at) VALUES('CTRL-851','CTRL-850','2026-09-20T00:00:11Z');",
+    "('LOCK-CTRL-852-SOURCE','CTRL-852','repository:ctrl005-helper-proof','2026-09-20T00:00:14Z')",
+    "build_control.coordinator_dependency_sha256('CTRL-852') dep852",
+    "'COORD-ADMISSION-CTRL005-852','TEST-AUTH-CTRL005-COORD-C',1,'1.0.0','PROGRAM-CTRL005-PROOF','WAVE-CTRL005-001',1,'CTRL-852',1,",
+    "ARRAY['task:ctrl-852','file:ctrl005/helper'],clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',720);",
+    childEligibilityBoundary,
+    childAcquireBoundary,
+    childReleaseBoundary,
     'changed successor receipt replay','assert_preclose','ctrl005_race_fixture_only','ctrl005-integration-sql-ok'
   ],'database tests');
+  const dependencyInserts=s.match(/INSERT INTO build_control\.task_dependencies[\s\S]*?;/g)||[];
+  if(dependencyInserts.length!==1||dependencyInserts[0].includes('CTRL-852'))
+    throw Error('CTRL-851 must keep its exact CTRL-850 dependency and CTRL-852 must remain independent');
+  const taskVersionInserts=s.match(/INSERT INTO build_control\.task_versions[\s\S]*?;/g)||[];
+  if(taskVersionInserts.length<1||!taskVersionInserts[0].includes("('CTRL-850',1,'planned'")||taskVersionInserts[0].includes("'CTRL-850',1,'passed'"))
+    throw Error('fixture must not fabricate predecessor PASS before the real atomic closeout');
+  if((s.match(/build_control\.acquire_coordinator_task_lease\(/g)||[]).length!==1||
+     (s.match(/build_control\.release_coordinator_lease\(:'child_lease_id'/g)||[]).length!==1)
+    throw Error('fixture must acquire and release exactly one matching independent child lease');
+  if(/(?:CREATE(?:\s+OR\s+REPLACE)?|DROP)\s+FUNCTION\s+build_control\.project_eligible_set|UPDATE\s+build_control\.task_(?:versions|heads)|DELETE\s+FROM\s+build_control\.task_dependencies/i.test(s))
+    throw Error('fixture must not weaken or rewrite product eligibility state');
   if(s.includes("'lease_id',a.coordinator_lease_id,'runtime_generation',a.runtime_generation"))
     throw Error('actor fixture must not construct journal payload from the private execution_attempts table');
   if(s.includes("pg_temp.expect_failure($q$SELECT build_execution.execution_journal_complete"))
