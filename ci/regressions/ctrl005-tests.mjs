@@ -55,6 +55,23 @@ const actorAttestationDenied=[
 ].join('\n');
 const attestationBoundary=`${actorAttestationDenied}\nRESET SESSION AUTHORIZATION;`;
 const commentedActorAttestationDenied=actorAttestationDenied.split('\n').map(line=>`-- ${line}`).join('\n');
+const childEligibilityBoundary=[
+  'SELECT pg_temp.assert_true(',
+  " NOT EXISTS(SELECT FROM build_control.project_eligible_set('WAVE-CTRL005-001',1) WHERE task_id='CTRL-851' AND task_version=1)",
+  " AND EXISTS(SELECT FROM build_control.project_eligible_set('WAVE-CTRL005-001',1) WHERE task_id='CTRL-852' AND task_version=1),",
+  " 'dependent successor is ineligible and independent child proof is eligible before acquisition');"
+].join('\n');
+const childAcquireBoundary=[
+  'SELECT (build_control.acquire_coordinator_task_lease(',
+  " 'COORD-ADMISSION-CTRL005-852',:'leader_lease_id','PROGRAM-CTRL005-PROOF','WAVE-CTRL005-001',1,'CTRL-852',1,",
+  " 'ATTEMPT-CTRL005-852','COORDINATOR-CTRL005',1,(:'leader_leader_fence_token')::bigint,'A_COORDINATOR_MUTATION',",
+  " ARRAY['task:ctrl-852','file:ctrl005/helper'],720,'coord-acquire:ctrl005-helper-child',repeat('d',64))).lease_id child_lease_id \\gset"
+].join('\n');
+const childReleaseBoundary=[
+  "SELECT build_control.release_coordinator_lease(:'child_lease_id','CTRL-852','ATTEMPT-CTRL005-852',1,",
+  " (:'child_leader_fence_token')::bigint,(:'child_fence_token')::bigint,'TEST-AUTH-CTRL005-COORD-C',1,",
+  " 'A_COORDINATOR_MUTATION',:'child_lock_set_sha256','coord-event:ctrl005-helper-child-release',repeat('e',64));"
+].join('\n');
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 const rejectsDbTests=(name,mutate)=>test(name,()=>assert.throws(()=>validateDbTests(mutate(dbTests))));
 
@@ -312,6 +329,71 @@ rejectsDbTests('database fixture rejects actor positive attestation access',s=>s
   actorAttestationDenied,
   `SELECT ${attestCall};`
 ));
+rejectsDbTests('database fixture rejects leasing dependent CTRL-851 before predecessor PASS',s=>s.replace(
+  childAcquireBoundary,
+  childAcquireBoundary.replaceAll('CTRL005-852','CTRL005-851').replaceAll('CTRL-852','CTRL-851').replaceAll('ctrl-852','ctrl-851').replace('file:ctrl005/helper','file:ctrl005/successor')
+));
+rejectsDbTests('database fixture rejects removing the CTRL-850 to CTRL-851 dependency',s=>s.replace(
+  "INSERT INTO build_control.task_dependencies(task_id,depends_on_task_id,created_at) VALUES('CTRL-851','CTRL-850','2026-09-20T00:00:11Z');",
+  'SELECT true;'
+));
+rejectsDbTests('database fixture rejects weakening the real successor dependency',s=>s.replace(
+  "VALUES('CTRL-851','CTRL-850','2026-09-20T00:00:11Z');",
+  "VALUES('CTRL-851','CTRL-852','2026-09-20T00:00:11Z');"
+));
+rejectsDbTests('database fixture rejects fabricated predecessor PASS before acquisition',s=>s.replace(
+  "('CTRL-850',1,'planned','2026-09-20T00:00:09Z')",
+  "('CTRL-850',1,'passed','2026-09-20T00:00:09Z')"
+));
+rejectsDbTests('database fixture rejects omitted pre-acquisition eligibility proof',s=>s.replace(
+  childEligibilityBoundary,
+  'SELECT true;'
+));
+rejectsDbTests('database fixture rejects weak helper-only eligibility proof',s=>s.replace(
+  childEligibilityBoundary,
+  "SELECT pg_temp.assert_true(EXISTS(SELECT FROM build_control.project_eligible_set('WAVE-CTRL005-001',1) WHERE task_id='CTRL-852'),'helper eligible');"
+));
+rejectsDbTests('database fixture rejects a dependency added to independent CTRL-852',s=>s.replace(
+  "VALUES('CTRL-851','CTRL-850','2026-09-20T00:00:11Z');",
+  "VALUES('CTRL-851','CTRL-850','2026-09-20T00:00:11Z'),('CTRL-852','CTRL-850','2026-09-20T00:00:11Z');"
+));
+rejectsDbTests('database fixture rejects stale CTRL-851 dependency digest for CTRL-852 admission',s=>s.replace(
+  "ARRAY['task:ctrl-852','file:ctrl005/helper'],clock_timestamp()-interval '1 minute'",
+  "ARRAY['task:ctrl-852','file:ctrl005/helper'],clock_timestamp()-interval '1 minute'"
+).replace(":'dep852',repeat('5',64),\n ARRAY['task:ctrl-852'",":'dep851',repeat('5',64),\n ARRAY['task:ctrl-852'"));
+rejectsDbTests('database fixture rejects coordinator lock overlap with the leader',s=>s.replaceAll(
+  'file:ctrl005/helper',
+  'file:ctrl005/predecessor'
+));
+rejectsDbTests('database fixture rejects overlapping durable helper source lock',s=>s.replace(
+  "'repository:ctrl005-helper-proof'",
+  "'repository:ctrl005-proof'"
+));
+rejectsDbTests('database fixture rejects mismatched child task on release',s=>s.replace(
+  childReleaseBoundary,
+  childReleaseBoundary.replace("'CTRL-852'","'CTRL-851'")
+));
+rejectsDbTests('database fixture rejects mismatched child attempt on release',s=>s.replace(
+  childReleaseBoundary,
+  childReleaseBoundary.replace("'ATTEMPT-CTRL005-852'","'ATTEMPT-CTRL005-851'")
+));
+rejectsDbTests('database fixture rejects mismatched child authorization on release',s=>s.replace(
+  childReleaseBoundary,
+  childReleaseBoundary.replace("'TEST-AUTH-CTRL005-COORD-C'","'TEST-AUTH-CTRL005-COORD-B'")
+));
+rejectsDbTests('database fixture rejects mismatched child fence on release',s=>s.replace(
+  childReleaseBoundary,
+  childReleaseBoundary.replace(":'child_fence_token'",":'child_leader_fence_token'")
+));
+rejectsDbTests('database fixture rejects mismatched child lock digest on release',s=>s.replace(
+  childReleaseBoundary,
+  childReleaseBoundary.replace(":'child_lock_set_sha256'",":'leader_lock_set_sha256'")
+));
+rejectsDbTests('database fixture rejects changing the real atomic successor to helper CTRL-852',s=>s.replace(
+  "'successor_task_id','CTRL-851','successor_task_version',1",
+  "'successor_task_id','CTRL-852','successor_task_version',1"
+));
+rejectsDbTests('database fixture rejects product eligibility-function weakening',s=>`${s}\nCREATE OR REPLACE FUNCTION build_control.project_eligible_set(text,bigint) RETURNS SETOF record LANGUAGE sql AS $$ SELECT NULL $$;\n`);
 test('runner closeout contenders are required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('close_execution_pass_atomic','removed'))));
 test('runner receipt contenders are required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('consume_successor_outbox','removed'))));
 test('runner complete-winner verification is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace("verifyBundle!=='1|1|1|1|1|1|1|1|1'","false"))));

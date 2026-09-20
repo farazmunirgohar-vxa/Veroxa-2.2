@@ -44,13 +44,17 @@ INSERT INTO build_control.wave_identities VALUES('WAVE-CTRL005-001','PROGRAM-CTR
 INSERT INTO build_control.wave_versions(wave_id,version,status,frozen,recorded_at) VALUES('WAVE-CTRL005-001',1,'draft',false,'2026-09-20T00:00:06Z');
 INSERT INTO build_control.task_identities(task_id,gate_id,wave_id,control_epoch,intent_key,deterministic_priority,deterministic_order,eligible_after,created_at) VALUES
  ('CTRL-850','GATE-850','WAVE-CTRL005-001',1,'ctrl005-predecessor',1,1,'2026-09-20T00:00:00Z','2026-09-20T00:00:07Z'),
- ('CTRL-851','GATE-850','WAVE-CTRL005-001',1,'ctrl005-successor',2,2,'2026-09-20T00:00:00Z','2026-09-20T00:00:08Z');
+ ('CTRL-851','GATE-850','WAVE-CTRL005-001',1,'ctrl005-successor',2,2,'2026-09-20T00:00:00Z','2026-09-20T00:00:08Z'),
+ ('CTRL-852','GATE-850','WAVE-CTRL005-001',1,'ctrl005-independent-child-proof',3,3,'2026-09-20T00:00:00Z','2026-09-20T00:00:08Z');
 INSERT INTO build_control.task_versions(task_id,version,status,recorded_at) VALUES
- ('CTRL-850',1,'planned','2026-09-20T00:00:09Z'),('CTRL-851',1,'planned','2026-09-20T00:00:10Z');
+ ('CTRL-850',1,'planned','2026-09-20T00:00:09Z'),('CTRL-851',1,'planned','2026-09-20T00:00:10Z'),
+ ('CTRL-852',1,'planned','2026-09-20T00:00:10Z');
 INSERT INTO build_control.task_dependencies(task_id,depends_on_task_id,created_at) VALUES('CTRL-851','CTRL-850','2026-09-20T00:00:11Z');
 INSERT INTO build_control.gate_exit_criteria VALUES('EXIT-CTRL005-001','GATE-850',1,'CTRL005 successor projection proof',true,'2026-09-20T00:00:12Z');
 INSERT INTO build_control.gate_exit_coverage VALUES('EXIT-CTRL005-001','CTRL-850','2026-09-20T00:00:13Z');
-INSERT INTO build_control.task_locks(lock_id,task_id,lock_key,acquired_at) VALUES('LOCK-CTRL-850-SOURCE','CTRL-850','repository:ctrl005-proof','2026-09-20T00:00:14Z');
+INSERT INTO build_control.task_locks(lock_id,task_id,lock_key,acquired_at) VALUES
+ ('LOCK-CTRL-850-SOURCE','CTRL-850','repository:ctrl005-proof','2026-09-20T00:00:14Z'),
+ ('LOCK-CTRL-852-SOURCE','CTRL-852','repository:ctrl005-helper-proof','2026-09-20T00:00:14Z');
 SELECT (build_control.activate_wave('WAVE-CTRL005-001',1,1)).status;
 
 INSERT INTO build_control.record_identities(record_id,record_kind,created_by_owner_id,created_at) VALUES
@@ -71,7 +75,8 @@ SELECT max(record_sha256) FILTER(WHERE record_id='TEST-AUTH-CTRL005-PASS') pass_
  max(record_sha256) FILTER(WHERE record_id='CS-CTRL005-001') current_state_sha
 FROM build_control.record_versions \gset
 SELECT build_control.coordinator_dependency_sha256('CTRL-850') dep850,
-  build_control.coordinator_dependency_sha256('CTRL-851') dep851 \gset
+  build_control.coordinator_dependency_sha256('CTRL-851') dep851,
+  build_control.coordinator_dependency_sha256('CTRL-852') dep852 \gset
 
 SET ROLE veroxa_build_identity_admin;
 SELECT build_control.admit_coordinator_wave_policy('PROGRAM-CTRL005-PROOF','WAVE-CTRL005-001',1,2,repeat('2',40),repeat('3',40),repeat('4',64),repeat('5',64));
@@ -83,6 +88,10 @@ SELECT build_control.admit_coordinator_authority(
  'COORD-ADMISSION-CTRL005-851','TEST-AUTH-CTRL005-COORD-B',1,'1.0.0','PROGRAM-CTRL005-PROOF','WAVE-CTRL005-001',1,'CTRL-851',1,
  'A_COORDINATOR_MUTATION',repeat('2',40),repeat('3',40),repeat('4',64),:'dep851',repeat('5',64),
  ARRAY['task:ctrl-851','file:ctrl005/successor'],clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',720);
+SELECT build_control.admit_coordinator_authority(
+ 'COORD-ADMISSION-CTRL005-852','TEST-AUTH-CTRL005-COORD-C',1,'1.0.0','PROGRAM-CTRL005-PROOF','WAVE-CTRL005-001',1,'CTRL-852',1,
+ 'A_COORDINATOR_MUTATION',repeat('2',40),repeat('3',40),repeat('4',64),:'dep852',repeat('5',64),
+ ARRAY['task:ctrl-852','file:ctrl005/helper'],clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',720);
 RESET ROLE;
 
 SET ROLE veroxa_build_owner;
@@ -318,11 +327,15 @@ SELECT pg_temp.assert_preclose('execution link boundary');
 
 -- A live child prevents the leader closeout. Releasing that exact child restores
 -- eligibility without changing the leader or borrowing another attempt.
+SELECT pg_temp.assert_true(
+ NOT EXISTS(SELECT FROM build_control.project_eligible_set('WAVE-CTRL005-001',1) WHERE task_id='CTRL-851' AND task_version=1)
+ AND EXISTS(SELECT FROM build_control.project_eligible_set('WAVE-CTRL005-001',1) WHERE task_id='CTRL-852' AND task_version=1),
+ 'dependent successor is ineligible and independent child proof is eligible before acquisition');
 SET ROLE veroxa_build_owner;
 SELECT (build_control.acquire_coordinator_task_lease(
- 'COORD-ADMISSION-CTRL005-851',:'leader_lease_id','PROGRAM-CTRL005-PROOF','WAVE-CTRL005-001',1,'CTRL-851',1,
- 'ATTEMPT-CTRL005-851','COORDINATOR-CTRL005',1,(:'leader_leader_fence_token')::bigint,'A_COORDINATOR_MUTATION',
- ARRAY['task:ctrl-851','file:ctrl005/successor'],720,'coord-acquire:ctrl005-child',repeat('3',64))).lease_id child_lease_id \gset
+ 'COORD-ADMISSION-CTRL005-852',:'leader_lease_id','PROGRAM-CTRL005-PROOF','WAVE-CTRL005-001',1,'CTRL-852',1,
+ 'ATTEMPT-CTRL005-852','COORDINATOR-CTRL005',1,(:'leader_leader_fence_token')::bigint,'A_COORDINATOR_MUTATION',
+ ARRAY['task:ctrl-852','file:ctrl005/helper'],720,'coord-acquire:ctrl005-helper-child',repeat('d',64))).lease_id child_lease_id \gset
 RESET ROLE;
 SELECT * FROM build_control.coordinator_leases WHERE lease_id=:'child_lease_id' \gset child_
 SET SESSION AUTHORIZATION ctrl004_test_actor;
@@ -330,9 +343,9 @@ SELECT pg_temp.expect_failure($q$SELECT build_execution.close_execution_pass_ato
 RESET SESSION AUTHORIZATION;
 SELECT pg_temp.assert_preclose('live child denial');
 SET ROLE veroxa_build_owner;
-SELECT build_control.release_coordinator_lease(:'child_lease_id','CTRL-851','ATTEMPT-CTRL005-851',1,
- (:'child_leader_fence_token')::bigint,(:'child_fence_token')::bigint,'TEST-AUTH-CTRL005-COORD-B',1,
- 'A_COORDINATOR_MUTATION',:'child_lock_set_sha256','coord-event:ctrl005-child-release',repeat('4',64));
+SELECT build_control.release_coordinator_lease(:'child_lease_id','CTRL-852','ATTEMPT-CTRL005-852',1,
+ (:'child_leader_fence_token')::bigint,(:'child_fence_token')::bigint,'TEST-AUTH-CTRL005-COORD-C',1,
+ 'A_COORDINATOR_MUTATION',:'child_lock_set_sha256','coord-event:ctrl005-helper-child-release',repeat('e',64));
 RESET ROLE;
 
 \if :{?ctrl005_race_fixture_only}
