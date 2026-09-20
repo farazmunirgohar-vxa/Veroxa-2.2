@@ -1,4 +1,18 @@
-# Current CTRL-004 source routing — 2026-09-10
+# Current CTRL-005 SQL source routing — 2026-09-20
+
+Authoritative task record: issue #12. Governing simplification: issue #9, September 13 amendment. CTRL-001–004 are accepted; CTRL-005 remains unaccepted and runner-only repair round 4 is awaiting fresh independent source review. No PostgreSQL execution or atomicity acceptance is claimed.
+
+Current routes:
+
+- `docs/contracts/CTRL-005-execution-evidence.md`
+- `docs/contracts/CTRL-005-atomic-pass.md`
+- `docs/tasks/CTRL-005.json`
+- `ci/regressions/ctrl005-source-contract.mjs`
+- `scripts/validate-ctrl005.mjs`
+
+Writer ownership is released. The reviewed pre-repair candidate was lost from the authorized workspace and stale snapshots were not reused; the current bytes have a new manifest and require review as a new candidate.
+
+# Historical CTRL-004 source routing — 2026-09-10
 
 The exact returned release grants `VXA-AUTH-CTRL004-SOURCE-20260910-001@1` under command `VXA-CMD-CTRL004-SOURCE-20260910-001` for the bounded detached source candidate. Admission is 2026-09-10T03:10:42.647254+00:00; expiry is 2026-09-10T05:10:42.647254+00:00. Read `docs/evidence/ctrl004-source-20260910/ADMISSION.json` and the exact `RETURNED_RELEASE.txt`; no old grant transfers capacity.
 

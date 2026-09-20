@@ -1,4 +1,14 @@
-# Current CTRL-004 source routing — 2026-09-10
+# Current CTRL-005 SQL source routing — 2026-09-20
+
+CTRL-001 through CTRL-004 are accepted. CTRL-005 is not accepted. Issue #12 is the sole task record and the September 13 amendment in issue #9 governs. The reviewed pre-repair candidate was lost from the authorized workspace; stale recovery snapshots were rejected. The SQL slice was therefore reimplemented from the intact PR13 baseline in the same 14-path admission, and no continuity with lost bytes is claimed.
+
+The current source is `SOURCE_REPAIR_4_COMPLETE_AWAITING_INDEPENDENT_REVIEW`. Writer ownership is released. A fresh independent reviewer must retrieve the exact candidate, recompute its manifest, and review the runner-only canonical CTRL-EVT, bundle, link and receipt readbacks before publication. PostgreSQL has not been run in this source context. No runtime, provider, customer, production, spend, credential, Git, branch, workflow or default-branch authority is conveyed by this file.
+
+Read `docs/contracts/CTRL-005-atomic-pass.md`, `docs/contracts/CTRL-005-execution-evidence.md`, `docs/tasks/CTRL-005.json`, and issue #12. Migrations 001–004 and all other non-admitted paths are frozen. The only admitted source paths are recorded by `ci/regressions/ctrl005-source-contract.mjs`.
+
+Historical CTRL-004 routing follows for provenance only.
+
+# Historical CTRL-004 source routing — 2026-09-10
 
 The exact returned release grants `VXA-AUTH-CTRL004-SOURCE-20260910-001@1` under command `VXA-CMD-CTRL004-SOURCE-20260910-001` for the bounded detached source candidate. Admission is 2026-09-10T03:10:42.647254+00:00; expiry is 2026-09-10T05:10:42.647254+00:00. Read `docs/evidence/ctrl004-source-20260910/ADMISSION.json` and the exact `RETURNED_RELEASE.txt`; no old grant transfers capacity.
 

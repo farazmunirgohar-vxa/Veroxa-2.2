@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {validateSql,validateBootstrap,validateDbTests,validateRunner,validateSource,MUTABLE_PATHS} from './ctrl005-source-contract.mjs';
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const sql=read('db/migrations/005_build_control_execution_atomic_pass.sql');
+const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
+
+test('exact source candidate validates',()=>{
+  const r=validateSource(root); assert.equal(r.aggregate.count,339); assert.equal(r.rows.length,353);
+});
+test('admitted path list is exact and unique',()=>assert.equal(new Set(MUTABLE_PATHS).size,14));
+test('bootstrap contract validates',()=>assert.equal(validateBootstrap(read('db/bootstrap/bootstrap_ctrl005.psql')),true));
+test('database adversarial contract validates',()=>assert.equal(validateDbTests(read('db/tests/005_ctrl005.sql')),true));
+test('runner contract validates',()=>assert.equal(validateRunner(read('scripts/test-ctrl005-postgres.mjs')),true));
+
+rejects('journal cardinality weakening is rejected',s=>s.replace('RETURN n = 6','RETURN n >= 5'));
+rejects('journal hash-chain removal is rejected',s=>s.replace('previous_entry_sha256 IS DISTINCT FROM previous_sha','previous_entry_sha256 IS DISTINCT FROM previous_entry_sha256'));
+rejects('planned successor weakening is rejected',s=>s.replace("status='planned'","status IN ('planned','ready')"));
+rejects('historical successor acceptance is rejected',s=>s.replace('AND NOT EXISTS (SELECT FROM build_control.task_versions newer','AND EXISTS (SELECT FROM build_control.task_versions newer'));
+rejects('decision authorization binding removal is rejected',s=>s.replace('d.authorization_id=g.authorization_id AND d.authorization_version=g.version','d.authorization_id=d.authorization_id AND d.authorization_version=d.authorization_version'));
+rejects('closeout-link receipt guard removal is rejected',s=>s.replace('WHERE pass_event_id=p_event_id AND outbox_id=p_outbox_id','WHERE pass_event_id=p_event_id'));
+rejects('consumer RLS removal is rejected',s=>s.replace("EXECUTE format('ALTER TABLE build_execution.%I ENABLE ROW LEVEL SECURITY',t.tablename);",''));
+rejects('payload digest recomputation removal is rejected',s=>s.replace('build_execution.sha256_json(j.payload)','j.payload_sha256'));
+rejects('result cross-binding removal is rejected',s=>s.replace("p->>'result_sha256'<>p4->>'result_sha256'","false"));
+rejects('readback attestation binding removal is rejected',s=>s.replace("p->>'readback_sha256'<>p5->>'readback_sha256'","false"));
+rejects('test manifest binding removal is rejected',s=>s.replace("p->>'test_manifest_sha256'<>p4->>'test_manifest_sha256'","false"));
+rejects('atomic closeout journal recomputation removal is rejected',s=>s.replace('v.journal_binding_sha256<>binding','false'));
+rejects('historic closeout binding recomputation removal is rejected',s=>s.replace('old.journal_binding_sha256<>binding','old.journal_binding_sha256<>old.journal_binding_sha256'));
+rejects('verification attestation recomputation removal is rejected',s=>s.replaceAll('v.attestation_sha256<>attest_expected','false'));
+rejects('historic bundle recomputation removal is rejected',s=>s.replace('old.bundle_sha256<>bundle','false'));
+rejects('settlement consumption guard removal is rejected',s=>s.replace("s->>'outcome' = 'consumed'","s->>'outcome' IN ('consumed','cancelled')"));
+rejects('independent principal guard removal is rejected',s=>s.replace('who=a.executor_principal_id','false'));
+rejects('original executor outbox-consumer guard removal is rejected',s=>s.replace('IF who IS DISTINCT FROM (SELECT executor_principal_id FROM build_execution.execution_attempts','IF false AND who IS DISTINCT FROM (SELECT executor_principal_id FROM build_execution.execution_attempts'));
+rejects('outbox current-planned guard removal is rejected',s=>s.replace('OR build_control.ctrl005_successor_planned(p_successor_task_id,p_successor_task_version) IS DISTINCT FROM true','OR false'));
+rejects('atomic lease release removal is rejected',s=>s.replace('release_event:=build_control.release_coordinator_lease(','release_event:=build_control.coordinator_runtime_live('));
+rejects('attempt row lock removal is rejected',s=>s.replaceAll('SELECT * INTO a FROM build_execution.execution_attempts WHERE execution_attempt_id=p_execution_attempt_id FOR UPDATE','SELECT * INTO a FROM build_execution.execution_attempts WHERE execution_attempt_id=p_execution_attempt_id'));
+rejects('canonical closeout lock removal is rejected',s=>s.replace('PERFORM build_control.ctrl005_lock_closeout_scope(','PERFORM build_control.ctrl005_successor_planned('));
+rejects('verified candidate transition removal is rejected',s=>s.replace('IF build_control.ctrl005_transition_verified_candidate(a.task_id,a.planned_task_version,','IF build_control.ctrl005_successor_planned(a.task_id,a.planned_task_version,'));
+rejects('accepted closeout reuse removal is rejected',s=>s.replace('event_value:=build_control.close_task_pass_atomic(','event_value:=build_control.task_pass_bundle_is_complete('));
+rejects('public table revocation removal is rejected',s=>s.replace('REVOKE ALL ON ALL TABLES IN SCHEMA build_execution FROM PUBLIC','-- removed'));
+
+test('migration cannot own commit',()=>assert.throws(()=>validateSql(sql+'\nCOMMIT;')));
+test('bootstrap missing failure injection is rejected',()=>assert.throws(()=>validateBootstrap(read('db/bootstrap/bootstrap_ctrl005.psql').replaceAll('ctrl005_test_fail_after_migration','removed'))));
+test('bootstrap broad predecessor count is rejected',()=>assert.throws(()=>validateBootstrap(read('db/bootstrap/bootstrap_ctrl005.psql').replace("WHERE migration_id IN (\n  '001_build_control_ctrl001','002_build_control_program_dag',\n  '003_build_control_coordinator_safety','004_build_control_action_authority')","WHERE migration_id LIKE '00%_build_control_%'"))));
+test('database tests missing rollback assertion are rejected',()=>assert.throws(()=>validateDbTests(read('db/tests/005_ctrl005.sql').replaceAll('assert_preclose','removed'))));
+test('database wrong-role ACL expectation is required',()=>assert.throws(()=>validateDbTests(read('db/tests/005_ctrl005.sql').replace('permission denied for function attest_execution_pass','unauthenticated'))));
+test('runner closeout contenders are required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('close_execution_pass_atomic','removed'))));
+test('runner receipt contenders are required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('consume_successor_outbox','removed'))));
+test('runner complete-winner verification is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace("verifyBundle!=='1|1|1|1|1|1|1|1|1'","false"))));
+test('runner candidate-bundle assertion is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace("(SELECT count(*) FROM build_control.task_versions WHERE task_id='CTRL-850' AND version=2 AND status='verified_candidate')","0"))));
+test('runner exact CTRL-EVT marker is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace('/CTRL-EVT-[0-9a-f]{64}/g',"'pass-event:'"))));
+test('runner canonical invalidation table is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace('build_control.current_state_invalidations','build_control.dependent_task_invalidations'))));
+test('runner canonical event type is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll("event_type='build.task.passed.successor_projection'","event_kind='PASS'"))));
+test('runner canonical outbox table is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('build_control.task_outbox_events','build_control.task_transition_outbox'))));
+test('runner shell execution is rejected',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs')+'\nconst x={shell:true};')));
