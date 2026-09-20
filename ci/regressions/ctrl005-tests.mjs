@@ -9,7 +9,9 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const insertBeforeRunnerMain=(source,code)=>source.replace('\n\nexport async function main(){',`\n\n${code}\nexport async function main(){`);
 const sql=read('db/migrations/005_build_control_execution_atomic_pass.sql');
+const dbTests=read('db/tests/005_ctrl005.sql');
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
+const rejectsDbTests=(name,mutate)=>test(name,()=>assert.throws(()=>validateDbTests(mutate(dbTests))));
 
 test('exact source candidate validates',()=>{
   const r=validateSource(root); assert.equal(r.aggregate.count,339); assert.equal(r.rows.length,353);
@@ -68,6 +70,60 @@ test('bootstrap missing failure injection is rejected',()=>assert.throws(()=>val
 test('bootstrap broad predecessor count is rejected',()=>assert.throws(()=>validateBootstrap(read('db/bootstrap/bootstrap_ctrl005.psql').replace("WHERE migration_id IN (\n  '001_build_control_ctrl001','002_build_control_program_dag',\n  '003_build_control_coordinator_safety','004_build_control_action_authority')","WHERE migration_id LIKE '00%_build_control_%'"))));
 test('database tests missing rollback assertion are rejected',()=>assert.throws(()=>validateDbTests(read('db/tests/005_ctrl005.sql').replaceAll('assert_preclose','removed'))));
 test('database wrong-role ACL expectation is required',()=>assert.throws(()=>validateDbTests(read('db/tests/005_ctrl005.sql').replace('permission denied for function attest_execution_pass','unauthenticated'))));
+test('database fixture rejects reintroduced actor-side private attempt read',()=>assert.throws(()=>validateDbTests(read('db/tests/005_ctrl005.sql')
+ .replace("'lease_id',(:'attempt_json'::jsonb)->>'coordinator_lease_id',\n  'runtime_generation',(:'attempt_json'::jsonb)->'runtime_generation',",
+   "'lease_id',a.coordinator_lease_id,'runtime_generation',a.runtime_generation,")
+ .replace("'actor append journal API success after expected 42501 private read denial');",
+   "'actor append journal API success after expected 42501 private read denial')\nFROM build_execution.execution_attempts a WHERE execution_attempt_id='EXEC-ATTEMPT-CTRL005-001';")
+)));
+test('database fixture requires exact 42501 direct-read denial',()=>assert.throws(()=>validateDbTests(read('db/tests/005_ctrl005.sql').replace(
+  "EXCEPTION WHEN SQLSTATE '42501' THEN NULL","EXCEPTION WHEN OTHERS THEN NULL"
+))));
+test('database fixture preserves numeric JSON type in frozen payload',()=>assert.throws(()=>validateDbTests(read('db/tests/005_ctrl005.sql').replace(
+  "(:'attempt_json'::jsonb)->'runtime_generation'","(:'attempt_json'::jsonb)->>'runtime_generation'"
+))));
+test('database fixture cannot omit authority journal API call',()=>assert.throws(()=>validateDbTests(read('db/tests/005_ctrl005.sql').replace(
+  "build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','AUTHORITY_AND_FENCE_RECHECKED',jsonb_build_object(",
+  "build_execution.sha256_json(jsonb_build_object("
+))));
+rejectsDbTests('database fixture rejects private scalar subquery hidden by safe comment',s=>s.replace(
+  "'lease_id',(:'attempt_json'::jsonb)->>'coordinator_lease_id',",
+  "'lease_id',(SELECT coordinator_lease_id::text FROM build_execution.execution_attempts WHERE execution_attempt_id='EXEC-ATTEMPT-CTRL005-001'),\n  -- 'lease_id',(:'attempt_json'::jsonb)->>'coordinator_lease_id',"
+));
+rejectsDbTests('database fixture rejects comment-obfuscated private relation read',s=>s.replace(
+  "'lease_id',(:'attempt_json'::jsonb)->>'coordinator_lease_id',",
+  "'lease_id',(SELECT e.coordinator_lease_id FROM build_execution./*private*/execution_attempts e WHERE e.execution_attempt_id='EXEC-ATTEMPT-CTRL005-001'),\n  -- 'lease_id',(:'attempt_json'::jsonb)->>'coordinator_lease_id',"
+));
+rejectsDbTests('database fixture rejects OTHERS ACL catch hidden by safe comment',s=>s.replace(
+  "EXCEPTION WHEN SQLSTATE '42501' THEN NULL;",
+  "EXCEPTION WHEN OTHERS THEN NULL; -- EXCEPTION WHEN SQLSTATE '42501' THEN NULL;"
+));
+rejectsDbTests('database fixture rejects commented ACL read and self-error catch',s=>s
+  .replace(
+    "PERFORM 1 FROM build_execution.execution_attempts WHERE execution_attempt_id='EXEC-ATTEMPT-CTRL005-001';",
+    "-- PERFORM 1 FROM build_execution.execution_attempts WHERE execution_attempt_id='EXEC-ATTEMPT-CTRL005-001';"
+  )
+  .replace(
+    "EXCEPTION WHEN SQLSTATE '42501' THEN NULL;",
+    "EXCEPTION WHEN OTHERS THEN NULL; -- EXCEPTION WHEN SQLSTATE '42501' THEN NULL;"
+  )
+);
+rejectsDbTests('database fixture rejects numeric replacement of text JSON field',s=>s.replace(
+  "'lease_id',(:'attempt_json'::jsonb)->>'coordinator_lease_id',",
+  "'lease_id',1,\n  -- 'lease_id',(:'attempt_json'::jsonb)->>'coordinator_lease_id',"
+));
+rejectsDbTests('database fixture rejects local hash substituted for journal API',s=>s.replace(
+  "build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','AUTHORITY_AND_FENCE_RECHECKED',jsonb_build_object(",
+  "-- build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','AUTHORITY_AND_FENCE_RECHECKED',jsonb_build_object(\n build_execution.sha256_json(jsonb_build_object("
+));
+rejectsDbTests('database fixture rejects weakened journal API result assertion',s=>s.replace(
+  ")) ~ '^[0-9a-f]{64}$',",
+  ')) IS NOT NULL,'
+));
+rejectsDbTests('database fixture rejects success-label comment spoofing',s=>s.replace(
+  "'actor append journal API success after expected 42501 private read denial'",
+  "'generic success' /* actor append journal API success after expected 42501 private read denial */"
+));
 test('runner closeout contenders are required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('close_execution_pass_atomic','removed'))));
 test('runner receipt contenders are required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('consume_successor_outbox','removed'))));
 test('runner complete-winner verification is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace("verifyBundle!=='1|1|1|1|1|1|1|1|1'","false"))));

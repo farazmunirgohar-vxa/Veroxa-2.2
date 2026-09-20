@@ -142,12 +142,26 @@ SELECT build_execution.record_execution_attempt(:'attempt_json'::jsonb);
 SELECT pg_temp.assert_true(build_execution.record_execution_attempt(:'attempt_json'::jsonb)='EXEC-ATTEMPT-CTRL005-001','exact attempt replay');
 SELECT pg_temp.expect_failure(format('SELECT build_execution.record_execution_attempt(%L::jsonb)',(:'attempt_json'::jsonb)||'{"candidate_task_version":3}'),'23514:changed execution attempt replay');
 SELECT pg_temp.expect_failure($q$SELECT build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','ACTION_ATTEMPTED','{}')$q$,'23514:journal stage skipped');
-SELECT build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','AUTHORITY_AND_FENCE_RECHECKED',jsonb_build_object(
- 'kind','AUTHORITY_AND_FENCE_RECHECKED','lease_id',a.coordinator_lease_id,'runtime_generation',a.runtime_generation,
- 'leader_fence_token',a.leader_fence_token,'fence_token',a.fence_token,'authorization_id',a.coordinator_authorization_id,
- 'authorization_version',a.coordinator_authorization_version,'action_authorization_id',a.action_authorization_id,
- 'action_authorization_version',a.action_authorization_version,'lock_set_sha256',a.lock_set_sha256))
-FROM build_execution.execution_attempts a WHERE execution_attempt_id='EXEC-ATTEMPT-CTRL005-001';
+DO $actor_acl$
+BEGIN
+  BEGIN
+    PERFORM 1 FROM build_execution.execution_attempts WHERE execution_attempt_id='EXEC-ATTEMPT-CTRL005-001';
+    RAISE EXCEPTION 'actor direct private execution_attempts read unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+  END;
+END
+$actor_acl$;
+SELECT pg_temp.assert_true(
+ build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','AUTHORITY_AND_FENCE_RECHECKED',jsonb_build_object(
+  'kind','AUTHORITY_AND_FENCE_RECHECKED','lease_id',(:'attempt_json'::jsonb)->>'coordinator_lease_id',
+  'runtime_generation',(:'attempt_json'::jsonb)->'runtime_generation',
+  'leader_fence_token',(:'attempt_json'::jsonb)->'leader_fence_token','fence_token',(:'attempt_json'::jsonb)->'fence_token',
+  'authorization_id',(:'attempt_json'::jsonb)->>'coordinator_authorization_id',
+  'authorization_version',(:'attempt_json'::jsonb)->'coordinator_authorization_version',
+  'action_authorization_id',(:'attempt_json'::jsonb)->>'action_authorization_id',
+  'action_authorization_version',(:'attempt_json'::jsonb)->'action_authorization_version',
+  'lock_set_sha256',(:'attempt_json'::jsonb)->>'lock_set_sha256')) ~ '^[0-9a-f]{64}$',
+ 'actor append journal API success after expected 42501 private read denial');
 SELECT build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','ACTION_ATTEMPTED','{"kind":"ACTION_ATTEMPTED","action_request_id":"REQUEST-CTRL005-001","attempted":true}');
 SELECT pg_temp.expect_failure($q$SELECT build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','RESULT_RECORDED',
  '{"kind":"RESULT_RECORDED","decision":"PASS","result_sha256":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","test_manifest_sha256":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","tests_total":12,"tests_passed":11,"tests_failed":1,"tests_skipped":0}')$q$,'23514:journal payload');
