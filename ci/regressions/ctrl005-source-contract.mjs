@@ -272,9 +272,7 @@ export function validateDbTests(s){
   return true;
 }
 
-export function validateRunner(s){
-  if(sha(Buffer.from(s))!=='de2635e813119771718fc3b871c3aa1f1357cd0d846dcf7f203d3b679750629f')
-    throw Error('runner bytes do not match the exact reviewed fail-closed candidate');
+export function validateRunnerSemantics(s){
   const exactRunHelper=[
     'const run=(cmd,args,options={})=>{',
     "  const r=spawnSync(cmd,args,{cwd:root,encoding:'utf8',timeout:60000,env:{...process.env,PSQLRC:'/dev/null',PGOPTIONS:'-c statement_timeout=45000 -c lock_timeout=15000'},...options});",
@@ -282,6 +280,49 @@ export function validateRunner(s){
     '};'
   ].join('\n');
   const exactPsqlHelper="const psql=(url,file,vars={})=>run('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,...Object.entries(vars).flatMap(([k,v])=>['--set',`${k}=${v}`]),'--file',path.join(root,file)]);";
+  const exactReleaseSelector=[
+    'FROM build_execution.execution_attempts a',
+    '    JOIN build_execution.execution_closeout_links l ON l.execution_attempt_id=a.execution_attempt_id',
+    '    JOIN build_control.coordinator_lease_events r',
+    '      ON r.event_id=l.release_event_id AND r.lease_id=a.coordinator_lease_id',
+    '    JOIN build_control.coordinator_leases c ON c.lease_id=a.coordinator_lease_id',
+    '    JOIN build_control.coordinator_runtime_state s ON s.lease_id=a.coordinator_lease_id',
+    "    WHERE a.execution_attempt_id='EXEC-ATTEMPT-CTRL005-001'",
+    "      AND c.program_id='PROGRAM-CTRL005-PROOF' AND c.wave_id=a.wave_id AND c.control_epoch=a.control_epoch",
+    "      AND c.task_id=a.task_id AND a.task_id='CTRL-850' AND c.task_version=a.planned_task_version",
+    '      AND c.attempt_id=a.coordinator_attempt_id AND c.runtime_generation=a.runtime_generation',
+    '      AND c.leader_fence_token=a.leader_fence_token AND c.fence_token=a.fence_token',
+    '      AND c.authorization_record_id=a.coordinator_authorization_id',
+    '      AND c.authorization_version=a.coordinator_authorization_version',
+    '      AND c.action_class=a.coordinator_action_class AND c.lock_set_sha256=a.lock_set_sha256',
+    '      AND r.task_id=a.task_id AND r.attempt_id=a.coordinator_attempt_id',
+    '      AND r.runtime_generation=a.runtime_generation AND r.leader_fence_token=a.leader_fence_token',
+    '      AND r.fence_token=a.fence_token AND r.authorization_record_id=a.coordinator_authorization_id',
+    '      AND r.authorization_version=a.coordinator_authorization_version',
+    '      AND r.action_class=a.coordinator_action_class AND r.lock_set_sha256=a.lock_set_sha256',
+    "      AND r.event_kind='released'",
+    "      AND r.idempotency_key='coord-event:ctrl005-release:'||substr(a.execution_attempt_id,14)",
+    "      AND r.request_sha256=encode(sha256(convert_to('ctrl005-release:'||l.journal_binding_sha256,'UTF8')),'hex')",
+    "      AND s.event_kind='released' AND s.live IS FALSE"
+  ].join('\n');
+  const exactReleaseFacts=[
+    "  const releaseFacts=run('psql',['-X','--tuples-only','--no-align','--dbname',url,'--command',`SELECT concat_ws('|',",
+    '      c.program_id,a.task_id,a.coordinator_attempt_id,a.coordinator_lease_id,l.release_event_id,',
+    '      r.idempotency_key,r.event_kind::text,s.event_kind::text,s.live::text) ${releaseSelector}`]).stdout.trim().split(\'|\');',
+    '  if(releaseFacts.length!==9',
+    "    ||releaseFacts[0]!=='PROGRAM-CTRL005-PROOF'||releaseFacts[1]!=='CTRL-850'||releaseFacts[2]!=='ATTEMPT-CTRL005-850'",
+    '    ||!/^COORD-LEASE-[0-9a-f]{64}$/.test(releaseFacts[3])||!/^COORD-EVENT-[0-9a-f]{64}$/.test(releaseFacts[4])',
+    "    ||releaseFacts[5]!=='coord-event:ctrl005-release:CTRL005-001'||releaseFacts[6]!=='released'",
+    "    ||releaseFacts[7]!=='released'||releaseFacts[8]!=='false')throw Error('exact correlated coordinator release facts absent');",
+    '  process.stdout.write(`ctrl005-release-facts program=${releaseFacts[0]} task=${releaseFacts[1]} attempt=${releaseFacts[2]} lease=${releaseFacts[3]} event=${releaseFacts[4]} reason=${releaseFacts[5]} status=${releaseFacts[7]} live=${releaseFacts[8]}\\n`);'
+  ].join('\n');
+  const exactCloseContention='  const closeWinners=await Promise.all([raceProcess(url,closeSql),raceProcess(url,closeSql)]);';
+  const exactReceiptContention='  const receiptWinners=await Promise.all([raceProcess(url,receiptSql),raceProcess(url,receiptSql)]);';
+  const exactCatalogReadback="  marker(psql(url,'db/tests/ctrl005_catalog_readback.sql'),'ctrl005-catalog-readback-ok');";
+  const exactFingerprintReadback="  if(!psql(url,'db/tests/ctrl005_fingerprint.sql').stdout.includes('CTRL005_FINGERPRINT '))throw Error('fingerprint absent');";
+  const exactFinalMarkers="  process.stdout.write('ctrl005-concurrency-ok\\nctrl005-postgres-ok\\n');";
+  const exactCloseoutAgreement="  if(closeEventIds[0]!==closeEventIds[1])throw Error('closeout contenders returned different events');";
+  const exactBundleAssertion="  if(verifyBundle!=='1|1|1|1|1|1|1|1|1')throw Error('concurrent closeout did not leave one complete atomic winner: '+verifyBundle);";
   const mainStart='export async function main(){';
   const mainEnd="\n}\n\nif(process.argv[2]==='--self-test-target-safety')";
   const bootstrapSequence="  psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});\n  psql(url,'db/bootstrap/bootstrap_ctrl002.psql',vars);";
@@ -295,23 +336,36 @@ export function validateRunner(s){
     bootstrapSequence
   ].join('\n');
   const exactMainInvocation="else if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();";
+  const exactReleaseDeclaration=`  const releaseSelector=\`${exactReleaseSelector}\`;`;
+  if(s.split(mainStart).length-1!==1||s.split(mainEnd).length-1!==1)
+    throw Error('runner must have one exact main scope');
+  const mainStartOffset=s.indexOf(mainStart);
+  const mainCloseOffset=s.indexOf(mainEnd)+2;
+  const prefix=s.slice(0,mainStartOffset);
+  const main=s.slice(mainStartOffset,mainCloseOffset);
+  const suffix=s.slice(mainCloseOffset);
+  if(Buffer.byteLength(prefix)!==3070||sha(Buffer.from(prefix))!=='48e57431381ccbb6de18c4fb1f97ab3b4a1a9f0e9a57964984841f18902267ea')
+    throw Error('runner must match the exact canonical pre-main execution shell');
+  if(Buffer.byteLength(main)!==9323||sha(Buffer.from(main))!=='8708fcdd3611d0e06d6f9da28aca9842e520fb70a8c6d00804c047703c77c739')
+    throw Error('runner main must match the exact canonical unconditional success path');
+  if(Buffer.byteLength(suffix)!==171||sha(Buffer.from(suffix))!=='0e4e83f0fb7c65d8c02bc9316fb1f53a41b3db202da0cf0337f6870d34957c54')
+    throw Error('runner must match the exact canonical post-main invocation shell');
   required(s,['--self-test-target-safety','127.0.0.1','ctrl005_test_fail_after_migration','ctrl005_absent.sql',
     bootstrapSequence,
     'if(r.status!==0)throw Error(`${cmd} failed ${r.status}: ${r.stderr}`)',
-    '005_ctrl005.sql','Promise.all','close_execution_pass_atomic','consume_successor_outbox',
+    '005_ctrl005.sql',exactCloseContention,exactReceiptContention,'close_execution_pass_atomic','consume_successor_outbox',
     '/CTRL-EVT-[0-9a-f]{64}/g','closeEventIds[0]!==closeEventIds[1]',
     'build_control.current_state_invalidations',"event_type='build.task.passed.successor_projection'",
     'build_control.task_outbox_events','build_control.task_pass_bundle_is_complete',
     "r.consumer_principal_id='PRINCIPAL-TEST-ACTOR' AND r.receipt_sha256=repeat('5',64)",
     "(SELECT count(*) FROM build_control.task_versions WHERE task_id='CTRL-850' AND version=2 AND status='verified_candidate')",
-    "verifyBundle!=='1|1|1|1|1|1|1|1|1'",'verifyReceipt.stdout.trim()', 'ctrl005-concurrency-ok'],'runner');
+    exactReleaseDeclaration,exactReleaseFacts,'(SELECT count(*) ${releaseSelector})',
+    "verifyBundle!=='1|1|1|1|1|1|1|1|1'",'verifyReceipt.stdout.trim()',
+    exactCatalogReadback,exactFingerprintReadback,exactFinalMarkers],'runner');
   if(!s.includes(`${exactRunHelper}\n${exactPsqlHelper}`))
     throw Error('run and psql helpers must be adjacent exact fail-closed implementations');
   if(s.split(exactRunHelper).length-1!==1||s.split(exactPsqlHelper).length-1!==1)
     throw Error('run and psql helpers must each have one exact implementation');
-  if(s.split(mainStart).length-1!==1||s.split(mainEnd).length-1!==1)
-    throw Error('runner must have one exact main scope');
-  const main=s.slice(s.indexOf(mainStart),s.indexOf(mainEnd)+2);
   if(!main.startsWith(exactBootstrapPrelude))
     throw Error('predecessor bootstraps must be unconditionally reached in the exact main prelude');
   if(s.split(exactMainInvocation).length-1!==1)
@@ -330,8 +384,35 @@ export function validateRunner(s){
     throw Error('bootstrap001 must be a direct exact-key fail-closed call');
   if((s.match(/bootstrap_ctrl001\.psql/g)||[]).length!==1)throw Error('bootstrap001 must execute exactly once');
   if(s.includes('{ctrl001_migration_sha256:vars.ctrl001_migration_sha256}'))throw Error('bootstrap001 wrong variable name');
+  if(s.includes('LEASE-CTRL005-850'))throw Error('runner must not use a fabricated coordinator lease ID');
+  const declarationOffset=s.indexOf(exactReleaseDeclaration);
+  if(declarationOffset<0)throw Error('exact release selector declaration must be present');
+  if((s.match(/\breleaseSelector\b/g)||[]).length!==3)
+    throw Error('runner must have no commented, dead, duplicated, shadowed, or aliased release selector');
+  if(s.split(exactReleaseDeclaration).length-1!==1||s.split('${releaseSelector}').length-1!==2)
+    throw Error('runner must use one exact correlated release selector for facts and aggregate count');
+  if(s.split(exactBundleAssertion).length-1!==1)
+    throw Error('runner must have one exact nine-component bundle assertion');
+  const proofStart=s.indexOf(exactReleaseDeclaration);
+  const proofEnd=s.indexOf(exactBundleAssertion)+exactBundleAssertion.length;
+  const releaseProof=s.slice(proofStart,proofEnd);
+  if(sha(Buffer.from(releaseProof))!=='470218fb500a47ac438a860fd817b39e7494fcb830949e8b4a25ae0718f5008b')
+    throw Error('release selector, actual facts log and nine-component bundle assertion must be one exact sequence');
+  if(s.slice(proofStart-exactCloseoutAgreement.length-1,proofStart)!==`${exactCloseoutAgreement}\n`
+    ||s.slice(proofEnd,proofEnd+'\n  const receiptFacts='.length)!=='\n  const receiptFacts=')
+    throw Error('release proof must be directly bounded by closeout agreement and receipt proof');
+  if(/\b(?:OR|EXISTS)\b/i.test(exactReleaseSelector))
+    throw Error('exact release selector must not contain fallback OR or uncorrelated EXISTS');
+  if((s.match(/\(SELECT count\(\*\) \$\{releaseSelector\}\)/g)||[]).length!==1)
+    throw Error('runner must count exactly one fully correlated coordinator release row');
   if(s.includes('shell:true'))throw Error('runner must not use a shell');
   return true;
+}
+
+export function validateRunner(s){
+  if(sha(Buffer.from(s))!=='8c3ef0900776ef89dbd04c7c35ab522efd75077b9bc130fd0b9d4f6872bdafeb')
+    throw Error('runner bytes do not match the exact post-Attempt010 correlated-release candidate');
+  return validateRunnerSemantics(s);
 }
 
 export function validateSource(root){
