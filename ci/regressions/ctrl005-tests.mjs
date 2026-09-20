@@ -3,13 +3,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {validateSql,validateBootstrap,validateDbTests,validateRunner,validateSource,MUTABLE_PATHS} from './ctrl005-source-contract.mjs';
+import {validateSql,validateBootstrap,validateDbTests,validateCatalogReadback,validateRunner,validateSource,MUTABLE_PATHS} from './ctrl005-source-contract.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const insertBeforeRunnerMain=(source,code)=>source.replace('\n\nexport async function main(){',`\n\n${code}\nexport async function main(){`);
 const sql=read('db/migrations/005_build_control_execution_atomic_pass.sql');
 const dbTests=read('db/tests/005_ctrl005.sql');
+const catalogReadback=read('db/tests/ctrl005_catalog_readback.sql');
+const taskEventOutboxGuardHardening=[
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox() OWNER TO veroxa_pass_guardian;',
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox() SECURITY DEFINER;',
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox()',
+  '  SET search_path = pg_catalog, build_control;',
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox()',
+  '  SET row_security = off;',
+  'REVOKE ALL ON FUNCTION build_control.ensure_task_event_has_outbox() FROM PUBLIC;'
+].join('\n');
 const journalCompleteCall="build_execution.execution_journal_complete('EXEC-ATTEMPT-CTRL005-001')";
 const actorCompletenessDenied=[
   'DO $actor_complete_acl$',
@@ -74,6 +84,7 @@ const childReleaseBoundary=[
 ].join('\n');
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 const rejectsDbTests=(name,mutate)=>test(name,()=>assert.throws(()=>validateDbTests(mutate(dbTests))));
+const rejectsCatalog=(name,mutate)=>test(name,()=>assert.throws(()=>validateCatalogReadback(mutate(catalogReadback))));
 
 test('exact source candidate validates',()=>{
   const r=validateSource(root); assert.equal(r.aggregate.count,339); assert.equal(r.rows.length,353);
@@ -81,6 +92,7 @@ test('exact source candidate validates',()=>{
 test('admitted path list is exact and unique',()=>assert.equal(new Set(MUTABLE_PATHS).size,14));
 test('bootstrap contract validates',()=>assert.equal(validateBootstrap(read('db/bootstrap/bootstrap_ctrl005.psql')),true));
 test('database adversarial contract validates',()=>assert.equal(validateDbTests(read('db/tests/005_ctrl005.sql')),true));
+test('catalog security readback contract validates',()=>assert.equal(validateCatalogReadback(read('db/tests/ctrl005_catalog_readback.sql')),true));
 test('runner contract validates',()=>assert.equal(validateRunner(read('scripts/test-ctrl005-postgres.mjs')),true));
 
 rejects('journal cardinality weakening is rejected',s=>s.replace('RETURN n = 6','RETURN n >= 5'));
@@ -126,6 +138,110 @@ rejects('canonical closeout lock removal is rejected',s=>s.replace('PERFORM buil
 rejects('verified candidate transition removal is rejected',s=>s.replace('IF build_control.ctrl005_transition_verified_candidate(a.task_id,a.planned_task_version,','IF build_control.ctrl005_successor_planned(a.task_id,a.planned_task_version,'));
 rejects('accepted closeout reuse removal is rejected',s=>s.replace('event_value:=build_control.close_task_pass_atomic(','event_value:=build_control.task_pass_bundle_is_complete('));
 rejects('public table revocation removal is rejected',s=>s.replace('REVOKE ALL ON ALL TABLES IN SCHEMA build_execution FROM PUBLIC','-- removed'));
+rejects('deferred trigger guard SECURITY DEFINER removal is rejected',s=>s.replace(
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox() SECURITY DEFINER;',
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox() SECURITY INVOKER;'
+));
+rejects('deferred trigger guard unsafe public search path is rejected',s=>s.replace(
+  'SET search_path = pg_catalog, build_control;',
+  'SET search_path = public, pg_catalog, build_control;'
+));
+rejects('deferred trigger guard extra temporary search path is rejected',s=>s.replace(
+  'SET search_path = pg_catalog, build_control;',
+  'SET search_path = pg_catalog, pg_temp, build_control;'
+));
+rejects('deferred trigger guard missing row security setting is rejected',s=>s.replace(
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox()\n  SET row_security = off;',
+  '-- row security setting removed'
+));
+rejects('deferred trigger guard row security on is rejected',s=>s.replace(
+  'SET row_security = off;',
+  'SET row_security = on;'
+));
+rejects('deferred trigger guard owner drift is rejected',s=>s.replace(
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox() OWNER TO veroxa_pass_guardian;',
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox() OWNER TO veroxa_execution_guardian;'
+));
+rejects('deferred trigger guard public grant is rejected',s=>s.replace(
+  'REVOKE ALL ON FUNCTION build_control.ensure_task_event_has_outbox() FROM PUBLIC;',
+  'GRANT EXECUTE ON FUNCTION build_control.ensure_task_event_has_outbox() TO PUBLIC;'
+));
+rejects('deferred trigger invariant body rewrite is rejected',s=>`${s}\nCREATE OR REPLACE FUNCTION build_control.ensure_task_event_has_outbox() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;\n`);
+rejects('deferred trigger disable is rejected',s=>`${s}\nALTER TABLE build_control.task_transition_events DISABLE TRIGGER task_transition_events_require_outbox;\n`);
+rejects('deferred trigger immediacy is rejected',s=>`${s}\nSET CONSTRAINTS task_transition_events_require_outbox IMMEDIATE;\n`);
+rejects('deferred constraint trigger replacement is rejected',s=>`${s}\nALTER CONSTRAINT task_transition_events_require_outbox NOT DEFERRABLE;\n`);
+rejects('comment-spoofed deferred trigger hardening is rejected',s=>s.replace(
+  taskEventOutboxGuardHardening,
+  taskEventOutboxGuardHardening.split('\n').map(line=>`-- ${line}`).join('\n')
+));
+rejects('unreachable dynamic deferred trigger hardening is rejected',s=>s.replace(
+  taskEventOutboxGuardHardening,
+  `DO $dead$ BEGIN IF false THEN EXECUTE ${JSON.stringify(taskEventOutboxGuardHardening)}; END IF; END $dead$;`
+));
+rejectsCatalog('catalog proof requires SECURITY DEFINER',s=>s.replace(
+  'trigger_guard.prosecdef IS DISTINCT FROM true',
+  'trigger_guard.prosecdef IS NULL'
+));
+rejectsCatalog('catalog proof requires pass guardian owner',s=>s.replace(
+  "trigger_guard.owner_name IS DISTINCT FROM 'veroxa_pass_guardian'",
+  'trigger_guard.owner_name IS NULL'
+));
+rejectsCatalog('catalog proof requires exact two-item configuration',s=>s.replace(
+  'cardinality(trigger_guard.proconfig) IS DISTINCT FROM 2',
+  'cardinality(trigger_guard.proconfig)>=1'
+));
+rejectsCatalog('catalog proof requires safe exact search path',s=>s.replace(
+  "('search_path=pg_catalog, build_control'=ANY(trigger_guard.proconfig)) IS DISTINCT FROM true",
+  "('search_path=public, pg_catalog, build_control'=ANY(trigger_guard.proconfig)) IS DISTINCT FROM true"
+));
+rejectsCatalog('catalog proof requires row security off',s=>s.replace(
+  "('row_security=off'=ANY(trigger_guard.proconfig)) IS DISTINCT FROM true",
+  "('row_security=on'=ANY(trigger_guard.proconfig)) IS DISTINCT FROM true"
+));
+rejectsCatalog('catalog proof requires exact event identity predicate',s=>s.replace(
+  'outbox.event_id = NEW.event_id',
+  'outbox.event_id = outbox.event_id'
+));
+rejectsCatalog('catalog proof requires exact event digest predicate',s=>s.replace(
+  'outbox.event_sha256 = NEW.event_sha256',
+  'outbox.event_sha256 = outbox.event_sha256'
+));
+rejectsCatalog('catalog proof requires exact event timestamp predicate',s=>s.replace(
+  'outbox.created_at = NEW.occurred_at',
+  'outbox.created_at = outbox.created_at'
+));
+rejectsCatalog('catalog proof requires constraint trigger identity',s=>s.replace(
+  'NOT tr.tgisinternal AND tr.tgconstraint<>0',
+  'NOT tr.tgisinternal'
+));
+rejectsCatalog('catalog proof requires deferred trigger semantics',s=>s.replace(
+  'tr.tgdeferrable AND tr.tginitdeferred',
+  'NOT tr.tgdeferrable AND NOT tr.tginitdeferred'
+));
+rejectsCatalog('catalog proof rejects disabled trigger acceptance',s=>s.replace(
+  "tr.tgenabled='O'",
+  "tr.tgenabled IN ('O','D')"
+));
+rejectsCatalog('catalog proof requires constraint catalog type',s=>s.replace(
+  "con.contype='t'",
+  'con.contype IS NOT NULL'
+));
+rejectsCatalog('catalog proof requires actor schema denial',s=>s.replace(
+  "has_schema_privilege('veroxa_action_actor','build_control','USAGE')",
+  'false'
+));
+rejectsCatalog('catalog proof requires actor table denial',s=>s.replace(
+  "has_table_privilege('veroxa_action_actor','build_control.task_outbox_events','SELECT')",
+  'false'
+));
+rejectsCatalog('catalog proof requires public function denial',s=>s.replace(
+  "has_function_privilege('public','build_control.ensure_task_event_has_outbox()','EXECUTE')",
+  'false'
+));
+rejectsCatalog('catalog proof requires actor function denial',s=>s.replace(
+  "has_function_privilege('veroxa_action_actor','build_control.ensure_task_event_has_outbox()','EXECUTE')",
+  'false'
+));
 
 test('migration cannot own commit',()=>assert.throws(()=>validateSql(sql+'\nCOMMIT;')));
 test('bootstrap missing failure injection is rejected',()=>assert.throws(()=>validateBootstrap(read('db/bootstrap/bootstrap_ctrl005.psql').replaceAll('ctrl005_test_fail_after_migration','removed'))));

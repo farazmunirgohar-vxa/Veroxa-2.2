@@ -707,6 +707,13 @@ ALTER FUNCTION build_control.ctrl005_lock_closeout_scope(text,bigint,text,text,t
 ALTER FUNCTION build_control.ctrl005_transition_verified_candidate(text,integer,integer,text) OWNER TO veroxa_pass_guardian;
 ALTER FUNCTION build_control.ctrl005_outbox_id(text) OWNER TO veroxa_pass_guardian;
 ALTER FUNCTION build_control.ctrl005_outbox_binding(text,text,text,text,integer) OWNER TO veroxa_pass_guardian;
+ALTER FUNCTION build_control.ensure_task_event_has_outbox() OWNER TO veroxa_pass_guardian;
+ALTER FUNCTION build_control.ensure_task_event_has_outbox() SECURITY DEFINER;
+ALTER FUNCTION build_control.ensure_task_event_has_outbox()
+  SET search_path = pg_catalog, build_control;
+ALTER FUNCTION build_control.ensure_task_event_has_outbox()
+  SET row_security = off;
+REVOKE ALL ON FUNCTION build_control.ensure_task_event_has_outbox() FROM PUBLIC;
 REVOKE ALL ON FUNCTION build_action.ctrl005_binding_live(text,integer,text,text,text,text,integer,text,bigint),
   build_action.ctrl005_settlement_receipt(text,text),
   build_control.ctrl005_coordinator_binding_live(text,text,integer,text,bigint,bigint,bigint,text,integer,text,text),
