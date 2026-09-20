@@ -95,14 +95,28 @@ export function validateBootstrap(s){
 }
 
 export function validateDbTests(s){
+  if(sha(Buffer.from(s))!=='972fb5cf26e4585af1cfd7e641e7b35819df878e7dabe7cf1044cfc6ac7fc6a7')
+    throw Error('database fixture bytes do not match the exact reviewed post-Attempt005 repair candidate');
   required(s,[
     'journal stage skipped','tests_passed',
     'ctrl005_fault_candidate','ctrl005_fault_authorization','ctrl005_fault_closeout','ctrl005_fault_link',
     'leader cannot release while a child lease remains live','verified_candidate',"version=3 AND status='passed'",
     'stale-head admission proof','stale-head closeout proof','stale-head receipt proof',
     'permission denied for function attest_execution_pass','unauthenticated action principal',
+    "PERFORM 1 FROM build_execution.execution_attempts WHERE execution_attempt_id='EXEC-ATTEMPT-CTRL005-001'",
+    "EXCEPTION WHEN SQLSTATE '42501' THEN NULL",
+    "(:'attempt_json'::jsonb)->>'coordinator_lease_id'",
+    "(:'attempt_json'::jsonb)->'runtime_generation'",
+    "(:'attempt_json'::jsonb)->'leader_fence_token'",
+    "(:'attempt_json'::jsonb)->'fence_token'",
+    "(:'attempt_json'::jsonb)->'coordinator_authorization_version'",
+    "(:'attempt_json'::jsonb)->'action_authorization_version'",
+    "build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','AUTHORITY_AND_FENCE_RECHECKED',jsonb_build_object(",
+    "actor append journal API success after expected 42501 private read denial",
     'changed successor receipt replay','assert_preclose','ctrl005_race_fixture_only','ctrl005-integration-sql-ok'
   ],'database tests');
+  if(s.includes("'lease_id',a.coordinator_lease_id,'runtime_generation',a.runtime_generation"))
+    throw Error('actor fixture must not construct journal payload from the private execution_attempts table');
   return true;
 }
 
