@@ -11,6 +11,7 @@ export const MUTABLE_PATHS = Object.freeze([
 ].sort());
 export const IMMUTABLE_COUNT = 339;
 export const IMMUTABLE_AGGREGATE = '23c080b111d975a30276becf6af1e042913978de50a49911ef94bfb745fec9cd';
+export const MIGRATION002_SHA256 = '41097dff6ada0866c91f3fe81f46b02bb7d5865e8a9cc65d535cb46e715cc3e4';
 export const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 
 export function inventory(root){
@@ -99,9 +100,19 @@ const childReleaseBoundary=[
   " 'A_COORDINATOR_MUTATION',:'child_lock_set_sha256','coord-event:ctrl005-helper-child-release',repeat('e',64));"
 ].join('\n');
 
+const taskEventOutboxGuardHardening=[
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox() OWNER TO veroxa_pass_guardian;',
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox() SECURITY DEFINER;',
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox()',
+  '  SET search_path = pg_catalog, build_control;',
+  'ALTER FUNCTION build_control.ensure_task_event_has_outbox()',
+  '  SET row_security = off;',
+  'REVOKE ALL ON FUNCTION build_control.ensure_task_event_has_outbox() FROM PUBLIC;'
+].join('\n');
+
 export function validateSql(sql){
-  if(sha(Buffer.from(sql))!=='095b5bd558162bcfb862e673a244ebef5d7dd0468f2a01616fb2c8a3a788d00c')
-    throw Error('migration005 bytes do not match the exact reviewed parenthesized-CASE candidate');
+  if(sha(Buffer.from(sql))!=='e83a570f06277a5d2b8a2ba8e6ed9389eacfad71f74dad678581150ff1311796')
+    throw Error('migration005 bytes do not match the exact post-Attempt009 deferred-trigger ACL repair candidate');
   required(sql,[
     'CREATE TABLE build_execution.execution_attempts',
     'CREATE TABLE build_execution.execution_action_journal',
@@ -139,13 +150,54 @@ export function validateSql(sql){
     'OWNER TO veroxa_action_guardian','OWNER TO veroxa_coordinator_guardian','OWNER TO veroxa_pass_guardian',
     'who=a.executor_principal_id','independent verifier required',
     'REVOKE ALL ON ALL TABLES IN SCHEMA build_execution FROM PUBLIC',
-    'GRANT EXECUTE ON FUNCTION build_execution.attest_execution_pass(text,jsonb)'
+    'GRANT EXECUTE ON FUNCTION build_execution.attest_execution_pass(text,jsonb)',
+    taskEventOutboxGuardHardening
   ],'migration');
+  if(sql.split(taskEventOutboxGuardHardening).length-1!==1)
+    throw Error('task event/outbox deferred trigger guard hardening must occur exactly once');
+  if(/CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+build_control\.ensure_task_event_has_outbox/i.test(sql))
+    throw Error('migration005 must not rewrite the frozen task event/outbox invariant body');
+  if(/GRANT[\s\S]{0,240}build_control\.ensure_task_event_has_outbox\(\)/i.test(sql))
+    throw Error('task event/outbox deferred trigger guard must not gain broader execution grants');
+  if(/(?:DISABLE\s+TRIGGER|ENABLE\s+ALWAYS\s+TRIGGER|SET\s+CONSTRAINTS|ALTER\s+CONSTRAINT)[\s\S]{0,240}task_transition_events_require_outbox/i.test(sql))
+    throw Error('migration005 must not weaken deferred constraint-trigger semantics');
   if(/'INTENT'\s*,/.test(sql))throw Error('legacy INTENT journal stage forbidden');
   if(/\bOR\s+\(?\s*j\.outcome\s*<>\s*CASE\b/.test(sql))throw Error('journal outcome CASE operand must be parenthesized');
   if(/\b(COMMIT|ROLLBACK)\s*;/i.test(sql))throw Error('migration owns no transaction boundary');
   if((sql.match(/CREATE TABLE build_execution\./g)||[]).length!==5)throw Error('exactly five CTRL005 tables required');
   if((sql.match(/ENABLE ROW LEVEL SECURITY/g)||[]).length!==1)throw Error('single exhaustive RLS loop required');
+  return true;
+}
+
+export function validateCatalogReadback(s){
+  if(sha(Buffer.from(s))!=='224765aef18df98054f7a975ab88dc2f836697fbfe357ee6ca8b26ed233daa5d')
+    throw Error('catalog readback bytes do not match the exact post-Attempt009 deferred-trigger proof');
+  required(s,[
+    "ns.nspname='build_control' AND p.proname='ensure_task_event_has_outbox'",
+    'trigger_guard.prosecdef IS DISTINCT FROM true',
+    "trigger_guard.owner_name IS DISTINCT FROM 'veroxa_pass_guardian'",
+    'cardinality(trigger_guard.proconfig) IS DISTINCT FROM 2',
+    "('search_path=pg_catalog, build_control'=ANY(trigger_guard.proconfig)) IS DISTINCT FROM true",
+    "('row_security=off'=ANY(trigger_guard.proconfig)) IS DISTINCT FROM true",
+    'trigger_guard.prosrc IS DISTINCT FROM $body$',
+    'outbox.event_id = NEW.event_id',
+    'outbox.event_sha256 = NEW.event_sha256',
+    'outbox.created_at = NEW.occurred_at',
+    "USING ERRCODE = '23514'",
+    "position('EXECUTE' IN upper(trigger_guard.prosrc))<>0",
+    "tr.tgname='task_transition_events_require_outbox'",
+    'NOT tr.tgisinternal AND tr.tgconstraint<>0',
+    "tr.tgdeferrable AND tr.tginitdeferred AND tr.tgenabled='O'",
+    "con.contype='t'",
+    "has_schema_privilege('public','build_control','USAGE')",
+    "has_schema_privilege('veroxa_action_actor','build_control','USAGE')",
+    "has_table_privilege('veroxa_action_actor','build_control.task_outbox_events','SELECT')",
+    "has_function_privilege('public','build_control.ensure_task_event_has_outbox()','EXECUTE')",
+    "has_function_privilege('veroxa_action_actor','build_control.ensure_task_event_has_outbox()','EXECUTE')",
+    'ctrl005-catalog-readback-ok'
+  ],'catalog readback');
+  if(/\bUPDATE\s+pg_(?:proc|trigger|constraint|class)\b/i.test(s))
+    throw Error('catalog readback must not mutate system catalogs');
   return true;
 }
 
@@ -288,8 +340,11 @@ export function validateSource(root){
     throw Error(`immutable baseline changed: ${aggregate.count}/${aggregate.sha256}`);
   for(const p of MUTABLE_PATHS)if(!rows.some(x=>x.path===p))throw Error('missing admitted path: '+p);
   validateSql(fs.readFileSync(path.join(root,'db/migrations/005_build_control_execution_atomic_pass.sql'),'utf8'));
+  if(sha(fs.readFileSync(path.join(root,'db/migrations/002_build_control_program_dag.sql')))!==MIGRATION002_SHA256)
+    throw Error('frozen migration002 bytes changed');
   validateBootstrap(fs.readFileSync(path.join(root,'db/bootstrap/bootstrap_ctrl005.psql'),'utf8'));
   validateDbTests(fs.readFileSync(path.join(root,'db/tests/005_ctrl005.sql'),'utf8'));
+  validateCatalogReadback(fs.readFileSync(path.join(root,'db/tests/ctrl005_catalog_readback.sql'),'utf8'));
   validateRunner(fs.readFileSync(path.join(root,'scripts/test-ctrl005-postgres.mjs'),'utf8'));
   const workflows=rows.filter(x=>x.path.startsWith('.github/workflows/')).map(x=>x.path).sort();
   const expectedWorkflows=['.github/workflows/ctrl001.yml','.github/workflows/ctrl002.yml','.github/workflows/ctrl003-r1.yml','.github/workflows/ctrl003.yml','.github/workflows/ctrl004.yml'].sort();
