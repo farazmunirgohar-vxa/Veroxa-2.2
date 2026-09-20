@@ -1,0 +1,46 @@
+{
+  "schema": "VXA-TASK/v2",
+  "task_id": "CTRL-005",
+  "title": "Authenticated execution and atomic PASS integration",
+  "status": "SOURCE_REPAIR_4_COMPLETE_AWAITING_INDEPENDENT_REVIEW",
+  "authoritative_record": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/issues/12",
+  "accepted_predecessors": ["CTRL-001", "CTRL-002", "CTRL-003", "CTRL-004"],
+  "outcome": "One authenticated executor/verifier path binds immutable execution evidence to the accepted atomic PASS and exact successor outbox.",
+  "acceptance": [
+    "Exact live lease, fence, authority, action request, candidate and evidence bindings",
+    "Six ordered append-only journal stages with payload and hash-chain recomputation",
+    "Authenticated executor and independent verifier with exact result/readback/test bindings",
+    "Coordinator release, PASS evidence, invalidation, event, outbox and execution link in one transaction",
+    "Idempotent exact-successor consumption with mutation rejection",
+    "Disposable PostgreSQL 17 runtime evidence and fresh independent PASS"
+  ],
+  "source_parent": "7eacddc70e3a415dd4596caebbf166c2d3496b57",
+  "source_recovery": {
+    "reviewed_candidate_lost_from_authorized_workspace": true,
+    "lost_candidate_manifest_sha256": "9faf2bd4c109bfb61f24ec7a36707dd08f6b2dc449f5c76126a1d92351d2631b",
+    "continuity_claimed": false,
+    "action": "Reimplemented from the intact PR13 baseline within the same frozen 14 paths."
+  },
+  "owner_state": {
+    "source_writer": "RELEASED",
+    "independent_reviewer": "PENDING_FRESH_CONTEXT",
+    "publisher": "UNASSIGNED",
+    "runtime_executor": "UNASSIGNED"
+  },
+  "evidence": {
+    "source_validation": "PASS_TWICE: 44/44 CTRL005 adversarial, 133/133 accepted evidence regressions, 8/8 runner safety",
+    "postgresql_17": "NOT_EXECUTED",
+    "independent_verdict": "PENDING"
+  },
+  "candidate": {
+    "file_count": 353,
+    "byte_count_before_this_record_finalization": 7848979,
+    "manifest_sha256_before_this_record_finalization": "b70a6688792865f8c69ca5f4b110478f8cebdeeedafe4eb489d26db2e1167280"
+  },
+  "next_action": "Fresh independent context retrieves the exact round-4 candidate, recomputes its manifest, verifies canonical runner identifiers and exact closeout/link/receipt race readbacks, then reruns source checks before publication or database activation.",
+  "limits": [
+    "No PostgreSQL binary was available in the source repair context.",
+    "No database atomicity or successor-consumption acceptance is claimed from static tests.",
+    "No continuous unattended operation or 24-hour trial is claimed."
+  ]
+}

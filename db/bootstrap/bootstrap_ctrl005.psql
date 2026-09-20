@@ -1,0 +1,86 @@
+\set ON_ERROR_STOP on
+\set VERBOSITY verbose
+\if :{?ctrl001_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5001', MESSAGE='CTRL005_DENIED missing-checksum-001'; END $$;
+\endif
+\if :{?ctrl002_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5002', MESSAGE='CTRL005_DENIED missing-checksum-002'; END $$;
+\endif
+\if :{?ctrl003_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5003', MESSAGE='CTRL005_DENIED missing-checksum-003'; END $$;
+\endif
+\if :{?ctrl004_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5004', MESSAGE='CTRL005_DENIED missing-checksum-004'; END $$;
+\endif
+\if :{?ctrl005_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5005', MESSAGE='CTRL005_DENIED missing-checksum-005'; END $$;
+\endif
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtextextended('veroxa-2.2/build-control/CTRL-005',0));
+DO $$ BEGIN
+  IF current_setting('server_version_num')::integer NOT BETWEEN 170000 AND 179999
+    OR to_regclass('build_action.settlements') IS NULL
+    OR to_regclass('build_control.coordinator_leases') IS NULL THEN
+    RAISE EXCEPTION 'CTRL005 requires PostgreSQL17 and installed CTRL001-004';
+  END IF;
+END $$;
+SELECT count(*)=4 AS predecessors_match,
+  count(*) FILTER (WHERE migration_id='001_build_control_ctrl001' AND checksum_sha256=:'ctrl001_migration_sha256')=1 AS p1,
+  count(*) FILTER (WHERE migration_id='002_build_control_program_dag' AND checksum_sha256=:'ctrl002_migration_sha256')=1 AS p2,
+  count(*) FILTER (WHERE migration_id='003_build_control_coordinator_safety' AND checksum_sha256=:'ctrl003_migration_sha256')=1 AS p3,
+  count(*) FILTER (WHERE migration_id='004_build_control_action_authority' AND checksum_sha256=:'ctrl004_migration_sha256')=1 AS p4
+FROM build_control.schema_migrations WHERE migration_id IN (
+  '001_build_control_ctrl001','002_build_control_program_dag',
+  '003_build_control_coordinator_safety','004_build_control_action_authority') \gset
+\if :predecessors_match
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5006', MESSAGE='CTRL005_DENIED predecessor-count'; END $$;
+\endif
+\if :p1
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5007', MESSAGE='CTRL005_DENIED predecessor-001'; END $$;
+\endif
+\if :p2
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5008', MESSAGE='CTRL005_DENIED predecessor-002'; END $$;
+\endif
+\if :p3
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5009', MESSAGE='CTRL005_DENIED predecessor-003'; END $$;
+\endif
+\if :p4
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5010', MESSAGE='CTRL005_DENIED predecessor-004'; END $$;
+\endif
+SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='005_build_control_execution_atomic_pass' AND checksum_sha256=:'ctrl005_migration_sha256') AS matching,
+  EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='005_build_control_execution_atomic_pass' AND checksum_sha256<>:'ctrl005_migration_sha256') AS conflicting \gset
+\if :conflicting
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V5011', MESSAGE='CTRL005_DENIED wrong-checksum-005'; END $$;
+\endif
+\if :matching
+  \echo 'ctrl005-matching-checksum-noop'
+\else
+  \ir ../migrations/005_build_control_execution_atomic_pass.sql
+  \if :{?ctrl005_test_fail_after_migration}
+    \if :ctrl005_test_fail_after_migration
+      SELECT 1/0 AS intentional_ctrl005_failure;
+    \endif
+  \endif
+  INSERT INTO build_control.schema_migrations(migration_id,checksum_sha256,source_path)
+  VALUES('005_build_control_execution_atomic_pass',:'ctrl005_migration_sha256','db/migrations/005_build_control_execution_atomic_pass.sql');
+  \echo 'ctrl005-install-applied'
+\endif
+\ir ../tests/ctrl005_catalog_readback.sql
+COMMIT;
+SELECT 'ctrl005-bootstrap-ok';

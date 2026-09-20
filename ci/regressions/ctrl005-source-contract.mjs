@@ -1,0 +1,133 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+export const MUTABLE_PATHS = Object.freeze([
+  'AGENTS.md','ci/regressions/ctrl005-source-contract.mjs','ci/regressions/ctrl005-tests.mjs',
+  'db/bootstrap/bootstrap_ctrl005.psql','db/migrations/005_build_control_execution_atomic_pass.sql',
+  'db/tests/005_ctrl005.sql','db/tests/ctrl005_absent.sql','db/tests/ctrl005_catalog_readback.sql','db/tests/ctrl005_fingerprint.sql',
+  'docs/ACTIVE_DOCS_INDEX.md','docs/contracts/CTRL-005-atomic-pass.md','docs/tasks/CTRL-005.json',
+  'scripts/test-ctrl005-postgres.mjs','scripts/validate-ctrl005.mjs'
+].sort());
+export const IMMUTABLE_COUNT = 339;
+export const IMMUTABLE_AGGREGATE = '23c080b111d975a30276becf6af1e042913978de50a49911ef94bfb745fec9cd';
+export const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+
+export function inventory(root){
+  const out=[];
+  function visit(dir){
+    for(const e of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+      const p=path.join(dir,e.name), rel=path.relative(root,p).split(path.sep).join('/');
+      if(e.isSymbolicLink())throw Error('symlink forbidden: '+rel);
+      if(e.isDirectory())visit(p); else if(e.isFile())out.push({path:rel,bytes:fs.statSync(p).size,sha256:sha(fs.readFileSync(p))});
+      else throw Error('unsupported entry: '+rel);
+    }
+  }
+  visit(root); return out.sort((a,b)=>a.path.localeCompare(b.path));
+}
+
+export function immutableAggregate(rows){
+  const mutable=new Set(MUTABLE_PATHS);
+  const frozen=rows.filter(x=>!mutable.has(x.path));
+  return {count:frozen.length,sha256:sha(frozen.map(x=>`${x.sha256}  ./${x.path}\n`).join(''))};
+}
+
+const required=(s,fragments,label)=>{
+  for(const fragment of fragments)if(!s.includes(fragment))throw Error(`${label} missing: ${fragment}`);
+};
+
+export function validateSql(sql){
+  required(sql,[
+    'CREATE TABLE build_execution.execution_attempts',
+    'CREATE TABLE build_execution.execution_action_journal',
+    'CREATE TABLE build_execution.execution_verifications',
+    'CREATE TABLE build_execution.execution_closeout_links',
+    'CREATE TABLE build_execution.successor_outbox_receipts',
+    "'INTENT_RECORDED',\n  'AUTHORITY_AND_FENCE_RECHECKED',\n  'ACTION_ATTEMPTED',\n  'RESULT_RECORDED',\n  'TARGET_READ_BACK',\n  'SETTLED'",
+    'planned_task_version integer NOT NULL','candidate_task_version integer NOT NULL',
+    'candidate_task_version = planned_task_version + 1',
+    'payload jsonb NOT NULL','payload_sha256 text NOT NULL','build_execution.sha256_json(j.payload)',
+    'previous_entry_sha256 IS DISTINCT FROM previous_sha','RETURN n = 6',
+    "p->>'result_sha256'<>p4->>'result_sha256'","p->>'readback_sha256'<>p5->>'readback_sha256'",
+    "p->>'test_manifest_sha256'<>p4->>'test_manifest_sha256'",
+    'build_execution.execution_journal_binding_sha256(p_execution_attempt_id)',
+    'v.journal_binding_sha256<>binding','old.journal_binding_sha256<>binding',
+    'v.attestation_sha256<>attest_expected','old.bundle_sha256<>bundle',
+    'build_control.ctrl005_successor_planned(a.successor_task_id,a.successor_task_version)',"status='planned'",
+    'AND NOT EXISTS (SELECT FROM build_control.task_versions newer\n        WHERE newer.task_id=p_task_id AND newer.version>p_version)',
+    'd.authorization_id=g.authorization_id AND d.authorization_version=g.version',
+    "d.response->>'state'='active' AND d.response->>'authorization_id'=g.authorization_id",
+    'WHERE pass_event_id=p_event_id AND outbox_id=p_outbox_id',
+    "o.topic='build_control.task.passed.successor_projection.v1'",
+    "ALTER TABLE build_execution.%I ENABLE ROW LEVEL SECURITY",
+    "who:=build_execution.principal('actor');\n  SELECT * INTO a FROM build_execution.execution_attempts WHERE execution_attempt_id=p_execution_attempt_id FOR UPDATE;\n  IF NOT FOUND OR a.executor_principal_id<>who",
+    'SELECT * INTO head FROM build_control.task_versions WHERE task_id=p_task_id',
+    'PERFORM build_control.ctrl005_lock_closeout_scope(',
+    'release_event:=build_control.release_coordinator_lease(',
+    'IF build_control.ctrl005_transition_verified_candidate(a.task_id,a.planned_task_version,',
+    'build_control.admit_task_pass_authorization(',
+    'event_value:=build_control.close_task_pass_atomic(',
+    "s->>'outcome' = 'consumed'",'IF who IS DISTINCT FROM (SELECT executor_principal_id FROM build_execution.execution_attempts',
+    'OR build_control.ctrl005_successor_planned(p_successor_task_id,p_successor_task_version) IS DISTINCT FROM true',
+    'build_action.ctrl005_binding_live(','build_control.ctrl005_coordinator_binding_live(',
+    'OWNER TO veroxa_action_guardian','OWNER TO veroxa_coordinator_guardian','OWNER TO veroxa_pass_guardian',
+    'who=a.executor_principal_id','independent verifier required',
+    'REVOKE ALL ON ALL TABLES IN SCHEMA build_execution FROM PUBLIC',
+    'GRANT EXECUTE ON FUNCTION build_execution.attest_execution_pass(text,jsonb)'
+  ],'migration');
+  if(/'INTENT'\s*,/.test(sql))throw Error('legacy INTENT journal stage forbidden');
+  if(/\b(COMMIT|ROLLBACK)\s*;/i.test(sql))throw Error('migration owns no transaction boundary');
+  if((sql.match(/CREATE TABLE build_execution\./g)||[]).length!==5)throw Error('exactly five CTRL005 tables required');
+  if((sql.match(/ENABLE ROW LEVEL SECURITY/g)||[]).length!==1)throw Error('single exhaustive RLS loop required');
+  return true;
+}
+
+export function validateBootstrap(s){
+  required(s,['BEGIN;','ROLLBACK;','005_build_control_execution_atomic_pass','ctrl005_test_fail_after_migration','ctrl005_catalog_readback.sql','COMMIT;','ctrl005-bootstrap-ok',
+    "WHERE migration_id IN (\n  '001_build_control_ctrl001','002_build_control_program_dag',\n  '003_build_control_coordinator_safety','004_build_control_action_authority')"],'bootstrap');
+  if(s.includes("migration_id LIKE '00%_build_control_%'"))throw Error('bootstrap predecessor count includes migration005');
+  for(let i=1;i<=5;i++)required(s,[`ctrl00${i}_migration_sha256`],'bootstrap');
+  return true;
+}
+
+export function validateDbTests(s){
+  required(s,[
+    'journal stage skipped','tests_passed',
+    'ctrl005_fault_candidate','ctrl005_fault_authorization','ctrl005_fault_closeout','ctrl005_fault_link',
+    'leader cannot release while a child lease remains live','verified_candidate',"version=3 AND status='passed'",
+    'stale-head admission proof','stale-head closeout proof','stale-head receipt proof',
+    'permission denied for function attest_execution_pass','unauthenticated action principal',
+    'changed successor receipt replay','assert_preclose','ctrl005_race_fixture_only','ctrl005-integration-sql-ok'
+  ],'database tests');
+  return true;
+}
+
+export function validateRunner(s){
+  required(s,['--self-test-target-safety','127.0.0.1','ctrl005_test_fail_after_migration','ctrl005_absent.sql',
+    '005_ctrl005.sql','Promise.all','close_execution_pass_atomic','consume_successor_outbox',
+    '/CTRL-EVT-[0-9a-f]{64}/g','closeEventIds[0]!==closeEventIds[1]',
+    'build_control.current_state_invalidations',"event_type='build.task.passed.successor_projection'",
+    'build_control.task_outbox_events','build_control.task_pass_bundle_is_complete',
+    "r.consumer_principal_id='PRINCIPAL-TEST-ACTOR' AND r.receipt_sha256=repeat('5',64)",
+    "(SELECT count(*) FROM build_control.task_versions WHERE task_id='CTRL-850' AND version=2 AND status='verified_candidate')",
+    "verifyBundle!=='1|1|1|1|1|1|1|1|1'",'verifyReceipt.stdout.trim()', 'ctrl005-concurrency-ok'],'runner');
+  for(const stale of ['pass-event:','build_control.dependent_task_invalidations','event_kind=\'PASS\'','build_control.task_transition_outbox'])
+    if(s.includes(stale))throw Error('runner uses noncanonical runtime readback: '+stale);
+  if(s.includes('shell:true'))throw Error('runner must not use a shell');
+  return true;
+}
+
+export function validateSource(root){
+  const rows=inventory(root), aggregate=immutableAggregate(rows);
+  if(aggregate.count!==IMMUTABLE_COUNT||aggregate.sha256!==IMMUTABLE_AGGREGATE)
+    throw Error(`immutable baseline changed: ${aggregate.count}/${aggregate.sha256}`);
+  for(const p of MUTABLE_PATHS)if(!rows.some(x=>x.path===p))throw Error('missing admitted path: '+p);
+  validateSql(fs.readFileSync(path.join(root,'db/migrations/005_build_control_execution_atomic_pass.sql'),'utf8'));
+  validateBootstrap(fs.readFileSync(path.join(root,'db/bootstrap/bootstrap_ctrl005.psql'),'utf8'));
+  validateDbTests(fs.readFileSync(path.join(root,'db/tests/005_ctrl005.sql'),'utf8'));
+  validateRunner(fs.readFileSync(path.join(root,'scripts/test-ctrl005-postgres.mjs'),'utf8'));
+  const workflows=rows.filter(x=>x.path.startsWith('.github/workflows/')).map(x=>x.path).sort();
+  const expectedWorkflows=['.github/workflows/ctrl001.yml','.github/workflows/ctrl002.yml','.github/workflows/ctrl003-r1.yml','.github/workflows/ctrl003.yml','.github/workflows/ctrl004.yml'].sort();
+  if(JSON.stringify(workflows)!==JSON.stringify(expectedWorkflows))throw Error('workflow inventory changed');
+  return {rows,aggregate,candidate:{count:rows.length,bytes:rows.reduce((n,x)=>n+x.bytes,0),manifest_sha256:sha(rows.map(x=>`${x.sha256}  ./${x.path}\n`).join(''))}};
+}
