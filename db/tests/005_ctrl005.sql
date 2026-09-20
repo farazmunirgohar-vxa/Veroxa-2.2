@@ -178,8 +178,25 @@ SELECT pg_temp.expect_failure($q$SELECT build_execution.append_execution_journal
 SELECT build_action.settle('REQUEST-CTRL005-001','consumed',repeat('1',64));
 SELECT build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','SETTLED',jsonb_build_object(
  'kind','SETTLED','action_request_id','REQUEST-CTRL005-001','settlement_outcome','consumed','settlement_receipt_sha256',repeat('1',64)));
-SELECT pg_temp.assert_true(build_execution.execution_journal_complete('EXEC-ATTEMPT-CTRL005-001'),'exact six-stage journal');
+DO $actor_complete_acl$
+DECLARE
+  denied_state text;
+  denied_message text;
+BEGIN
+  BEGIN
+    PERFORM build_execution.execution_journal_complete('EXEC-ATTEMPT-CTRL005-001');
+    RAISE EXCEPTION 'actor direct execution_journal_complete unexpectedly succeeded' USING ERRCODE='P0001';
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    GET STACKED DIAGNOSTICS denied_state = RETURNED_SQLSTATE, denied_message = MESSAGE_TEXT;
+    IF denied_state <> '42501'
+      OR denied_message <> 'permission denied for function execution_journal_complete' THEN
+      RAISE EXCEPTION 'unexpected actor completeness denial: [%] %',denied_state,denied_message USING ERRCODE='P0001';
+    END IF;
+  END;
+END
+$actor_complete_acl$;
 RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(build_execution.execution_journal_complete('EXEC-ATTEMPT-CTRL005-001'),'exact six-stage journal after actor denial and owner reset');
 
 SAVEPOINT corrupt_journal;
 ALTER TABLE build_execution.execution_action_journal DISABLE TRIGGER immutable_execution_row;
