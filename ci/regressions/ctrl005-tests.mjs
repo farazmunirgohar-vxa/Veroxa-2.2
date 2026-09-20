@@ -10,6 +10,29 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const insertBeforeRunnerMain=(source,code)=>source.replace('\n\nexport async function main(){',`\n\n${code}\nexport async function main(){`);
 const sql=read('db/migrations/005_build_control_execution_atomic_pass.sql');
 const dbTests=read('db/tests/005_ctrl005.sql');
+const journalCompleteCall="build_execution.execution_journal_complete('EXEC-ATTEMPT-CTRL005-001')";
+const actorCompletenessDenied=[
+  'DO $actor_complete_acl$',
+  'DECLARE',
+  '  denied_state text;',
+  '  denied_message text;',
+  'BEGIN',
+  '  BEGIN',
+  `    PERFORM ${journalCompleteCall};`,
+  "    RAISE EXCEPTION 'actor direct execution_journal_complete unexpectedly succeeded' USING ERRCODE='P0001';",
+  "  EXCEPTION WHEN SQLSTATE '42501' THEN",
+  '    GET STACKED DIAGNOSTICS denied_state = RETURNED_SQLSTATE, denied_message = MESSAGE_TEXT;',
+  "    IF denied_state <> '42501'",
+  "      OR denied_message <> 'permission denied for function execution_journal_complete' THEN",
+  "      RAISE EXCEPTION 'unexpected actor completeness denial: [%] %',denied_state,denied_message USING ERRCODE='P0001';",
+  '    END IF;',
+  '  END;',
+  'END',
+  '$actor_complete_acl$;'
+].join('\n');
+const ownerCompletenessPositive=`SELECT pg_temp.assert_true(${journalCompleteCall},'exact six-stage journal after actor denial and owner reset');`;
+const completenessBoundary=`${actorCompletenessDenied}\nRESET SESSION AUTHORIZATION;\n${ownerCompletenessPositive}`;
+const commentedActorCompletenessDenied=actorCompletenessDenied.split('\n').map(line=>`-- ${line}`).join('\n');
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 const rejectsDbTests=(name,mutate)=>test(name,()=>assert.throws(()=>validateDbTests(mutate(dbTests))));
 
@@ -123,6 +146,74 @@ rejectsDbTests('database fixture rejects weakened journal API result assertion',
 rejectsDbTests('database fixture rejects success-label comment spoofing',s=>s.replace(
   "'actor append journal API success after expected 42501 private read denial'",
   "'generic success' /* actor append journal API success after expected 42501 private read denial */"
+));
+rejectsDbTests('database fixture rejects reset moved after positive completeness',s=>s.replace(
+  completenessBoundary,
+  `${actorCompletenessDenied}\n${ownerCompletenessPositive}\nRESET SESSION AUTHORIZATION;`
+));
+rejectsDbTests('database fixture rejects wrong completeness SQLSTATE',s=>s.replace(
+  "EXCEPTION WHEN SQLSTATE '42501' THEN",
+  "EXCEPTION WHEN SQLSTATE '42500' THEN"
+));
+rejectsDbTests('database fixture rejects OTHERS completeness expectation',s=>s.replace(
+  "EXCEPTION WHEN SQLSTATE '42501' THEN",
+  'EXCEPTION WHEN OTHERS THEN'
+));
+rejectsDbTests('database fixture rejects granting actor completeness access',s=>s.replace(
+  actorCompletenessDenied,
+  `GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO ctrl004_test_actor;\n${actorCompletenessDenied}`
+));
+rejectsDbTests('database fixture rejects actor positive completeness assertion',s=>s.replace(
+  actorCompletenessDenied,
+  ownerCompletenessPositive
+));
+rejectsDbTests('database fixture rejects omitted owner positive completeness',s=>s.replace(
+  ownerCompletenessPositive,
+  'SELECT true;'
+));
+rejectsDbTests('database fixture rejects line-comment spoofed actor denial',s=>s.replace(
+  actorCompletenessDenied,
+  `${commentedActorCompletenessDenied}\nSELECT pg_temp.expect_failure($q$SELECT ${journalCompleteCall}$q$,'42501:permission denied for function execution_journal_complete');`
+));
+rejectsDbTests('database fixture rejects block-comment spoofed owner positive',s=>s.replace(
+  ownerCompletenessPositive,
+  `SELECT true; /* ${ownerCompletenessPositive} */`
+));
+rejectsDbTests('database fixture rejects dead-branch owner positive completeness',s=>s.replace(
+  ownerCompletenessPositive,
+  `DO $completeness_dead$ BEGIN IF false THEN PERFORM ${journalCompleteCall}; END IF; END $completeness_dead$; -- ${ownerCompletenessPositive}`
+));
+rejectsDbTests('database fixture rejects commented reset with late live reset',s=>s.replace(
+  completenessBoundary,
+  `${actorCompletenessDenied}\n-- RESET SESSION AUTHORIZATION;\n${ownerCompletenessPositive}\nRESET SESSION AUTHORIZATION;`
+));
+rejectsDbTests('database fixture rejects SECURITY DEFINER failure helper route',s=>s.replace(
+  actorCompletenessDenied,
+  `SELECT pg_temp.expect_failure($q$SELECT ${journalCompleteCall}$q$,'42501:permission denied for function execution_journal_complete');`
+));
+rejectsDbTests('database fixture rejects custom definer-context completeness wrapper',s=>s.replace(
+  actorCompletenessDenied,
+  `CREATE FUNCTION pg_temp.actor_complete_probe() RETURNS boolean LANGUAGE sql SECURITY DEFINER AS $$ SELECT ${journalCompleteCall} $$;\nSELECT pg_temp.actor_complete_probe();`
+));
+rejectsDbTests('database fixture rejects dynamic completeness execution',s=>s.replace(
+  `    PERFORM ${journalCompleteCall};`,
+  `    EXECUTE $call$SELECT ${journalCompleteCall}$call$;`
+));
+rejectsDbTests('database fixture rejects swallowed exact completeness denial',s=>s.replace(
+  '    GET STACKED DIAGNOSTICS denied_state = RETURNED_SQLSTATE, denied_message = MESSAGE_TEXT;',
+  '    NULL; -- GET STACKED DIAGNOSTICS denied_state = RETURNED_SQLSTATE, denied_message = MESSAGE_TEXT;'
+));
+rejectsDbTests('database fixture rejects missing direct actor completeness call',s=>s.replace(
+  `    PERFORM ${journalCompleteCall};`,
+  `    -- PERFORM ${journalCompleteCall};`
+));
+rejectsDbTests('database fixture rejects unreachable actor completeness call',s=>s.replace(
+  `    PERFORM ${journalCompleteCall};`,
+  `    IF false THEN PERFORM ${journalCompleteCall}; END IF;`
+));
+rejectsDbTests('database fixture rejects weak owner completeness assertion',s=>s.replace(
+  ownerCompletenessPositive,
+  "SELECT pg_temp.assert_true(true,'exact six-stage journal after actor denial and owner reset');"
 ));
 test('runner closeout contenders are required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('close_execution_pass_atomic','removed'))));
 test('runner receipt contenders are required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('consume_successor_outbox','removed'))));
