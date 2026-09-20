@@ -503,7 +503,7 @@ BEGIN
   FOR j IN SELECT * FROM build_execution.execution_action_journal WHERE execution_attempt_id=p_execution_attempt_id ORDER BY stage_ordinal LOOP
     n:=n+1;
     IF j.stage_ordinal<>n OR j.stage::text<>expected[n]
-      OR j.outcome<>CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END
+      OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)
       OR j.executor_principal_id<>a.executor_principal_id
       OR j.payload_sha256<>build_execution.sha256_json(j.payload)
       OR (n=1 AND j.previous_entry_sha256 IS NOT NULL)
