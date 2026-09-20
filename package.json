@@ -23,6 +23,11 @@
     "test:ctrl004-static": "node scripts/validate-ctrl004.mjs",
     "test:ctrl004-synthetic": "node --test ci/regressions/ctrl004-tests.mjs",
     "test:ctrl004-runner-guard": "node scripts/test-ctrl004-postgres.mjs --self-test-target-safety",
-    "test:ctrl004-postgres": "node scripts/test-ctrl004-postgres.mjs"
+    "test:ctrl004-postgres": "node scripts/test-ctrl004-postgres.mjs",
+    "test:ctrl005-static": "node scripts/validate-ctrl005.mjs",
+    "test:ctrl005-synthetic": "node --test ci/regressions/ctrl005-source-contract.mjs ci/regressions/ctrl005-runtime-model.mjs",
+    "test:ctrl005-runner-guard": "node scripts/test-ctrl005-postgres.mjs --self-test-target-safety",
+    "test:ctrl005-postgres": "node scripts/test-ctrl005-postgres.mjs",
+    "ctrl005:manifest": "node scripts/ctrl005-manifest.mjs"
   }
 }

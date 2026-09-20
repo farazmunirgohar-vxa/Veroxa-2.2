@@ -1,4 +1,11 @@
-# Current CTRL-004 source routing — 2026-09-10
+# Local CTRL-005 implementation routing — 2026-09-19
+
+- Task projection: `docs/tasks/CTRL-005.json`
+- Migration/bootstrap: `db/migrations/005_build_control_execution_atomic_pass.sql`, `db/bootstrap/bootstrap_ctrl005.psql`
+- Tests/validator/runner: `db/tests/005_ctrl005.sql`, `ci/regressions/ctrl005-source-contract.mjs`, `scripts/validate-ctrl005.mjs`, `scripts/test-ctrl005-postgres.mjs`
+- This inert local projection is not acceptance or action authority. The authoritative controller record remains external to this candidate.
+
+# Inherited CTRL-004 source routing — 2026-09-10
 
 The exact returned release grants `VXA-AUTH-CTRL004-SOURCE-20260910-001@1` under command `VXA-CMD-CTRL004-SOURCE-20260910-001` for the bounded detached source candidate. Admission is 2026-09-10T03:10:42.647254+00:00; expiry is 2026-09-10T05:10:42.647254+00:00. Read `docs/evidence/ctrl004-source-20260910/ADMISSION.json` and the exact `RETURNED_RELEASE.txt`; no old grant transfers capacity.
 

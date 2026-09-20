@@ -1,0 +1,17 @@
+\set ON_ERROR_STOP on
+DO $$ BEGIN
+  IF to_regnamespace('build_execution') IS NOT NULL
+    OR EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='005_build_control_execution_atomic_pass')
+  THEN RAISE EXCEPTION 'CTRL005 clean absence precondition failed'; END IF;
+END $$;
+BEGIN;
+\ir ../migrations/005_build_control_execution_atomic_pass.sql
+DO $$ BEGIN IF to_regnamespace('build_execution') IS NULL THEN RAISE EXCEPTION 'CTRL005 transaction did not install candidate'; END IF; END $$;
+ROLLBACK;
+DO $$ BEGIN
+  IF to_regnamespace('build_execution') IS NOT NULL
+    OR EXISTS(SELECT FROM pg_roles WHERE rolname IN('veroxa_execution_guardian','veroxa_executor','veroxa_verifier'))
+    OR EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='005_build_control_execution_atomic_pass')
+  THEN RAISE EXCEPTION 'CTRL005 rollback leaked state'; END IF;
+END $$;
+SELECT 'ctrl005-clean-absence-and-rollback-ok';

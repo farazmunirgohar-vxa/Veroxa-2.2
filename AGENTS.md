@@ -1,4 +1,10 @@
-# Current CTRL-004 source routing — 2026-09-10
+# Local CTRL-005 implementation routing — 2026-09-19
+
+This detached source candidate extends the independently accepted CTRL-004 inert source with CTRL-005 execution and atomic-PASS controls. It is **not independently reviewed or accepted**. The implementation worker may run deterministic local checks only. No GitHub mutation, active workflow, provider/Supabase action, Product work, deployment, merge, spend, customer/legacy data, or PASS action is authorized from this file. PostgreSQL proof is limited to a separately authorized disposable synthetic database. See `docs/tasks/CTRL-005.json` and the authoritative external controller record.
+
+The inherited CTRL-004 routing below is preserved as historical source context; its dated grants transfer no capacity.
+
+# Inherited CTRL-004 source routing — 2026-09-10
 
 The exact returned release grants `VXA-AUTH-CTRL004-SOURCE-20260910-001@1` under command `VXA-CMD-CTRL004-SOURCE-20260910-001` for the bounded detached source candidate. Admission is 2026-09-10T03:10:42.647254+00:00; expiry is 2026-09-10T05:10:42.647254+00:00. Read `docs/evidence/ctrl004-source-20260910/ADMISSION.json` and the exact `RETURNED_RELEASE.txt`; no old grant transfers capacity.
 

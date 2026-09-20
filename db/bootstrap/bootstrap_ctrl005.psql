@@ -1,0 +1,90 @@
+\set ON_ERROR_STOP on
+\set VERBOSITY verbose
+\if :{?ctrl001_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'missing CTRL001 checksum'; END $$;
+\endif
+\if :{?ctrl002_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'missing CTRL002 checksum'; END $$;
+\endif
+\if :{?ctrl003_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'missing CTRL003 checksum'; END $$;
+\endif
+\if :{?ctrl004_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'missing CTRL004 checksum'; END $$;
+\endif
+\if :{?ctrl005_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'missing CTRL005 checksum'; END $$;
+\endif
+
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtextextended('veroxa-2.2/build-control/CTRL-005',0));
+DO $$ BEGIN
+  IF current_setting('server_version_num')::integer NOT BETWEEN 170000 AND 179999
+    OR to_regclass('build_action.grants') IS NULL
+    OR to_regclass('build_control.coordinator_leases') IS NULL
+  THEN RAISE EXCEPTION 'CTRL005 requires PostgreSQL17 and installed CTRL001-004'; END IF;
+END $$;
+
+SELECT count(*) FILTER(WHERE migration_id='001_build_control_ctrl001' AND checksum_sha256=:'ctrl001_migration_sha256')=1 AS p1,
+ count(*) FILTER(WHERE migration_id='002_build_control_program_dag' AND checksum_sha256=:'ctrl002_migration_sha256')=1 AS p2,
+ count(*) FILTER(WHERE migration_id='003_build_control_coordinator_safety' AND checksum_sha256=:'ctrl003_migration_sha256')=1 AS p3,
+ count(*) FILTER(WHERE migration_id='004_build_control_action_authority' AND checksum_sha256=:'ctrl004_migration_sha256')=1 AS p4,
+ count(*) FILTER(WHERE migration_id='005_build_control_execution_atomic_pass' AND checksum_sha256=:'ctrl005_migration_sha256')=1 AS p5,
+ count(*) FILTER(WHERE migration_id='005_build_control_execution_atomic_pass' AND checksum_sha256<>:'ctrl005_migration_sha256')>0 AS conflict
+FROM build_control.schema_migrations \gset
+\if :conflict
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION 'CTRL005 checksum conflict'; END $$;
+\endif
+\if :p1
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION 'missing exact CTRL001'; END $$;
+\endif
+\if :p2
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION 'missing exact CTRL002'; END $$;
+\endif
+\if :p3
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION 'missing exact CTRL003'; END $$;
+\endif
+\if :p4
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION 'missing exact CTRL004'; END $$;
+\endif
+\if :p5
+  \echo 'ctrl005-matching-checksum-noop'
+\else
+  \ir ../migrations/005_build_control_execution_atomic_pass.sql
+  \if :{?ctrl005_test_fail_after_migration}
+    \if :ctrl005_test_fail_after_migration
+      SELECT 1/0 AS intentional_ctrl005_failure;
+    \endif
+  \endif
+  INSERT INTO build_control.schema_migrations(migration_id,checksum_sha256,source_path)
+  VALUES('005_build_control_execution_atomic_pass',:'ctrl005_migration_sha256','db/migrations/005_build_control_execution_atomic_pass.sql');
+\endif
+
+DO $$ BEGIN
+  IF to_regclass('build_execution.candidates') IS NULL
+    OR to_regclass('build_execution.evidence_manifests') IS NULL
+    OR to_regclass('build_execution.action_journal') IS NULL
+    OR to_regclass('build_execution.pass_envelopes') IS NULL
+    OR to_regclass('build_execution.pass_receipts') IS NULL
+    OR to_regprocedure('build_execution.freeze_candidate(text,text,integer,text,text,text,text,jsonb)') IS NULL
+    OR to_regprocedure('build_execution.admit_principal(text,name,build_execution.principal_kind)') IS NULL
+    OR to_regprocedure('build_execution.admit_pass_envelope(text,text,integer,jsonb,text)') IS NULL
+    OR to_regprocedure('build_execution.commit_pass_atomic(text,text,text,text,text,integer,text,integer,text,bigint,text,integer,text,text,text,bigint,bigint,bigint,text,integer,text,text,text,text,bigint,bigint,bigint,text,integer,text,text,text,text)') IS NULL
+  THEN RAISE EXCEPTION 'CTRL005 catalog incomplete'; END IF;
+END $$;
+COMMIT;
+SELECT 'ctrl005-bootstrap-ok';
