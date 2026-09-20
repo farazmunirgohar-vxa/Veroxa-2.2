@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {validateSql,validateBootstrap,validateDbTests,validateCatalogReadback,validateRunner,validateSource,MUTABLE_PATHS} from './ctrl005-source-contract.mjs';
+import {validateSql,validateBootstrap,validateDbTests,validateCatalogReadback,validateRunner,validateRunnerSemantics,validateSource,MUTABLE_PATHS} from './ctrl005-source-contract.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
@@ -85,6 +85,20 @@ const childReleaseBoundary=[
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 const rejectsDbTests=(name,mutate)=>test(name,()=>assert.throws(()=>validateDbTests(mutate(dbTests))));
 const rejectsCatalog=(name,mutate)=>test(name,()=>assert.throws(()=>validateCatalogReadback(mutate(catalogReadback))));
+const rejectsRunner=(name,mutate)=>test(name,()=>assert.throws(()=>validateRunnerSemantics(mutate(read('scripts/test-ctrl005-postgres.mjs')))));
+const rejectsRunnerWith=(name,expected,mutate)=>test(name,()=>assert.throws(()=>validateRunnerSemantics(mutate(read('scripts/test-ctrl005-postgres.mjs'))),expected));
+const runnerSource=read('scripts/test-ctrl005-postgres.mjs');
+const exactReleaseDeclaration=runnerSource.match(/  const releaseSelector=`FROM build_execution\.execution_attempts a[\s\S]*?`;/)?.[0];
+assert.ok(exactReleaseDeclaration,'exact selector declaration absent from reviewed runner');
+const releaseProofStart='  const releaseSelector=`FROM build_execution.execution_attempts a';
+const exactBundleAssertion="  if(verifyBundle!=='1|1|1|1|1|1|1|1|1')throw Error('concurrent closeout did not leave one complete atomic winner: '+verifyBundle);";
+const wrapReleaseProof=(s,prefix,suffix)=>s.replace(releaseProofStart,prefix+releaseProofStart).replace(exactBundleAssertion,exactBundleAssertion+suffix);
+const closeoutAgreement="  if(closeEventIds[0]!==closeEventIds[1])throw Error('closeout contenders returned different events');";
+const receiptEnd="  if(verifyReceipt.stdout.trim()!=='1')throw Error('concurrent receipt consumption did not leave one exact receipt');";
+const releaseProof=runnerSource.slice(runnerSource.indexOf(releaseProofStart),runnerSource.indexOf(exactBundleAssertion)+exactBundleAssertion.length);
+const insertBefore=(s,needle,text)=>s.replace(needle,text+needle);
+const insertAfter=(s,needle,text)=>s.replace(needle,needle+text);
+const weakReleaseSelector="`FROM build_execution.execution_attempts a\n    JOIN build_execution.execution_closeout_links l ON true\n    JOIN build_control.coordinator_lease_events r ON true\n    JOIN build_control.coordinator_leases c ON true\n    JOIN build_control.coordinator_runtime_state s ON true\n    WHERE r.event_kind='released'`";
 
 test('exact source candidate validates',()=>{
   const r=validateSource(root); assert.equal(r.aggregate.count,339); assert.equal(r.rows.length,353);
@@ -94,6 +108,8 @@ test('bootstrap contract validates',()=>assert.equal(validateBootstrap(read('db/
 test('database adversarial contract validates',()=>assert.equal(validateDbTests(read('db/tests/005_ctrl005.sql')),true));
 test('catalog security readback contract validates',()=>assert.equal(validateCatalogReadback(read('db/tests/ctrl005_catalog_readback.sql')),true));
 test('runner contract validates',()=>assert.equal(validateRunner(read('scripts/test-ctrl005-postgres.mjs')),true));
+test('runner selector semantics validate independently of byte identity',()=>assert.equal(validateRunnerSemantics(read('scripts/test-ctrl005-postgres.mjs')),true));
+test('runner exact-byte identity remains a separate fail-closed boundary',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs')+'\n')));
 
 rejects('journal cardinality weakening is rejected',s=>s.replace('RETURN n = 6','RETURN n >= 5'));
 rejects('journal hash-chain removal is rejected',s=>s.replace('previous_entry_sha256 IS DISTINCT FROM previous_sha','previous_entry_sha256 IS DISTINCT FROM previous_entry_sha256'));
@@ -518,6 +534,224 @@ test('runner exact CTRL-EVT marker is required',()=>assert.throws(()=>validateRu
 test('runner canonical invalidation table is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace('build_control.current_state_invalidations','build_control.dependent_task_invalidations'))));
 test('runner canonical event type is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll("event_type='build.task.passed.successor_projection'","event_kind='PASS'"))));
 test('runner canonical outbox table is required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('build_control.task_outbox_events','build_control.task_transition_outbox'))));
+rejectsRunner('runner rejects the observed fabricated hardcoded lease selector',s=>s.replace(
+  '(SELECT count(*) ${releaseSelector})',
+  "(SELECT count(*) FROM build_control.coordinator_lease_events WHERE lease_id='LEASE-CTRL005-850' AND event_kind='released')"
+));
+rejectsRunner('runner rejects a syntactically valid hardcoded generated lease selector',s=>s.replace(
+  'r.lease_id=a.coordinator_lease_id',
+  "r.lease_id='COORD-LEASE-'||repeat('0',64)"
+));
+rejectsRunner('runner rejects event-kind-only uncorrelated release count',s=>s.replace(
+  '(SELECT count(*) ${releaseSelector})',
+  "(SELECT count(*) FROM build_control.coordinator_lease_events WHERE event_kind='released')"
+));
+rejectsRunner('runner rejects uncorrelated EXISTS release count',s=>s.replace(
+  '(SELECT count(*) ${releaseSelector})',
+  "(SELECT count(*) FROM build_execution.execution_attempts WHERE EXISTS(SELECT FROM build_control.coordinator_lease_events WHERE event_kind='released'))"
+));
+rejectsRunner('runner requires closeout-link to execution-attempt join',s=>s.replace(
+  'JOIN build_execution.execution_closeout_links l ON l.execution_attempt_id=a.execution_attempt_id',
+  'JOIN build_execution.execution_closeout_links l ON true'
+));
+rejectsRunner('runner requires release-event to closeout-link join',s=>s.replace(
+  'ON r.event_id=l.release_event_id AND r.lease_id=a.coordinator_lease_id',
+  'ON r.lease_id=a.coordinator_lease_id'
+));
+rejectsRunner('runner requires actual attempt lease correlation',s=>s.replace(
+  'ON r.event_id=l.release_event_id AND r.lease_id=a.coordinator_lease_id',
+  'ON r.event_id=l.release_event_id AND r.lease_id=r.lease_id'
+));
+rejectsRunner('runner requires coordinator lease-table correlation',s=>s.replace(
+  'JOIN build_control.coordinator_leases c ON c.lease_id=a.coordinator_lease_id',
+  'JOIN build_control.coordinator_leases c ON c.task_id=a.task_id'
+));
+rejectsRunner('runner requires runtime-state lease correlation',s=>s.replace(
+  'JOIN build_control.coordinator_runtime_state s ON s.lease_id=a.coordinator_lease_id',
+  'JOIN build_control.coordinator_runtime_state s ON s.task_id=a.task_id'
+));
+rejectsRunner('runner requires exact execution attempt identity',s=>s.replace(
+  "a.execution_attempt_id='EXEC-ATTEMPT-CTRL005-001'",
+  "a.execution_attempt_id LIKE 'EXEC-ATTEMPT-CTRL005-%'"
+));
+rejectsRunner('runner requires exact program identity',s=>s.replace(
+  "c.program_id='PROGRAM-CTRL005-PROOF'",
+  "c.program_id LIKE 'PROGRAM-CTRL005-%'"
+));
+rejectsRunner('runner requires exact task identity',s=>s.replace(
+  "a.task_id='CTRL-850'",
+  "a.task_id IN ('CTRL-850','CTRL-852')"
+));
+rejectsRunner('runner requires coordinator attempt identity match',s=>s.replace(
+  'c.attempt_id=a.coordinator_attempt_id',
+  'c.attempt_id=c.attempt_id'
+));
+rejectsRunner('runner requires release event attempt identity match',s=>s.replace(
+  'r.task_id=a.task_id AND r.attempt_id=a.coordinator_attempt_id',
+  'r.task_id=a.task_id AND r.attempt_id=r.attempt_id'
+));
+rejectsRunner('runner requires runtime generation match',s=>s.replace(
+  'r.runtime_generation=a.runtime_generation',
+  'r.runtime_generation=r.runtime_generation'
+));
+rejectsRunner('runner requires leader fence match',s=>s.replace(
+  'r.leader_fence_token=a.leader_fence_token',
+  'r.leader_fence_token=r.leader_fence_token'
+));
+rejectsRunner('runner requires task fence match',s=>s.replace(
+  'r.fence_token=a.fence_token',
+  'r.fence_token=r.fence_token'
+));
+rejectsRunner('runner requires coordinator authorization identity match',s=>s.replace(
+  'r.authorization_record_id=a.coordinator_authorization_id',
+  'r.authorization_record_id=r.authorization_record_id'
+));
+rejectsRunner('runner requires coordinator authorization version match',s=>s.replace(
+  'r.authorization_version=a.coordinator_authorization_version',
+  'r.authorization_version>0'
+));
+rejectsRunner('runner requires action class match',s=>s.replace(
+  'r.action_class=a.coordinator_action_class',
+  'r.action_class=r.action_class'
+));
+rejectsRunner('runner requires lock-set digest match',s=>s.replace(
+  'r.lock_set_sha256=a.lock_set_sha256',
+  'r.lock_set_sha256=r.lock_set_sha256'
+));
+rejectsRunner('runner requires released event status',s=>s.replace(
+  "r.event_kind='released'",
+  "r.event_kind IN ('released','superseded')"
+));
+rejectsRunner('runner requires exact release reason identity',s=>s.replace(
+  "r.idempotency_key='coord-event:ctrl005-release:'||substr(a.execution_attempt_id,14)",
+  "r.idempotency_key LIKE 'coord-event:ctrl005-release:%'"
+));
+rejectsRunner('runner requires release reason digest binding',s=>s.replace(
+  "r.request_sha256=encode(sha256(convert_to('ctrl005-release:'||l.journal_binding_sha256,'UTF8')),'hex')",
+  'r.request_sha256=r.request_sha256'
+));
+rejectsRunner('runner requires released coordinator head status',s=>s.replace(
+  "s.event_kind='released'",
+  "s.event_kind IN ('released','superseded')"
+));
+rejectsRunner('runner requires non-live coordinator status',s=>s.replace(
+  's.live IS FALSE',
+  's.live IS NOT NULL'
+));
+rejectsRunner('runner rejects fallback OR in correlated selector',s=>s.replace(
+  "AND r.event_kind='released'",
+  "AND (r.event_kind='released' OR r.event_kind='superseded')"
+));
+rejectsRunner('runner rejects weak positive release cardinality',s=>s.replace(
+  '(SELECT count(*) ${releaseSelector})',
+  '(SELECT CASE WHEN count(*)>0 THEN 1 ELSE 0 END ${releaseSelector})'
+));
+rejectsRunner('runner requires exactly nine release facts',s=>s.replace(
+  'releaseFacts.length!==9',
+  'releaseFacts.length<5'
+));
+rejectsRunner('runner requires actual lease and event identity formats',s=>s.replace(
+  "!/^COORD-LEASE-[0-9a-f]{64}$/.test(releaseFacts[3])||!/^COORD-EVENT-[0-9a-f]{64}$/.test(releaseFacts[4])",
+  'releaseFacts[3].length===0||releaseFacts[4].length===0'
+));
+rejectsRunner('runner requires actual release-facts diagnostic log',s=>s.replace(
+  'process.stdout.write(`ctrl005-release-facts program=',
+  'false&&process.stdout.write(`ctrl005-release-facts program='
+));
+rejectsRunner('runner rejects comment-only correlated selector spoof',s=>s.replace(
+  'const releaseSelector=`FROM build_execution.execution_attempts a',
+  "// const releaseSelector=`FROM build_execution.execution_attempts a\n  const releaseSelector=`FROM build_execution.execution_attempts a"
+));
+rejectsRunner('runner rejects dead-code correlated selector spoof',s=>s.replace(
+  'const releaseSelector=`FROM build_execution.execution_attempts a',
+  'if(false){const releaseSelector=`FROM build_execution.execution_attempts a'
+));
+rejectsRunner('runner rejects exact selector retained only in a block comment',s=>s.replace(
+  exactReleaseDeclaration,
+  `  /* ${exactReleaseDeclaration.trim()} */\n  const releaseSelector=${weakReleaseSelector};`
+));
+rejectsRunner('runner rejects exact selector retained only in an unreachable branch',s=>s.replace(
+  exactReleaseDeclaration,
+  `  if(false){${exactReleaseDeclaration.trim()}}\n  const releaseSelector=${weakReleaseSelector};`
+));
+rejectsRunner('runner rejects a correct outer selector shadowed by a weak live selector',s=>s
+  .replace(exactReleaseDeclaration,`${exactReleaseDeclaration}\n  { const releaseSelector=${weakReleaseSelector};`)
+  .replace(
+    exactBundleAssertion,
+    `${exactBundleAssertion}\n  }`
+  )
+);
+rejectsRunnerWith('runner rejects release proof wrapped in if false',/exact canonical unconditional success path/,s=>wrapReleaseProof(s,'  if(false){\n','\n  }'));
+rejectsRunnerWith('runner rejects release proof wrapped in while false',/exact canonical unconditional success path/,s=>wrapReleaseProof(s,'  while(false){\n','\n  }'));
+rejectsRunnerWith('runner rejects release proof skipped by labeled break',/exact canonical unconditional success path/,s=>wrapReleaseProof(s,'  releaseProof: { break releaseProof;\n','\n  }'));
+rejectsRunnerWith('runner rejects release proof behind environment conditional',/exact canonical unconditional success path/,s=>wrapReleaseProof(s,"  if(process.env.CTRL005_RELEASE_PROOF==='run'){\n",'\n  }'));
+rejectsRunnerWith('runner rejects release proof skipped by do break',/exact canonical unconditional success path/,s=>wrapReleaseProof(s,'  do { break;\n','\n  } while(false);'));
+rejectsRunner('runner rejects release proof skipped by caught throw',s=>wrapReleaseProof(s,"  try{throw Error('skip release proof');\n",'\n  }catch{}'));
+rejectsRunner('runner rejects release proof behind logical short circuit',s=>wrapReleaseProof(s,'  false&&(()=>{\n','\n  })();'));
+rejectsRunner('runner rejects release proof behind ternary branch',s=>wrapReleaseProof(s,'  false?(()=>{\n','\n  })():undefined;'));
+rejectsRunner('runner rejects release proof moved into uncalled function',s=>wrapReleaseProof(s,'  function releaseProof(){\n','\n  }'));
+rejectsRunner('runner rejects release proof moved into promise callback',s=>wrapReleaseProof(s,'  Promise.resolve().then(()=>{\n','\n  });'));
+rejectsRunner('runner rejects release proof moved into timer callback',s=>wrapReleaseProof(s,'  setTimeout(()=>{\n','\n  },0);'));
+rejectsRunner('runner rejects release proof moved into uncalled class method',s=>wrapReleaseProof(s,'  class DeferredReleaseProof { static run(){\n','\n  }}'));
+rejectsRunner('runner rejects release proof in zero-iteration for loop',s=>wrapReleaseProof(s,'  for(;false;){\n','\n  }'));
+rejectsRunner('runner rejects release proof in nonmatching switch case',s=>wrapReleaseProof(s,'  switch(0){case 1:\n','\n  }'));
+rejectsRunner('runner rejects release proof after early callback return',s=>wrapReleaseProof(s,'  (()=>{return;\n','\n  })();'));
+rejectsRunner('runner rejects release proof after labeled continue',s=>wrapReleaseProof(s,'  releaseOuter: do{continue releaseOuter;\n','\n  }while(false);'));
+rejectsRunner('runner rejects process exit inserted before release proof',s=>s.replace(releaseProofStart,"  if(process.env.CTRL005_SKIP_RELEASE_PROOF==='1')process.exit(0);\n"+releaseProofStart));
+const review3Cases=[
+  ['regex-brace if-false wrapper',s=>insertAfter(insertBefore(s,closeoutAgreement,'  if(false){ /}/;\n'),receiptEnd,'\n  /{/; }')],
+  ['regex-brace nonmatching switch wrapper',s=>insertAfter(insertBefore(s,closeoutAgreement,'  switch(0){case 1: /}/;\n'),receiptEnd,'\n  /{/; }')],
+  ['regex-brace labeled-break wrapper',s=>insertAfter(insertBefore(s,closeoutAgreement,'  proof: { break proof; /}/;\n'),receiptEnd,'\n  /{/; }')],
+  ['regex-brace zero-iteration loop wrapper',s=>insertAfter(insertBefore(s,closeoutAgreement,'  while(false){ /}/;\n'),receiptEnd,'\n  /{/; }')],
+  ['regex-brace caught-throw wrapper',s=>insertAfter(insertBefore(s,closeoutAgreement,"  try{ throw Error('skip'); /}/;\n"),receiptEnd,'\n  /{/; } catch {}')],
+  ['pre-bound conditional return',s=>insertBefore(s,closeoutAgreement,"  if(process.env.CTRL005_SKIP_RELEASE_PROOF==='1')return;\n")],
+  ['pre-bound process exit',s=>insertBefore(s,closeoutAgreement,"  if(process.env.CTRL005_SKIP_RELEASE_PROOF==='1')process.exit(0);\n")],
+  ['pre-bound conditional throw',s=>insertBefore(s,closeoutAgreement,"  if(process.env.CTRL005_SKIP_RELEASE_PROOF==='1')throw Error('skip');\n")],
+  ['pre-bound eval exit',s=>insertBefore(s,closeoutAgreement,"  if(process.env.CTRL005_SKIP_RELEASE_PROOF==='1')eval('process.exit(0)');\n")],
+  ['pre-bound dynamic Function exit',s=>insertBefore(s,closeoutAgreement,"  if(process.env.CTRL005_SKIP_RELEASE_PROOF==='1')Function('process.exit(0)')();\n")],
+  ['pre-bound async-IIFE exit',s=>insertBefore(s,closeoutAgreement,"  if(process.env.CTRL005_SKIP_RELEASE_PROOF==='1')(async()=>process.exit(0))();\n")],
+  ['pre-bound process-exit alias',s=>insertBefore(s,closeoutAgreement,"  const stop=process.exit.bind(process); if(process.env.CTRL005_SKIP_RELEASE_PROOF==='1')stop(0);\n")],
+  ['normal block around release and receipt',s=>insertAfter(insertBefore(s,closeoutAgreement,'  {\n'),receiptEnd,'\n  }')],
+  ['try-finally around release and receipt',s=>insertAfter(insertBefore(s,closeoutAgreement,'  try{\n'),receiptEnd,'\n  }finally{}')],
+  ['ASI async-IIFE around release and receipt',s=>insertAfter(insertBefore(s,closeoutAgreement,'  ;(async()=>{\n'),receiptEnd,'\n  })();')],
+  ['earlier uncalled duplicate proof',s=>insertBefore(s,closeoutAgreement,`  async function clonedProof(){\n${releaseProof}\n  }\n`)],
+  ['later uncalled duplicate proof',s=>insertAfter(s,receiptEnd,`\n  async function clonedProof(){\n${releaseProof}\n  }`)],
+  ['proof cloned in string data',s=>insertBefore(s,closeoutAgreement,`  const proofClone=${JSON.stringify(releaseProof)};\n`)],
+  ['proof whitespace mutation',s=>s.replace('  const releaseSelector=`FROM','  const  releaseSelector=`FROM')],
+  ['proof comment insertion',s=>s.replace('  const releaseSelector=`FROM','  /* normalized */ const releaseSelector=`FROM')],
+];
+for(const [name,mutate] of review3Cases)
+  rejectsRunnerWith(`runner rejects review3 ${name}`,/exact canonical unconditional success path/,mutate);
+const structuralBoundaryCases=[
+  ['pre-main process exit',s=>insertBeforeRunnerMain(s,'process.exit(0);')],
+  ['pre-main regex-brace data',s=>insertBeforeRunnerMain(s,'/}/; /{/;')],
+  ['pre-main eval rebind',s=>insertBeforeRunnerMain(s,"eval('main=async()=>{}');")],
+  ['pre-main dynamic Function exit',s=>insertBeforeRunnerMain(s,"Function('process.exit(0)')();")],
+  ['post-main process exit',s=>s+"process.exit(0);\n"],
+  ['post-main eval exit',s=>s+"eval('process.exit(0)');\n"],
+  ['post-main comment append',s=>s+'// appended execution shell\n'],
+  ['post-main whitespace append',s=>s+'\n'],
+  ['main invocation catch',s=>s.replace('await main();','await main().catch(()=>{});')],
+  ['main signature spacing',s=>s.replace('export async function main(){','export async function  main(){')],
+];
+for(const [name,mutate] of structuralBoundaryCases)
+  rejectsRunner(`runner rejects structural boundary ${name}`,mutate);
+rejectsRunner('runner preserves successor receipt contention',s=>s.replace(
+  'const receiptWinners=await Promise.all([raceProcess(url,receiptSql),raceProcess(url,receiptSql)]);',
+  'const receiptWinners=[await raceProcess(url,receiptSql)];'
+));
+rejectsRunner('runner preserves catalog readback after concurrency proof',s=>s.replace(
+  "marker(psql(url,'db/tests/ctrl005_catalog_readback.sql'),'ctrl005-catalog-readback-ok');",
+  "marker(psql(url,'db/tests/ctrl005_absent.sql'),'ctrl005-absent-ok');"
+));
+rejectsRunner('runner preserves fingerprint readback after concurrency proof',s=>s.replace(
+  "psql(url,'db/tests/ctrl005_fingerprint.sql')",
+  "psql(url,'db/tests/ctrl005_absent.sql')"
+));
+rejectsRunner('runner preserves final PostgreSQL success marker',s=>s.replace(
+  "process.stdout.write('ctrl005-concurrency-ok\\nctrl005-postgres-ok\\n');",
+  "process.stdout.write('ctrl005-concurrency-ok\\n');"
+));
 test('runner rejects bootstrap001 wrong key',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace('{migration_sha256:vars.ctrl001_migration_sha256}','{ctrl001_migration_sha256:vars.ctrl001_migration_sha256}'))));
 test('runner rejects bootstrap001 omitted key',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace(",{migration_sha256:vars.ctrl001_migration_sha256});",");"))));
 test('runner rejects bootstrap001 renamed key',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replace('migration_sha256:vars.ctrl001_migration_sha256','migration_checksum:vars.ctrl001_migration_sha256'))));

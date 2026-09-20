@@ -77,6 +77,38 @@ SELECT build_execution.close_execution_pass_atomic('EXEC-ATTEMPT-CTRL005-001');`
     return matches[0];
   });
   if(closeEventIds[0]!==closeEventIds[1])throw Error('closeout contenders returned different events');
+  const releaseSelector=`FROM build_execution.execution_attempts a
+    JOIN build_execution.execution_closeout_links l ON l.execution_attempt_id=a.execution_attempt_id
+    JOIN build_control.coordinator_lease_events r
+      ON r.event_id=l.release_event_id AND r.lease_id=a.coordinator_lease_id
+    JOIN build_control.coordinator_leases c ON c.lease_id=a.coordinator_lease_id
+    JOIN build_control.coordinator_runtime_state s ON s.lease_id=a.coordinator_lease_id
+    WHERE a.execution_attempt_id='EXEC-ATTEMPT-CTRL005-001'
+      AND c.program_id='PROGRAM-CTRL005-PROOF' AND c.wave_id=a.wave_id AND c.control_epoch=a.control_epoch
+      AND c.task_id=a.task_id AND a.task_id='CTRL-850' AND c.task_version=a.planned_task_version
+      AND c.attempt_id=a.coordinator_attempt_id AND c.runtime_generation=a.runtime_generation
+      AND c.leader_fence_token=a.leader_fence_token AND c.fence_token=a.fence_token
+      AND c.authorization_record_id=a.coordinator_authorization_id
+      AND c.authorization_version=a.coordinator_authorization_version
+      AND c.action_class=a.coordinator_action_class AND c.lock_set_sha256=a.lock_set_sha256
+      AND r.task_id=a.task_id AND r.attempt_id=a.coordinator_attempt_id
+      AND r.runtime_generation=a.runtime_generation AND r.leader_fence_token=a.leader_fence_token
+      AND r.fence_token=a.fence_token AND r.authorization_record_id=a.coordinator_authorization_id
+      AND r.authorization_version=a.coordinator_authorization_version
+      AND r.action_class=a.coordinator_action_class AND r.lock_set_sha256=a.lock_set_sha256
+      AND r.event_kind='released'
+      AND r.idempotency_key='coord-event:ctrl005-release:'||substr(a.execution_attempt_id,14)
+      AND r.request_sha256=encode(sha256(convert_to('ctrl005-release:'||l.journal_binding_sha256,'UTF8')),'hex')
+      AND s.event_kind='released' AND s.live IS FALSE`;
+  const releaseFacts=run('psql',['-X','--tuples-only','--no-align','--dbname',url,'--command',`SELECT concat_ws('|',
+      c.program_id,a.task_id,a.coordinator_attempt_id,a.coordinator_lease_id,l.release_event_id,
+      r.idempotency_key,r.event_kind::text,s.event_kind::text,s.live::text) ${releaseSelector}`]).stdout.trim().split('|');
+  if(releaseFacts.length!==9
+    ||releaseFacts[0]!=='PROGRAM-CTRL005-PROOF'||releaseFacts[1]!=='CTRL-850'||releaseFacts[2]!=='ATTEMPT-CTRL005-850'
+    ||!/^COORD-LEASE-[0-9a-f]{64}$/.test(releaseFacts[3])||!/^COORD-EVENT-[0-9a-f]{64}$/.test(releaseFacts[4])
+    ||releaseFacts[5]!=='coord-event:ctrl005-release:CTRL005-001'||releaseFacts[6]!=='released'
+    ||releaseFacts[7]!=='released'||releaseFacts[8]!=='false')throw Error('exact correlated coordinator release facts absent');
+  process.stdout.write(`ctrl005-release-facts program=${releaseFacts[0]} task=${releaseFacts[1]} attempt=${releaseFacts[2]} lease=${releaseFacts[3]} event=${releaseFacts[4]} reason=${releaseFacts[5]} status=${releaseFacts[7]} live=${releaseFacts[8]}\n`);
   const bundleSql=`SELECT concat_ws('|',
     (SELECT count(*) FROM build_execution.execution_closeout_links l
       JOIN build_control.task_transition_events e ON e.event_id=l.pass_event_id
@@ -85,7 +117,7 @@ SELECT build_execution.close_execution_pass_atomic('EXEC-ATTEMPT-CTRL005-001');`
         AND e.event_type='build.task.passed.successor_projection'),
     (SELECT count(*) FROM build_control.task_versions WHERE task_id='CTRL-850' AND version=2 AND status='verified_candidate'),
     (SELECT count(*) FROM build_control.task_versions WHERE task_id='CTRL-850' AND version=3 AND status='passed'),
-    (SELECT count(*) FROM build_control.coordinator_lease_events WHERE lease_id='LEASE-CTRL005-850' AND event_kind='released'),
+    (SELECT count(*) ${releaseSelector}),
     (SELECT count(*) FROM build_control.task_lock_releases WHERE task_id='CTRL-850'),
     (SELECT count(*) FROM build_control.current_state_invalidations WHERE task_id='CTRL-850' AND task_version=3),
     (SELECT count(*) FROM build_control.task_transition_events WHERE task_id='CTRL-850' AND task_version=3
