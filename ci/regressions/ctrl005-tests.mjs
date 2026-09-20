@@ -21,6 +21,24 @@ test('runner contract validates',()=>assert.equal(validateRunner(read('scripts/t
 
 rejects('journal cardinality weakening is rejected',s=>s.replace('RETURN n = 6','RETURN n >= 5'));
 rejects('journal hash-chain removal is rejected',s=>s.replace('previous_entry_sha256 IS DISTINCT FROM previous_sha','previous_entry_sha256 IS DISTINCT FROM previous_entry_sha256'));
+rejects('unparenthesized journal outcome CASE is rejected',s=>s.replace("OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)","OR j.outcome<>CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END"));
+rejects('comparison-level parentheses cannot replace CASE operand parentheses',s=>s.replace("OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)","OR (j.outcome<>CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)"));
+rejects('comment-separated ambiguous OR cannot hide behind line-commented safe text',s=>s.replace(
+  "OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)",
+  "OR /* live ambiguous operand */ j.outcome<>CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END\n      -- OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)"
+));
+rejects('newline comment-separated ambiguity cannot hide behind safe text',s=>s.replace(
+  "OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)",
+  "OR/*x*/\n        j.outcome<>CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END\n      -- OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)"
+));
+rejects('comment between comparison and CASE cannot evade ambiguity guard',s=>s.replace(
+  "OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)",
+  "-- OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)\n      OR j.outcome<>/* ambiguity */CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END"
+));
+rejects('safe text in dead false branch cannot admit live comment-separated ambiguity',s=>s.replace(
+  "OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)",
+  "OR /*x*/ j.outcome<>CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END\n      OR (false AND OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END))"
+));
 rejects('planned successor weakening is rejected',s=>s.replace("status='planned'","status IN ('planned','ready')"));
 rejects('historical successor acceptance is rejected',s=>s.replace('AND NOT EXISTS (SELECT FROM build_control.task_versions newer','AND EXISTS (SELECT FROM build_control.task_versions newer'));
 rejects('decision authorization binding removal is rejected',s=>s.replace('d.authorization_id=g.authorization_id AND d.authorization_version=g.version','d.authorization_id=d.authorization_id AND d.authorization_version=d.authorization_version'));

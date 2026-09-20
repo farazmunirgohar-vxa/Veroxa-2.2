@@ -37,6 +37,8 @@ const required=(s,fragments,label)=>{
 };
 
 export function validateSql(sql){
+  if(sha(Buffer.from(sql))!=='095b5bd558162bcfb862e673a244ebef5d7dd0468f2a01616fb2c8a3a788d00c')
+    throw Error('migration005 bytes do not match the exact reviewed parenthesized-CASE candidate');
   required(sql,[
     'CREATE TABLE build_execution.execution_attempts',
     'CREATE TABLE build_execution.execution_action_journal',
@@ -47,6 +49,7 @@ export function validateSql(sql){
     'planned_task_version integer NOT NULL','candidate_task_version integer NOT NULL',
     'candidate_task_version = planned_task_version + 1',
     'payload jsonb NOT NULL','payload_sha256 text NOT NULL','build_execution.sha256_json(j.payload)',
+    "OR j.outcome<>(CASE WHEN n<4 THEN 'READY' ELSE 'PASS' END)",
     'previous_entry_sha256 IS DISTINCT FROM previous_sha','RETURN n = 6',
     "p->>'result_sha256'<>p4->>'result_sha256'","p->>'readback_sha256'<>p5->>'readback_sha256'",
     "p->>'test_manifest_sha256'<>p4->>'test_manifest_sha256'",
@@ -76,6 +79,7 @@ export function validateSql(sql){
     'GRANT EXECUTE ON FUNCTION build_execution.attest_execution_pass(text,jsonb)'
   ],'migration');
   if(/'INTENT'\s*,/.test(sql))throw Error('legacy INTENT journal stage forbidden');
+  if(/\bOR\s+\(?\s*j\.outcome\s*<>\s*CASE\b/.test(sql))throw Error('journal outcome CASE operand must be parenthesized');
   if(/\b(COMMIT|ROLLBACK)\s*;/i.test(sql))throw Error('migration owns no transaction boundary');
   if((sql.match(/CREATE TABLE build_execution\./g)||[]).length!==5)throw Error('exactly five CTRL005 tables required');
   if((sql.match(/ENABLE ROW LEVEL SECURITY/g)||[]).length!==1)throw Error('single exhaustive RLS loop required');
