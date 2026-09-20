@@ -33,6 +33,28 @@ const actorCompletenessDenied=[
 const ownerCompletenessPositive=`SELECT pg_temp.assert_true(${journalCompleteCall},'exact six-stage journal after actor denial and owner reset');`;
 const completenessBoundary=`${actorCompletenessDenied}\nRESET SESSION AUTHORIZATION;\n${ownerCompletenessPositive}`;
 const commentedActorCompletenessDenied=actorCompletenessDenied.split('\n').map(line=>`-- ${line}`).join('\n');
+const attestCall="build_execution.attest_execution_pass('EXEC-ATTEMPT-CTRL005-001','{}'::jsonb)";
+const actorAttestationDenied=[
+  'DO $actor_attest_acl$',
+  'DECLARE',
+  '  denied_state text;',
+  '  denied_message text;',
+  'BEGIN',
+  '  BEGIN',
+  `    PERFORM ${attestCall};`,
+  "    RAISE EXCEPTION 'actor direct attest_execution_pass unexpectedly succeeded' USING ERRCODE='P0001';",
+  "  EXCEPTION WHEN SQLSTATE '42501' THEN",
+  '    GET STACKED DIAGNOSTICS denied_state = RETURNED_SQLSTATE, denied_message = MESSAGE_TEXT;',
+  "    IF denied_state <> '42501'",
+  "      OR denied_message <> 'permission denied for function attest_execution_pass' THEN",
+  "      RAISE EXCEPTION 'unexpected actor attestation denial: [%] %',denied_state,denied_message USING ERRCODE='P0001';",
+  '    END IF;',
+  '  END;',
+  'END',
+  '$actor_attest_acl$;'
+].join('\n');
+const attestationBoundary=`${actorAttestationDenied}\nRESET SESSION AUTHORIZATION;`;
+const commentedActorAttestationDenied=actorAttestationDenied.split('\n').map(line=>`-- ${line}`).join('\n');
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 const rejectsDbTests=(name,mutate)=>test(name,()=>assert.throws(()=>validateDbTests(mutate(dbTests))));
 
@@ -214,6 +236,81 @@ rejectsDbTests('database fixture rejects unreachable actor completeness call',s=
 rejectsDbTests('database fixture rejects weak owner completeness assertion',s=>s.replace(
   ownerCompletenessPositive,
   "SELECT pg_temp.assert_true(true,'exact six-stage journal after actor denial and owner reset');"
+));
+rejectsDbTests('database fixture rejects SECURITY DEFINER attestation failure helper route',s=>s.replace(
+  actorAttestationDenied,
+  `SELECT pg_temp.expect_failure($q$SELECT ${attestCall}$q$,'42501:permission denied for function attest_execution_pass');`
+));
+rejectsDbTests('database fixture rejects custom definer-context attestation wrapper',s=>s.replace(
+  actorAttestationDenied,
+  `CREATE FUNCTION pg_temp.actor_attest_probe() RETURNS text LANGUAGE sql SECURITY DEFINER AS $$ SELECT ${attestCall} $$;\nSELECT pg_temp.actor_attest_probe();`
+));
+rejectsDbTests('database fixture rejects dynamic attestation execution',s=>s.replace(
+  actorAttestationDenied,
+  actorAttestationDenied.replace(`    PERFORM ${attestCall};`,`    EXECUTE $call$SELECT ${attestCall}$call$;`)
+));
+rejectsDbTests('database fixture rejects indirect attestation probe',s=>s.replace(
+  actorAttestationDenied,
+  actorAttestationDenied.replace(`    PERFORM ${attestCall};`,'    PERFORM pg_temp.actor_attest_probe();')
+));
+rejectsDbTests('database fixture rejects OTHERS attestation handler',s=>s.replace(
+  actorAttestationDenied,
+  actorAttestationDenied.replace("  EXCEPTION WHEN SQLSTATE '42501' THEN",'  EXCEPTION WHEN OTHERS THEN')
+));
+rejectsDbTests('database fixture rejects wrong attestation SQLSTATE handler',s=>s.replace(
+  actorAttestationDenied,
+  actorAttestationDenied.replace("  EXCEPTION WHEN SQLSTATE '42501' THEN","  EXCEPTION WHEN SQLSTATE '42500' THEN")
+));
+rejectsDbTests('database fixture rejects weak attestation SQLSTATE diagnostic',s=>s.replace(
+  actorAttestationDenied,
+  actorAttestationDenied.replace("    IF denied_state <> '42501'",'    IF denied_state IS NULL')
+));
+rejectsDbTests('database fixture rejects weak attestation message diagnostic',s=>s.replace(
+  actorAttestationDenied,
+  actorAttestationDenied.replace("      OR denied_message <> 'permission denied for function attest_execution_pass' THEN","      OR denied_message NOT LIKE 'permission denied%' THEN")
+));
+rejectsDbTests('database fixture rejects omitted direct actor attestation call',s=>s.replace(
+  actorAttestationDenied,
+  actorAttestationDenied.replace(`    PERFORM ${attestCall};`,`    -- PERFORM ${attestCall};`)
+));
+rejectsDbTests('database fixture rejects duplicated direct actor attestation call',s=>s.replace(
+  actorAttestationDenied,
+  actorAttestationDenied.replace(`    PERFORM ${attestCall};`,`    PERFORM ${attestCall};\n    PERFORM ${attestCall};`)
+));
+rejectsDbTests('database fixture rejects unreachable direct actor attestation call',s=>s.replace(
+  actorAttestationDenied,
+  actorAttestationDenied.replace(`    PERFORM ${attestCall};`,`    IF false THEN PERFORM ${attestCall}; END IF;`)
+));
+rejectsDbTests('database fixture rejects swallowed actor attestation success',s=>s.replace(
+  actorAttestationDenied,
+  actorAttestationDenied.replace(
+    "    RAISE EXCEPTION 'actor direct attest_execution_pass unexpectedly succeeded' USING ERRCODE='P0001';",
+    "    NULL; -- RAISE EXCEPTION 'actor direct attest_execution_pass unexpectedly succeeded' USING ERRCODE='P0001';"
+  )
+));
+rejectsDbTests('database fixture rejects comment-spoofed actor attestation denial',s=>s.replace(
+  actorAttestationDenied,
+  `${commentedActorAttestationDenied}\nSELECT pg_temp.expect_failure($q$SELECT ${attestCall}$q$,'42501:permission denied for function attest_execution_pass');`
+));
+rejectsDbTests('database fixture rejects dead-branch actor attestation token',s=>s.replace(
+  actorAttestationDenied,
+  `DO $attest_dead$ BEGIN IF false THEN PERFORM ${attestCall}; END IF; END $attest_dead$; -- ${actorAttestationDenied}`
+));
+rejectsDbTests('database fixture rejects non-immediate attestation reset',s=>s.replace(
+  attestationBoundary,
+  `${actorAttestationDenied}\nSELECT true;\nRESET SESSION AUTHORIZATION;`
+));
+rejectsDbTests('database fixture rejects removed attestation reset hidden in comment',s=>s.replace(
+  attestationBoundary,
+  `${actorAttestationDenied}\n-- RESET SESSION AUTHORIZATION;`
+));
+rejectsDbTests('database fixture rejects granting actor attestation access',s=>s.replace(
+  actorAttestationDenied,
+  `GRANT EXECUTE ON FUNCTION build_execution.attest_execution_pass(text,jsonb) TO ctrl004_test_actor;\n${actorAttestationDenied}`
+));
+rejectsDbTests('database fixture rejects actor positive attestation access',s=>s.replace(
+  actorAttestationDenied,
+  `SELECT ${attestCall};`
 ));
 test('runner closeout contenders are required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('close_execution_pass_atomic','removed'))));
 test('runner receipt contenders are required',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl005-postgres.mjs').replaceAll('consume_successor_outbox','removed'))));

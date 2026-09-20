@@ -58,6 +58,27 @@ const actorCompletenessBoundary=[
   "SELECT pg_temp.assert_true(build_execution.execution_journal_complete('EXEC-ATTEMPT-CTRL005-001'),'exact six-stage journal after actor denial and owner reset');"
 ].join('\n');
 
+const actorAttestationBoundary=[
+  'DO $actor_attest_acl$',
+  'DECLARE',
+  '  denied_state text;',
+  '  denied_message text;',
+  'BEGIN',
+  '  BEGIN',
+  "    PERFORM build_execution.attest_execution_pass('EXEC-ATTEMPT-CTRL005-001','{}'::jsonb);",
+  "    RAISE EXCEPTION 'actor direct attest_execution_pass unexpectedly succeeded' USING ERRCODE='P0001';",
+  "  EXCEPTION WHEN SQLSTATE '42501' THEN",
+  '    GET STACKED DIAGNOSTICS denied_state = RETURNED_SQLSTATE, denied_message = MESSAGE_TEXT;',
+  "    IF denied_state <> '42501'",
+  "      OR denied_message <> 'permission denied for function attest_execution_pass' THEN",
+  "      RAISE EXCEPTION 'unexpected actor attestation denial: [%] %',denied_state,denied_message USING ERRCODE='P0001';",
+  '    END IF;',
+  '  END;',
+  'END',
+  '$actor_attest_acl$;',
+  'RESET SESSION AUTHORIZATION;'
+].join('\n');
+
 export function validateSql(sql){
   if(sha(Buffer.from(sql))!=='095b5bd558162bcfb862e673a244ebef5d7dd0468f2a01616fb2c8a3a788d00c')
     throw Error('migration005 bytes do not match the exact reviewed parenthesized-CASE candidate');
@@ -117,8 +138,8 @@ export function validateBootstrap(s){
 }
 
 export function validateDbTests(s){
-  if(sha(Buffer.from(s))!=='b43db95356f111450f65543add05139f9f45c880b2d96190f668ff2e06c784f0')
-    throw Error('database fixture bytes do not match the exact post-Attempt006 invoker-context repair candidate');
+  if(sha(Buffer.from(s))!=='90d9a695299f965505ed5bc1bc2289d8882708a6688c07db43ef1c3dbe3afddd')
+    throw Error('database fixture bytes do not match the exact post-Attempt007 attestation ACL repair candidate');
   required(s,[
     'journal stage skipped','tests_passed',
     'ctrl005_fault_candidate','ctrl005_fault_authorization','ctrl005_fault_closeout','ctrl005_fault_link',
@@ -136,6 +157,7 @@ export function validateDbTests(s){
     "build_execution.append_execution_journal_stage('EXEC-ATTEMPT-CTRL005-001','AUTHORITY_AND_FENCE_RECHECKED',jsonb_build_object(",
     "actor append journal API success after expected 42501 private read denial",
     actorCompletenessBoundary,
+    actorAttestationBoundary,
     'changed successor receipt replay','assert_preclose','ctrl005_race_fixture_only','ctrl005-integration-sql-ok'
   ],'database tests');
   if(s.includes("'lease_id',a.coordinator_lease_id,'runtime_generation',a.runtime_generation"))
@@ -146,7 +168,13 @@ export function validateDbTests(s){
     throw Error('actor completeness denial must be a direct invoker-context call');
   if(/SECURITY DEFINER[\s\S]{0,600}execution_journal_complete/i.test(s))
     throw Error('actor completeness denial must not use a definer-context wrapper');
-  if(/\bWHEN\s+OTHERS\b/i.test(s))throw Error('database fixture must not swallow unexpected completeness failures');
+  if(s.includes("pg_temp.expect_failure($q$SELECT build_execution.attest_execution_pass('EXEC-ATTEMPT-CTRL005-001','{}')$q$,'42501:permission denied for function attest_execution_pass')"))
+    throw Error('actor attestation denial must not use a SECURITY DEFINER failure helper');
+  if(/\bEXECUTE\b[\s\S]{0,240}attest_execution_pass/i.test(s))
+    throw Error('actor attestation denial must be a direct invoker-context call');
+  if(/SECURITY DEFINER[\s\S]{0,600}attest_execution_pass/i.test(s))
+    throw Error('actor attestation denial must not use a definer-context wrapper');
+  if(/\bWHEN\s+OTHERS\b/i.test(s))throw Error('database fixture must not swallow unexpected actor ACL failures');
   return true;
 }
 
