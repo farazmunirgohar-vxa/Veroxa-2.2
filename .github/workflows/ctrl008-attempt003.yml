@@ -1,0 +1,265 @@
+# One-use CTRL-008 PostgreSQL 17 activation wrapper.
+# Authorization: VXA-AUTH-CTRL008-RUNTIME-20260921-003
+# Command: VXA-CMD-CTRL008-RUNTIME-20260921-003
+#
+# INERT REVIEW SENTINEL: pull request number 0 cannot match a real GitHub PR.
+# After this exact file is committed on the runtime branch and its draft PR is
+# opened, bind only the impossible numeric scalar in the runtime job condition
+# to the read-back PR number. That one-field commit is the sole activation delta.
+name: CTRL-008 bounded PostgreSQL 17 proof attempt 003
+
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [ctrl008-repair7-source]
+    paths:
+      - .github/workflows/ctrl008-attempt003.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ctrl008-runtime-attempt003-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  runtime:
+    name: CTRL-008 exact PostgreSQL 17.11 attempt 003
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'synchronize' &&
+      github.run_attempt == 1 &&
+      github.repository == 'farazmunirgohar-vxa/Veroxa-2.2' &&
+      github.event.pull_request.number == 101 &&
+      github.event.pull_request.state == 'open' &&
+      github.event.pull_request.draft == true &&
+      github.event.pull_request.head.repo.full_name == 'farazmunirgohar-vxa/Veroxa-2.2' &&
+      github.event.pull_request.base.repo.full_name == 'farazmunirgohar-vxa/Veroxa-2.2' &&
+      github.head_ref == 'runtime/gate1-ctrl008-postgres17-attempt003' &&
+      github.base_ref == 'ctrl008-repair7-source' &&
+      github.event.pull_request.base.sha == '1d59b947acd142d8d0e4360fe765e2d7622675d8'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CTRL008_AUTHORIZATION_ID: VXA-AUTH-CTRL008-RUNTIME-20260921-003
+      CTRL008_COMMAND_ID: VXA-CMD-CTRL008-RUNTIME-20260921-003
+      CTRL008_SOURCE_COMMIT: 1d59b947acd142d8d0e4360fe765e2d7622675d8
+      CTRL008_SOURCE_TREE: 6a4d76eadb0043bd19b62236b4f1ed012050da92
+      CTRL008_SOURCE_MANIFEST_SHA256: 2afb58dd3465628515dd1221dc09f4f355e807fd5c85a3b4841db65bf4bb43c4
+      CTRL008_SOURCE_IDENTITY_SHA256: 7b164a941cbd95545cff8ff8a4dfb1e6407f85bd4f1a6f42663c789b350a7e2b
+      CTRL008_SOURCE_FILE_COUNT: '412'
+      CTRL008_SOURCE_BYTES: '8609660'
+      CTRL008_WORKFLOW_PATH: .github/workflows/ctrl008-attempt003.yml
+      CTRL008_CONTAINER_NAME: ctrl008-attempt003-postgres-${{ github.run_id }}-${{ github.run_attempt }}
+      CTRL008_RESTORE_CONTAINER_NAME: ctrl008-attempt003-restore-${{ github.run_id }}-${{ github.run_attempt }}
+      CTRL008_POSTGRES_IMAGE: postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4
+      TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:55501/ctrl008_ci
+      PREDECESSOR_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:55502/ctrl008_ci
+      CTRL008_DISPOSABLE_DATABASE: 'YES'
+      CTRL008_ISOLATED_CLUSTER: 'YES'
+      PGCONNECT_TIMEOUT: '5'
+      PSQLRC: /dev/null
+      PGOPTIONS: -c statement_timeout=45000 -c lock_timeout=15000
+
+    steps:
+      - name: Establish bounded job deadline
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          printf 'CTRL008_JOB_DEADLINE_EPOCH=%s\n' "$(( $(date +%s) + 1080 ))" >> "$GITHUB_ENV"
+
+      - name: Check out exact activation head
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Use exact Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.19.0
+
+      - name: Verify exact one-field activation and source identity
+        shell: bash
+        env:
+          CTRL008_EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CTRL008_EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CTRL008_EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -Eeuo pipefail
+          test "$CTRL008_EVENT_BASE_SHA" = "$CTRL008_SOURCE_COMMIT"
+          test "$(git rev-parse HEAD)" = "$CTRL008_EVENT_HEAD_SHA"
+          test "$(git rev-parse "${CTRL008_SOURCE_COMMIT}^{tree}")" = "$CTRL008_SOURCE_TREE"
+          test -z "$(git status --porcelain)"
+          [[ "$CTRL008_EVENT_PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+
+          mapfile -t head_parents < <(git rev-list --parents -n 1 HEAD)
+          read -r -a head_fields <<< "${head_parents[0]}"
+          test "${#head_fields[@]}" -eq 2
+          test "${head_fields[0]}" = "$CTRL008_EVENT_HEAD_SHA"
+          inert_commit="${head_fields[1]}"
+
+          mapfile -t inert_parents < <(git rev-list --parents -n 1 "$inert_commit")
+          read -r -a inert_fields <<< "${inert_parents[0]}"
+          test "${#inert_fields[@]}" -eq 2
+          test "${inert_fields[0]}" = "$inert_commit"
+          test "${inert_fields[1]}" = "$CTRL008_SOURCE_COMMIT"
+
+          mapfile -t source_delta < <(git diff --name-only --diff-filter=ACDMRTUXB "$CTRL008_SOURCE_COMMIT" HEAD)
+          test "${#source_delta[@]}" -eq 1
+          test "${source_delta[0]}" = "$CTRL008_WORKFLOW_PATH"
+          test "$(git diff --name-only --diff-filter=A "$CTRL008_SOURCE_COMMIT" "$inert_commit")" = "$CTRL008_WORKFLOW_PATH"
+          test "$(git diff --name-only --diff-filter=ACDMRTUXB "$inert_commit" HEAD)" = "$CTRL008_WORKFLOW_PATH"
+          test "$(git ls-tree HEAD -- "$CTRL008_WORKFLOW_PATH" | cut -d' ' -f1)" = '100644'
+
+          git show "$inert_commit:$CTRL008_WORKFLOW_PATH" > "$RUNNER_TEMP/ctrl008-inert.yml"
+          cp "$CTRL008_WORKFLOW_PATH" "$RUNNER_TEMP/ctrl008-bound.yml"
+          CTRL008_INERT_PATH="$RUNNER_TEMP/ctrl008-inert.yml" \
+          CTRL008_BOUND_PATH="$RUNNER_TEMP/ctrl008-bound.yml" \
+          node <<'NODE'
+          const fs=require('node:fs');
+          const inert=fs.readFileSync(process.env.CTRL008_INERT_PATH,'utf8');
+          const bound=fs.readFileSync(process.env.CTRL008_BOUND_PATH,'utf8');
+          const conditionPrefix='      github.event.pull_request.number == ';
+          const suffix=' &&';
+          const expected=conditionPrefix+String(0)+suffix;
+          const replacement=conditionPrefix+process.env.CTRL008_EVENT_PR_NUMBER+suffix;
+          if((inert.split(expected).length-1)!==1)throw Error('inert PR condition must occur exactly once');
+          if((bound.split(replacement).length-1)!==1)throw Error('bound PR condition must occur exactly once');
+          if(inert.replace(expected,replacement)!==bound)throw Error('activation delta is not the one PR-number field');
+          if(bound.replace(replacement,expected)!==inert)throw Error('activation delta is not exactly reversible');
+          const inertLines=inert.split('\n');
+          const boundLines=bound.split('\n');
+          if(inertLines.length!==boundLines.length)throw Error('activation changed line count');
+          if(inertLines.filter((line,index)=>line!==boundLines[index]).length!==1)throw Error('activation must change exactly one line');
+          NODE
+
+          source_root="$RUNNER_TEMP/ctrl008-exact-source"
+          mkdir -p "$source_root"
+          git archive --format=tar HEAD | tar -xf - -C "$source_root"
+          rm "$source_root/$CTRL008_WORKFLOW_PATH"
+          test "$(find "$source_root" -type f | wc -l | tr -d ' ')" = "$CTRL008_SOURCE_FILE_COUNT"
+          test "$(node --print 'process.versions.node')" = '24.19.0'
+          command -v psql
+
+          cd "$source_root"
+          node --check ci/regressions/ctrl008-source-contract.mjs
+          node --check ci/regressions/ctrl008-tests.mjs
+          node --check scripts/validate-ctrl008.mjs
+          node --check scripts/test-ctrl008-postgres.mjs
+          node --test ci/regressions/ctrl008-tests.mjs 2>&1 | tee "$RUNNER_TEMP/ctrl008-regressions.log"
+          node scripts/test-ctrl008-postgres.mjs --self-test-target-safety 2>&1 | tee "$RUNNER_TEMP/ctrl008-safety.log"
+          node scripts/validate-ctrl008.mjs 2>&1 | tee "$RUNNER_TEMP/ctrl008-validation.log"
+          grep -Fx 'ℹ tests 92' "$RUNNER_TEMP/ctrl008-regressions.log"
+          grep -Fx 'ℹ pass 92' "$RUNNER_TEMP/ctrl008-regressions.log"
+          grep -Fx 'ctrl008-runner-guard-ok 12/12' "$RUNNER_TEMP/ctrl008-safety.log"
+          grep -Fx "ctrl008-source-ok files=${CTRL008_SOURCE_FILE_COUNT} bytes=${CTRL008_SOURCE_BYTES} manifest=${CTRL008_SOURCE_MANIFEST_SHA256} identity=${CTRL008_SOURCE_IDENTITY_SHA256} baseline=397/397" "$RUNNER_TEMP/ctrl008-validation.log"
+
+      - name: Start exact isolated PostgreSQL 17.11 targets
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(date +%s)" -lt "$CTRL008_JOB_DEADLINE_EPOCH"
+          test -z "$(docker ps -a --filter "name=^/${CTRL008_CONTAINER_NAME}$" --format '{{.ID}}')"
+          test -z "$(docker ps -a --filter "name=^/${CTRL008_RESTORE_CONTAINER_NAME}$" --format '{{.ID}}')"
+          timeout --signal=KILL 120s docker pull "$CTRL008_POSTGRES_IMAGE"
+          primary_id="$(timeout --signal=KILL 30s docker run --detach --rm \
+            --name "$CTRL008_CONTAINER_NAME" \
+            --network bridge \
+            --publish 127.0.0.1:55501:5432 \
+            --env POSTGRES_HOST_AUTH_METHOD=trust \
+            --env POSTGRES_DB=ctrl008_ci \
+            "$CTRL008_POSTGRES_IMAGE")"
+          restore_id="$(timeout --signal=KILL 30s docker run --detach --rm \
+            --name "$CTRL008_RESTORE_CONTAINER_NAME" \
+            --network bridge \
+            --publish 127.0.0.1:55502:5432 \
+            --env POSTGRES_HOST_AUTH_METHOD=trust \
+            --env POSTGRES_DB=ctrl008_ci \
+            "$CTRL008_POSTGRES_IMAGE")"
+          [[ "$primary_id" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$restore_id" =~ ^[0-9a-f]{64}$ ]]
+          test "$primary_id" != "$restore_id"
+          test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$CTRL008_CONTAINER_NAME")" = 'bridge'
+          test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$CTRL008_RESTORE_CONTAINER_NAME")" = 'bridge'
+          primary_bindings='{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"55501"}]}'
+          restore_bindings='{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"55502"}]}'
+          test "$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$CTRL008_CONTAINER_NAME")" = "$primary_bindings"
+          test "$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$CTRL008_CONTAINER_NAME")" = "$primary_bindings"
+          test "$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$CTRL008_RESTORE_CONTAINER_NAME")" = "$restore_bindings"
+          test "$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$CTRL008_RESTORE_CONTAINER_NAME")" = "$restore_bindings"
+
+          primary_ready=0
+          restore_ready=0
+          for _ in $(seq 1 60); do
+            if timeout --signal=KILL 5s docker exec "$CTRL008_CONTAINER_NAME" pg_isready --host 127.0.0.1 --port 5432 --username postgres --dbname ctrl008_ci; then
+              primary_ready=1
+            fi
+            if timeout --signal=KILL 5s docker exec "$CTRL008_RESTORE_CONTAINER_NAME" pg_isready --host 127.0.0.1 --port 5432 --username postgres --dbname ctrl008_ci; then
+              restore_ready=1
+            fi
+            if test "$primary_ready" -eq 1 && test "$restore_ready" -eq 1; then
+              break
+            fi
+            sleep 1
+          done
+          test "$primary_ready" -eq 1
+          test "$restore_ready" -eq 1
+          test "$(docker exec "$CTRL008_CONTAINER_NAME" psql -X -At --username postgres --dbname ctrl008_ci --command 'SHOW server_version')" = '17.11'
+          test "$(docker exec "$CTRL008_RESTORE_CONTAINER_NAME" psql -X -At --username postgres --dbname ctrl008_ci --command 'SHOW server_version')" = '17.11'
+
+          primary_host_ready=0
+          restore_host_ready=0
+          for _ in $(seq 1 60); do
+            test "$(date +%s)" -lt "$CTRL008_JOB_DEADLINE_EPOCH"
+            if timeout --signal=KILL 5s psql -X -At --dbname "$TEST_DATABASE_URL" --command 'SELECT 1' 2>/dev/null | grep -Fxq '1'; then
+              primary_host_ready=1
+            fi
+            if timeout --signal=KILL 5s psql -X -At --dbname "$PREDECESSOR_TEST_DATABASE_URL" --command 'SELECT 1' 2>/dev/null | grep -Fxq '1'; then
+              restore_host_ready=1
+            fi
+            if test "$primary_host_ready" -eq 1 && test "$restore_host_ready" -eq 1; then
+              break
+            fi
+            sleep 1
+          done
+          test "$primary_host_ready" -eq 1
+          test "$restore_host_ready" -eq 1
+          test "$(psql -X -At --dbname "$TEST_DATABASE_URL" --command 'SHOW server_version')" = '17.11'
+          test "$(psql -X -At --dbname "$PREDECESSOR_TEST_DATABASE_URL" --command 'SHOW server_version')" = '17.11'
+
+      - name: Run exact CTRL-008 PostgreSQL proof
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(date +%s)" -lt "$CTRL008_JOB_DEADLINE_EPOCH"
+          test "$(( CTRL008_JOB_DEADLINE_EPOCH - $(date +%s) ))" -gt 720
+          timeout --signal=KILL 720s node scripts/test-ctrl008-postgres.mjs 2>&1 | tee "$RUNNER_TEMP/ctrl008-postgres.log"
+          grep -Fx 'ctrl008-matrix-ok revoke,drain,hold,seal,replay,terminal-vs-action,terminal-vs-terminal,stale-writers,crash,predecessors,backup-restore' "$RUNNER_TEMP/ctrl008-postgres.log"
+          grep -Fx 'ctrl008-concurrency-ok no-deadlock' "$RUNNER_TEMP/ctrl008-postgres.log"
+          grep -E '^ctrl008-restore-ok fingerprint=[0-9a-f]{64}$' "$RUNNER_TEMP/ctrl008-postgres.log"
+          grep -Fx 'ctrl008-cleanup-ok processes=0' "$RUNNER_TEMP/ctrl008-postgres.log"
+          grep -Fx 'ctrl008-postgres-ok' "$RUNNER_TEMP/ctrl008-postgres.log"
+          test "$(date +%s)" -lt "$CTRL008_JOB_DEADLINE_EPOCH"
+
+      - name: Remove disposable PostgreSQL targets and verify zero containers
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set +e
+          timeout --signal=KILL 30s docker logs "$CTRL008_CONTAINER_NAME" 2>&1
+          timeout --signal=KILL 30s docker rm --force "$CTRL008_CONTAINER_NAME" 2>&1
+          primary_status=$?
+          timeout --signal=KILL 30s docker logs "$CTRL008_RESTORE_CONTAINER_NAME" 2>&1
+          timeout --signal=KILL 30s docker rm --force "$CTRL008_RESTORE_CONTAINER_NAME" 2>&1
+          restore_status=$?
+          set -e
+          primary_remaining="$(docker ps -a --filter "name=^/${CTRL008_CONTAINER_NAME}$" --format '{{.ID}}')"
+          restore_remaining="$(docker ps -a --filter "name=^/${CTRL008_RESTORE_CONTAINER_NAME}$" --format '{{.ID}}')"
+          test -z "$primary_remaining"
+          test -z "$restore_remaining"
+          if test "$primary_status" -ne 0 || test "$restore_status" -ne 0; then
+            echo 'a container was absent or removal reported failure; final absence is verified'
+          fi
+          echo 'ctrl008-runtime-cleanup-ok containers=0'
