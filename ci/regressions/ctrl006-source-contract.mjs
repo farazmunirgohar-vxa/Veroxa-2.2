@@ -118,6 +118,8 @@ export function validateSql(source){
     'child review must bind authenticated reviewer, exact repair, regression and candidate',
     "snapshot->>'current_dependency_sha256' IS DISTINCT FROM c.dependency_sha256",
     "snapshot->>'task_head_version')::integer IS DISTINCT FROM c.original_task_version+2",
+    "c.disposition<>'COMPLETE_SUCCESSOR_HANDOFF'",
+    "snapshot->>'event_kind' IS DISTINCT FROM 'released'",
     "coalesce((snapshot->>'revoked')::boolean,true)",
     "coalesce(snapshot->>'event_kind' NOT IN ('drain','fence'),true)",
     "build_execution.recovery_case_ready(p_case_id) IS DISTINCT FROM true",
@@ -163,6 +165,11 @@ export function validateSql(source){
   if((compact.match(/authority_event\.event_kind='AUTHORITY_RESOLVED'/g)||[]).length<2
     ||(compact.match(/capacity_event\.event_kind='CAPACITY_RESTORED'/g)||[]).length<2)
     throw Error('forward recovery must bind both attested event kinds at readiness and execution');
+  const readyBody=compact.slice(compact.indexOf('CREATE FUNCTION build_execution.recovery_case_ready'),compact.indexOf('CREATE FUNCTION build_execution.resume_recovery_case'));
+  if(!/OR \(c\.disposition<>'COMPLETE_SUCCESSOR_HANDOFF' AND \(snapshot->>'remaining_budget'\)::integer IS DISTINCT FROM c\.remaining_included_budget\)/.test(readyBody))
+    throw Error('live-head remaining budget must remain exact for every non-successor recovery route');
+  if(!/IF c\.disposition='COMPLETE_SUCCESSOR_HANDOFF' THEN IF snapshot->>'event_kind' IS DISTINCT FROM 'released' OR coalesce\(\(snapshot->>'execution_journal_complete'\)::boolean,false\) IS DISTINCT FROM true/.test(readyBody))
+    throw Error('successor recovery must bind the accepted released head and immutable closeout bundle');
   if((live.match(/CREATE TABLE build_execution\./g)||[]).length!==4)throw Error('exactly four CTRL006 tables required');
   const viewNames=[...live.matchAll(/CREATE\s+VIEW\s+([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)/gi)].map(x=>x[1].toLowerCase()).sort();
   const allowedViews=['build_action.ctrl006_unsettled_request_source','build_control.ctrl006_authority_reissue_source','build_control.ctrl006_forward_revision_source','build_control.ctrl006_recovery_snapshot_source','build_execution.recovery_case_state'].sort();
@@ -247,6 +254,7 @@ export function validateDbTests(source){
     'first recovery payload is fully non-null and canonically bound before open',
     'harness identity owns direct private outbox inspection',
     'actor identity restored before recovery mutations',
+    'accepted closeout exposes terminal released head with no checkpoint-only budget',
     "'coord-event:ctrl006-freeze-recovery-input'",
     "build_control.checkpoint_coordinator_lease(",
     'actual remaining_budget=0 becomes ready only after exact accepted CTRL003F attestation pair',
@@ -276,6 +284,8 @@ export function validateDbTests(source){
   const recoveryMutation=compact.indexOf("append_recovery_event(:'successor_case_id'",actorRestore);
   if(successorClose<0 || harnessReset<successorClose || privateOutboxRead<harnessReset || actorRestore<privateOutboxRead || recoveryMutation<actorRestore)
     throw Error('successor proof must isolate harness-only private outbox inspection and restore actor for recovery mutations');
+  if(!compact.includes("build_control.ctrl006_recovery_snapshot(:'old_lease_id')->>'event_kind'='released' AND build_control.ctrl006_recovery_snapshot(:'old_lease_id')->'remaining_budget'='null'::jsonb, 'accepted closeout exposes terminal released head with no checkpoint-only budget'"))
+    throw Error('successor proof must execute the accepted terminal lease-head shape');
   if(/\bWHEN\s+OTHERS\b/i.test(live))throw Error('database tests cannot swallow unexpected failures');
   return true;
 }

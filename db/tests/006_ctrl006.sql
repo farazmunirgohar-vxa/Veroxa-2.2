@@ -163,6 +163,10 @@ SELECT build_execution.append_recovery_event(:'successor_case_id',jsonb_build_ob
   'event_kind','BASELINE_CONFIRMED','idempotency_key','recovery-event:ctrl006-successor-baseline',
   'request_sha256',repeat('4',64),'evidence_sha256',repeat('5',64),
   'subject_id','BASELINE-CTRL006-SUCCESSOR','subject_sha256',(:'live_snapshot'::jsonb)->>'execution_candidate_sha256'));
+SELECT pg_temp.assert_true(
+  build_control.ctrl006_recovery_snapshot(:'old_lease_id')->>'event_kind'='released'
+  AND build_control.ctrl006_recovery_snapshot(:'old_lease_id')->'remaining_budget'='null'::jsonb,
+  'accepted closeout exposes terminal released head with no checkpoint-only budget');
 SELECT pg_temp.assert_true(build_execution.recovery_case_ready(:'successor_case_id'),
   'accepted passed head makes exact successor recovery reachable');
 SELECT jsonb_build_object('execution_attempt_id',(:'live_snapshot'::jsonb)->>'execution_attempt_id',

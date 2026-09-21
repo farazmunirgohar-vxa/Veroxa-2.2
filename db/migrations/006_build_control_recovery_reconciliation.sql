@@ -788,7 +788,8 @@ BEGIN
     OR (snapshot->>'authorization_version')::integer IS DISTINCT FROM c.prior_authorization_version
     OR snapshot->>'action_class' IS DISTINCT FROM c.prior_action_class
     OR snapshot->>'lock_set_sha256' IS DISTINCT FROM c.prior_lock_set_sha256
-    OR (snapshot->>'remaining_budget')::integer IS DISTINCT FROM c.remaining_included_budget
+    OR (c.disposition<>'COMPLETE_SUCCESSOR_HANDOFF'
+      AND (snapshot->>'remaining_budget')::integer IS DISTINCT FROM c.remaining_included_budget)
     OR snapshot->>'dependency_sha256' IS DISTINCT FROM c.dependency_sha256
     OR snapshot->>'current_dependency_sha256' IS DISTINCT FROM c.dependency_sha256
     OR snapshot->>'compatibility_sha256' IS DISTINCT FROM c.compatibility_sha256
@@ -800,7 +801,8 @@ BEGIN
     OR (c.disposition='RESUME_ORIGINAL_TASK'
       AND coalesce(snapshot->>'event_kind' NOT IN ('drain','fence'),true)) THEN RETURN false; END IF;
   IF c.disposition='COMPLETE_SUCCESSOR_HANDOFF' THEN
-    IF coalesce((snapshot->>'execution_journal_complete')::boolean,false) IS DISTINCT FROM true
+    IF snapshot->>'event_kind' IS DISTINCT FROM 'released'
+      OR coalesce((snapshot->>'execution_journal_complete')::boolean,false) IS DISTINCT FROM true
       OR (snapshot->>'execution_planned_task_version')::integer IS DISTINCT FROM c.original_task_version
       OR snapshot->>'execution_checkpoint_boundary' IS DISTINCT FROM c.checkpoint_boundary
       OR snapshot->>'execution_checkpoint_sha256' IS DISTINCT FROM c.checkpoint_payload_sha256
