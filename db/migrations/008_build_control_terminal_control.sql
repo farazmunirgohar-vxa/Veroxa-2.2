@@ -72,7 +72,7 @@ SELECT l.lease_id,
       AND r.authorization_version=l.authorization_version AND r.task_id=l.task_id) revoked
 FROM build_control.coordinator_leases l
 JOIN build_control.coordinator_lease_heads h USING(lease_id)
-JOIN build_control.task_identities t USING(task_id);
+JOIN build_control.task_identities t ON t.task_id=l.task_id;
 
 CREATE VIEW build_action.ctrl008_action_source WITH (security_barrier=true) AS
 SELECT d.request_id,d.authorization_id,d.authorization_version,d.request,d.response,

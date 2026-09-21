@@ -126,6 +126,7 @@ rejected('action authority gate compatibility is mandatory','action_authority.ga
 rejected('action authority native coordinator program compatibility is mandatory','action_authority.program_id IS DISTINCT FROM coordinator_program','false');
 rejected('coordinator source program compatibility is mandatory',"s.program_id=p->>'program_id'","true");
 rejected('coordinator source gate compatibility is mandatory',"s.gate_id=p->>'gate_id'","true");
+rejected('task identity join must use an unambiguous qualified lease task id','JOIN build_control.task_identities t ON t.task_id=l.task_id','JOIN build_control.task_identities t USING(task_id)');
 rejected('canonical terminal program adapter is mandatory','CREATE FUNCTION build_execution.ctrl008_terminal_program','CREATE FUNCTION build_execution.removed_terminal_program');
 rejected('terminal authority compatibility digest is mandatory','terminal authority compatibility digest mismatch','terminal authority digest ignored');
 rejected('stale wave authority check is mandatory','terminal request has stale wave authority, epoch, or lock set','stale wave accepted');
