@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ADMITTED_PATHS,BASELINE,inventory,validateMigration,validateSource} from './ctrl008-source-contract.mjs';
+import {ADMITTED_PATHS,BASELINE,inventory,validateMigration,validateRunner,validateSource} from './ctrl008-source-contract.mjs';
 import {assertInjectedBootstrapFailure} from '../../scripts/test-ctrl008-postgres.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
@@ -44,6 +44,15 @@ test('runtime runner requires real dump restore and exact comparison',()=>{
   for(const marker of ['pg_dump','pg_restore','--exit-on-error','restoreFingerprint','restoredFingerprint!==originalFingerprint'])
     assert.ok(runner.includes(marker),`backup/restore runner marker missing: ${marker}`);
 });
+test('runtime runner requires accepted CTRL005 race fixture before CTRL003F and CTRL006',()=>assert.ok(validateRunner(runner)));
+test('runtime runner rejects omitted CTRL005 race fixture',()=>assert.throws(()=>validateRunner(mutate(runner,
+  "  marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');\n",''))));
+test('runtime runner rejects reordered CTRL005 race fixture',()=>assert.throws(()=>validateRunner(mutate(runner,
+  "  marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');\n  marker(psql(url,'db/bootstrap/bootstrap_ctrl003_forward_recovery.psql',vars),'ctrl003f-bootstrap-ok');",
+  "  marker(psql(url,'db/bootstrap/bootstrap_ctrl003_forward_recovery.psql',vars),'ctrl003f-bootstrap-ok');\n  marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');"))));
+test('runtime runner rejects race fixture rebound to auxiliary cluster',()=>assert.throws(()=>validateRunner(mutate(runner,
+  "marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');",
+  "marker(psql(restoreUrl,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');"))));
 test('stale proof executes every fenced writer and proves no mutation',()=>{
   for(const marker of ['build_control.coordinator_leases','build_action.decisions','build_execution.execution_attempts',
     'build_execution.recovery_cases','build_execution.guard_incidents','before_state IS DISTINCT FROM pg_temp.ctrl008_fenced_counts()'])

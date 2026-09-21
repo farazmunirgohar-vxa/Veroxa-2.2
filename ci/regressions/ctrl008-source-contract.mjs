@@ -44,6 +44,21 @@ const stripComments=source=>source.replace(/\/\*[\s\S]*?\*\//g,m=>m.replace(/[^\
   .replace(/(^|\n)\s*--[^\n]*/g,'$1');
 const required=(source,parts,label)=>{for(const part of parts)if(!source.includes(part))throw Error(`${label} missing: ${part}`);};
 
+export function validateRunner(source){
+  const integration="marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok');";
+  const race="marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');";
+  const recovery="marker(psql(url,'db/bootstrap/bootstrap_ctrl003_forward_recovery.psql',vars),'ctrl003f-bootstrap-ok');";
+  const ctrl006="psql(url,'db/bootstrap/bootstrap_ctrl006.psql',vars);marker(psql(url,'db/tests/006_ctrl006.sql'),'ctrl006-integration-sql-ok');";
+  const ctrl007="psql(url,'db/bootstrap/bootstrap_ctrl007.psql',vars);marker(psql(url,'db/tests/007_ctrl007.sql'),'ctrl007-integration-sql-ok');";
+  for(const step of [integration,race,recovery,ctrl006,ctrl007]){
+    if(source.split(step).length!==2)throw Error('CTRL008 runner predecessor step must occur exactly once: '+step);
+  }
+  const positions=[integration,race,recovery,ctrl006,ctrl007].map(step=>source.indexOf(step));
+  if(positions.some((position,index)=>index>0&&position<=positions[index-1]))
+    throw Error('CTRL008 runner predecessor order mismatch');
+  return true;
+}
+
 export function validateMigration(source){
   const live=stripComments(source),compact=live.replace(/\s+/g,' ');
   required(live,[
@@ -201,5 +216,6 @@ export function validateSource(root){
     'pg_get_triggerdef',"'acl'",'checksum_sha256'],'normalized catalog fingerprint');
   const runner=fs.readFileSync(path.join(root,'scripts/test-ctrl008-postgres.mjs'),'utf8');
   required(runner,['pg_dump','pg_restore','restoreFingerprint','terminal-vs-action','stale-writers','CTRL008 backup/restore fingerprint mismatch'],'runtime runner');
+  validateRunner(runner);
   return {candidate:summarize(rows),baseline,rows};
 }
