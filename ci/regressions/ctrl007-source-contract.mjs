@@ -71,6 +71,48 @@ const required=(source,parts,label)=>{
   for(const part of parts)if(!source.includes(part))throw Error(`${label} missing: ${part}`);
 };
 
+const PROJECTION_COLUMNS=Object.freeze([
+  ['incident_id','text','pg_catalog','text'],
+  ['incident_version','integer','pg_catalog','int4'],
+  ['project','text','pg_catalog','text'],
+  ['task_id','text','pg_catalog','text'],
+  ['task_version','integer','pg_catalog','int4'],
+  ['attempt_id','text','pg_catalog','text'],
+  ['lease_id','text','pg_catalog','text'],
+  ['runtime_generation','bigint','pg_catalog','int8'],
+  ['fence_token','bigint','pg_catalog','int8'],
+  ['exact_verified_state','USER-DEFINED','build_execution','ctrl007_state'],
+  ['last_useful_evidence_sha256','text','pg_catalog','text'],
+  ['last_useful_at','timestamp with time zone','pg_catalog','timestamptz'],
+  ['why_stopped_or_unobservable','text','pg_catalog','text'],
+  ['recovery_attempted_and_result','text','pg_catalog','text'],
+  ['other_approved_work','text','pg_catalog','text'],
+  ['action_needed_from_faraz','text','pg_catalog','text'],
+  ['automatic_retry_condition','text','pg_catalog','text'],
+  ['retry_after','timestamp with time zone','pg_catalog','timestamptz'],
+  ['evidence_set_sha256','text','pg_catalog','text'],
+  ['incident_evidence_sha256','text','pg_catalog','text']
+]);
+
+export function validateCatalogReadback(source){
+  const live=stripComments(source);
+  const canonical=live.replace(/\s+/g,' ').replace(/\s*,\s*/g,',')
+    .replace(/\(\s+/g,'(').replace(/\s+\)/g,')').trim();
+  const tuples=PROJECTION_COLUMNS.map(([name,type,schema,udt],index)=>
+    `jsonb_build_array(${index+1},'${name}','${type}','${schema}','${udt}')`).join(',');
+  const columns=PROJECTION_COLUMNS.map(([name])=>`p.${name}`).join(',');
+  required(canonical,[
+    `jsonb_build_array(${tuples})`,
+    `SELECT ${columns} INTO STRICT projection_row FROM build_execution.guard_incident_projection p ORDER BY p.incident_version,p.incident_id LIMIT 1;`,
+    'jsonb_object_length(to_jsonb(projection_row))<>20',
+    "jsonb_each(to_jsonb(projection_row)) field WHERE field.value='null'::jsonb"
+  ],'catalog readback');
+  if(/PERFORM\s+1\s+FROM\s+build_execution\.guard_incident_projection\s+WHERE\s+false/i.test(live)){
+    throw Error('catalog readback cannot use a zero-row literal projection');
+  }
+  return true;
+}
+
 export function validateMigration(source){
   const live=stripComments(source),compact=live.replace(/\s+/g,' ');
   required(live,[
@@ -106,6 +148,8 @@ export function validateMigration(source){
     "resource_unit<>'INCLUDED_UNIT' OR resource_delta<0",
     "guard_incident_policy_version UNIQUE(policy_id,incident_version)",
     "'ctrl007-incident-stream:'||policy.policy_id",
+    "JOIN build_execution.guard_evaluations e\n  ON e.evaluation_id=i.evaluation_id AND e.policy_id=i.policy_id",
+    "JOIN build_execution.guard_policies p ON p.policy_id=i.policy_id",
     "successor execution lacks exact accepted handoff receipt and planned head",
     "included-resource capacity evidence is unknown or contradictory",
     "changed guard observation replay",
@@ -139,6 +183,7 @@ export function validateMigration(source){
   if(!/operation\.operation_expected_until>=at_time/s.test(compact))throw Error('expected operation must protect unchanged long work');
   if(!/ctrl007_trusted_instant\(p->>'observed_at'\)/s.test(compact))throw Error('stored observation instant must be canonical and digest bound');
   if(!/resource_count=0.*resource_total>=policy\.capacity_units/s.test(compact))throw Error('included usage must fail closed and exhaust at equality');
+  if(/JOIN build_execution\.guard_evaluations e USING\s*\(evaluation_id\).*JOIN build_execution\.guard_policies p USING\s*\(policy_id\)/s.test(compact))throw Error('incident projection join cannot expose ambiguous policy_id');
   return true;
 }
 
@@ -155,6 +200,7 @@ export function validateSource(root){
   const extras=rows.filter(row=>!additions.includes(row)&&!ADMITTED_PATHS.includes(row.path));
   if(extras.length)throw Error('unadmitted CTRL007 path: '+extras[0].path);
   validateMigration(fs.readFileSync(path.join(root,'db/migrations/007_build_control_liveness_progress_guard.sql'),'utf8'));
+  validateCatalogReadback(fs.readFileSync(path.join(root,'db/tests/ctrl007_catalog_readback.sql'),'utf8'));
   const task=JSON.parse(fs.readFileSync(path.join(root,'docs/tasks/CTRL-007.json'),'utf8'));
   if(task.task_id!=='CTRL-007'||task.status!=='SOURCE_CANDIDATE'||task.acceptance_criteria?.length!==16)throw Error('CTRL007 task record shape mismatch');
   const contract=fs.readFileSync(path.join(root,'docs/contracts/CTRL-007-liveness-progress-guard.md'),'utf8');

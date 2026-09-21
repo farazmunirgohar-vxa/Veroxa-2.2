@@ -1,6 +1,10 @@
 \set ON_ERROR_STOP on
 DO $$
-DECLARE n integer; f record;
+DECLARE
+  n integer;
+  f record;
+  projection_contract jsonb;
+  projection_row build_execution.guard_incident_projection%ROWTYPE;
 BEGIN
   IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='veroxa_execution_guardian'
       AND NOT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls) THEN
@@ -41,6 +45,52 @@ BEGIN
       ('build_execution','guard_incident_projection','veroxa_execution_guardian'))
       AND c.relkind='v' AND coalesce(c.reloptions,ARRAY[]::text[]) @> ARRAY['security_barrier=true'];
   IF n<>4 THEN RAISE EXCEPTION 'CTRL007 view owner or security barrier mismatch'; END IF;
+  SELECT jsonb_agg(jsonb_build_array(
+      c.ordinal_position,c.column_name,c.data_type,c.udt_schema,c.udt_name)
+      ORDER BY c.ordinal_position)
+    INTO projection_contract
+    FROM information_schema.columns c
+    WHERE c.table_schema='build_execution' AND c.table_name='guard_incident_projection';
+  IF projection_contract IS DISTINCT FROM jsonb_build_array(
+      jsonb_build_array(1,'incident_id','text','pg_catalog','text'),
+      jsonb_build_array(2,'incident_version','integer','pg_catalog','int4'),
+      jsonb_build_array(3,'project','text','pg_catalog','text'),
+      jsonb_build_array(4,'task_id','text','pg_catalog','text'),
+      jsonb_build_array(5,'task_version','integer','pg_catalog','int4'),
+      jsonb_build_array(6,'attempt_id','text','pg_catalog','text'),
+      jsonb_build_array(7,'lease_id','text','pg_catalog','text'),
+      jsonb_build_array(8,'runtime_generation','bigint','pg_catalog','int8'),
+      jsonb_build_array(9,'fence_token','bigint','pg_catalog','int8'),
+      jsonb_build_array(10,'exact_verified_state','USER-DEFINED','build_execution','ctrl007_state'),
+      jsonb_build_array(11,'last_useful_evidence_sha256','text','pg_catalog','text'),
+      jsonb_build_array(12,'last_useful_at','timestamp with time zone','pg_catalog','timestamptz'),
+      jsonb_build_array(13,'why_stopped_or_unobservable','text','pg_catalog','text'),
+      jsonb_build_array(14,'recovery_attempted_and_result','text','pg_catalog','text'),
+      jsonb_build_array(15,'other_approved_work','text','pg_catalog','text'),
+      jsonb_build_array(16,'action_needed_from_faraz','text','pg_catalog','text'),
+      jsonb_build_array(17,'automatic_retry_condition','text','pg_catalog','text'),
+      jsonb_build_array(18,'retry_after','timestamp with time zone','pg_catalog','timestamptz'),
+      jsonb_build_array(19,'evidence_set_sha256','text','pg_catalog','text'),
+      jsonb_build_array(20,'incident_evidence_sha256','text','pg_catalog','text')) THEN
+    RAISE EXCEPTION 'CTRL007 incident projection ordinal name/type contract mismatch: %',
+      projection_contract;
+  END IF;
+  -- Every expression is evaluated when this reusable check runs after incident creation.
+  IF EXISTS(SELECT FROM build_execution.guard_incidents) THEN
+    SELECT p.incident_id,p.incident_version,p.project,p.task_id,p.task_version,
+      p.attempt_id,p.lease_id,p.runtime_generation,p.fence_token,p.exact_verified_state,
+      p.last_useful_evidence_sha256,p.last_useful_at,p.why_stopped_or_unobservable,
+      p.recovery_attempted_and_result,p.other_approved_work,p.action_needed_from_faraz,
+      p.automatic_retry_condition,p.retry_after,p.evidence_set_sha256,
+      p.incident_evidence_sha256
+      INTO STRICT projection_row
+      FROM build_execution.guard_incident_projection p
+      ORDER BY p.incident_version,p.incident_id LIMIT 1;
+    IF jsonb_object_length(to_jsonb(projection_row))<>20
+      OR EXISTS(SELECT FROM jsonb_each(to_jsonb(projection_row)) field WHERE field.value='null'::jsonb) THEN
+      RAISE EXCEPTION 'CTRL007 incident projection all-column row read failed';
+    END IF;
+  END IF;
   SELECT count(*) INTO n FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace
     WHERE ns.nspname='build_execution' AND p.proname IN (
       'ctrl007_coordinator_snapshot','ctrl007_capacity_snapshot','ctrl007_receipt_snapshot',

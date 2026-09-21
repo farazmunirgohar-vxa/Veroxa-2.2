@@ -56,6 +56,13 @@ const run=(cmd,args,options={})=>{
 const psql=(url,file,vars={})=>run('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,
   ...Object.entries(vars).flatMap(([key,value])=>['--set',`${key}=${value}`]),'--file',path.join(root,file)]);
 const marker=(result,value)=>{if(!result.stdout.split(/\r?\n/).map(x=>x.trim()).includes(value))throw Error('missing marker '+value);};
+export function assertInjectedBootstrapFailure(result){
+  const detail=`${result.stdout??''}\n${result.stderr??''}`;
+  if(result.status===0)throw Error('missing transactional CTRL007 bootstrap failure');
+  if(!detail.includes('division by zero')){
+    throw Error(`unexpected CTRL007 bootstrap error before injected sentinel:\n${detail}`);
+  }
+}
 const contender=(url,evaluationRank,callbackKey)=>new Promise((resolve,reject)=>{
   const child=spawn('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,
     '--set',`evaluation_rank=${evaluationRank}`,'--set',`callback_key=${callbackKey}`,
@@ -101,7 +108,7 @@ export async function main(){
   const failure=spawnSync('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,
     ...Object.entries({...vars,ctrl007_test_fail_after_migration:'1'}).flatMap(([key,value])=>['--set',`${key}=${value}`]),
     '--file',path.join(root,'db/bootstrap/bootstrap_ctrl007.psql')],{cwd:root,encoding:'utf8',timeout:60000,env:processEnv()});
-  if(failure.status===0||!failure.stderr.includes('division by zero'))throw Error('missing transactional CTRL007 bootstrap failure');
+  assertInjectedBootstrapFailure(failure);
   marker(psql(url,'db/tests/ctrl007_absent.sql'),'ctrl007-absent-ok');
   marker(psql(url,'db/bootstrap/bootstrap_ctrl007.psql',vars),'ctrl007-bootstrap-ok');
   marker(psql(url,'db/bootstrap/bootstrap_ctrl007.psql',vars),'ctrl007-bootstrap-ok');
