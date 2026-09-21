@@ -1,0 +1,221 @@
+# One-use CTRL-007 PostgreSQL 17 activation wrapper.
+# Authorization: VXA-AUTH-CTRL007-RUNTIME-20260921-004
+# Command: VXA-CMD-CTRL007-RUNTIME-20260921-004
+name: CTRL-007 bounded PostgreSQL 17 proof attempt 004
+
+on:
+  pull_request:
+    types: [opened]
+    branches: [ctrl007-repair5-source]
+    paths:
+      - .github/workflows/ctrl007-attempt004.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ctrl007-runtime-attempt004-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  runtime:
+    name: CTRL-007 exact PostgreSQL 17.11 attempt 004
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'opened' &&
+      github.run_attempt == 1 &&
+      github.repository == 'farazmunirgohar-vxa/Veroxa-2.2' &&
+      github.event.pull_request.state == 'open' &&
+      github.event.pull_request.draft == true &&
+      github.event.pull_request.head.repo.full_name == 'farazmunirgohar-vxa/Veroxa-2.2' &&
+      github.event.pull_request.base.repo.full_name == 'farazmunirgohar-vxa/Veroxa-2.2' &&
+      github.head_ref == 'runtime/gate1-ctrl007-postgres17-attempt004' &&
+      github.base_ref == 'ctrl007-repair5-source' &&
+      github.event.pull_request.base.sha == 'a7bc55b02085495ed89fa41bf2d3739e16d85d64'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CTRL007_AUTHORIZATION_ID: VXA-AUTH-CTRL007-RUNTIME-20260921-004
+      CTRL007_COMMAND_ID: VXA-CMD-CTRL007-RUNTIME-20260921-004
+      CTRL007_SOURCE_COMMIT: a7bc55b02085495ed89fa41bf2d3739e16d85d64
+      CTRL007_SOURCE_TREE: e2dcd63eee43756e4d8a96e0db0de2a86dcf257f
+      CTRL007_SOURCE_MANIFEST_SHA256: 3c5f7c92e9aaf3645ea2d7c998701056c446e6df2882e1e65d6fb06803bc63bb
+      CTRL007_SOURCE_IDENTITY_SHA256: 4fb4ec9eb9e2b49875611d3c8b6c42f42e87e675cb316b9024c0092f09ec255f
+      CTRL007_SOURCE_FILE_COUNT: '397'
+      CTRL007_SOURCE_BYTES: '8423966'
+      CTRL007_WORKFLOW_PATH: .github/workflows/ctrl007-attempt004.yml
+      CTRL007_CONTAINER_NAME: ctrl007-attempt004-postgres-${{ github.run_id }}-${{ github.run_attempt }}
+      PREDECESSOR_CONTAINER_NAME: predecessor-attempt004-postgres-${{ github.run_id }}-${{ github.run_attempt }}
+      CTRL007_POSTGRES_IMAGE: postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4
+      TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:55487/ctrl007_ci
+      PREDECESSOR_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:55488/ctrl007_ci
+      CTRL007_DISPOSABLE_DATABASE: 'YES'
+      CTRL007_ISOLATED_CLUSTER: 'YES'
+      PGCONNECT_TIMEOUT: '5'
+      PSQLRC: /dev/null
+      PGOPTIONS: -c statement_timeout=45000 -c lock_timeout=15000
+
+    steps:
+      - name: Establish bounded job deadline
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          printf 'CTRL007_JOB_DEADLINE_EPOCH=%s\n' "$(( $(date +%s) + 1080 ))" >> "$GITHUB_ENV"
+
+      - name: Check out exact event head and sole parent
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Use exact Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.19.0
+
+      - name: Verify activation boundary and exact source identity
+        shell: bash
+        env:
+          CTRL007_EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CTRL007_EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -Eeuo pipefail
+          test "$CTRL007_EVENT_BASE_SHA" = "$CTRL007_SOURCE_COMMIT"
+          test "$(git rev-parse HEAD)" = "$CTRL007_EVENT_HEAD_SHA"
+          test "$(git rev-parse "${CTRL007_SOURCE_COMMIT}^{tree}")" = "$CTRL007_SOURCE_TREE"
+          test -z "$(git status --porcelain)"
+
+          read -r -a parents <<< "$(git rev-list --parents -n 1 HEAD)"
+          test "${#parents[@]}" -eq 2
+          test "${parents[0]}" = "$CTRL007_EVENT_HEAD_SHA"
+          test "${parents[1]}" = "$CTRL007_SOURCE_COMMIT"
+
+          mapfile -t changed_paths < <(git diff --name-only --diff-filter=ACDMRTUXB "$CTRL007_SOURCE_COMMIT" HEAD)
+          test "${#changed_paths[@]}" -eq 1
+          test "${changed_paths[0]}" = "$CTRL007_WORKFLOW_PATH"
+          test "$(git diff --name-only --diff-filter=A "$CTRL007_SOURCE_COMMIT" HEAD)" = "$CTRL007_WORKFLOW_PATH"
+          test "$(git ls-tree HEAD -- "$CTRL007_WORKFLOW_PATH" | cut -d' ' -f1)" = '100644'
+
+          source_root="$RUNNER_TEMP/ctrl007-exact-source"
+          mkdir -p "$source_root"
+          git archive --format=tar HEAD | tar -xf - -C "$source_root"
+          rm "$source_root/$CTRL007_WORKFLOW_PATH"
+          test "$(find "$source_root" -type f | wc -l | tr -d ' ')" = "$CTRL007_SOURCE_FILE_COUNT"
+          (
+            cd "$source_root"
+            node scripts/validate-ctrl007.mjs
+          ) 2>&1 | tee "$RUNNER_TEMP/ctrl007-source-validation.log"
+          grep -Fx 'ℹ tests 74' "$RUNNER_TEMP/ctrl007-source-validation.log"
+          grep -Fx 'ℹ tests 133' "$RUNNER_TEMP/ctrl007-source-validation.log"
+          grep -Fx 'ctrl007-runner-guard-ok 12/12' "$RUNNER_TEMP/ctrl007-source-validation.log"
+          grep -Fx "ctrl007-static-ok candidate=${CTRL007_SOURCE_FILE_COUNT} files bytes=${CTRL007_SOURCE_BYTES} manifest=${CTRL007_SOURCE_MANIFEST_SHA256} identity=${CTRL007_SOURCE_IDENTITY_SHA256} baseline=382/382" "$RUNNER_TEMP/ctrl007-source-validation.log"
+          test "$(node --print 'process.versions.node')" = '24.19.0'
+          command -v psql
+
+      - name: Start exact isolated PostgreSQL 17.11 targets
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(date +%s)" -lt "$CTRL007_JOB_DEADLINE_EPOCH"
+          test -z "$(docker ps -a --filter "name=^/${CTRL007_CONTAINER_NAME}$" --format '{{.ID}}')"
+          test -z "$(docker ps -a --filter "name=^/${PREDECESSOR_CONTAINER_NAME}$" --format '{{.ID}}')"
+          timeout --signal=KILL 120s docker pull "$CTRL007_POSTGRES_IMAGE"
+          ctrl007_container_id="$(timeout --signal=KILL 30s docker run --detach --rm \
+            --name "$CTRL007_CONTAINER_NAME" \
+            --network bridge \
+            --publish 127.0.0.1:55487:5432 \
+            --env POSTGRES_HOST_AUTH_METHOD=trust \
+            --env POSTGRES_DB=ctrl007_ci \
+            "$CTRL007_POSTGRES_IMAGE")"
+          predecessor_container_id="$(timeout --signal=KILL 30s docker run --detach --rm \
+            --name "$PREDECESSOR_CONTAINER_NAME" \
+            --network bridge \
+            --publish 127.0.0.1:55488:5432 \
+            --env POSTGRES_HOST_AUTH_METHOD=trust \
+            --env POSTGRES_DB=ctrl007_ci \
+            "$CTRL007_POSTGRES_IMAGE")"
+          [[ "$ctrl007_container_id" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$predecessor_container_id" =~ ^[0-9a-f]{64}$ ]]
+          test "$ctrl007_container_id" != "$predecessor_container_id"
+          test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$CTRL007_CONTAINER_NAME")" = 'bridge'
+          test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$PREDECESSOR_CONTAINER_NAME")" = 'bridge'
+          ctrl007_bindings='{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"55487"}]}'
+          predecessor_bindings='{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"55488"}]}'
+          test "$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$CTRL007_CONTAINER_NAME")" = "$ctrl007_bindings"
+          test "$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$CTRL007_CONTAINER_NAME")" = "$ctrl007_bindings"
+          test "$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$PREDECESSOR_CONTAINER_NAME")" = "$predecessor_bindings"
+          test "$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$PREDECESSOR_CONTAINER_NAME")" = "$predecessor_bindings"
+
+          ctrl007_ready=0
+          predecessor_ready=0
+          for _ in $(seq 1 60); do
+            if timeout --signal=KILL 5s docker exec "$CTRL007_CONTAINER_NAME" pg_isready --host 127.0.0.1 --port 5432 --username postgres --dbname ctrl007_ci; then
+              ctrl007_ready=1
+            fi
+            if timeout --signal=KILL 5s docker exec "$PREDECESSOR_CONTAINER_NAME" pg_isready --host 127.0.0.1 --port 5432 --username postgres --dbname ctrl007_ci; then
+              predecessor_ready=1
+            fi
+            if test "$ctrl007_ready" -eq 1 && test "$predecessor_ready" -eq 1; then
+              break
+            fi
+            sleep 1
+          done
+          test "$ctrl007_ready" -eq 1
+          test "$predecessor_ready" -eq 1
+          test "$(docker exec "$CTRL007_CONTAINER_NAME" psql -X -At --username postgres --dbname ctrl007_ci --command 'SHOW server_version')" = '17.11'
+          test "$(docker exec "$PREDECESSOR_CONTAINER_NAME" psql -X -At --username postgres --dbname ctrl007_ci --command 'SHOW server_version')" = '17.11'
+
+          ctrl007_host_ready=0
+          predecessor_host_ready=0
+          for _ in $(seq 1 60); do
+            test "$(date +%s)" -lt "$CTRL007_JOB_DEADLINE_EPOCH"
+            if timeout --signal=KILL 5s psql -X -At --dbname "$TEST_DATABASE_URL" --command 'SELECT 1' 2>/dev/null | grep -Fxq '1'; then
+              ctrl007_host_ready=1
+            fi
+            if timeout --signal=KILL 5s psql -X -At --dbname "$PREDECESSOR_TEST_DATABASE_URL" --command 'SELECT 1' 2>/dev/null | grep -Fxq '1'; then
+              predecessor_host_ready=1
+            fi
+            if test "$ctrl007_host_ready" -eq 1 && test "$predecessor_host_ready" -eq 1; then
+              break
+            fi
+            sleep 1
+          done
+          test "$ctrl007_host_ready" -eq 1
+          test "$predecessor_host_ready" -eq 1
+          test "$(psql -X -At --dbname "$TEST_DATABASE_URL" --command 'SHOW server_version')" = '17.11'
+          test "$(psql -X -At --dbname "$PREDECESSOR_TEST_DATABASE_URL" --command 'SHOW server_version')" = '17.11'
+
+      - name: Run exact CTRL-007 validation and PostgreSQL proof
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(date +%s)" -lt "$CTRL007_JOB_DEADLINE_EPOCH"
+          test "$(( CTRL007_JOB_DEADLINE_EPOCH - $(date +%s) ))" -gt 720
+          timeout --signal=KILL 720s node scripts/test-ctrl007-postgres.mjs 2>&1 | tee "$RUNNER_TEMP/ctrl007-postgres.log"
+          grep -Fx 'ctrl007-matrix-ok timing,replay,concurrency,cost,successor,suppression,predecessors' "$RUNNER_TEMP/ctrl007-postgres.log"
+          grep -Fx 'ctrl007-concurrency-ok' "$RUNNER_TEMP/ctrl007-postgres.log"
+          grep -Fx 'ctrl007-cleanup-ok processes=0' "$RUNNER_TEMP/ctrl007-postgres.log"
+          grep -Fx 'ctrl007-postgres-ok' "$RUNNER_TEMP/ctrl007-postgres.log"
+          test "$(date +%s)" -lt "$CTRL007_JOB_DEADLINE_EPOCH"
+
+      - name: Remove disposable PostgreSQL targets and verify zero containers
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set +e
+          timeout --signal=KILL 30s docker logs "$CTRL007_CONTAINER_NAME" 2>&1
+          timeout --signal=KILL 30s docker rm --force "$CTRL007_CONTAINER_NAME" 2>&1
+          ctrl007_status=$?
+          timeout --signal=KILL 30s docker logs "$PREDECESSOR_CONTAINER_NAME" 2>&1
+          timeout --signal=KILL 30s docker rm --force "$PREDECESSOR_CONTAINER_NAME" 2>&1
+          predecessor_status=$?
+          set -e
+          ctrl007_remaining="$(docker ps -a --filter "name=^/${CTRL007_CONTAINER_NAME}$" --format '{{.ID}}')"
+          predecessor_remaining="$(docker ps -a --filter "name=^/${PREDECESSOR_CONTAINER_NAME}$" --format '{{.ID}}')"
+          test -z "$ctrl007_remaining"
+          test -z "$predecessor_remaining"
+          if test "$ctrl007_status" -ne 0 || test "$predecessor_status" -ne 0; then
+            echo 'a container was absent or removal reported failure; final absence is verified'
+          fi
+          echo 'ctrl007-runtime-cleanup-ok containers=0'
