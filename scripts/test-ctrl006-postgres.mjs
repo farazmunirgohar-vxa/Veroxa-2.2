@@ -19,8 +19,9 @@ export function assertSafeTarget(raw,env=process.env){
 export function assertSafeAuxiliaryTarget(raw,primaryRaw,env=process.env){
   if(env.CTRL006_DISPOSABLE_DATABASE!=='YES'||env.CTRL006_ISOLATED_CLUSTER!=='YES')throw Error('explicit disposable isolated target required');
   const u=new URL(raw),primary=new URL(assertSafeTarget(primaryRaw,env));
-  if(u.protocol!=='postgresql:'||u.username!=='postgres'||u.password||u.pathname!=='/ctrl006_ctrl005_ci')throw Error('CTRL005 proof target must be exact disposable auxiliary database');
-  if(u.search||u.hash||u.hostname!==primary.hostname||u.port!==primary.port)throw Error('CTRL005 proof target must share the exact isolated PostgreSQL cluster');
+  if(u.protocol!=='postgresql:'||!['127.0.0.1','localhost','::1'].includes(u.hostname))throw Error('CTRL005 proof target must be loopback PostgreSQL');
+  if(u.username!=='postgres'||u.password||u.pathname!=='/ctrl006_ci')throw Error('CTRL005 proof target must be postgres on exact disposable ctrl006_ci database');
+  if(u.search||u.hash||u.hostname!==primary.hostname||!u.port||!primary.port||u.port===primary.port)throw Error('CTRL005 proof target must be an exact distinct isolated PostgreSQL cluster');
   return u.toString();
 }
 
@@ -39,10 +40,10 @@ export function safetySelfTest(){
   for(const [url,env,expected] of cases){let accepted=true;try{assertSafeTarget(url,env);}catch{accepted=false;}if(accepted!==expected)throw Error('target safety self-test mismatch');}
   const primary='postgresql://postgres@127.0.0.1:5432/ctrl006_ci';
   const auxiliaryCases=[
-    ['postgresql://postgres@127.0.0.1:5432/ctrl006_ctrl005_ci',primary,ok,true],
-    ['postgresql://postgres@localhost:5432/ctrl006_ctrl005_ci',primary,ok,false],
-    ['postgresql://postgres@127.0.0.1:5433/ctrl006_ctrl005_ci',primary,ok,false],
-    ['postgresql://postgres@127.0.0.1:5432/ctrl006_ci',primary,ok,false]
+    ['postgresql://postgres@127.0.0.1:5433/ctrl006_ci',primary,ok,true],
+    ['postgresql://postgres@localhost:5433/ctrl006_ci',primary,ok,false],
+    ['postgresql://postgres@127.0.0.1:5432/ctrl006_ci',primary,ok,false],
+    ['postgresql://postgres@127.0.0.1:5433/ctrl006_ctrl005_ci',primary,ok,false]
   ];
   for(const [url,main,env,expected] of auxiliaryCases){let accepted=true;try{assertSafeAuxiliaryTarget(url,main,env);}catch{accepted=false;}if(accepted!==expected)throw Error('auxiliary target safety self-test mismatch');}
   process.stdout.write('ctrl006-runner-guard-ok 12/12\n');
@@ -88,10 +89,7 @@ export async function main(){
   marker(psql(url,'db/tests/ctrl004_setup.sql'),'ctrl004-setup-ok');
   marker(psql(url,'db/tests/004_ctrl004.sql'),'ctrl004-adversarial-sql-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl005.psql',vars);
-  const ctrl005Target=new URL(url);
-  ctrl005Target.pathname='/ctrl006_ctrl005_ci';
-  const ctrl005Url=assertSafeAuxiliaryTarget(ctrl005Target.toString(),url,process.env);
-  run('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,'--command','CREATE DATABASE ctrl006_ctrl005_ci TEMPLATE template0 ENCODING \'UTF8\'']);
+  const ctrl005Url=assertSafeAuxiliaryTarget(process.env.CTRL005_TEST_DATABASE_URL??'',url,process.env);
   psql(ctrl005Url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});
   psql(ctrl005Url,'db/bootstrap/bootstrap_ctrl002.psql',vars);
   psql(ctrl005Url,'db/bootstrap/bootstrap_ctrl003.psql',vars);
