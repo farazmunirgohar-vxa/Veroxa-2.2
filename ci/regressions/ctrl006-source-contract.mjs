@@ -281,10 +281,11 @@ export function validateDbTests(source){
   const harnessReset=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns direct private outbox inspection')",successorClose);
   const privateOutboxRead=compact.indexOf("FROM build_control.task_outbox_events o JOIN build_control.task_transition_events e USING(event_id) WHERE e.task_id='CTRL-850' \\gset recovered_",harnessReset);
   const terminalHeadProof=compact.indexOf("build_control.ctrl006_recovery_snapshot(:'old_lease_id')->>'event_kind'='released' AND build_control.ctrl006_recovery_snapshot(:'old_lease_id')->'remaining_budget'='null'::jsonb, 'accepted closeout exposes terminal released head with no checkpoint-only budget'",privateOutboxRead);
-  const actorRestore=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored before recovery mutations')",terminalHeadProof);
+  const handoffHash=compact.indexOf("to_jsonb(build_execution.sha256_json(:'successor_handoff_draft'::jsonb-'request_sha256'))) successor_handoff \\gset",terminalHeadProof);
+  const actorRestore=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored before recovery mutations')",handoffHash);
   const recoveryMutation=compact.indexOf("append_recovery_event(:'successor_case_id'",actorRestore);
-  if(successorClose<0 || harnessReset<successorClose || privateOutboxRead<harnessReset || terminalHeadProof<privateOutboxRead || actorRestore<terminalHeadProof || recoveryMutation<actorRestore)
-    throw Error('successor proof must keep private outbox and terminal-head inspection under harness identity, then restore actor for recovery mutations');
+  if(successorClose<0 || harnessReset<successorClose || privateOutboxRead<harnessReset || terminalHeadProof<privateOutboxRead || handoffHash<terminalHeadProof || actorRestore<handoffHash || recoveryMutation<actorRestore)
+    throw Error('successor proof must keep private outbox, terminal-head and handoff hashing under harness identity, then restore actor for recovery mutations');
   if(/\bWHEN\s+OTHERS\b/i.test(live))throw Error('database tests cannot swallow unexpected failures');
   return true;
 }
