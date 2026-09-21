@@ -1,0 +1,109 @@
+\set ON_ERROR_STOP on
+\set VERBOSITY verbose
+\if :{?ctrl001_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6001',MESSAGE='CTRL006_DENIED missing-checksum-001'; END $$;
+\endif
+\if :{?ctrl002_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6002',MESSAGE='CTRL006_DENIED missing-checksum-002'; END $$;
+\endif
+\if :{?ctrl003_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6003',MESSAGE='CTRL006_DENIED missing-checksum-003'; END $$;
+\endif
+\if :{?ctrl004_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6004',MESSAGE='CTRL006_DENIED missing-checksum-004'; END $$;
+\endif
+\if :{?ctrl005_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6005',MESSAGE='CTRL006_DENIED missing-checksum-005'; END $$;
+\endif
+\if :{?ctrl003f_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6014',MESSAGE='CTRL006_DENIED missing-checksum-003f'; END $$;
+\endif
+\if :{?ctrl006_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6006',MESSAGE='CTRL006_DENIED missing-checksum-006'; END $$;
+\endif
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtextextended('veroxa-2.2/build-control/CTRL-006',0));
+DO $$ BEGIN
+  IF current_setting('server_version_num')::integer NOT BETWEEN 170000 AND 179999
+    OR to_regclass('build_execution.execution_attempts') IS NULL
+    OR to_regprocedure('build_control.forward_recover_coordinator(jsonb)') IS NULL
+    OR to_regprocedure('build_control.admit_coordinator_capacity_revision(jsonb)') IS NULL
+    OR to_regprocedure('build_action.settle(text,text,text)') IS NULL THEN
+    RAISE EXCEPTION 'CTRL006 requires PostgreSQL17, accepted CTRL001-005 and accepted CTRL003F';
+  END IF;
+END $$;
+SELECT count(*)=6 predecessors_match,
+  count(*) FILTER(WHERE migration_id='001_build_control_ctrl001' AND checksum_sha256=:'ctrl001_migration_sha256')=1 p1,
+  count(*) FILTER(WHERE migration_id='002_build_control_program_dag' AND checksum_sha256=:'ctrl002_migration_sha256')=1 p2,
+  count(*) FILTER(WHERE migration_id='003_build_control_coordinator_safety' AND checksum_sha256=:'ctrl003_migration_sha256')=1 p3,
+  count(*) FILTER(WHERE migration_id='004_build_control_action_authority' AND checksum_sha256=:'ctrl004_migration_sha256')=1 p4,
+  count(*) FILTER(WHERE migration_id='005_build_control_execution_atomic_pass' AND checksum_sha256=:'ctrl005_migration_sha256')=1 p5,
+  count(*) FILTER(WHERE migration_id='005_build_control_forward_coordinator_recovery' AND checksum_sha256=:'ctrl003f_migration_sha256')=1 p3f
+FROM build_control.schema_migrations WHERE migration_id IN(
+  '001_build_control_ctrl001','002_build_control_program_dag','003_build_control_coordinator_safety',
+  '004_build_control_action_authority','005_build_control_execution_atomic_pass',
+  '005_build_control_forward_coordinator_recovery') \gset
+\if :predecessors_match
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6007',MESSAGE='CTRL006_DENIED predecessor-count'; END $$;
+\endif
+\if :p1
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6008',MESSAGE='CTRL006_DENIED predecessor-001'; END $$;
+\endif
+\if :p2
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6009',MESSAGE='CTRL006_DENIED predecessor-002'; END $$;
+\endif
+\if :p3
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6010',MESSAGE='CTRL006_DENIED predecessor-003'; END $$;
+\endif
+\if :p4
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6011',MESSAGE='CTRL006_DENIED predecessor-004'; END $$;
+\endif
+\if :p5
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6012',MESSAGE='CTRL006_DENIED predecessor-005'; END $$;
+\endif
+\if :p3f
+\else
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6015',MESSAGE='CTRL006_DENIED predecessor-003f'; END $$;
+\endif
+SELECT EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='006_build_control_recovery_reconciliation' AND checksum_sha256=:'ctrl006_migration_sha256') matching,
+  EXISTS(SELECT FROM build_control.schema_migrations WHERE migration_id='006_build_control_recovery_reconciliation' AND checksum_sha256<>:'ctrl006_migration_sha256') conflicting \gset
+\if :conflicting
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='V6013',MESSAGE='CTRL006_DENIED wrong-checksum-006'; END $$;
+\endif
+\if :matching
+  \echo 'ctrl006-matching-checksum-noop'
+\else
+  \ir ../migrations/006_build_control_recovery_reconciliation.sql
+  \if :{?ctrl006_test_fail_after_migration}
+    \if :ctrl006_test_fail_after_migration
+      SELECT 1/0 AS intentional_ctrl006_failure;
+    \endif
+  \endif
+  INSERT INTO build_control.schema_migrations(migration_id,checksum_sha256,source_path)
+  VALUES('006_build_control_recovery_reconciliation',:'ctrl006_migration_sha256','db/migrations/006_build_control_recovery_reconciliation.sql');
+  \echo 'ctrl006-install-applied'
+\endif
+\ir ../tests/ctrl006_catalog_readback.sql
+COMMIT;
+SELECT 'ctrl006-bootstrap-ok';
