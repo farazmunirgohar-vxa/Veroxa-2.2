@@ -384,7 +384,7 @@ BEGIN
     'idempotency_key','request_sha256']) IS DISTINCT FROM true
     OR p->>'request_sha256'<>build_execution.ctrl007_request_sha(p) THEN
     RAISE EXCEPTION 'invalid guard observation shape or digest' USING ERRCODE='22023'; END IF;
-  expected:='GUARD-OBS-'||p->>'request_sha256';
+  expected:='GUARD-OBS-'::text||(p->>'request_sha256');
   IF p->>'observation_id'<>expected OR p->>'worker_principal_id'<>who THEN
     RAISE EXCEPTION 'guard observation caller is not authenticated worker' USING ERRCODE='42501'; END IF;
   observation_time:=build_execution.ctrl007_trusted_instant(p->>'observed_at');
@@ -468,7 +468,7 @@ BEGIN
     'evidence_sha256','idempotency_key','request_sha256']) IS DISTINCT FROM true
     OR p->>'request_sha256'<>build_execution.ctrl007_request_sha(p) THEN
     RAISE EXCEPTION 'invalid guard evaluation shape or digest' USING ERRCODE='22023'; END IF;
-  expected:='GUARD-EVAL-'||p->>'request_sha256';
+  expected:='GUARD-EVAL-'::text||(p->>'request_sha256');
   IF p->>'evaluation_id'<>expected THEN
     RAISE EXCEPTION 'guard evaluation identity mismatch' USING ERRCODE='22023'; END IF;
   at_time:=build_execution.ctrl007_trusted_instant(p->>'observed_at');
@@ -619,7 +619,7 @@ BEGIN
       evaluation.faraz_action_code,clock_timestamp());
   ELSE iid:=incident.incident_id;
   END IF;
-  cid:='GUARD-CALLBACK-'||p->>'request_sha256';
+  cid:='GUARD-CALLBACK-'::text||(p->>'request_sha256');
   INSERT INTO build_execution.guard_incident_callbacks VALUES(cid,iid,evaluation.evaluation_id,
     incident.incident_id IS NOT NULL,p->>'idempotency_key',p->>'request_sha256',clock_timestamp());
   RETURN iid;

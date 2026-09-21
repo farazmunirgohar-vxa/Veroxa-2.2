@@ -59,6 +59,15 @@ rejected('future policy epoch rejection is mandatory','future trusted policy epo
 rejected('policy id text extraction must remain explicitly grouped',
   "expected:='GUARD-POLICY-'::text||(p->>'request_sha256');",
   "expected:='GUARD-POLICY-'||p->>'request_sha256';");
+rejected('observation id text extraction must remain explicitly grouped',
+  "expected:='GUARD-OBS-'::text||(p->>'request_sha256');",
+  "expected:='GUARD-OBS-'||p->>'request_sha256';");
+rejected('evaluation id text extraction must remain explicitly grouped',
+  "expected:='GUARD-EVAL-'::text||(p->>'request_sha256');",
+  "expected:='GUARD-EVAL-'||p->>'request_sha256';");
+rejected('callback id text extraction must remain explicitly grouped',
+  "cid:='GUARD-CALLBACK-'::text||(p->>'request_sha256');",
+  "cid:='GUARD-CALLBACK-'||p->>'request_sha256';");
 rejected('policy-epoch lower bound is mandatory','guard observation predates trusted policy epoch','backdated guard observation accepted');
 rejected('fact cannot backdate an evaluation','guard observation backdates an existing evaluation','backdated evaluation fact accepted');
 rejected('changed observation replay rejection is mandatory','changed guard observation replay','changed observation accepted');
@@ -116,6 +125,15 @@ fixtureRejected('successor prerequisite must reject paused or terminal leader',
 fixtureRejected('runtime must assert the exact deterministic policy id',
   'valid policy request returns exact deterministic policy id',
   'policy admission returned some id');
+fixtureRejected('runtime must assert the exact deterministic observation id',
+  'valid observation request returns exact deterministic observation id',
+  'observation admission returned some id');
+fixtureRejected('runtime must assert the exact deterministic evaluation id',
+  'valid evaluation request returns exact deterministic evaluation id',
+  'evaluation admission returned some id');
+fixtureRejected('runtime must assert the exact deterministic callback id',
+  'valid incident request stores exact deterministic callback id',
+  'incident callback stored some id');
 
 test('commented lookalike cannot satisfy required proof',()=>{
   const changed=mutate(migration,'guard observation is reordered or nonmonotonic','removed ordering guard');
