@@ -108,6 +108,7 @@ export async function main(){
   psql(url,'db/bootstrap/bootstrap_ctrl004.psql',vars);marker(psql(url,'db/tests/ctrl004_setup.sql'),'ctrl004-setup-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl005.psql',vars);
   marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok');
+  marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');
   marker(psql(url,'db/bootstrap/bootstrap_ctrl003_forward_recovery.psql',vars),'ctrl003f-bootstrap-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl006.psql',vars);marker(psql(url,'db/tests/006_ctrl006.sql'),'ctrl006-integration-sql-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl007.psql',vars);marker(psql(url,'db/tests/007_ctrl007.sql'),'ctrl007-integration-sql-ok');
