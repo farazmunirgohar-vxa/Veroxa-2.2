@@ -500,6 +500,9 @@ SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
 
 -- A deterministic defect requires an actual bounded repair plus an independent
 -- authenticated review bound to the same request, repair event, and candidate.
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns deterministic fingerprint derivation');
 SELECT jsonb_set(jsonb_set(jsonb_set(jsonb_set(jsonb_set(jsonb_set(:'case_payload'::jsonb,
   '{unresolved_action_request_id}',to_jsonb('NONE'::text)),
   '{unresolved_action_idempotency_sha256}',to_jsonb('NONE'::text)),
@@ -514,6 +517,9 @@ SELECT jsonb_set(jsonb_set(jsonb_set(:'deterministic_seed'::jsonb,
 SELECT build_execution.ctrl006_case_request_sha(:'deterministic_fingerprinted'::jsonb) deterministic_request \gset
 SELECT jsonb_set(jsonb_set(:'deterministic_fingerprinted'::jsonb,'{request_sha256}',to_jsonb(:'deterministic_request'::text)),
   '{recovery_case_id}',to_jsonb(('RECOVERY-CASE-'||:'deterministic_request')::text)) deterministic_payload \gset
+SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored before deterministic recovery mutations');
 SELECT build_execution.open_recovery_case(:'deterministic_payload'::jsonb) deterministic_case \gset
 SELECT build_execution.append_recovery_event(:'deterministic_case',jsonb_build_object(
   'event_kind','OWNER_RELEASED','idempotency_key','recovery-event:ctrl006-deterministic-owner-release',
