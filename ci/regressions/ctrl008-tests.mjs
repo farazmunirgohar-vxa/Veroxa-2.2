@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ADMITTED_PATHS,BASELINE,assertNoPsqlVariablesInDollarQuotedBodies,inventory,validateMigration,validateRunner,validateSource} from './ctrl008-source-contract.mjs';
+import {ADMITTED_PATHS,BASELINE,assertNoPsqlVariablesInDollarQuotedBodies,inventory,validateMigration,validateRunner,validateSource,validateTerminalIdentityFixture} from './ctrl008-source-contract.mjs';
 import {assertInjectedBootstrapFailure,assertSessionHelperImports,assertUnknownContenderFailure} from '../../scripts/test-ctrl008-postgres.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
@@ -31,6 +31,25 @@ test('positive terminal fixture uses exact program gate and Gate-1 coordinator',
   for(const marker of ["pg_temp.ctrl008_action_grant('AUTH-CTRL008-001')","'PROGRAM-A','WAVE-G1-001',1,'CTRL-008'","'TEST-AUTH-CTRL008-A'",
     'build_action.issue_grant','build_execution.admit_terminal_authority'])
     assert.ok(terminalSetup.includes(marker),`matching terminal fixture missing: ${marker}`);
+});
+test('terminal fixture composes and activates the complete finite Gate-1 identity chain',()=>
+  assert.ok(validateTerminalIdentityFixture(terminalSetup)));
+test('terminal fixture rejects the Repair13 missing predecessor composition',()=>{
+  const start=terminalSetup.indexOf('SET ROLE veroxa_build_owner;');
+  const end=terminalSetup.indexOf('RESET ROLE;',start);
+  assert.ok(start>=0&&end>start,'finite identity fixture block absent');
+  assert.throws(()=>validateTerminalIdentityFixture(
+    terminalSetup.slice(0,start)+terminalSetup.slice(end+'RESET ROLE;'.length)),/finite identity chain|build owner/);
+});
+test('terminal fixture rejects identity installation after policy admission',()=>{
+  const start=terminalSetup.indexOf('SET ROLE veroxa_build_owner;');
+  const end=terminalSetup.indexOf('RESET ROLE;',start)+'RESET ROLE;'.length;
+  const block=terminalSetup.slice(start,end);
+  const without=terminalSetup.slice(0,start)+terminalSetup.slice(end);
+  const policy=without.indexOf('SELECT build_control.admit_coordinator_wave_policy(');
+  assert.ok(policy>=0,'coordinator policy admission absent');
+  assert.throws(()=>validateTerminalIdentityFixture(without.slice(0,policy)+block+'\n'+without.slice(policy)),
+    /readback must precede coordinator policy admission/);
 });
 test('recomputed authority and request mismatch probes are mandatory',()=>{
   for(const marker of ["ctrl008_expect_authority_rejection('action_program_id'",

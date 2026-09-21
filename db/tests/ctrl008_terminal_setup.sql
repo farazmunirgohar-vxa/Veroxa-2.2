@@ -50,6 +50,61 @@ END $case$;
 -- Install an exact Gate-1 coordinator source for CTRL-008.  The predecessor
 -- runtime fixtures intentionally exercise unrelated PROGRAM-ACTION-PROOF /
 -- GATE-840 work and therefore cannot authenticate this terminal transition.
+-- Compose only the finite identity chain needed by this CTRL-008 fixture. The
+-- full historical CTRL-002 integration fixture is intentionally not replayed.
+SET ROLE veroxa_build_owner;
+INSERT INTO build_control.program_identities (
+  program_id,intent_key,finite_gate_count,created_at
+) VALUES (
+  'PROGRAM-A','ctrl008-terminal-gate1-fixture',1,'2026-09-21T00:00:00Z'
+);
+INSERT INTO build_control.program_versions (
+  program_id,version,status,recorded_at
+) VALUES ('PROGRAM-A',1,'active','2026-09-21T00:00:01Z');
+INSERT INTO build_control.gate_identities (
+  gate_id,program_id,ordinal,intent_key,created_at
+) VALUES (
+  'GATE-001','PROGRAM-A',1,'ctrl008-terminal-control','2026-09-21T00:00:02Z'
+);
+INSERT INTO build_control.gate_versions (
+  gate_id,version,status,recorded_at
+) VALUES ('GATE-001',1,'active','2026-09-21T00:00:03Z');
+INSERT INTO build_control.wave_identities (
+  wave_id,program_id,control_epoch,created_at
+) VALUES (
+  'WAVE-G1-001','PROGRAM-A',1,'2026-09-21T00:00:04Z'
+);
+INSERT INTO build_control.wave_versions (
+  wave_id,version,status,frozen,recorded_at
+) VALUES ('WAVE-G1-001',1,'draft',false,'2026-09-21T00:00:05Z');
+INSERT INTO build_control.task_identities (
+  task_id,gate_id,wave_id,control_epoch,intent_key,
+  deterministic_priority,deterministic_order,eligible_after,created_at
+) VALUES (
+  'CTRL-008','GATE-001','WAVE-G1-001',1,'release-revocation-and-terminal-shutdown',
+  10,8,'2026-09-01T00:00:00Z','2026-09-21T00:00:06Z'
+);
+INSERT INTO build_control.task_versions (
+  task_id,version,status,recorded_at
+) VALUES ('CTRL-008',1,'planned','2026-09-21T00:00:07Z');
+SELECT (build_control.activate_wave('WAVE-G1-001',1,1)).status;
+RESET ROLE;
+SELECT pg_temp.assert_true(EXISTS(
+  SELECT FROM build_control.program_heads p
+  JOIN build_control.gate_identities g ON g.program_id=p.program_id
+  JOIN build_control.gate_heads gh ON gh.gate_id=g.gate_id
+  JOIN build_control.wave_identities w ON w.program_id=p.program_id
+  JOIN build_control.wave_heads wh ON wh.wave_id=w.wave_id
+  JOIN build_control.task_identities t
+    ON t.gate_id=g.gate_id AND t.wave_id=w.wave_id AND t.control_epoch=w.control_epoch
+  JOIN build_control.task_heads th ON th.task_id=t.task_id
+  WHERE p.program_id='PROGRAM-A' AND p.version=1 AND p.status='active'
+    AND g.gate_id='GATE-001' AND g.ordinal=1
+    AND gh.version=1 AND gh.status='active'
+    AND w.wave_id='WAVE-G1-001' AND w.control_epoch=1
+    AND wh.version=2 AND wh.status='active' AND wh.frozen
+    AND t.task_id='CTRL-008' AND th.version=1 AND th.status='planned'
+), 'complete active Gate-1 identity chain must precede coordinator policy admission');
 SELECT build_control.coordinator_dependency_sha256('CTRL-008') ctrl008_dependency_sha \gset
 SET ROLE veroxa_build_identity_admin;
 SELECT build_control.admit_coordinator_wave_policy(

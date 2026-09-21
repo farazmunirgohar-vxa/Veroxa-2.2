@@ -82,6 +82,40 @@ export function validateRunner(source){
   return true;
 }
 
+export function validateTerminalIdentityFixture(source){
+  const live=stripComments(source),compact=live.replace(/\s+/g,' ');
+  const owner='SET ROLE veroxa_build_owner;';
+  if(compact.split(owner).length!==2)
+    throw Error('CTRL008 terminal fixture must enter the accepted build owner exactly once');
+  const start=compact.indexOf(owner),end=compact.indexOf('RESET ROLE;',start+owner.length);
+  if(end<0)throw Error('CTRL008 terminal fixture build-owner role is not reset');
+  const block=compact.slice(start,end);
+  const relations=[...block.matchAll(/INSERT INTO build_control\.([a-z_]+)\s*\(/g)].map(match=>match[1]);
+  const expected=['program_identities','program_versions','gate_identities','gate_versions',
+    'wave_identities','wave_versions','task_identities','task_versions'];
+  if(JSON.stringify(relations)!==JSON.stringify(expected))
+    throw Error('CTRL008 terminal fixture finite identity chain is absent, duplicated, or out of order');
+  required(block,[
+    "VALUES ( 'PROGRAM-A','ctrl008-terminal-gate1-fixture',1,",
+    "VALUES ('PROGRAM-A',1,'active',",
+    "VALUES ( 'GATE-001','PROGRAM-A',1,'ctrl008-terminal-control',",
+    "VALUES ('GATE-001',1,'active',",
+    "VALUES ( 'WAVE-G1-001','PROGRAM-A',1,",
+    "VALUES ('WAVE-G1-001',1,'draft',false,",
+    "VALUES ( 'CTRL-008','GATE-001','WAVE-G1-001',1,'release-revocation-and-terminal-shutdown',",
+    "VALUES ('CTRL-008',1,'planned',",
+    "SELECT (build_control.activate_wave('WAVE-G1-001',1,1)).status;"
+  ],'CTRL008 terminal finite identity chain');
+  const assertion='complete active Gate-1 identity chain must precede coordinator policy admission';
+  const dependency="SELECT build_control.coordinator_dependency_sha256('CTRL-008')";
+  const policy='SELECT build_control.admit_coordinator_wave_policy(';
+  if(compact.indexOf(assertion,end)<=end
+    ||compact.indexOf(dependency,end)<=compact.indexOf(assertion,end)
+    ||compact.indexOf(policy,end)<=compact.indexOf(dependency,end))
+    throw Error('CTRL008 terminal identity readback must precede coordinator policy admission');
+  return true;
+}
+
 export function validateMigration(source){
   const live=stripComments(source),compact=live.replace(/\s+/g,' ');
   required(live,[
@@ -256,6 +290,7 @@ export function validateSource(root){
   const contract=fs.readFileSync(path.join(root,'docs/contracts/CTRL-008-terminal-control.md'),'utf8');
   required(contract,['`REVOKE_NEW_WORK`','`DRAIN_AND_SEAL`','`EMERGENCY_HOLD`','does not disable a schedule','later wave'],'contract');
   const setup=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_setup.sql'),'utf8');
+  validateTerminalIdentityFixture(setup);
   required(setup,['build_action.issue_grant','build_execution.admit_terminal_authority','authentic predecessor authority',
     'ctrl008_expect_forbidden_authority','ctrl008_expect_forbidden_request','nested-json-key','nested-json-value',
     'nested-over-depth','over-16kib','AUTH-CTRL008-REVOKED',
