@@ -1,0 +1,14 @@
+{
+  "task_id": "CTRL-003F",
+  "version": 1,
+  "status": "ACTIVE_SOURCE_IMPLEMENTATION",
+  "authoritative_record": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/issues/37",
+  "dependency_task": "CTRL-006",
+  "source_commit": "f1a252f5dac4e33cb7185b45ade76ba326f336db",
+  "source_tree": "15a91947b631281802edb8e19175965c1bd6a7f3",
+  "source_manifest_sha256": "f9e4dd182480df539d743a0770f5deb6b9caa8d969438f820dc1d7abed8cde5e",
+  "creation_fence": "controller-fence/v1/ctrl003-forward-recovery-admission-20260920-001",
+  "additional_spend_usd": 0,
+  "accepted": false,
+  "next_action": "complete exact source candidate, release writer, independent review"
+}

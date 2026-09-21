@@ -1,0 +1,41 @@
+\set ON_ERROR_STOP on
+\set VERBOSITY verbose
+\if :{?ctrl003f_migration_sha256}
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'CTRL003F_DENIED missing checksum'; END $$;
+\endif
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtextextended('veroxa-2.2/build-control/CTRL-003F',0));
+DO $$ BEGIN
+  IF current_setting('server_version_num')::integer NOT BETWEEN 170000 AND 179999
+    OR to_regprocedure('build_control.resume_coordinator(text,text,text,bigint,bigint,bigint,text,integer,text,text,text,text,bigint,text[],integer,text,boolean,text,text)') IS NULL
+    OR to_regprocedure('build_action.principal(text)') IS NULL
+    OR to_regprocedure('build_execution.exact_keys(jsonb,text[])') IS NULL
+  THEN RAISE EXCEPTION 'CTRL003F requires PostgreSQL17 and accepted CTRL001-005'; END IF;
+END $$;
+SELECT EXISTS(SELECT FROM build_control.schema_migrations
+  WHERE migration_id='005a_build_control_forward_coordinator_recovery'
+    AND checksum_sha256=:'ctrl003f_migration_sha256') matching,
+  EXISTS(SELECT FROM build_control.schema_migrations
+  WHERE migration_id='005a_build_control_forward_coordinator_recovery'
+    AND checksum_sha256<>:'ctrl003f_migration_sha256') conflicting \gset
+\if :conflicting
+  ROLLBACK;
+  DO $$ BEGIN RAISE EXCEPTION 'CTRL003F_DENIED checksum conflict'; END $$;
+\endif
+\if :matching
+  \echo 'ctrl003f-matching-checksum-noop'
+\else
+  \ir ../migrations/005a_build_control_forward_coordinator_recovery.sql
+  \if :{?ctrl003f_test_fail_after_migration}
+    \if :ctrl003f_test_fail_after_migration
+      SELECT 1/0 AS intentional_ctrl003f_failure;
+    \endif
+  \endif
+  INSERT INTO build_control.schema_migrations(migration_id,checksum_sha256,source_path)
+  VALUES('005a_build_control_forward_coordinator_recovery',:'ctrl003f_migration_sha256',
+    'db/migrations/005a_build_control_forward_coordinator_recovery.sql');
+\endif
+\ir ../tests/ctrl003_forward_recovery_catalog.sql
+COMMIT;
+SELECT 'ctrl003f-bootstrap-ok';
