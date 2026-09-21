@@ -86,7 +86,7 @@ BEGIN
       INTO STRICT projection_row
       FROM build_execution.guard_incident_projection p
       ORDER BY p.incident_version,p.incident_id LIMIT 1;
-    IF jsonb_object_length(to_jsonb(projection_row))<>20
+    IF (SELECT count(*) FROM jsonb_each(to_jsonb(projection_row)))<>20
       OR EXISTS(SELECT FROM jsonb_each(to_jsonb(projection_row)) field WHERE field.value='null'::jsonb) THEN
       RAISE EXCEPTION 'CTRL007 incident projection all-column row read failed';
     END IF;

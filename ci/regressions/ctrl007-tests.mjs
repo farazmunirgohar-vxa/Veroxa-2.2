@@ -112,6 +112,9 @@ readbackRejected('projection ordinal name/type mutation is rejected',
 readbackRejected('projection all-column omission is rejected',
   ',p.incident_evidence_sha256\n      INTO STRICT projection_row',
   '\n      INTO STRICT projection_row');
+readbackRejected('unsupported jsonb_object_length is rejected before runtime',
+  '(SELECT count(*) FROM jsonb_each(to_jsonb(projection_row)))<>20',
+  'jsonb_object_length(to_jsonb(projection_row))<>20');
 readbackRejected('projection zero-row weak readback is rejected',
   'SELECT p.incident_id,p.incident_version,p.project,p.task_id,p.task_version,',
   'PERFORM 1 FROM build_execution.guard_incident_projection WHERE false;\n    SELECT p.incident_id,p.incident_version,p.project,p.task_id,p.task_version,');

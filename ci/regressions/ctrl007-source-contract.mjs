@@ -104,9 +104,12 @@ export function validateCatalogReadback(source){
   required(canonical,[
     `jsonb_build_array(${tuples})`,
     `SELECT ${columns} INTO STRICT projection_row FROM build_execution.guard_incident_projection p ORDER BY p.incident_version,p.incident_id LIMIT 1;`,
-    'jsonb_object_length(to_jsonb(projection_row))<>20',
+    '(SELECT count(*) FROM jsonb_each(to_jsonb(projection_row)))<>20',
     "jsonb_each(to_jsonb(projection_row)) field WHERE field.value='null'::jsonb"
   ],'catalog readback');
+  if(/\bjsonb_object_length\s*\(/i.test(live)){
+    throw Error('catalog readback cannot use unsupported jsonb_object_length');
+  }
   if(/PERFORM\s+1\s+FROM\s+build_execution\.guard_incident_projection\s+WHERE\s+false/i.test(live)){
     throw Error('catalog readback cannot use a zero-row literal projection');
   }
