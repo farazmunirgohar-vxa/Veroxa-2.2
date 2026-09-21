@@ -151,6 +151,19 @@ export function validateMigration(source){
   const authorityBody=compact.match(/CREATE FUNCTION build_execution\.admit_terminal_authority[\s\S]*?END \$f\$/)?.[0]??'';
   const requestBody=compact.match(/CREATE FUNCTION build_execution\.admit_terminal_request[\s\S]*?END \$f\$/)?.[0]??'';
   const fenceBody=compact.match(/CREATE FUNCTION build_execution\.ctrl008_deny_after_terminal[\s\S]*?END \$f\$/)?.[0]??'';
+  const evidenceValidatorShape=[
+    "CREATE FUNCTION build_execution.ctrl008_evidence_valid(p jsonb) RETURNS boolean LANGUAGE sql STABLE STRICT SECURITY DEFINER",
+    "SET search_path=pg_catalog,build_control,build_execution SET row_security=off AS $f$",
+    "SELECT jsonb_typeof(p)='object' AND (SELECT count(*) FROM jsonb_object_keys(p))=7",
+    "AND NOT EXISTS(SELECT FROM generate_series(1,7) n",
+    "WHERE NOT (p ? format('CTRL-%s',lpad(n::text,3,'0')))",
+    "OR (p -> format('CTRL-%s',lpad(n::text,3,'0')))->>'verdict'<>'PASS'",
+    "OR (p -> format('CTRL-%s',lpad(n::text,3,'0')))->>'evidence_sha256' !~ '^[0-9a-f]{64}$'",
+    "OR (SELECT count(*) FROM jsonb_object_keys(p -> format('CTRL-%s',lpad(n::text,3,'0'))))<>2)",
+    "AND p IS NOT DISTINCT FROM build_execution.ctrl008_accepted_pass_evidence() $f$;"
+  ].join(' ');
+  if(!compact.includes(evidenceValidatorShape))
+    throw Error('complete balanced CTRL008 evidence validator shape required');
   if(/FROM build_action\.revocations/.test(authorityBody+requestBody)
     ||/FROM build_execution\.guard_policies/.test(fenceBody))
     throw Error('terminal guardian function bypasses owner-backed predecessor predicate');

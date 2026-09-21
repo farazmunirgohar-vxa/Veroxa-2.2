@@ -110,6 +110,9 @@ rejected('coordinator revocation is mandatory','build_control.revoke_coordinator
 rejected('action revocation is mandatory','build_action.revoke_grant','build_action.observe_grant');
 rejected('revocation ordering is mandatory','coordinator_at:=build_control.revoke_coordinator_authority','coordinator_at:=clock_timestamp(); -- removed accepted coordinator revocation');
 rejected('seven accepted controls are mandatory','jsonb_object_keys(p))=7','jsonb_object_keys(p))>=1');
+rejected('evidence validator rejects an unmatched predicate delimiter',
+  "))<>2)\n    AND p IS NOT DISTINCT FROM build_execution.ctrl008_accepted_pass_evidence()",
+  "))<>2)\n    )\n    AND p IS NOT DISTINCT FROM build_execution.ctrl008_accepted_pass_evidence()");
 rejected('exact control names are mandatory',"format('CTRL-%s',lpad(n::text,3,'0'))","format('CTRL-%s',n)");
 rejected('repository-derived PASS evidence is mandatory',"p->'accepted_pass_evidence' IS DISTINCT FROM accepted","false");
 rejected('CTRL001 immutable acceptance identity is mandatory','repo:1353041974/comment:5503472695','repo:1353041974/comment:0000000000');
