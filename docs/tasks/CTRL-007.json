@@ -1,0 +1,29 @@
+{
+  "task_id": "CTRL-007",
+  "title": "Liveness, useful progress and included-cost guard",
+  "status": "SOURCE_CANDIDATE",
+  "baseline_commit": "f8f37957db38fd149fcf134d31bc0973acd1c487",
+  "baseline_tree": "546c1ee279ebad50b21dc45eb1bb24d4e97d840c",
+  "owner": "CTRL007_SOURCE_WRITER",
+  "outcome": "One authenticated observation-only guard derives deterministic health and privacy-safe incidents from immutable accepted facts.",
+  "acceptance_criteria": [
+    "Authenticated observations bind exact task, attempt, lease, generation, fence, principal, time and evidence.",
+    "Heartbeat, useful progress and successor execution remain separate closed fact classes.",
+    "Useful progress is digest-bound, monotonic, replay-idempotent and changed-replay rejecting.",
+    "Successor execution requires accepted handoff receipt, successor lease fact and exact planned head.",
+    "Deterministic timing implements 60, 180, 60, 300 and 1800 second targets.",
+    "Trusted observation time rejects future, reordered, negative, stale and substituted facts.",
+    "Unchanged branches alone never establish a stall and expected long operations remain distinct.",
+    "Included usage is append-only, unit typed, capacity-bound and zero-additional-spend fail closed.",
+    "Derived state is a closed deterministic set with explicit precedence and exact evidence.",
+    "Incident projection contains every required operational field without caller prose.",
+    "Identical callbacks return original results and changed callbacks fail under concurrency.",
+    "Duplicate unchanged incidents are suppressed and material transitions version immutably.",
+    "Recommendations derive from accepted states and never mutate control, recovery or outbox state.",
+    "Stored projections reject secrets, customer/provider data, credentials and Product OS content.",
+    "Guardian ownership, RLS, append-only triggers, PUBLIC denial, fixed search path and lifecycle proofs pass.",
+    "A fresh PostgreSQL 17 run proves boundaries, replay, concurrency, cost, successor, suppression and cleanup before independent PASS."
+  ],
+  "next_action": "Fresh independent source review of repair1 after resource, trusted-time and incident-stream concurrency corrections.",
+  "faraz_action": "Nothing"
+}

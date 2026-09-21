@@ -1,0 +1,163 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+export const ADMITTED_PATHS=Object.freeze([
+  'ci/regressions/ctrl007-source-contract.mjs',
+  'ci/regressions/ctrl007-tests.mjs',
+  'db/bootstrap/bootstrap_ctrl007.psql',
+  'db/migrations/007_build_control_liveness_progress_guard.sql',
+  'db/tests/007_ctrl007.sql',
+  'db/tests/ctrl007_absent.sql',
+  'db/tests/ctrl007_catalog_readback.sql',
+  'db/tests/ctrl007_fingerprint.sql',
+  'db/tests/ctrl007_guard_contender.sql',
+  'db/tests/ctrl007_guard_setup.sql',
+  'db/tests/ctrl007_guard_verify.sql',
+  'docs/contracts/CTRL-007-liveness-progress-guard.md',
+  'docs/tasks/CTRL-007.json',
+  'scripts/test-ctrl007-postgres.mjs',
+  'scripts/validate-ctrl007.mjs'
+].sort());
+
+export const BASELINE=Object.freeze({
+  files:382,bytes:8286200,
+  manifest_sha256:'8da9916935d103eafd0b6737d5872a5777c8060b9994ab76b2660fec050a52de',
+  identity_sha256:'96d962bdec785d73209cd67097a617c41fd8724b03c766bd6f86e25ebfdc382d'
+});
+export const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
+
+export function inventory(root){
+  const rows=[];
+  const visit=dir=>{
+    for(const entry of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+      const full=path.join(dir,entry.name),rel=path.relative(root,full).split(path.sep).join('/');
+      if(entry.isSymbolicLink())throw Error('symlink forbidden: '+rel);
+      if(entry.isDirectory())visit(full);
+      else if(entry.isFile()){
+        const bytes=fs.readFileSync(full),mode=(fs.statSync(full).mode&0o777).toString(8).padStart(3,'0');
+        rows.push({path:rel,mode,bytes:bytes.length,sha256:sha(bytes)});
+      }else throw Error('unsupported entry: '+rel);
+    }
+  };
+  visit(root);
+  return rows.sort((a,b)=>a.path.localeCompare(b.path));
+}
+const summarize=rows=>({
+  files:rows.length,
+  bytes:rows.reduce((sum,row)=>sum+row.bytes,0),
+  manifest_sha256:sha(rows.map(row=>`${row.sha256}  ./${row.path}\n`).join('')),
+  identity_sha256:sha(rows.map(row=>`${row.mode} ${row.bytes} ${row.sha256}  ./${row.path}\n`).join(''))
+});
+
+const stripComments=source=>{
+  let out='',line=false,block=0,quote='',dollar='',escaped=false;
+  for(let i=0;i<source.length;){
+    const c=source[i],n=source[i+1];
+    if(line){if(c==='\n'){line=false;out+='\n';}else out+=' ';i++;continue;}
+    if(block){if(c==='/'&&n==='*'){block++;out+='  ';i+=2;continue;}if(c==='*'&&n==='/'){block--;out+='  ';i+=2;continue;}out+=c==='\n'?'\n':' ';i++;continue;}
+    if(dollar){if(source.startsWith(dollar,i)){out+=dollar;i+=dollar.length;dollar='';}else{out+=c;i++;}continue;}
+    if(quote){out+=c;i++;if(escaped){escaped=false;continue;}if(c==='\\'){escaped=true;continue;}if(c===quote){if(source[i]===quote){out+=source[i++];}else quote='';}continue;}
+    if(c==='-'&&n==='-'){line=true;out+='  ';i+=2;continue;}
+    if(c==='/'&&n==='*'){block=1;out+='  ';i+=2;continue;}
+    const tag=c==='$'?source.slice(i).match(/^\$[A-Za-z_][A-Za-z0-9_]*\$|^\$\$/)?.[0]:null;
+    if(tag){dollar=tag;out+=tag;i+=tag.length;continue;}
+    if(c==="'"||c==='"'){quote=c;out+=c;i++;continue;}
+    out+=c;i++;
+  }
+  return out;
+};
+const required=(source,parts,label)=>{
+  for(const part of parts)if(!source.includes(part))throw Error(`${label} missing: ${part}`);
+};
+
+export function validateMigration(source){
+  const live=stripComments(source),compact=live.replace(/\s+/g,' ');
+  required(live,[
+    'CREATE TABLE build_execution.guard_policies',
+    'CREATE TABLE build_execution.guard_observations',
+    'CREATE TABLE build_execution.guard_evaluations',
+    'CREATE TABLE build_execution.guard_incidents',
+    'CREATE TABLE build_execution.guard_incident_callbacks',
+    'CREATE FUNCTION build_execution.admit_guard_policy',
+    'CREATE FUNCTION build_execution.record_guard_observation',
+    'CREATE FUNCTION build_execution.evaluate_guard',
+    'CREATE FUNCTION build_execution.record_guard_incident',
+    'CREATE FUNCTION build_execution.ctrl007_trusted_instant',
+    "'HEARTBEAT','USEFUL_PROGRESS','EXPECTED_OPERATION','RESOURCE_USAGE'",
+    "'RECOVERY_OBSERVATION','SUCCESSOR_EXECUTION'",
+    "'HEALTHY','HEARTBEAT_MISSING','NO_USEFUL_PROGRESS','SUCCESSOR_START_LATE'",
+    "'RESOURCE_UNKNOWN','RESOURCE_EXHAUSTED','RECOVERY_OVERDUE'",
+    "evidence_kind IN (",
+    "'PATCH_SAVED','TEST_STAGE_COMPLETED','FAILURE_DIAGNOSED','DEPENDENCY_ACCEPTED'",
+    "policy.heartbeat_expected_seconds",
+    "policy.heartbeat_missing_seconds",
+    "policy.successor_start_seconds",
+    "policy.recovery_seconds",
+    "policy.no_progress_seconds",
+    "guard observation is reordered or nonmonotonic",
+    "future guard fact rejected",
+    "future guard evaluation instant rejected",
+    "future trusted policy epoch rejected",
+    "guard observation predates trusted policy epoch",
+    "guard observation backdates an existing evaluation",
+    "resource_count=0",
+    "resource_total>=policy.capacity_units",
+    "resource_unit<>'INCLUDED_UNIT' OR resource_delta<0",
+    "guard_incident_policy_version UNIQUE(policy_id,incident_version)",
+    "'ctrl007-incident-stream:'||policy.policy_id",
+    "successor execution lacks exact accepted handoff receipt and planned head",
+    "included-resource capacity evidence is unknown or contradictory",
+    "changed guard observation replay",
+    "changed guard evaluation replay",
+    "changed guard incident callback replay",
+    "incident.incident_id IS NOT NULL",
+    "CONTINUE_INDEPENDENT_ELIGIBLE_WORK",
+    "INCLUDED_CAPACITY_DECISION_REQUIRED",
+    "ALTER TABLE build_execution.%I ENABLE ROW LEVEL SECURITY",
+    "CREATE TRIGGER immutable_ctrl007_row BEFORE UPDATE OR DELETE",
+    "SET search_path=pg_catalog,build_execution",
+    "REVOKE ALL ON TABLE build_execution.guard_policies",
+    "FROM PUBLIC",
+    "GRANT EXECUTE ON FUNCTION build_execution.admit_guard_policy(jsonb)",
+    "TO veroxa_action_actor",
+    "TO veroxa_action_attestor"
+  ],'migration');
+  const forbidden=[
+    /CREATE\s+(?:TABLE|FUNCTION|VIEW)\s+[^\s(]*(?:controller|scheduler|runner|dispatcher|publisher|notifier)/i,
+    /\bpg_cron\b|\bdblink\b|\bhttp_(?:get|post)\b/i,
+    /\bUPDATE\s+build_execution\.guard_|\bDELETE\s+FROM\s+build_execution\.guard_/i,
+    /\bconsume_successor_outbox\s*\(/i,
+    /\bforward_recover_coordinator\s*\(|\bresume_coordinator\s*\(/i,
+    /\bclose_execution_pass_atomic\s*\(/i,
+    /\bIF\s+(?:false|1\s*=\s*0)\s+THEN/i
+  ];
+  for(const re of forbidden)if(re.test(live))throw Error('forbidden CTRL007 scope or dead-code construct: '+re);
+  if(!/fact_kind='HEARTBEAT'.*fact_kind='USEFUL_PROGRESS'/s.test(compact))throw Error('heartbeat and useful progress must remain separate queries');
+  if(/event_kind\s*=\s*'heartbeat'.{0,240}(PATCH_SAVED|TEST_STAGE_COMPLETED)/is.test(compact))throw Error('heartbeat cannot count as progress');
+  if(!/receipt IS NOT NULL AND successor\.observation_id IS NULL/s.test(compact))throw Error('receipt alone cannot prove successor execution');
+  if(!/operation\.operation_expected_until>=at_time/s.test(compact))throw Error('expected operation must protect unchanged long work');
+  if(!/ctrl007_trusted_instant\(p->>'observed_at'\)/s.test(compact))throw Error('stored observation instant must be canonical and digest bound');
+  if(!/resource_count=0.*resource_total>=policy\.capacity_units/s.test(compact))throw Error('included usage must fail closed and exhaust at equality');
+  return true;
+}
+
+export function validateSource(root){
+  const rows=inventory(root),byPath=new Map(rows.map(row=>[row.path,row]));
+  for(const admitted of ADMITTED_PATHS){
+    const row=byPath.get(admitted);
+    if(!row)throw Error('missing admitted CTRL007 path: '+admitted);
+    if(row.mode!=='644')throw Error('CTRL007 path must be mode 0644: '+admitted);
+  }
+  const additions=rows.filter(row=>!ADMITTED_PATHS.includes(row.path));
+  const baseline=summarize(additions);
+  for(const key of Object.keys(BASELINE))if(baseline[key]!==BASELINE[key])throw Error(`baseline ${key} mismatch`);
+  const extras=rows.filter(row=>!additions.includes(row)&&!ADMITTED_PATHS.includes(row.path));
+  if(extras.length)throw Error('unadmitted CTRL007 path: '+extras[0].path);
+  validateMigration(fs.readFileSync(path.join(root,'db/migrations/007_build_control_liveness_progress_guard.sql'),'utf8'));
+  const task=JSON.parse(fs.readFileSync(path.join(root,'docs/tasks/CTRL-007.json'),'utf8'));
+  if(task.task_id!=='CTRL-007'||task.status!=='SOURCE_CANDIDATE'||task.acceptance_criteria?.length!==16)throw Error('CTRL007 task record shape mismatch');
+  const contract=fs.readFileSync(path.join(root,'docs/contracts/CTRL-007-liveness-progress-guard.md'),'utf8');
+  required(contract,['heartbeat is not useful progress','receipt is not successor execution','zero additional spend','No external alert'], 'contract');
+  return {candidate:summarize(rows),baseline,rows};
+}
