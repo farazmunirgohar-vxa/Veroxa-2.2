@@ -25,15 +25,31 @@ DECLARE h text; BEGIN h:=build_execution.ctrl007_request_sha(p);RETURN jsonb_set
 CREATE FUNCTION pg_temp.bind_raw_evaluation(p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE h text; BEGIN h:=build_execution.ctrl007_request_sha(p);RETURN jsonb_set(jsonb_set(p,'{request_sha256}',to_jsonb(h)),'{evaluation_id}',to_jsonb('GUARD-EVAL-'||h));END $$;
 
-SELECT * FROM build_control.coordinator_leases
-WHERE task_id='CTRL-840' AND attempt_id='ATTEMPT-CTRL-840-ACTION' \gset current_
+SELECT l.lease_id,l.runtime_generation,l.leader_fence_token,l.fence_token,
+  l.lock_set_sha256,l.coordinator_id
+FROM build_control.coordinator_leases l
+JOIN build_control.coordinator_lease_heads h USING(lease_id)
+WHERE l.task_id='CTRL-840' AND l.attempt_id='ATTEMPT-CTRL-840-ACTION'
+  AND l.leader_lease_id IS NULL
+ORDER BY l.runtime_generation DESC,l.fence_token DESC LIMIT 1 \gset current_
 
 -- A separately observed compatible successor lease.  It is created by the
 -- accepted CTRL-003 API; CTRL-007 never creates or changes a lease.
+SELECT pg_temp.assert_true(EXISTS(
+  SELECT FROM build_control.coordinator_leases l
+  JOIN build_control.coordinator_lease_heads h USING(lease_id)
+  WHERE l.lease_id=:'current_lease_id' AND l.leader_lease_id IS NULL
+    AND l.program_id='PROGRAM-ACTION-PROOF' AND l.wave_id='WAVE-ACTION-PROOF-001'
+    AND l.control_epoch=1 AND l.coordinator_id=:'current_coordinator_id'
+    AND l.runtime_generation=(:'current_runtime_generation')::bigint
+    AND l.leader_fence_token=(:'current_leader_fence_token')::bigint
+    AND h.event_kind NOT IN ('released','superseded','drain','fence')
+    AND clock_timestamp()<h.expires_at),
+  'successor fixture requires current valid exact leader authority');
 SET ROLE veroxa_build_owner;
 SELECT (build_control.acquire_coordinator_task_lease(
   'COORD-ADMISSION-ACTION-841',:'current_lease_id','PROGRAM-ACTION-PROOF','WAVE-ACTION-PROOF-001',1,
-  'CTRL-841',1,'ATTEMPT-CTRL007-SUCCESSOR','COORDINATOR-CTRL007-SUCCESSOR',1,
+  'CTRL-841',1,'ATTEMPT-CTRL007-SUCCESSOR',:'current_coordinator_id',(:'current_runtime_generation')::bigint,
   (:'current_leader_fence_token')::bigint,'A_COORDINATOR_MUTATION',
   ARRAY['task:ctrl-841','file:race/disjoint-a'],600,'coord-acquire:ctrl007-successor',repeat('d',64))).lease_id successor_lease_id \gset
 RESET ROLE;

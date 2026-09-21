@@ -113,6 +113,31 @@ export function validateCatalogReadback(source){
   return true;
 }
 
+export function validateIntegrationFixture(source){
+  const live=stripComments(source);
+  const canonical=live.replace(/\s+/g,' ').replace(/\s*,\s*/g,',')
+    .replace(/\(\s+/g,'(').replace(/\s+\)/g,')').trim();
+  required(canonical,[
+    'JOIN build_control.coordinator_lease_heads h USING(lease_id)',
+    "WHERE l.task_id='CTRL-840' AND l.attempt_id='ATTEMPT-CTRL-840-ACTION' AND l.leader_lease_id IS NULL ORDER BY l.runtime_generation DESC,l.fence_token DESC LIMIT 1",
+    "l.program_id='PROGRAM-ACTION-PROOF' AND l.wave_id='WAVE-ACTION-PROOF-001'",
+    "l.coordinator_id=:'current_coordinator_id'",
+    "l.runtime_generation=(:'current_runtime_generation')::bigint",
+    "l.leader_fence_token=(:'current_leader_fence_token')::bigint",
+    "h.event_kind NOT IN ('released','superseded','drain','fence')",
+    'clock_timestamp()<h.expires_at',
+    'successor fixture requires current valid exact leader authority',
+    "'CTRL-841',1,'ATTEMPT-CTRL007-SUCCESSOR',:'current_coordinator_id',(:'current_runtime_generation')::bigint"
+  ],'integration fixture');
+  if((canonical.match(/l\.leader_lease_id IS NULL/g)??[]).length<2){
+    throw Error('integration fixture must bind and recheck the exact leader lease');
+  }
+  if(canonical.includes('COORDINATOR-CTRL007-SUCCESSOR')){
+    throw Error('successor fixture cannot substitute a different leader coordinator');
+  }
+  return true;
+}
+
 export function validateMigration(source){
   const live=stripComments(source),compact=live.replace(/\s+/g,' ');
   required(live,[
@@ -201,6 +226,7 @@ export function validateSource(root){
   if(extras.length)throw Error('unadmitted CTRL007 path: '+extras[0].path);
   validateMigration(fs.readFileSync(path.join(root,'db/migrations/007_build_control_liveness_progress_guard.sql'),'utf8'));
   validateCatalogReadback(fs.readFileSync(path.join(root,'db/tests/ctrl007_catalog_readback.sql'),'utf8'));
+  validateIntegrationFixture(fs.readFileSync(path.join(root,'db/tests/007_ctrl007.sql'),'utf8'));
   const task=JSON.parse(fs.readFileSync(path.join(root,'docs/tasks/CTRL-007.json'),'utf8'));
   if(task.task_id!=='CTRL-007'||task.status!=='SOURCE_CANDIDATE'||task.acceptance_criteria?.length!==16)throw Error('CTRL007 task record shape mismatch');
   const contract=fs.readFileSync(path.join(root,'docs/contracts/CTRL-007-liveness-progress-guard.md'),'utf8');
