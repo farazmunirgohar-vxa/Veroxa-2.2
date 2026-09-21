@@ -1,0 +1,38 @@
+{
+  "task_id": "CTRL-008",
+  "title": "Authorized drain, revocation, shutdown and terminal seal",
+  "status": "SOURCE_CANDIDATE",
+  "predecessor": "CTRL-007",
+  "outcome": "One authenticated API revokes new work, derives drain or hold state from accepted immutable facts, and records an atomic terminal disposition for the finite Gate 1 wave.",
+  "accepted_source_base": {
+    "commit": "1d1a18c5e4ed632d5b89616b16246ee6327b51a0",
+    "tree": "4368ab7c01ba2bca6d3257e67687afef07265f05",
+    "files": 397,
+    "bytes": 8427165,
+    "manifest_sha256": "b9e07fa7f63cbd91fe4400659f7a44bdf3ae913ceefabb8d2c2f74ce6527c8f9",
+    "identity_sha256": "79bbf53e0adc187eba4bfaa9d601bb57985a7435f47738f829b01cd74df498d8"
+  },
+  "acceptance_criteria": [
+    "Authenticated request binds exact VEROXA-2.2/GATE-001 scope to an authentic live predecessor-issued action authority, its native program/gate, coordinator scope, wave, epoch, accepted CTRL-001-007 evidence, requester, mode and immutable digests through the terminal-authority admission API.",
+    "Terminal mode is a closed set and malformed, stale or changed requests fail closed.",
+    "Accepted CTRL-003 and CTRL-004 revocation APIs act before affected admissions and preserve history.",
+    "Drain readiness derives from accepted coordinator, action, execution, recovery and guard facts.",
+    "Uncertain external action remains held until accepted reconciliation settles it.",
+    "New same-wave work is denied after effective revocation.",
+    "Seal requires exact seven-control PASS evidence and cannot use caller Boolean or green CI.",
+    "Revocation, decision, terminal record, evidence, invalidation, disposition, events and outbox are atomic.",
+    "Exact replay, concurrent terminal callbacks and a concurrent accepted action decision follow one global lock order and produce valid serialized results without deadlock or timeout; changed callbacks fail.",
+    "Crash boundaries roll back without duplicate effects and preserve a safe retry or hold.",
+    "Actual stale writes to coordinator lease, action decision, execution attempt, recovery case and guard incident stores are denied with no durable mutation; old fences remain denied and same-epoch reactivation is impossible.",
+    "Emergency hold is distinct and records recovery, Faraz action and resume condition without completion.",
+    "Projection proves one controller/recovery/guard disposition and zero pending work without changing a schedule.",
+    "Stored records reject secrets, credentials, customer/provider data, Product OS content, caller JSON over 16 KiB or 16 recursive levels, and unbounded prose.",
+    "Guardian ownership, RLS, append-only, PUBLIC denial, fixed search paths, owner-backed Boolean-only predecessor projections with no raw revocation/guard-policy visibility, and an exact normalized catalog fingerprint covering tables, columns, constraints, owners, ACLs, functions, views and triggers pass.",
+    "Fresh PostgreSQL 17 proof covers revoke, drain, hold, seal, replay, accepted-action and terminal concurrency, stale writers, crashes, predecessors and zero cleanup, then pg_dump/pg_restore to a fresh database with an identical catalog fingerprint, followed by independent PASS."
+  ],
+  "boundaries": [
+    "US$0 additional spend",
+    "No schedule or default-branch change",
+    "No external, provider, customer, production, credential, destructive, Product OS, legacy, or GPT Trade action"
+  ]
+}

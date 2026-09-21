@@ -1,0 +1,104 @@
+\set ON_ERROR_STOP on
+DO $$
+DECLARE name text; owner_name text; rls boolean; projection_row record;
+BEGIN
+  FOREACH name IN ARRAY ARRAY['terminal_requests','terminal_revocations','terminal_records','terminal_events',
+    'terminal_shutdown_outbox','terminal_shutdown_receipts','terminal_authorities'] LOOP
+    SELECT pg_get_userbyid(c.relowner),c.relrowsecurity INTO owner_name,rls
+      FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='build_execution' AND c.relname=name AND c.relkind='r';
+    IF owner_name IS DISTINCT FROM 'veroxa_terminal_guardian' OR rls IS DISTINCT FROM true THEN
+      RAISE EXCEPTION 'CTRL008 table ownership/RLS mismatch: %',name;
+    END IF;
+    IF has_table_privilege('public',format('build_execution.%I',name),'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') THEN
+      RAISE EXCEPTION 'PUBLIC table privilege on %',name;
+    END IF;
+  END LOOP;
+  IF to_regprocedure('build_execution.ctrl008_terminal_program(text,text)') IS NULL
+    OR to_regprocedure('build_execution.ctrl008_lock_transition(text,text,text,text)') IS NULL
+    OR to_regprocedure('build_execution.admit_terminal_authority(jsonb)') IS NULL
+    OR to_regprocedure('build_execution.admit_terminal_request(jsonb)') IS NULL
+    OR to_regprocedure('build_execution.ctrl008_accepted_pass_evidence()') IS NULL
+    OR to_regprocedure('build_execution.apply_terminal_control(text,jsonb)') IS NULL
+    OR to_regprocedure('build_execution.record_terminal_shutdown_receipt(jsonb)') IS NULL
+    OR to_regprocedure('build_execution.ctrl008_deny_after_terminal()') IS NULL
+    OR to_regprocedure('build_action.ctrl008_action_authority_revoked(text)') IS NULL
+    OR to_regprocedure('build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)') IS NULL
+    OR to_regprocedure('build_execution.ctrl008_guard_policy_terminal_denied(text)') IS NULL THEN
+    RAISE EXCEPTION 'CTRL008 function missing';
+  END IF;
+  IF has_function_privilege('public','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')
+    OR has_function_privilege('public','build_execution.ctrl008_accepted_pass_evidence()','EXECUTE')
+    OR has_function_privilege('public','build_execution.ctrl008_lock_transition(text,text,text,text)','EXECUTE')
+    OR has_function_privilege('public','build_execution.admit_terminal_authority(jsonb)','EXECUTE')
+    OR has_function_privilege('public','build_execution.admit_terminal_request(jsonb)','EXECUTE')
+    OR has_function_privilege('public','build_execution.apply_terminal_control(text,jsonb)','EXECUTE')
+    OR has_function_privilege('public','build_execution.record_terminal_shutdown_receipt(jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'PUBLIC function privilege remains';
+  END IF;
+  IF NOT has_function_privilege('veroxa_action_issuer','build_execution.admit_terminal_authority(jsonb)','EXECUTE')
+    OR NOT has_function_privilege('veroxa_action_issuer','build_execution.admit_terminal_request(jsonb)','EXECUTE')
+    OR NOT has_function_privilege('veroxa_action_issuer','build_execution.apply_terminal_control(text,jsonb)','EXECUTE')
+    OR NOT has_function_privilege('veroxa_action_attestor','build_execution.record_terminal_shutdown_receipt(jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'CTRL008 role boundary missing';
+  END IF;
+  -- The terminal guardian retains the task-identity columns needed by its
+  -- canonical program adapter, but has no raw access at all to the two
+  -- RLS-protected predecessor relations.  Revocation and guard-policy facts
+  -- cross only fixed-search-path owner-backed Boolean functions.
+  IF NOT has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','task_id','SELECT')
+    OR NOT has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','gate_id','SELECT')
+    OR NOT has_function_privilege('veroxa_terminal_guardian','build_action.ctrl008_action_authority_revoked(text)','EXECUTE')
+    OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_guard_policy_terminal_denied(text)','EXECUTE')
+    OR NOT has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)','EXECUTE') THEN
+    RAISE EXCEPTION 'terminal guardian owner-backed predecessor projection is missing';
+  END IF;
+  IF has_table_privilege('veroxa_terminal_guardian','build_control.task_identities','SELECT')
+    OR has_table_privilege('veroxa_terminal_guardian','build_action.revocations','SELECT')
+    OR has_table_privilege('veroxa_terminal_guardian','build_execution.guard_policies','SELECT')
+    OR has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','wave_id','SELECT')
+    OR has_any_column_privilege('veroxa_terminal_guardian','build_action.revocations','SELECT')
+    OR has_any_column_privilege('veroxa_terminal_guardian','build_execution.guard_policies','SELECT')
+    OR has_table_privilege('veroxa_terminal_guardian','build_control.task_identities','INSERT,UPDATE,DELETE,TRUNCATE')
+    OR has_table_privilege('veroxa_terminal_guardian','build_action.revocations','INSERT,UPDATE,DELETE,TRUNCATE')
+    OR has_table_privilege('veroxa_terminal_guardian','build_execution.guard_policies','INSERT,UPDATE,DELETE,TRUNCATE') THEN
+    RAISE EXCEPTION 'terminal guardian predecessor privilege is broader than admitted';
+  END IF;
+  IF has_function_privilege('public','build_action.ctrl008_action_authority_revoked(text)','EXECUTE')
+    OR has_function_privilege('public','build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)','EXECUTE')
+    OR has_function_privilege('public','build_execution.ctrl008_guard_policy_terminal_denied(text)','EXECUTE')
+    OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
+        WHERE oid='build_action.ctrl008_action_authority_revoked(text)'::regprocedure)<>'veroxa_action_guardian'
+    OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
+        WHERE oid='build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)'::regprocedure)<>'veroxa_terminal_guardian'
+    OR (SELECT pg_get_userbyid(proowner) FROM pg_proc
+        WHERE oid='build_execution.ctrl008_guard_policy_terminal_denied(text)'::regprocedure)<>'veroxa_execution_guardian'
+    OR EXISTS(SELECT FROM pg_proc WHERE oid IN (
+        'build_action.ctrl008_action_authority_revoked(text)'::regprocedure,
+        'build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)'::regprocedure,
+        'build_execution.ctrl008_guard_policy_terminal_denied(text)'::regprocedure)
+      AND (prosecdef IS DISTINCT FROM true OR proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog','row_security=off'])) THEN
+    RAISE EXCEPTION 'owner-backed predecessor Boolean projection boundary mismatch';
+  END IF;
+  IF (SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+      JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE t.tgname='ctrl008_terminal_fence' AND NOT t.tgisinternal
+        AND (n.nspname,c.relname) IN (('build_control','coordinator_leases'),('build_action','decisions'),
+          ('build_execution','execution_attempts'),('build_execution','recovery_cases'),
+          ('build_execution','guard_incidents')))<>5 THEN
+    RAISE EXCEPTION 'exact terminal admission fences missing';
+  END IF;
+  IF (SELECT count(*) FROM information_schema.columns WHERE table_schema='build_execution'
+      AND table_name='terminal_projection')<>23 THEN
+    RAISE EXCEPTION 'terminal projection must expose exact 23-column shape';
+  END IF;
+  SELECT p.terminal_record_id,p.terminal_state,p.program_id,p.gate_id,p.wave_id,p.control_epoch,
+    p.terminal_mode,p.requester_principal_id,p.accepted_pass_evidence_sha256,p.live_lease_count,
+    p.unresolved_action_count,p.incomplete_execution_count,p.unconsumed_successor_count,
+    p.open_recovery_count,p.retry_incident_count,p.unknown_resource_count,
+    p.final_evidence_manifest_sha256,p.current_state_invalidation_sha256,
+    p.lock_release_disposition_sha256,p.retry_condition_sha256,p.outbox_id,p.receipt_sha256,
+    p.created_at
+    INTO projection_row FROM build_execution.terminal_projection p LIMIT 0;
+END $$;
+SELECT 'ctrl008-catalog-readback-ok';
