@@ -461,7 +461,8 @@ SET SESSION AUTHORIZATION ctrl004_test_attestor;
 SELECT pg_temp.expect_23514(format('SELECT build_execution.append_recovery_event(%L,%L::jsonb)',:'case_id',jsonb_build_object(
   'event_kind','AUTHORITY_RESOLVED','idempotency_key','recovery-event:ctrl006-wrong-authority-hold',
   'request_sha256',:'case_request_sha','evidence_sha256',repeat('e',64),
-  'subject_id','TEST-AUTH-CTRL005-COORD-A','subject_sha256',repeat('8',64))),'typed resolution does not match recovery hold');
+  'subject_id','TEST-AUTH-CTRL005-COORD-A','subject_sha256',repeat('8',64))),
+  'forward recovery proof must bind exact authenticated successor authority and included zero-cost revision');
 RESET SESSION AUTHORIZATION;
 SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT pg_temp.assert_true(NOT build_execution.recovery_case_ready(:'case_id'),
