@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ADMITTED_PATHS,BASELINE,inventory,validateCatalogReadback,validateMigration,validateSource} from './ctrl007-source-contract.mjs';
+import {ADMITTED_PATHS,BASELINE,inventory,validateCatalogReadback,validateIntegrationFixture,validateMigration,validateSource} from './ctrl007-source-contract.mjs';
 import {assertInjectedBootstrapFailure} from '../../scripts/test-ctrl007-postgres.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const migrationPath=path.join(root,'db/migrations/007_build_control_liveness_progress_guard.sql');
 const migration=fs.readFileSync(migrationPath,'utf8');
 const catalogReadback=fs.readFileSync(path.join(root,'db/tests/ctrl007_catalog_readback.sql'),'utf8');
+const integrationFixture=fs.readFileSync(path.join(root,'db/tests/007_ctrl007.sql'),'utf8');
 const copyTree=()=>{
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ctrl007-source-'));
   fs.cpSync(root,temp,{recursive:true});return temp;
@@ -21,6 +22,8 @@ const mutate=(source,from,to)=>{
 const rejected=(name,from,to)=>test(name,()=>assert.throws(()=>validateMigration(mutate(migration,from,to))));
 const readbackRejected=(name,from,to)=>test(name,()=>
   assert.throws(()=>validateCatalogReadback(mutate(catalogReadback,from,to))));
+const fixtureRejected=(name,from,to)=>test(name,()=>
+  assert.throws(()=>validateIntegrationFixture(mutate(integrationFixture,from,to))));
 
 test('exact CTRL007 source candidate validates',()=>assert.ok(validateSource(root)));
 test('admitted path list is exact and unique',()=>{
@@ -100,6 +103,13 @@ readbackRejected('projection all-column omission is rejected',
 readbackRejected('projection zero-row weak readback is rejected',
   'SELECT p.incident_id,p.incident_version,p.project,p.task_id,p.task_version,',
   'PERFORM 1 FROM build_execution.guard_incident_projection WHERE false;\n    SELECT p.incident_id,p.incident_version,p.project,p.task_id,p.task_version,');
+fixtureRejected('successor acquisition cannot substitute leader coordinator',
+  "'CTRL-841',1,'ATTEMPT-CTRL007-SUCCESSOR',:'current_coordinator_id',(:'current_runtime_generation')::bigint",
+  "'CTRL-841',1,'ATTEMPT-CTRL007-SUCCESSOR','COORDINATOR-CTRL007-SUCCESSOR',1");
+fixtureRejected('successor prerequisite must reject expired leader',
+  'clock_timestamp()<h.expires_at','clock_timestamp()>h.expires_at');
+fixtureRejected('successor prerequisite must reject paused or terminal leader',
+  "h.event_kind NOT IN ('released','superseded','drain','fence')","h.event_kind IS NOT NULL");
 
 test('commented lookalike cannot satisfy required proof',()=>{
   const changed=mutate(migration,'guard observation is reordered or nonmonotonic','removed ordering guard');
