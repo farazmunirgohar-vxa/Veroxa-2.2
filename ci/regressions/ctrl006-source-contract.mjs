@@ -296,13 +296,15 @@ export function validateRunner(source){
     "db/tests/006_ctrl006.sql","db/tests/ctrl006_recovery_setup.sql",
     "db/tests/ctrl006_recovery_contender.sql","db/tests/ctrl006_recovery_verify.sql",
     "db/tests/ctrl006_catalog_readback.sql","db/tests/ctrl006_fingerprint.sql",
-    "db/tests/003_ctrl003.sql","db/tests/004_ctrl004.sql","db/tests/005_ctrl005.sql",
+    "db/tests/001_ctrl001.sql","db/tests/002_ctrl002.sql","db/tests/003_ctrl003.sql","db/tests/004_ctrl004.sql","db/tests/005_ctrl005.sql",
     'successor-handoff','crash-boundaries','typed-holds','child-review','predecessor-runtime',
     "marker(ctrl006,'ctrl006-applied-settlement-ok')",
     "marker(ctrl006,'ctrl006-successor-handoff-ok')",
     "marker(ctrl006,'ctrl006-capacity-forward-recovery-ok')",
     "marker(ctrl006,'ctrl006-authority-forward-recovery-ok')",
     "marker(ctrl006,'ctrl006-child-review-ok')",
+    "marker(psql(url,'db/tests/001_ctrl001.sql'),'ctrl001-sql-tests-ok')",
+    "marker(psql(url,'db/tests/002_ctrl002.sql'),'ctrl002-sql-tests-ok')",
     "marker(psql(url,'db/tests/003_ctrl003.sql'),'ctrl003-sql-tests-ok')",
     "marker(psql(url,'db/tests/004_ctrl004.sql'),'ctrl004-adversarial-sql-ok')",
     "marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok')",
@@ -310,6 +312,18 @@ export function validateRunner(source){
     "const ctrl006=psql(url,'db/tests/006_ctrl006.sql')",
     'ctrl006-runner-guard-ok','ctrl006-postgres-ok'
   ],'runner');
+  const ordered=[
+    "db/bootstrap/bootstrap_ctrl001.psql","db/tests/001_ctrl001.sql",
+    "db/bootstrap/bootstrap_ctrl002.psql","db/tests/002_ctrl002.sql",
+    "db/bootstrap/bootstrap_ctrl003.psql","db/tests/003_ctrl003.sql",
+    "db/bootstrap/bootstrap_ctrl004.psql","db/tests/ctrl004_setup.sql","db/tests/004_ctrl004.sql",
+    "db/bootstrap/bootstrap_ctrl005.psql","marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok')",
+    "marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok')",
+    "db/bootstrap/bootstrap_ctrl003_forward_recovery.psql","db/tests/ctrl006_absent.sql",
+    "const failure=spawnSync","const ctrl006=psql(url,'db/tests/006_ctrl006.sql')"
+  ];
+  let prior=-1;
+  for(const token of ordered){const at=live.indexOf(token);if(at<=prior)throw Error('runner predecessor/bootstrap order mismatch: '+token);prior=at;}
   if(/(?:docker|createdb|dropdb|pg_ctl|initdb)/i.test(live))throw Error('runner must not provision or destroy targets');
   if(/\bif\s*\(\s*(?:false|0)\s*\)|\b&&\s*false\b|\bAND\s+1\s*=\s*0\b/i.test(live))throw Error('runner contains disabled execution path');
   return true;
