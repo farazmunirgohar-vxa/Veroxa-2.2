@@ -122,6 +122,8 @@ export function validateMigration(source){
     "TO veroxa_action_attestor"
   ],'migration');
   required(live,[
+    'GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian',
+    'GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian',
     'GRANT SELECT (task_id,gate_id) ON build_control.task_identities TO veroxa_terminal_guardian',
     'GRANT EXECUTE ON FUNCTION build_action.ctrl008_action_authority_revoked(text)',
     'build_execution.ctrl008_guard_policy_terminal_denied(text) TO veroxa_terminal_guardian',
@@ -145,6 +147,31 @@ export function validateMigration(source){
     /\bIF\s+(?:false|1\s*=\s*0)\s+THEN/i
   ];
   for(const re of forbidden)if(re.test(live))throw Error('forbidden CTRL008 scope or dead code: '+re);
+  const createdFunctions=new Set([...live.matchAll(/CREATE FUNCTION build_execution\.([a-z0-9_]+)\s*\(/gi)].map(match=>match[1]));
+  const terminalOwnedFunctions=new Set([...live.matchAll(/ALTER FUNCTION build_execution\.([a-z0-9_]+)\([^;]*\) OWNER TO veroxa_terminal_guardian;/gi)].map(match=>match[1]));
+  const relationTargets=new Set([...live.matchAll(/(?:CREATE TABLE|CREATE VIEW|INSERT INTO) build_execution\.([a-z0-9_]+)/gi)].map(match=>match[1]));
+  const predecessorCalls=new Set();
+  for(const definition of live.matchAll(/CREATE FUNCTION build_execution\.([a-z0-9_]+)\s*\([\s\S]*?\$f\$;/gi)){
+    if(!terminalOwnedFunctions.has(definition[1]))continue;
+    for(const call of definition[0].matchAll(/build_execution\.([a-z0-9_]+)\s*\(/gi)){
+      if(!createdFunctions.has(call[1])&&!relationTargets.has(call[1]))predecessorCalls.add(call[1]);
+    }
+  }
+  const predecessorSignatures=new Map([
+    ['exact_keys','jsonb,text[]'],
+    ['sha256_json','jsonb']
+  ]);
+  if([...predecessorCalls].some(name=>!predecessorSignatures.has(name))
+    ||[...predecessorSignatures].some(([name])=>!predecessorCalls.has(name)))
+    throw Error(`terminal guardian predecessor helper call graph mismatch: ${[...predecessorCalls].sort().join(',')}`);
+  for(const [name,signature] of predecessorSignatures){
+    const exactGrant=`GRANT EXECUTE ON FUNCTION build_execution.${name}(${signature}) TO veroxa_terminal_guardian;`;
+    if(compact.split(exactGrant).length!==2)throw Error(`terminal guardian predecessor helper exact grant mismatch: ${name}`);
+  }
+  if(/GRANT (?:ALL|EXECUTE) ON ALL FUNCTIONS IN SCHEMA build_execution TO veroxa_terminal_guardian/i.test(compact)
+    ||/GRANT ALL ON FUNCTION build_execution\.(?:exact_keys|sha256_json)\([^)]*\)/i.test(compact)
+    ||/GRANT EXECUTE ON FUNCTION build_execution\.(?:exact_keys|sha256_json)\([^)]*\) TO (?!veroxa_terminal_guardian;)/i.test(compact))
+    throw Error('terminal guardian predecessor helper grant is broader than exact call graph');
   if(/GRANT SELECT \([^)]*\) ON (?:build_action\.revocations|build_execution\.guard_policies) TO veroxa_terminal_guardian/.test(compact)
     ||/GRANT SELECT ON (?:build_action\.revocations|build_execution\.guard_policies) TO veroxa_terminal_guardian/.test(compact))
     throw Error('terminal guardian raw RLS predecessor read forbidden');
@@ -218,7 +245,13 @@ export function validateSource(root){
     'ctrl008_expect_forbidden_callback','ctrl008_expect_forbidden_receipt',
     'forbidden callback left durable mutation','forbidden receipt left durable mutation'],'stale-writer/privacy proof');
   const catalog=fs.readFileSync(path.join(root,'db/tests/ctrl008_catalog_readback.sql'),'utf8');
-  required(catalog,["has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','task_id','SELECT')",
+  required(catalog,['SET ROLE veroxa_terminal_guardian',
+    "build_execution.sha256_json('{\"repair\":\"CTRL008\"}'::jsonb)",
+    "build_execution.exact_keys('{\"alpha\":1,\"beta\":2}'::jsonb,ARRAY['alpha','beta'])",
+    'terminal guardian exact predecessor helpers execute without raw predecessor access',
+    "has_function_privilege('veroxa_terminal_guardian','build_execution.sha256_json(jsonb)','EXECUTE')",
+    "has_function_privilege('veroxa_terminal_guardian','build_execution.exact_keys(jsonb,text[])','EXECUTE')",
+    "has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','task_id','SELECT')",
     "has_any_column_privilege('veroxa_terminal_guardian','build_action.revocations','SELECT')",
     "has_any_column_privilege('veroxa_terminal_guardian','build_execution.guard_policies','SELECT')",
     "has_function_privilege('veroxa_terminal_guardian','build_action.ctrl008_action_authority_revoked(text)','EXECUTE')",
