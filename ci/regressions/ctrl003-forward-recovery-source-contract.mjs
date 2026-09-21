@@ -68,6 +68,7 @@ export function validateMigration(source){
     'frozen canonical lock claims are incomplete or changed',
     'forward recovery generation is stale or nonconsecutive',
     "PERFORM build_control.coordinator_append_event(old_lease.lease_id,'superseded'",
+    "convert_to('forward:'||(p->>'request_sha256'),'UTF8')",
     "PERFORM build_control.coordinator_append_event(new_lease_id,'resumed'",
     'changed forward recovery replay',
     'changed capacity revision replay',
