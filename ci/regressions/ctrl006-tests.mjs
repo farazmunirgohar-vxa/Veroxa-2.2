@@ -19,6 +19,10 @@ const dbTests=[
   'db/tests/ctrl006_recovery_contender.sql',
   'db/tests/ctrl006_recovery_verify.sql'
 ].map(read).join('\n');
+const terminalHeadProof=`SELECT pg_temp.assert_true(
+  build_control.ctrl006_recovery_snapshot(:'old_lease_id')->>'event_kind'='released'
+  AND build_control.ctrl006_recovery_snapshot(:'old_lease_id')->'remaining_budget'='null'::jsonb,
+  'accepted closeout exposes terminal released head with no checkpoint-only budget');`;
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 
 test('exact CTRL006 source candidate validates',()=>{
@@ -40,6 +44,10 @@ test('database matrix rejects recovery mutation without restored actor authoriza
     ''))));
 test('database matrix rejects missing terminal released-head proof',()=>assert.throws(()=>validateDbTests(
   dbTests.replace('accepted closeout exposes terminal released head with no checkpoint-only budget','terminal head unchecked'))));
+test('database matrix rejects terminal-head inspection after actor authorization is restored',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(
+    `${terminalHeadProof}\nSET SESSION AUTHORIZATION ctrl004_test_actor;`,
+    `SET SESSION AUTHORIZATION ctrl004_test_actor;\n${terminalHeadProof}`))));
 test('catalog readback validates',()=>assert.equal(validateCatalogReadback(read('db/tests/ctrl006_catalog_readback.sql')),true));
 test('runner validates',()=>assert.equal(validateRunner(read('scripts/test-ctrl006-postgres.mjs')),true));
 test('runner target safety rejects unsafe destinations',()=>{
