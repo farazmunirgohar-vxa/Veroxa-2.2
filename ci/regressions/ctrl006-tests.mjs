@@ -141,6 +141,10 @@ test('runner rejects target provisioning',()=>assert.throws(()=>validateRunner(r
 test('runner rejects missing concurrency verifier',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl006-postgres.mjs').replace('db/tests/ctrl006_recovery_verify.sql','db/tests/ctrl006_fingerprint.sql'))));
 test('runner rejects missing executable successor marker',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl006-postgres.mjs').replace("marker(ctrl006,'ctrl006-successor-handoff-ok');",''))));
 test('runner rejects unreachable predecessor invocation',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl006-postgres.mjs').replace("marker(psql(url,'db/tests/003_ctrl003.sql'),'ctrl003-sql-tests-ok');","if(false)marker(psql(url,'db/tests/003_ctrl003.sql'),'ctrl003-sql-tests-ok');"))));
+test('runner rejects omitted accepted CTRL002 fixture predecessor',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl006-postgres.mjs').replace("marker(psql(url,'db/tests/002_ctrl002.sql'),'ctrl002-sql-tests-ok');",''))));
+test('runner rejects CTRL003 proof before accepted CTRL002 fixture',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl006-postgres.mjs').replace(
+  "marker(psql(url,'db/tests/002_ctrl002.sql'),'ctrl002-sql-tests-ok');\n  psql(url,'db/bootstrap/bootstrap_ctrl003.psql',vars);\n  marker(psql(url,'db/tests/003_ctrl003.sql'),'ctrl003-sql-tests-ok');",
+  "marker(psql(url,'db/tests/003_ctrl003.sql'),'ctrl003-sql-tests-ok');\n  psql(url,'db/bootstrap/bootstrap_ctrl003.psql',vars);\n  marker(psql(url,'db/tests/002_ctrl002.sql'),'ctrl002-sql-tests-ok');"))));
 test('runner rejects omitted integration invocation with retained string',()=>assert.throws(()=>validateRunner(read('scripts/test-ctrl006-postgres.mjs').replace("const ctrl006=psql(url,'db/tests/006_ctrl006.sql');","const ctrl006={stdout:'db/tests/006_ctrl006.sql'};"))));
 
 test('baseline byte mutation fails exact identity',()=>{

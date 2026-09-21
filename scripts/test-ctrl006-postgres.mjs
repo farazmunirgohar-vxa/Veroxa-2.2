@@ -63,10 +63,17 @@ export async function main(){
   const vars=Object.fromEntries(migrations.map((file,index)=>[`ctrl00${index+1}_migration_sha256`,sha(file)]));
   vars.ctrl003f_migration_sha256=sha('db/migrations/005a_build_control_forward_coordinator_recovery.sql');
   psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});
+  marker(psql(url,'db/tests/001_ctrl001.sql'),'ctrl001-sql-tests-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl002.psql',vars);
+  marker(psql(url,'db/tests/002_ctrl002.sql'),'ctrl002-sql-tests-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl003.psql',vars);
+  marker(psql(url,'db/tests/003_ctrl003.sql'),'ctrl003-sql-tests-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl004.psql',vars);
+  marker(psql(url,'db/tests/ctrl004_setup.sql'),'ctrl004-setup-ok');
+  marker(psql(url,'db/tests/004_ctrl004.sql'),'ctrl004-adversarial-sql-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl005.psql',vars);
+  marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok');
+  marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');
   marker(psql(url,'db/bootstrap/bootstrap_ctrl003_forward_recovery.psql',vars),'ctrl003f-bootstrap-ok');
   marker(psql(url,'db/tests/ctrl006_absent.sql'),'ctrl006-absent-ok');
   const failure=spawnSync('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,
@@ -76,13 +83,9 @@ export async function main(){
   marker(psql(url,'db/tests/ctrl006_absent.sql'),'ctrl006-absent-ok');
   marker(psql(url,'db/bootstrap/bootstrap_ctrl006.psql',vars),'ctrl006-bootstrap-ok');
   marker(psql(url,'db/bootstrap/bootstrap_ctrl006.psql',vars),'ctrl006-bootstrap-ok');
-  marker(psql(url,'db/tests/ctrl004_setup.sql'),'ctrl004-setup-ok');
-  // predecessor-runtime: execute the accepted CTRL-003/004/005 behavior, not
-  // phrase-only substitutes, before CTRL-006 recovery scenarios.
-  marker(psql(url,'db/tests/003_ctrl003.sql'),'ctrl003-sql-tests-ok');
-  marker(psql(url,'db/tests/004_ctrl004.sql'),'ctrl004-adversarial-sql-ok');
-  marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok');
-  marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');
+  // predecessor-runtime: each accepted SQL proof runs immediately after its
+  // own bootstrap, before a later migration can widen its catalog or require
+  // fixture state that the predecessor proof itself establishes.
   const matrix=['successor-handoff','crash-boundaries','typed-holds','child-review','predecessor-runtime'];
   const ctrl006=psql(url,'db/tests/006_ctrl006.sql');
   marker(ctrl006,'ctrl006-applied-settlement-ok');
