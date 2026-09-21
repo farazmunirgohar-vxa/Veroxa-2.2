@@ -925,18 +925,22 @@ BEGIN
         AND authority_event.subject_id=p->>'capacity_revision_id'
     ) THEN RAISE EXCEPTION 'forward recovery request is not bound to the attested recovery chain' USING ERRCODE='23514'; END IF;
     forward_result:=build_control.forward_recover_coordinator(p);
-    SELECT * INTO resumed FROM build_control.coordinator_leases
-      WHERE lease_id=forward_result->>'successor_lease_id';
-    IF resumed.lease_id IS NULL OR resumed.resume_from_lease_id<>c.prior_lease_id
-      OR resumed.task_id<>c.original_task_id OR resumed.attempt_id<>c.original_attempt_id
-      OR resumed.runtime_generation<=c.prior_runtime_generation
-      OR resumed.fence_token<=c.prior_fence_token
-      OR resumed.lock_set_sha256<>c.prior_lock_set_sha256
-      OR (forward_result->>'new_runtime_generation')::bigint<>resumed.runtime_generation
-      OR (forward_result->>'new_fence_token')::bigint<>resumed.fence_token THEN
+    IF forward_result->>'successor_lease_id' IS NULL
+      OR forward_result->>'successor_lease_id'=c.prior_lease_id
+      OR forward_result->>'successor_lease_id'!~'^COORD-LEASE-[0-9a-f]{64}$'
+      OR jsonb_typeof(forward_result->'new_runtime_generation') IS DISTINCT FROM 'number'
+      OR jsonb_typeof(forward_result->'new_fence_token') IS DISTINCT FROM 'number'
+      OR forward_result->>'new_runtime_generation'!~'^[1-9][0-9]{0,14}$'
+      OR forward_result->>'new_fence_token'!~'^[1-9][0-9]{0,18}$'
+      OR forward_result->>'lock_set_sha256' IS DISTINCT FROM c.prior_lock_set_sha256
+      OR forward_result->>'result_sha256' IS DISTINCT FROM build_execution.sha256_json(forward_result-'result_sha256') THEN
       RAISE EXCEPTION 'forward CTRL-003 recovery did not atomically supersede stale writer' USING ERRCODE='23514'; END IF;
-    INSERT INTO build_execution.recovery_handoff_links VALUES(p_case_id,'RESUME_ORIGINAL_TASK',resumed.lease_id,NULL,NULL,chain,p->>'request_sha256',clock_timestamp());
-    RETURN resumed.lease_id;
+    IF (forward_result->>'new_runtime_generation')::bigint<=c.prior_runtime_generation
+      OR (forward_result->>'new_runtime_generation')::bigint<>(p->>'new_runtime_generation')::bigint
+      OR (forward_result->>'new_fence_token')::numeric<=c.prior_fence_token::numeric THEN
+      RAISE EXCEPTION 'forward CTRL-003 recovery did not return a strictly newer exact generation and fence' USING ERRCODE='23514'; END IF;
+    INSERT INTO build_execution.recovery_handoff_links VALUES(p_case_id,'RESUME_ORIGINAL_TASK',forward_result->>'successor_lease_id',NULL,NULL,chain,p->>'request_sha256',clock_timestamp());
+    RETURN forward_result->>'successor_lease_id';
   END IF;
   IF build_control.lock_set_sha256(locks) IS DISTINCT FROM c.prior_lock_set_sha256 THEN
     RAISE EXCEPTION 'new lock claims do not equal frozen recovery lock set' USING ERRCODE='23514'; END IF;

@@ -45,7 +45,58 @@ export function inventory(root){
 
 const manifest=rows=>sha(rows.map(x=>`${x.sha256}  ./${x.path}\n`).join(''));
 const identities=rows=>sha(rows.map(x=>`${x.mode} ${x.bytes} ${x.sha256}  ./${x.path}\n`).join(''));
-const uncomment=s=>s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/--[^\n]*/g,'');
+const lexSql=source=>{
+  const commentsBlanked=source.split(''),codeOnly=source.split('');
+  const blank=(projection,index)=>{if(projection[index]!=='\n'&&projection[index]!=='\r')projection[index]=' ';};
+  const blankRange=(projection,from,to)=>{for(let j=from;j<to;j++)blank(projection,j);};
+  const identifierContinuation=character=>character!==undefined&&/[A-Za-z0-9_$\u0080-\uFFFF]/.test(character);
+  for(let i=0;i<source.length;){
+    const c=source[i],n=source[i+1];
+    const escapeString=(c==='E'||c==='e')&&n==="'"&&!identifierContinuation(source[i-1]);
+    if(c==="'"||c==='"'||escapeString){
+      const start=i,quote=escapeString?"'":c,backslashEscapes=escapeString;
+      i+=escapeString?2:1;
+      while(i<source.length){
+        if(source[i]===quote&&source[i+1]===quote){i+=2;continue;}
+        if(backslashEscapes&&source[i]==='\\'&&i+1<source.length){i+=2;continue;}
+        if(source[i++]===quote)break;
+      }
+      blankRange(codeOnly,start,i);
+      continue;
+    }
+    if(c==='$'){
+      const tag=source.slice(i).match(/^\$(?:[A-Za-z_\u0080-\uFFFF][A-Za-z0-9_\u0080-\uFFFF]*)?\$/)?.[0];
+      if(tag&&tag!=='$function$'&&!identifierContinuation(source[i-1])){
+        const start=i;
+        const end=source.indexOf(tag,i+tag.length);
+        i=end<0?source.length:end+tag.length;blankRange(codeOnly,start,i);continue;
+      }
+      if(tag){i+=tag.length;continue;}
+    }
+    if(c==='-'&&n==='-'){
+      while(i<source.length&&source[i]!=='\n'&&source[i]!=='\r'){
+        blank(commentsBlanked,i);blank(codeOnly,i++);
+      }
+      continue;
+    }
+    if(c==='/'&&n==='*'){
+      let depth=0;
+      while(i<source.length){
+        if(source[i]==='/'&&source[i+1]==='*'){
+          depth++;blank(commentsBlanked,i);blank(codeOnly,i++);blank(commentsBlanked,i);blank(codeOnly,i++);continue;
+        }
+        if(source[i]==='*'&&source[i+1]==='/'){
+          depth--;blank(commentsBlanked,i);blank(codeOnly,i++);blank(commentsBlanked,i);blank(codeOnly,i++);if(depth===0)break;continue;
+        }
+        blank(commentsBlanked,i);blank(codeOnly,i++);
+      }
+      continue;
+    }
+    i++;
+  }
+  return {commentsBlanked:commentsBlanked.join(''),codeOnly:codeOnly.join('')};
+};
+const uncomment=source=>lexSql(source).commentsBlanked;
 const uncommentJs=s=>{
   let out='',quote='',line=false,block=false,escaped=false;
   for(let i=0;i<s.length;i++){
@@ -133,6 +184,17 @@ export function validateSql(source){
     "chain:=build_execution.ctrl006_chain_sha(p_case_id)",
     'build_control.resume_coordinator(',
     'build_control.forward_recover_coordinator(p)',
+    "forward_result->>'successor_lease_id' IS NULL",
+    "forward_result->>'successor_lease_id'=c.prior_lease_id",
+    "jsonb_typeof(forward_result->'new_runtime_generation') IS DISTINCT FROM 'number'",
+    "jsonb_typeof(forward_result->'new_fence_token') IS DISTINCT FROM 'number'",
+    "forward_result->>'new_runtime_generation'!~'^[1-9][0-9]{0,14}$'",
+    "forward_result->>'new_fence_token'!~'^[1-9][0-9]{0,18}$'",
+    "forward_result->>'new_runtime_generation')::bigint<=c.prior_runtime_generation",
+    "forward_result->>'new_runtime_generation')::bigint<>(p->>'new_runtime_generation')::bigint",
+    "forward_result->>'new_fence_token')::numeric<=c.prior_fence_token::numeric",
+    "forward_result->>'lock_set_sha256' IS DISTINCT FROM c.prior_lock_set_sha256",
+    "forward_result->>'result_sha256' IS DISTINCT FROM build_execution.sha256_json(forward_result-'result_sha256')",
     'build_execution.consume_successor_outbox(',
     'terminal recovery chain is sealed',
     'forward recovery proof must bind exact authenticated successor authority and included zero-cost revision',
@@ -170,6 +232,91 @@ export function validateSql(source){
     throw Error('live-head remaining budget must remain exact for every non-successor recovery route');
   if(!/IF c\.disposition='COMPLETE_SUCCESSOR_HANDOFF' THEN IF snapshot->>'event_kind' IS DISTINCT FROM 'released' OR coalesce\(\(snapshot->>'execution_journal_complete'\)::boolean,false\) IS DISTINCT FROM true/.test(readyBody))
     throw Error('successor recovery must bind the accepted released head and immutable closeout bundle');
+  const resumeBody=compact.slice(compact.indexOf('CREATE FUNCTION build_execution.resume_recovery_case'),compact.indexOf('CREATE FUNCTION build_execution.complete_recovered_successor_handoff'));
+  if(/FROM build_control\.coordinator_leases/i.test(resumeBody))
+    throw Error('CTRL006 resume must verify the accepted CTRL003F result, not read the private coordinator lease table');
+  const shapeParts=[
+    "forward_result->>'successor_lease_id' IS NULL",
+    "forward_result->>'successor_lease_id'=c.prior_lease_id",
+    "forward_result->>'successor_lease_id'!~'^COORD-LEASE-[0-9a-f]{64}$'",
+    "jsonb_typeof(forward_result->'new_runtime_generation') IS DISTINCT FROM 'number'",
+    "jsonb_typeof(forward_result->'new_fence_token') IS DISTINCT FROM 'number'",
+    "forward_result->>'new_runtime_generation'!~'^[1-9][0-9]{0,14}$'",
+    "forward_result->>'new_fence_token'!~'^[1-9][0-9]{0,18}$'",
+    "forward_result->>'lock_set_sha256' IS DISTINCT FROM c.prior_lock_set_sha256",
+    "forward_result->>'result_sha256' IS DISTINCT FROM build_execution.sha256_json(forward_result-'result_sha256')"
+  ];
+  const numericParts=[
+    "(forward_result->>'new_runtime_generation')::bigint<=c.prior_runtime_generation",
+    "(forward_result->>'new_runtime_generation')::bigint<>(p->>'new_runtime_generation')::bigint",
+    "(forward_result->>'new_fence_token')::numeric<=c.prior_fence_token::numeric"
+  ];
+  const maskSqlLiterals=source=>lexSql(source).codeOnly;
+  const bodyDelimiter='$function$';
+  const bodyStart=resumeBody.indexOf(`AS ${bodyDelimiter}`),bodyEnd=resumeBody.lastIndexOf(`${bodyDelimiter};`);
+  if(bodyStart<0||bodyEnd<=bodyStart)throw Error('resume function body delimiter missing');
+  const plpgsqlBody=resumeBody.slice(bodyStart+`AS ${bodyDelimiter}`.length,bodyEnd);
+  const activeBody=maskSqlLiterals(plpgsqlBody);
+  if(/\bCASE\b|\bLOOP\b|\bEXCEPTION\s+WHEN\b/i.test(activeBody))
+    throw Error('the CTRL003F receipt path forbids alternate CASE, loop, or exception-handler control flow');
+  const forwardCall='forward_result:=build_control.forward_recover_coordinator(p);';
+  const activeCalls=[...activeBody.matchAll(/forward_result:=build_control\.forward_recover_coordinator\(p\);/g)]
+    .filter(match=>((plpgsqlBody.slice(0,match.index).match(/\$\$/g)||[]).length%2)===0);
+  const exactGuardSequence=`${forwardCall} IF ${shapeParts.join(' OR ')} THEN RAISE EXCEPTION 'forward CTRL-003 recovery did not atomically supersede stale writer' USING ERRCODE='23514'; END IF; IF ${numericParts.join(' OR ')} THEN RAISE EXCEPTION 'forward CTRL-003 recovery did not return a strictly newer exact generation and fence' USING ERRCODE='23514'; END IF;`;
+  if(activeCalls.length!==1||!plpgsqlBody.startsWith(exactGuardSequence,activeCalls[0]?.index))
+    throw Error('the unique active CTRL003F call must be immediately followed by both exact rejecting receipt guards');
+  const exactHandoffSequence="INSERT INTO build_execution.recovery_handoff_links VALUES(p_case_id,'RESUME_ORIGINAL_TASK',forward_result->>'successor_lease_id',NULL,NULL,chain,p->>'request_sha256',clock_timestamp()); RETURN forward_result->>'successor_lease_id';";
+  const activeHandoffPositions=[...activeBody.matchAll(/INSERT INTO build_execution\.recovery_handoff_links VALUES\(/g)].map(match=>match.index);
+  const handoffPositions=activeHandoffPositions.filter(index=>plpgsqlBody.startsWith(exactHandoffSequence,index));
+  if(handoffPositions.length!==1)
+    throw Error('the exact CTRL003F durable handoff and return must be unique');
+  const branchHeader="IF c.disposition IN ('HOLD_AUTHORITY','HOLD_CAPACITY') THEN";
+  const branchPositions=[...activeBody.matchAll(/\bIF c\.disposition IN \(/g)]
+    .map(match=>match.index).filter(index=>plpgsqlBody.startsWith(branchHeader,index));
+  const callIndex=activeCalls[0].index;
+  const branchIndex=branchPositions.filter(index=>index<callIndex).at(-1);
+  const readinessGuard="IF c.actor_principal_id<>who OR c.disposition NOT IN ('RESUME_ORIGINAL_TASK','HOLD_TRUTH_RIGHTS','HOLD_SECURITY','HOLD_AUTHORITY','HOLD_CAPACITY') OR build_execution.recovery_case_ready(p_case_id) IS DISTINCT FROM true THEN RAISE EXCEPTION 'recovery case is not ready for original-task resume' USING ERRCODE='55000'; END IF;";
+  const readinessIndex=plpgsqlBody.indexOf(readinessGuard);
+  if(readinessIndex<0||readinessIndex!==plpgsqlBody.lastIndexOf(readinessGuard)
+    ||branchIndex===undefined||plpgsqlBody.slice(readinessIndex+readinessGuard.length,branchIndex).trim()!=='')
+    throw Error('the authority/capacity branch must immediately follow the exact readiness guard');
+  const ifDepthAt=index=>{
+    let depth=0;
+    for(const token of activeBody.slice(0,index).matchAll(/\bEND IF\b|\bIF\b/gi))depth+=token[0].toUpperCase()==='IF'?1:-1;
+    return depth;
+  };
+  if(branchIndex===undefined||ifDepthAt(branchIndex)!==0||ifDepthAt(callIndex)!==1)
+    throw Error('the active CTRL003F call and guards must remain in the reachable top-level authority/capacity branch');
+  const handoffIndex=handoffPositions[0];
+  if(handoffIndex<=callIndex||ifDepthAt(handoffIndex)!==1)
+    throw Error('the CTRL003F durable handoff and return must remain in the same authority/capacity branch');
+  const guardEnd=callIndex+exactGuardSequence.length;
+  if(activeBody.slice(guardEnd,handoffIndex).trim()!=='')
+    throw Error('no executable statement may intervene between the CTRL003F receipt guards and durable handoff');
+  let preBranchDepth=0;
+  for(const token of activeBody.slice(0,branchIndex).matchAll(/\bEND IF\b|\bIF\b|\bRETURN\b|\bRAISE\b|\bEXIT\b|\bCONTINUE\b/gi)){
+    const keyword=token[0].toUpperCase();
+    if(keyword==='IF')preBranchDepth++;
+    else if(keyword==='END IF')preBranchDepth--;
+    else if(preBranchDepth===0)throw Error('top-level transfer before the authority/capacity branch is forbidden');
+  }
+  let branchDepth=0;
+  for(const token of activeBody.slice(branchIndex,callIndex).matchAll(/\bEND IF\b|\bIF\b|\bRETURN\b|\bRAISE\b|\bEXIT\b|\bCONTINUE\b/gi)){
+    const keyword=token[0].toUpperCase();
+    if(keyword==='IF')branchDepth++;
+    else if(keyword==='END IF')branchDepth--;
+    else if(branchDepth===1)throw Error('unconditional transfer before the active CTRL003F call is forbidden');
+  }
+  let fullBranchDepth=0,branchEnd=-1;
+  for(const token of activeBody.slice(branchIndex).matchAll(/\bEND IF\b|\bELSIF\b|\bELSE\b|\bIF\b/gi)){
+    const keyword=token[0].toUpperCase();
+    if(keyword==='IF')fullBranchDepth++;
+    else if(keyword==='END IF'){
+      fullBranchDepth--;
+      if(fullBranchDepth===0){branchEnd=branchIndex+token.index+token[0].length;break;}
+    }else if(fullBranchDepth===1)throw Error('alternate branch transition in the CTRL003F receipt and handoff path is forbidden');
+  }
+  if(branchEnd<0||branchEnd<=callIndex)throw Error('authority/capacity branch terminator missing');
   if((live.match(/CREATE TABLE build_execution\./g)||[]).length!==4)throw Error('exactly four CTRL006 tables required');
   const viewNames=[...live.matchAll(/CREATE\s+VIEW\s+([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)/gi)].map(x=>x[1].toLowerCase()).sort();
   const allowedViews=['build_action.ctrl006_unsettled_request_source','build_control.ctrl006_authority_reissue_source','build_control.ctrl006_forward_revision_source','build_control.ctrl006_recovery_snapshot_source','build_execution.recovery_case_state'].sort();

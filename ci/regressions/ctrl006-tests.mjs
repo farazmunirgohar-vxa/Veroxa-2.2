@@ -198,6 +198,218 @@ rejects('recovery snapshot dependency helper grant is mandatory',s=>s.replace(
 rejects('accepted CTRL003F composition cannot be removed',s=>s.replace(
   'forward_result:=build_control.forward_recover_coordinator(p);',
   "forward_result:=jsonb_build_object('successor_lease_id',c.prior_lease_id);"));
+rejects('CTRL006 cannot regain private coordinator lease table access',s=>s.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  "forward_result:=build_control.forward_recover_coordinator(p); SELECT * INTO resumed FROM build_control.coordinator_leases WHERE lease_id=forward_result->>'successor_lease_id';"));
+rejects('forward successor must differ from the paused predecessor',s=>s.replace(
+  "OR forward_result->>'successor_lease_id'=c.prior_lease_id",'OR false'));
+rejects('forward generation JSON number is mandatory',s=>s.replace(
+  "OR jsonb_typeof(forward_result->'new_runtime_generation') IS DISTINCT FROM 'number'",'OR false'));
+rejects('forward generation string substitution is rejected',s=>s.replace(
+  "jsonb_typeof(forward_result->'new_runtime_generation') IS DISTINCT FROM 'number'",
+  "jsonb_typeof(forward_result->'new_runtime_generation') IS DISTINCT FROM 'string'"));
+rejects('forward fence JSON number is mandatory',s=>s.replace(
+  "OR jsonb_typeof(forward_result->'new_fence_token') IS DISTINCT FROM 'number'",'OR false'));
+rejects('forward fence missing-key default is rejected',s=>s.replace(
+  "jsonb_typeof(forward_result->'new_fence_token') IS DISTINCT FROM 'number'",
+  "coalesce(jsonb_typeof(forward_result->'new_fence_token'),'number') IS DISTINCT FROM 'number'"));
+rejects('forward generation canonical integer is mandatory',s=>s.replace(
+  "OR forward_result->>'new_runtime_generation'!~'^[1-9][0-9]{0,14}$'",'OR false'));
+rejects('forward fence canonical integer is mandatory',s=>s.replace(
+  "OR forward_result->>'new_fence_token'!~'^[1-9][0-9]{0,18}$'",'OR false'));
+rejects('forward generation must be newer than the paused predecessor',s=>s.replace(
+  "IF (forward_result->>'new_runtime_generation')::bigint<=c.prior_runtime_generation",'IF false'));
+rejects('forward generation equality cannot be accepted',s=>s.replace(
+  "IF (forward_result->>'new_runtime_generation')::bigint<=c.prior_runtime_generation",
+  "IF (forward_result->>'new_runtime_generation')::bigint<c.prior_runtime_generation"));
+rejects('forward generation must bind the exact request',s=>s.replace(
+  "OR (forward_result->>'new_runtime_generation')::bigint<>(p->>'new_runtime_generation')::bigint",'OR false'));
+rejects('forward fence must be strictly newer',s=>s.replace(
+  "OR (forward_result->>'new_fence_token')::numeric<=c.prior_fence_token::numeric",'OR false'));
+rejects('forward fence equality cannot be accepted',s=>s.replace(
+  "OR (forward_result->>'new_fence_token')::numeric<=c.prior_fence_token::numeric",
+  "OR (forward_result->>'new_fence_token')::numeric<c.prior_fence_token::numeric"));
+rejects('forward result must preserve the frozen lock set',s=>s.replace(
+  "OR forward_result->>'lock_set_sha256' IS DISTINCT FROM c.prior_lock_set_sha256",'OR false'));
+rejects('forward result receipt hash is mandatory',s=>s.replace(
+  "OR forward_result->>'result_sha256' IS DISTINCT FROM build_execution.sha256_json(forward_result-'result_sha256')",'OR false'));
+const ignoredBeforeHandoff=(source,ignored)=>source.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  `PERFORM ${ignored}; INSERT INTO build_execution.recovery_handoff_links`);
+rejects('ignored generation type duplicate cannot mask disabled rejection',s=>ignoredBeforeHandoff(s.replace(
+  "OR jsonb_typeof(forward_result->'new_runtime_generation') IS DISTINCT FROM 'number'",'OR false'),
+  "jsonb_typeof(forward_result->'new_runtime_generation') IS DISTINCT FROM 'number'"));
+rejects('ignored newer-fence duplicate cannot mask disabled rejection',s=>ignoredBeforeHandoff(s.replace(
+  "OR (forward_result->>'new_fence_token')::numeric<=c.prior_fence_token::numeric",'OR false'),
+  "(forward_result->>'new_fence_token')::numeric<=c.prior_fence_token::numeric"));
+rejects('ignored frozen-lock duplicate cannot mask disabled rejection',s=>ignoredBeforeHandoff(s.replace(
+  "OR forward_result->>'lock_set_sha256' IS DISTINCT FROM c.prior_lock_set_sha256",'OR false'),
+  "forward_result->>'lock_set_sha256' IS DISTINCT FROM c.prior_lock_set_sha256"));
+rejects('ignored receipt-hash duplicate cannot mask disabled rejection',s=>ignoredBeforeHandoff(s.replace(
+  "OR forward_result->>'result_sha256' IS DISTINCT FROM build_execution.sha256_json(forward_result-'result_sha256')",'OR false'),
+  "forward_result->>'result_sha256' IS DISTINCT FROM build_execution.sha256_json(forward_result-'result_sha256')"));
+rejects('dollar-quoted ignored guard cannot mask weakened active fence',s=>{
+  const numeric="(forward_result->>'new_runtime_generation')::bigint<=c.prior_runtime_generation OR (forward_result->>'new_runtime_generation')::bigint<>(p->>'new_runtime_generation')::bigint OR (forward_result->>'new_fence_token')::numeric<=c.prior_fence_token::numeric";
+  return s.replace(
+    "OR (forward_result->>'new_fence_token')::numeric<=c.prior_fence_token::numeric",
+    "OR (forward_result->>'new_fence_token')::numeric<c.prior_fence_token::numeric").replace(
+    'INSERT INTO build_execution.recovery_handoff_links',
+    `PERFORM $ignored$IF ${numeric} THEN RAISE EXCEPTION 'forward CTRL-003 recovery did not return a strictly newer exact generation and fence'$ignored$; INSERT INTO build_execution.recovery_handoff_links`);
+});
+rejects('unconditional stale return before forward recovery is rejected',s=>s.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  'RETURN c.prior_lease_id; forward_result:=build_control.forward_recover_coordinator(p);'));
+rejects('top-level stale return before authority/capacity branch is rejected',s=>s.replace(
+  "  IF c.disposition IN ('HOLD_AUTHORITY','HOLD_CAPACITY') THEN\n    IF NOT EXISTS(",
+  "  RETURN c.prior_lease_id;\n  IF c.disposition IN ('HOLD_AUTHORITY','HOLD_CAPACITY') THEN\n    IF NOT EXISTS("));
+const beforeResumeReadiness=(source,transfer)=>source.replace(
+  "  IF c.actor_principal_id<>who\n    OR c.disposition NOT IN ('RESUME_ORIGINAL_TASK','HOLD_TRUTH_RIGHTS','HOLD_SECURITY','HOLD_AUTHORITY','HOLD_CAPACITY')",
+  `  ${transfer}\n  IF c.actor_principal_id<>who\n    OR c.disposition NOT IN ('RESUME_ORIGINAL_TASK','HOLD_TRUTH_RIGHTS','HOLD_SECURITY','HOLD_AUTHORITY','HOLD_CAPACITY')`);
+rejects('lowercase stale return before readiness is rejected',s=>beforeResumeReadiness(s,'return c.prior_lease_id;'));
+rejects('mixed-case raise before readiness is rejected',s=>beforeResumeReadiness(s,"rAiSe ExCePtIoN 'unreachable receipt';"));
+const wrapsForwardGuards=(source,condition)=>source.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  `IF ${condition} THEN forward_result:=build_control.forward_recover_coordinator(p);`).replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  'END IF; INSERT INTO build_execution.recovery_handoff_links');
+rejects('disabled wrapper around forward call and guards is rejected',s=>wrapsForwardGuards(s,'1=0'));
+rejects('contradictory wrapper around forward call and guards is rejected',s=>wrapsForwardGuards(s,'p_case_id IS NULL AND p_case_id IS NOT NULL'));
+const wrapsForwardControl=(source,open,close)=>source.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  `${open} forward_result:=build_control.forward_recover_coordinator(p);`).replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  `${close} INSERT INTO build_execution.recovery_handoff_links`);
+rejects('false CASE wrapper around forward receipt path is rejected',s=>wrapsForwardControl(s,'CASE WHEN false THEN','END CASE;'));
+rejects('contradictory CASE wrapper around forward receipt path is rejected',s=>wrapsForwardControl(
+  s,'CASE WHEN p_case_id IS NULL AND p_case_id IS NOT NULL THEN','END CASE;'));
+rejects('false WHILE wrapper around forward receipt path is rejected',s=>wrapsForwardControl(s,'WHILE false LOOP','END LOOP;'));
+rejects('early EXIT loop around forward receipt path is rejected',s=>wrapsForwardControl(s,'LOOP EXIT;','END LOOP;'));
+rejects('catch-all exception wrapper around forward receipt path is rejected',s=>wrapsForwardControl(
+  s,'BEGIN','EXCEPTION WHEN OTHERS THEN NULL; END;'));
+rejects('lowercase false IF wrapper is rejected',s=>wrapsForwardControl(s,'if false then','end if;'));
+rejects('mixed-case contradictory IF wrapper is rejected',s=>wrapsForwardControl(
+  s,'iF p_case_id IS NULL AND p_case_id IS NOT NULL tHeN','eNd iF;'));
+rejects('lowercase false CASE wrapper is rejected',s=>wrapsForwardControl(s,'case when false then','end case;'));
+rejects('mixed-case contradictory CASE wrapper is rejected',s=>wrapsForwardControl(
+  s,'cAsE wHeN p_case_id IS NULL AND p_case_id IS NOT NULL tHeN','eNd cAsE;'));
+rejects('lowercase false WHILE wrapper is rejected',s=>wrapsForwardControl(s,'while false loop','end loop;'));
+rejects('mixed-case contradictory WHILE wrapper is rejected',s=>wrapsForwardControl(
+  s,'wHiLe p_case_id IS NULL AND p_case_id IS NOT NULL lOoP','eNd lOoP;'));
+rejects('lowercase empty integer FOR wrapper is rejected',s=>wrapsForwardControl(s,'for i in 1..0 loop','end loop;'));
+rejects('mixed-case empty integer FOR wrapper is rejected',s=>wrapsForwardControl(s,'FoR i In 1..0 LoOp','EnD LoOp;'));
+rejects('lowercase empty FOREACH wrapper is rejected',s=>wrapsForwardControl(
+  s,'foreach who in array ARRAY[]::text[] loop','end loop;'));
+rejects('mixed-case empty FOREACH wrapper is rejected',s=>wrapsForwardControl(
+  s,'FoReAcH who In ArRaY ARRAY[]::text[] LoOp','EnD LoOp;'));
+rejects('lowercase early EXIT loop is rejected',s=>wrapsForwardControl(s,'loop exit;','end loop;'));
+rejects('mixed-case exception swallowing is rejected',s=>wrapsForwardControl(
+  s,'bEgIn','eXcEpTiOn WhEn OtHeRs ThEn NULL; eNd;'));
+rejects('comment-separated mixed-case IF wrapper is rejected',s=>wrapsForwardControl(
+  s,'iF/*control boundary*/ false tHeN','eNd/*control boundary*/iF;'));
+rejects('comment-separated mixed-case exception swallowing is rejected',s=>wrapsForwardControl(
+  s,'bEgIn','eXcEpTiOn/*control boundary*/WhEn OtHeRs ThEn NULL; eNd;'));
+rejects('mixed-case ELSE before forward call is rejected',s=>s.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  'NULL; eLsE forward_result:=build_control.forward_recover_coordinator(p);'));
+rejects('mixed-case ELSIF before forward call is rejected',s=>s.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  'NULL; eLsIf false tHeN forward_result:=build_control.forward_recover_coordinator(p);'));
+rejects('mixed-case ELSE before durable handoff is rejected',s=>s.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  'eLsE NULL; INSERT INTO build_execution.recovery_handoff_links'));
+rejects('mixed-case ELSIF before durable handoff is rejected',s=>s.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  'eLsIf false tHeN INSERT INTO build_execution.recovery_handoff_links'));
+rejects('comment-adjacent ELSIF before forward call is rejected',s=>s.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  'NULL; eLsIf/*control boundary*/ false tHeN forward_result:=build_control.forward_recover_coordinator(p);'));
+rejects('comment-adjacent ELSE before durable handoff is rejected',s=>s.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  'eLsE/*control boundary*/ NULL; INSERT INTO build_execution.recovery_handoff_links'));
+const quotedCommentSmuggleBeforeCall=(source,active)=>source.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  `PERFORM '/*'; ${active}; PERFORM '*/'; forward_result:=build_control.forward_recover_coordinator(p);`);
+const quotedCommentSmuggleBeforeHandoff=(source,active)=>source.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  `PERFORM '/*'; ${active}; PERFORM '*/'; INSERT INTO build_execution.recovery_handoff_links`);
+rejects('quoted comment markers cannot hide ELSE before forward call',s=>quotedCommentSmuggleBeforeCall(s,'eLsE NULL'));
+rejects('quoted comment markers cannot hide ELSIF before forward call',s=>quotedCommentSmuggleBeforeCall(s,'eLsIf false tHeN NULL'));
+rejects('quoted comment markers cannot hide RETURN before forward call',s=>quotedCommentSmuggleBeforeCall(s,"rEtUrN 'stale'"));
+rejects('quoted comment markers cannot hide ELSE before durable handoff',s=>quotedCommentSmuggleBeforeHandoff(s,'eLsE NULL'));
+rejects('quoted comment markers cannot hide ELSIF before durable handoff',s=>quotedCommentSmuggleBeforeHandoff(s,'eLsIf false tHeN NULL'));
+test('true block comment before forward call remains inert',()=>validateSql(sql.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  '/* eLsE rEtUrN hidden only in a real comment */ forward_result:=build_control.forward_recover_coordinator(p);')));
+test('true block comment before durable handoff remains inert',()=>validateSql(sql.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  '/* eLsIf false tHeN hidden only in a real comment */ INSERT INTO build_execution.recovery_handoff_links')));
+const escapeStringSmuggleBeforeCall=(source,active)=>source.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  `PERFORM E'x\\'y'; ${active}; PERFORM E'a\\'b'; forward_result:=build_control.forward_recover_coordinator(p);`);
+const escapeStringSmuggleBeforeHandoff=(source,active)=>source.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  `PERFORM E'x\\'y'; ${active}; PERFORM E'a\\'b'; INSERT INTO build_execution.recovery_handoff_links`);
+rejects('escape strings cannot hide ELSE before forward call',s=>escapeStringSmuggleBeforeCall(s,'eLsE NULL'));
+rejects('escape strings cannot hide ELSIF before forward call',s=>escapeStringSmuggleBeforeCall(s,'eLsIf false tHeN NULL'));
+rejects('escape strings cannot hide RETURN before forward call',s=>escapeStringSmuggleBeforeCall(s,'rEtUrN NULL'));
+rejects('escape strings cannot hide ELSE before durable handoff',s=>escapeStringSmuggleBeforeHandoff(s,'eLsE NULL'));
+rejects('escape strings cannot hide ELSIF before durable handoff',s=>escapeStringSmuggleBeforeHandoff(s,'eLsIf false tHeN NULL'));
+test('benign escape string control words remain inert',()=>validateSql(sql.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  `PERFORM E'x\\' ELSE RETURN /* still literal */ y'; forward_result:=build_control.forward_recover_coordinator(p);`)));
+test('benign doubled quoted identifier control words remain inert',()=>validateSql(sql.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  'PERFORM 1 AS "ELSE""RETURN"; forward_result:=build_control.forward_recover_coordinator(p);')));
+test('benign nested block-comment control words remain inert',()=>validateSql(sql.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  '/* outer /* ELSE */ RETURN */ forward_result:=build_control.forward_recover_coordinator(p);')));
+test('benign tagged-dollar control words remain inert',()=>validateSql(sql.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  'PERFORM $control$ ELSE RETURN /* literal */ $control$; forward_result:=build_control.forward_recover_coordinator(p);')));
+rejects('embedded tagged identifier delimiters cannot hide ELSE before forward call',s=>s.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  'PERFORM 1 AS foo$smuggle$; eLsE NULL; PERFORM 1 AS bar$smuggle$; forward_result:=build_control.forward_recover_coordinator(p);'));
+rejects('embedded tagged identifier delimiters cannot hide ELSIF before durable handoff',s=>s.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  'PERFORM 1 AS foo$smuggle$; eLsIf false tHeN NULL; PERFORM 1 AS bar$smuggle$; INSERT INTO build_execution.recovery_handoff_links'));
+rejects('non-ASCII identifier delimiters cannot hide ELSE before forward call',s=>s.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  'PERFORM 1 AS café$smuggle$; eLsE NULL; PERFORM 1 AS thé$smuggle$; forward_result:=build_control.forward_recover_coordinator(p);'));
+test('dollar-bearing identifier alias remains ordinary code',()=>validateSql(sql.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  'PERFORM 1 AS foo$ordinary$; forward_result:=build_control.forward_recover_coordinator(p);')));
+test('whitespace-separated untagged dollar literal remains inert',()=>validateSql(sql.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  ()=>'PERFORM $$ ELSE RETURN /* literal */ $$; forward_result:=build_control.forward_recover_coordinator(p);')));
+rejects('post-guard successor rewrite is rejected',s=>s.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  "forward_result:=jsonb_set(forward_result,'{successor_lease_id}',to_jsonb(c.prior_lease_id)); INSERT INTO build_execution.recovery_handoff_links"));
+rejects('post-guard receipt-hash deletion is rejected',s=>s.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  "forward_result:=forward_result-'result_sha256'; INSERT INTO build_execution.recovery_handoff_links"));
+rejects('post-guard second forward recovery call is rejected',s=>s.replace(
+  'INSERT INTO build_execution.recovery_handoff_links',
+  'PERFORM build_control.forward_recover_coordinator(p); INSERT INTO build_execution.recovery_handoff_links'));
+const dollarTaggedApparentProof=(s,tag)=>{
+  const start=s.indexOf('forward_result:=build_control.forward_recover_coordinator(p);');
+  const endMarker="RETURN forward_result->>'successor_lease_id';";
+  const end=s.indexOf(endMarker,start)+endMarker.length;
+  const apparentProof=s.slice(start,end);
+  return s.slice(0,start)+`PERFORM $${tag}$${apparentProof}$${tag}$; RETURN c.prior_lease_id;`+s.slice(end);
+};
+rejects('Unicode-letter dollar-tagged apparent proof cannot replace active receipt path',s=>dollarTaggedApparentProof(s,'é'));
+rejects('emoji dollar-tagged apparent proof cannot replace active receipt path',s=>dollarTaggedApparentProof(s,'😀'));
+rejects('combining-mark dollar-tagged apparent proof cannot replace active receipt path',s=>dollarTaggedApparentProof(s,'á'));
+rejects('non-ASCII-digit dollar-tagged apparent proof cannot replace active receipt path',s=>dollarTaggedApparentProof(s,'١'));
+test('whitespace-separated Unicode tagged-dollar literal remains inert',()=>validateSql(sql.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  ()=>'PERFORM $確認$ ELSE RETURN /* literal */ $確認$; forward_result:=build_control.forward_recover_coordinator(p);')));
+test('high-byte PostgreSQL dollar tags remain inert',()=>validateSql(sql.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  ()=>'PERFORM $😀$ ELSE RETURN $😀$; PERFORM $á$ ELSIF $á$; PERFORM $١$ RETURN $١$; forward_result:=build_control.forward_recover_coordinator(p);')));
+test('untagged dollar-quoted forward-call decoy is ignored',()=>validateSql(sql.replace(
+  'forward_result:=build_control.forward_recover_coordinator(p);',
+  ()=>'PERFORM $$forward_result:=build_control.forward_recover_coordinator(p);$$; forward_result:=build_control.forward_recover_coordinator(p);')));
 
 test('database test rejects catch-all exception swallowing',()=>assert.throws(()=>validateDbTests(dbTests+'\nDO $$ BEGIN NULL; EXCEPTION WHEN OTHERS THEN NULL; END $$;')));
 test('database test rejects placeholder success',()=>assert.throws(()=>validateDbTests(dbTests+'\nSELECT pg_temp.assert_true(true,\'placeholder\');')));
