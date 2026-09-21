@@ -19,9 +19,9 @@ export function assertSafeTarget(raw,env=process.env){
 export function assertSafeAuxiliaryTarget(raw,primaryRaw,env=process.env){
   if(env.CTRL006_DISPOSABLE_DATABASE!=='YES'||env.CTRL006_ISOLATED_CLUSTER!=='YES')throw Error('explicit disposable isolated target required');
   const u=new URL(raw),primary=new URL(assertSafeTarget(primaryRaw,env));
-  if(u.protocol!=='postgresql:'||!['127.0.0.1','localhost','::1'].includes(u.hostname))throw Error('CTRL005 proof target must be loopback PostgreSQL');
-  if(u.username!=='postgres'||u.password||u.pathname!=='/ctrl006_ci')throw Error('CTRL005 proof target must be postgres on exact disposable ctrl006_ci database');
-  if(u.search||u.hash||u.hostname!==primary.hostname||!u.port||!primary.port||u.port===primary.port)throw Error('CTRL005 proof target must be an exact distinct isolated PostgreSQL cluster');
+  if(u.protocol!=='postgresql:'||!['127.0.0.1','localhost','::1'].includes(u.hostname))throw Error('predecessor proof target must be loopback PostgreSQL');
+  if(u.username!=='postgres'||u.password||u.pathname!=='/ctrl006_ci')throw Error('predecessor proof target must be postgres on exact disposable ctrl006_ci database');
+  if(u.search||u.hash||u.hostname!==primary.hostname||!u.port||!primary.port||u.port===primary.port)throw Error('predecessor proof target must be an exact distinct isolated PostgreSQL cluster');
   return u.toString();
 }
 
@@ -79,25 +79,24 @@ export async function main(){
   ];
   const vars=Object.fromEntries(migrations.map((file,index)=>[`ctrl00${index+1}_migration_sha256`,sha(file)]));
   vars.ctrl003f_migration_sha256=sha('db/migrations/005a_build_control_forward_coordinator_recovery.sql');
+  const predecessorUrl=assertSafeAuxiliaryTarget(process.env.PREDECESSOR_TEST_DATABASE_URL??'',url,process.env);
+  psql(predecessorUrl,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});
+  marker(psql(predecessorUrl,'db/tests/001_ctrl001.sql'),'ctrl001-sql-tests-ok');
+  psql(predecessorUrl,'db/bootstrap/bootstrap_ctrl002.psql',vars);
+  marker(psql(predecessorUrl,'db/tests/002_ctrl002.sql'),'ctrl002-sql-tests-ok');
+  psql(predecessorUrl,'db/bootstrap/bootstrap_ctrl003.psql',vars);
+  marker(psql(predecessorUrl,'db/tests/003_ctrl003.sql'),'ctrl003-sql-tests-ok');
+  psql(predecessorUrl,'db/bootstrap/bootstrap_ctrl004.psql',vars);
+  marker(psql(predecessorUrl,'db/tests/ctrl004_setup.sql'),'ctrl004-setup-ok');
+  marker(psql(predecessorUrl,'db/tests/004_ctrl004.sql'),'ctrl004-adversarial-sql-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});
-  marker(psql(url,'db/tests/001_ctrl001.sql'),'ctrl001-sql-tests-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl002.psql',vars);
-  marker(psql(url,'db/tests/002_ctrl002.sql'),'ctrl002-sql-tests-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl003.psql',vars);
-  marker(psql(url,'db/tests/003_ctrl003.sql'),'ctrl003-sql-tests-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl004.psql',vars);
-  marker(psql(url,'db/tests/ctrl004_setup.sql'),'ctrl004-setup-ok');
-  marker(psql(url,'db/tests/004_ctrl004.sql'),'ctrl004-adversarial-sql-ok');
   psql(url,'db/bootstrap/bootstrap_ctrl005.psql',vars);
-  const ctrl005Url=assertSafeAuxiliaryTarget(process.env.CTRL005_TEST_DATABASE_URL??'',url,process.env);
-  psql(ctrl005Url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});
-  psql(ctrl005Url,'db/bootstrap/bootstrap_ctrl002.psql',vars);
-  psql(ctrl005Url,'db/bootstrap/bootstrap_ctrl003.psql',vars);
-  psql(ctrl005Url,'db/bootstrap/bootstrap_ctrl004.psql',vars);
-  psql(ctrl005Url,'db/bootstrap/bootstrap_ctrl005.psql',vars);
-  marker(psql(ctrl005Url,'db/tests/ctrl004_setup.sql'),'ctrl004-setup-ok');
-  marker(psql(ctrl005Url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok');
-  marker(psql(ctrl005Url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');
+  marker(psql(url,'db/tests/ctrl004_setup.sql'),'ctrl004-setup-ok');
+  marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok');
+  marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');
   marker(psql(url,'db/bootstrap/bootstrap_ctrl003_forward_recovery.psql',vars),'ctrl003f-bootstrap-ok');
   marker(psql(url,'db/tests/ctrl006_absent.sql'),'ctrl006-absent-ok');
   const failure=spawnSync('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,
