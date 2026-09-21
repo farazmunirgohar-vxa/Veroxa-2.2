@@ -87,11 +87,17 @@ SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
 const wrongRouteHashHarness=`SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
   'harness identity owns wrong-route handoff hash');`;
 const concurrentHashHarness=`RESET SESSION AUTHORIZATION;
-SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
-  'harness identity owns concurrent reconciliation hash');`;
+DO $identity$ BEGIN
+  IF current_user='ctrl004_test_actor' THEN
+    RAISE EXCEPTION 'harness identity owns concurrent reconciliation hash' USING ERRCODE='42501';
+  END IF;
+END $identity$;`;
 const concurrentActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
-SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
-  'actor identity restored before concurrent reconciliation mutation');`;
+DO $identity$ BEGIN
+  IF current_user<>'ctrl004_test_actor' THEN
+    RAISE EXCEPTION 'actor identity restored before concurrent reconciliation mutation' USING ERRCODE='42501';
+  END IF;
+END $identity$;`;
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 
 test('exact CTRL006 source candidate validates',()=>{

@@ -509,9 +509,9 @@ export function validateDbTests(source){
   if(lockDriftPrivateRead<driftDenial || wrongRouteHandoffDraft<lockDriftPrivateRead || wrongRouteHandoffHash<wrongRouteHandoffDraft || wrongRouteHashHarness<wrongRouteHandoffHash || wrongRouteHandoffActor<wrongRouteHashHarness || wrongRouteHandoffCall<wrongRouteHandoffActor)
     throw Error('wrong-route handoff hash must run under harness identity before actor handoff denial proof');
   const concurrentReadback=compact.indexOf("record_action_target_readback(:'case_id','NOT_APPLIED',repeat('7',64), 'recovery-event:ctrl006-concurrent-readback')");
-  const concurrentHashHarness=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns concurrent reconciliation hash')",concurrentReadback);
+  const concurrentHashHarness=compact.indexOf("RESET SESSION AUTHORIZATION; DO $identity$ BEGIN IF current_user='ctrl004_test_actor' THEN RAISE EXCEPTION 'harness identity owns concurrent reconciliation hash' USING ERRCODE='42501'; END IF; END $identity$",concurrentReadback);
   const concurrentHash=compact.indexOf("build_execution.sha256_json(:'reconciliation_draft'::jsonb-'callback_request_sha256')",concurrentHashHarness);
-  const concurrentActor=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored before concurrent reconciliation mutation')",concurrentHash);
+  const concurrentActor=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; DO $identity$ BEGIN IF current_user<>'ctrl004_test_actor' THEN RAISE EXCEPTION 'actor identity restored before concurrent reconciliation mutation' USING ERRCODE='42501'; END IF; END $identity$",concurrentHash);
   const concurrentMutation=compact.indexOf("build_execution.reconcile_uncertain_action(:'case_id',:'reconciliation_payload'::jsonb) reconciliation_sha",concurrentActor);
   if(concurrentReadback<0 || concurrentHashHarness<concurrentReadback || concurrentHash<concurrentHashHarness || concurrentActor<concurrentHash || concurrentMutation<concurrentActor)
     throw Error('concurrent reconciliation hash must run under harness identity before actor mutation');
