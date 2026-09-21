@@ -291,6 +291,9 @@ export function validateRunner(source){
   required(live,[
     "CTRL006_DISPOSABLE_DATABASE!=='YES'","CTRL006_ISOLATED_CLUSTER!=='YES'",
     "u.pathname!=='/ctrl006_ci'","!['127.0.0.1','localhost','::1'].includes(u.hostname)",
+    "assertSafeAuxiliaryTarget","u.pathname!=='/ctrl006_ctrl005_ci'",
+    "ctrl005Target.pathname='/ctrl006_ctrl005_ci'",
+    "u.hostname!==primary.hostname||u.port!==primary.port",
     "PSQLRC:'/dev/null'","statement_timeout=45000","lock_timeout=15000",
     "db/tests/ctrl006_absent.sql","db/bootstrap/bootstrap_ctrl006.psql",
     "db/tests/006_ctrl006.sql","db/tests/ctrl006_recovery_setup.sql",
@@ -307,8 +310,9 @@ export function validateRunner(source){
     "marker(psql(url,'db/tests/002_ctrl002.sql'),'ctrl002-sql-tests-ok')",
     "marker(psql(url,'db/tests/003_ctrl003.sql'),'ctrl003-sql-tests-ok')",
     "marker(psql(url,'db/tests/004_ctrl004.sql'),'ctrl004-adversarial-sql-ok')",
-    "marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok')",
-    "marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok')",
+    "'CREATE DATABASE ctrl006_ctrl005_ci TEMPLATE template0 ENCODING \\'UTF8\\''",
+    "marker(psql(ctrl005Url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok')",
+    "marker(psql(ctrl005Url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok')",
     "const ctrl006=psql(url,'db/tests/006_ctrl006.sql')",
     'ctrl006-runner-guard-ok','ctrl006-postgres-ok'
   ],'runner');
@@ -317,8 +321,9 @@ export function validateRunner(source){
     "db/bootstrap/bootstrap_ctrl002.psql","db/tests/002_ctrl002.sql",
     "db/bootstrap/bootstrap_ctrl003.psql","db/tests/003_ctrl003.sql",
     "db/bootstrap/bootstrap_ctrl004.psql","db/tests/ctrl004_setup.sql","db/tests/004_ctrl004.sql",
-    "db/bootstrap/bootstrap_ctrl005.psql","marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok')",
-    "marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok')",
+    "db/bootstrap/bootstrap_ctrl005.psql","'CREATE DATABASE ctrl006_ctrl005_ci TEMPLATE template0 ENCODING \\'UTF8\\''",
+    "marker(psql(ctrl005Url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok')",
+    "marker(psql(ctrl005Url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok')",
     "db/bootstrap/bootstrap_ctrl003_forward_recovery.psql","db/tests/ctrl006_absent.sql",
     "const failure=spawnSync","const ctrl006=psql(url,'db/tests/006_ctrl006.sql')"
   ];
