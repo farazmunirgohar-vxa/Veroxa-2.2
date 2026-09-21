@@ -156,6 +156,12 @@ SELECT pg_temp.assert_true(
   build_control.ctrl006_recovery_snapshot(:'old_lease_id')->>'event_kind'='released'
   AND build_control.ctrl006_recovery_snapshot(:'old_lease_id')->'remaining_budget'='null'::jsonb,
   'accepted closeout exposes terminal released head with no checkpoint-only budget');
+SELECT jsonb_build_object('execution_attempt_id',(:'live_snapshot'::jsonb)->>'execution_attempt_id',
+  'outbox_id',:'recovered_outbox_id','event_id',:'recovered_event_id','event_sha256',:'recovered_event_sha256',
+  'successor_task_id',:'recovered_successor_task_id','successor_task_version',(:'recovered_successor_task_version')::integer,
+  'receipt_sha256',repeat('5',64),'request_sha256','PENDING') successor_handoff_draft \gset
+SELECT jsonb_set(:'successor_handoff_draft'::jsonb,'{request_sha256}',
+  to_jsonb(build_execution.sha256_json(:'successor_handoff_draft'::jsonb-'request_sha256'))) successor_handoff \gset
 SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
   'actor identity restored before recovery mutations');
@@ -169,12 +175,6 @@ SELECT build_execution.append_recovery_event(:'successor_case_id',jsonb_build_ob
   'subject_id','BASELINE-CTRL006-SUCCESSOR','subject_sha256',(:'live_snapshot'::jsonb)->>'execution_candidate_sha256'));
 SELECT pg_temp.assert_true(build_execution.recovery_case_ready(:'successor_case_id'),
   'accepted passed head makes exact successor recovery reachable');
-SELECT jsonb_build_object('execution_attempt_id',(:'live_snapshot'::jsonb)->>'execution_attempt_id',
-  'outbox_id',:'recovered_outbox_id','event_id',:'recovered_event_id','event_sha256',:'recovered_event_sha256',
-  'successor_task_id',:'recovered_successor_task_id','successor_task_version',(:'recovered_successor_task_version')::integer,
-  'receipt_sha256',repeat('5',64),'request_sha256','PENDING') successor_handoff_draft \gset
-SELECT jsonb_set(:'successor_handoff_draft'::jsonb,'{request_sha256}',
-  to_jsonb(build_execution.sha256_json(:'successor_handoff_draft'::jsonb-'request_sha256'))) successor_handoff \gset
 SAVEPOINT successor_receipt_crash;
 SELECT build_execution.complete_recovered_successor_handoff(:'successor_case_id',:'successor_handoff'::jsonb);
 ROLLBACK TO SAVEPOINT successor_receipt_crash;
