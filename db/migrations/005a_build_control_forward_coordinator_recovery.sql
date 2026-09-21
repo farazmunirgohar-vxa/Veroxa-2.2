@@ -316,7 +316,7 @@ BEGIN
     p->>'idempotency_key',p->>'request_sha256')::text,'UTF8')),'hex');
   PERFORM build_control.coordinator_append_event(old_lease.lease_id,'superseded',
     'coord-event:forward-supersede:'||substr(new_lease_id,13),
-    encode(sha256(convert_to('forward:'||p->>'request_sha256','UTF8')),'hex'),old_head.expires_at);
+    encode(sha256(convert_to('forward:'||(p->>'request_sha256'),'UTF8')),'hex'),old_head.expires_at);
   INSERT INTO build_control.coordinator_leases(
     lease_id,leader_lease_id,resume_from_lease_id,program_id,wave_id,control_epoch,
     task_id,task_version,attempt_id,coordinator_id,runtime_generation,leader_fence_token,

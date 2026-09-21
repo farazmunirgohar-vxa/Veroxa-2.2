@@ -52,6 +52,7 @@ const mutations=[
   ['trust request hash',s=>s.replace("IF p->>'request_sha256'<>expected_request_sha","IF p->>'request_sha256'=expected_request_sha")],
   ['omit lease replay binding',s=>s.replace("OR prior.lease_seconds<>(p->>'lease_seconds')::integer",'')],
   ['wrong lease acquisition namespace',s=>s.replace("lease_acquisition_key:='coord-acquire:forward:'||expected_request_sha","lease_acquisition_key:='coord-forward-recover:'||expected_request_sha")],
+  ['unsafe request digest concatenation precedence',s=>s.replace("'forward:'||(p->>'request_sha256')","'forward:'||p->>'request_sha256'")],
   ['unbound lease acquisition key',s=>s.replace("OR prior.lease_acquisition_key<>lease_acquisition_key",'')],
   ['insert forward key into inherited lease',s=>s.replace("revision.lock_set_sha256,lease_acquisition_key,p->>'request_sha256','resume'","revision.lock_set_sha256,p->>'idempotency_key',p->>'request_sha256','resume'")],
   ['round capacity',s=>s.replace("OR p->>'capacity_units' !~ '^[1-9][0-9]*$'",'')],
