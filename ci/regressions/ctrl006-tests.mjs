@@ -38,6 +38,8 @@ test('database matrix rejects recovery mutation without restored actor authoriza
   dbTests.replace(
     "SET SESSION AUTHORIZATION ctrl004_test_actor;\nSELECT pg_temp.assert_true(current_user='ctrl004_test_actor',\n  'actor identity restored before recovery mutations');\n",
     ''))));
+test('database matrix rejects missing terminal released-head proof',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace('accepted closeout exposes terminal released head with no checkpoint-only budget','terminal head unchecked'))));
 test('catalog readback validates',()=>assert.equal(validateCatalogReadback(read('db/tests/ctrl006_catalog_readback.sql')),true));
 test('runner validates',()=>assert.equal(validateRunner(read('scripts/test-ctrl006-postgres.mjs')),true));
 test('runner target safety rejects unsafe destinations',()=>{
@@ -61,6 +63,8 @@ rejects('old owner release requirement removal is rejected',s=>s.replaceAll("eve
 rejects('baseline confirmation requirement removal is rejected',s=>s.replaceAll("event_kind='BASELINE_CONFIRMED'","event_kind='FAILURE_OBSERVED'"));
 rejects('stale dependency check removal is rejected',s=>s.replace("snapshot->>'current_dependency_sha256' IS DISTINCT FROM c.dependency_sha256","false"));
 rejects('stale task head check removal is rejected',s=>s.replace("snapshot->>'task_head_version')::integer IS DISTINCT FROM c.original_task_version","false"));
+rejects('non-successor budget freshness cannot be weakened',s=>s.replace("c.disposition<>'COMPLETE_SUCCESSOR_HANDOFF'","false"));
+rejects('successor readiness requires accepted released lease head',s=>s.replace("snapshot->>'event_kind' IS DISTINCT FROM 'released'","false"));
 rejects('revocation check removal is rejected',s=>s.replaceAll("coalesce((snapshot->>'revoked')::boolean,true)","false"));
 rejects('paused-writer check removal is rejected',s=>s.replaceAll("coalesce(snapshot->>'event_kind' NOT IN ('drain','fence'),true)","false"));
 rejects('authenticated reviewer independence guard removal is rejected',s=>s.replace('c.actor_principal_id=who','false'));
