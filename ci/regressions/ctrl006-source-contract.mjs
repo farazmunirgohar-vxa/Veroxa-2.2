@@ -414,6 +414,15 @@ export function validateDbTests(source){
     'actor identity restored after event-rollback private evidence inspection',
     'harness identity owns deterministic fingerprint derivation',
     'actor identity restored before deterministic recovery mutations',
+    'harness identity owns deterministic review binding hash',
+    'attestor identity restored before deterministic review event',
+    'harness identity owns changed reconciliation hash',
+    'actor identity restored before changed reconciliation denial',
+    'harness identity owns drift resume hash',
+    'actor identity restored before drift denial',
+    'harness identity owns wrong-route handoff hash',
+    'harness identity owns concurrent reconciliation hash',
+    'actor identity restored before concurrent reconciliation mutation',
     'accepted closeout exposes terminal released head with no checkpoint-only budget',
     "'coord-event:ctrl006-freeze-recovery-input'",
     "build_control.checkpoint_coordinator_lease(",
@@ -470,13 +479,49 @@ export function validateDbTests(source){
   const deterministicMutation=compact.indexOf("build_execution.open_recovery_case(:'deterministic_payload'::jsonb) deterministic_case \\gset",deterministicActor);
   if(deterministicHarness<0 || deterministicFingerprint<deterministicHarness || deterministicRequest<deterministicFingerprint || deterministicActor<deterministicRequest || deterministicMutation<deterministicActor)
     throw Error('deterministic fingerprint derivation must run under harness identity before actor recovery mutations resume');
+  const deterministicRepairEvent=compact.indexOf("'event_kind','CHILD_REPAIR_RECORDED','idempotency_key','recovery-event:ctrl006-deterministic-repair'",deterministicMutation);
+  const deterministicReviewHarness=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_attestor', 'harness identity owns deterministic review binding hash')",deterministicRepairEvent);
+  const deterministicReviewHash=compact.indexOf("build_execution.sha256_json(jsonb_build_object( 'recovery_case_id',:'deterministic_case','reviewer_principal_id','PRINCIPAL-TEST-ATTESTOR'",deterministicReviewHarness);
+  const deterministicReviewAttestor=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_attestor; SELECT pg_temp.assert_true(current_user='ctrl004_test_attestor', 'attestor identity restored before deterministic review event')",deterministicReviewHash);
+  const deterministicReviewEvent=compact.indexOf("build_execution.append_recovery_event(:'deterministic_case',jsonb_build_object( 'event_kind','CHILD_REVIEW_ACCEPTED'",deterministicReviewAttestor);
+  if(deterministicRepairEvent<deterministicMutation || deterministicReviewHarness<deterministicRepairEvent || deterministicReviewHash<deterministicReviewHarness || deterministicReviewAttestor<deterministicReviewHash || deterministicReviewEvent<deterministicReviewAttestor)
+    throw Error('deterministic review binding hash must run under harness identity before authenticated attestor submission');
+  const exactReconciliationReplay=compact.indexOf("build_execution.reconcile_uncertain_action(:'case_id',:'reconciliation_payload'::jsonb)=:'reconciliation_sha','exact reconciliation replay'",deterministicReviewEvent);
+  const changedReconciliationHarness=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns changed reconciliation hash')",exactReconciliationReplay);
+  const changedReconciliationHash=compact.indexOf("build_execution.sha256_json(jsonb_set(:'reconciliation_payload'::jsonb, '{settlement_receipt_sha256}',to_jsonb(repeat('f',64)))-'callback_request_sha256')",changedReconciliationHarness);
+  const changedReconciliationActor=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored before changed reconciliation denial')",changedReconciliationHash);
+  const changedReconciliationDenial=compact.indexOf("'case_id',:'changed_reconciliation'),'changed action reconciliation replay'",changedReconciliationActor);
+  if(exactReconciliationReplay<deterministicReviewEvent || changedReconciliationHarness<exactReconciliationReplay || changedReconciliationHash<changedReconciliationHarness || changedReconciliationActor<changedReconciliationHash || changedReconciliationDenial<changedReconciliationActor)
+    throw Error('changed reconciliation hash must run under harness identity before actor denial proof');
+  const baseResumeHash=compact.indexOf("build_execution.sha256_json(:'resume_draft'::jsonb-'request_sha256')",changedReconciliationDenial);
+  const driftResumeHarness=compact.indexOf("SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns drift resume hash')",baseResumeHash);
+  const driftResumeHash=compact.indexOf("build_execution.sha256_json(jsonb_set(:'resume_payload'::jsonb,'{new_lock_claims}'",driftResumeHarness);
+  const driftDenialActor=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored before drift denial')",driftResumeHash);
+  const driftDenial=compact.indexOf("'case_id',:'drift_resume'),'new lock claims do not equal frozen recovery lock set'",driftDenialActor);
+  if(baseResumeHash<changedReconciliationDenial || driftResumeHarness<baseResumeHash || driftResumeHash<driftResumeHarness || driftDenialActor<driftResumeHash || driftDenial<driftDenialActor)
+    throw Error('drift resume hash must run under harness identity before actor denial proof');
+  const lockDriftPrivateRead=compact.indexOf("NOT EXISTS(SELECT FROM build_execution.recovery_handoff_links WHERE recovery_case_id=:'case_id'),'lock-set drift blocks recovery resume'",driftDenial);
+  const wrongRouteHandoffDraft=compact.indexOf("'successor_task_version',1,'receipt_sha256',repeat('2',64),'request_sha256','PENDING') wrong_route_handoff_draft",lockDriftPrivateRead);
+  const wrongRouteHandoffHash=compact.indexOf("build_execution.sha256_json(:'wrong_route_handoff_draft'::jsonb-'request_sha256')",wrongRouteHandoffDraft);
+  const wrongRouteHashHarness=compact.indexOf("SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns wrong-route handoff hash')",wrongRouteHandoffHash);
+  const wrongRouteHandoffActor=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored after lock-drift private evidence inspection')",wrongRouteHashHarness);
+  const wrongRouteHandoffCall=compact.indexOf("'case_id',:'wrong_route_handoff'::jsonb),'recovery case is not ready for successor handoff'",wrongRouteHandoffActor);
+  if(lockDriftPrivateRead<driftDenial || wrongRouteHandoffDraft<lockDriftPrivateRead || wrongRouteHandoffHash<wrongRouteHandoffDraft || wrongRouteHashHarness<wrongRouteHandoffHash || wrongRouteHandoffActor<wrongRouteHashHarness || wrongRouteHandoffCall<wrongRouteHandoffActor)
+    throw Error('wrong-route handoff hash must run under harness identity before actor handoff denial proof');
+  const concurrentReadback=compact.indexOf("record_action_target_readback(:'case_id','NOT_APPLIED',repeat('7',64), 'recovery-event:ctrl006-concurrent-readback')");
+  const concurrentHashHarness=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns concurrent reconciliation hash')",concurrentReadback);
+  const concurrentHash=compact.indexOf("build_execution.sha256_json(:'reconciliation_draft'::jsonb-'callback_request_sha256')",concurrentHashHarness);
+  const concurrentActor=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored before concurrent reconciliation mutation')",concurrentHash);
+  const concurrentMutation=compact.indexOf("build_execution.reconcile_uncertain_action(:'case_id',:'reconciliation_payload'::jsonb) reconciliation_sha",concurrentActor);
+  if(concurrentReadback<0 || concurrentHashHarness<concurrentReadback || concurrentHash<concurrentHashHarness || concurrentActor<concurrentHash || concurrentMutation<concurrentActor)
+    throw Error('concurrent reconciliation hash must run under harness identity before actor mutation');
   let sessionIdentity='harness';
   for(const raw of live.replace(/\\gset\b/g,';').split(';')){
     const statement=raw.trim();
     const setAuthorization=statement.match(/^SET\s+SESSION\s+AUTHORIZATION\s+([a-z_][a-z0-9_]*)$/i);
     if(setAuthorization){sessionIdentity=setAuthorization[1].toLowerCase();continue;}
     if(/^RESET\s+SESSION\s+AUTHORIZATION$/i.test(statement)){sessionIdentity='harness';continue;}
-    if(sessionIdentity!=='harness' && /\bbuild_execution\.(?:ctrl006_failure_fingerprint|ctrl006_case_request_sha)\s*\(/i.test(statement))
+    if(sessionIdentity!=='harness' && /\bbuild_execution\.(?:ctrl006_failure_fingerprint|ctrl006_case_request_sha|sha256_json)\s*\(/i.test(statement))
       throw Error(`private recovery identity derivation under restricted session identity: ${sessionIdentity}`);
     if(sessionIdentity!=='harness' && /\bFROM\s+build_execution\.(?:recovery_cases|recovery_events|action_reconciliations|recovery_handoff_links|successor_outbox_receipts)\b/i.test(statement))
       throw Error(`private recovery evidence read under restricted session identity: ${sessionIdentity}`);
