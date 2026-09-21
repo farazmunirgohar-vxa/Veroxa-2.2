@@ -8,9 +8,14 @@ import {validateMigration,validateBootstrap,validateRunner,validateSource} from 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const sql=read('db/migrations/005a_build_control_forward_coordinator_recovery.sql');
+const bootstrap=read('db/bootstrap/bootstrap_ctrl003_forward_recovery.psql');
 test('exact candidate preserves accepted baseline',()=>assert.ok(validateSource(root)));
 test('migration surface is valid',()=>assert.equal(validateMigration(sql),true));
-test('bootstrap is transactional and checksum-bound',()=>assert.equal(validateBootstrap(read('db/bootstrap/bootstrap_ctrl003_forward_recovery.psql')),true));
+test('bootstrap is transactional and checksum-bound',()=>assert.equal(validateBootstrap(bootstrap),true));
+test('rejects schema-incompatible migration ledger id',()=>assert.throws(()=>validateBootstrap(
+  bootstrap.replaceAll('005_build_control_forward_coordinator_recovery','005a_build_control_forward_coordinator_recovery'))));
+test('rejects a different schema-compatible migration ledger id',()=>assert.throws(()=>validateBootstrap(
+  bootstrap.replaceAll('005_build_control_forward_coordinator_recovery','006_build_control_forward_coordinator_recovery'))));
 test('runner is loopback-only and explicit',()=>assert.equal(validateRunner(read('scripts/test-ctrl003-forward-recovery-postgres.mjs')),true));
 
 const mutations=[
