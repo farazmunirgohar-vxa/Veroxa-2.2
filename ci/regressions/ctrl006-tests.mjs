@@ -61,6 +61,12 @@ SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
 const eventRollbackActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
   'actor identity restored after event-rollback private evidence inspection');`;
+const deterministicHarness=`RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns deterministic fingerprint derivation');`;
+const deterministicActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored before deterministic recovery mutations');`;
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 
 test('exact CTRL006 source candidate validates',()=>{
@@ -108,6 +114,10 @@ test('database matrix rejects event-rollback evidence under actor authorization'
   dbTests.replace(`${eventRollbackHarness}\n`,''))));
 test('database matrix rejects deterministic recovery without restored actor authorization',()=>assert.throws(()=>validateDbTests(
   dbTests.replace(`${eventRollbackActor}\n`,''))));
+test('database matrix rejects deterministic fingerprint derivation under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${deterministicHarness}\n`,''))));
+test('database matrix rejects deterministic mutation without restored actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${deterministicActor}\n`,''))));
 test('catalog readback validates',()=>assert.equal(validateCatalogReadback(read('db/tests/ctrl006_catalog_readback.sql')),true));
 test('runner validates',()=>assert.equal(validateRunner(read('scripts/test-ctrl006-postgres.mjs')),true));
 test('runner target safety rejects unsafe destinations',()=>{

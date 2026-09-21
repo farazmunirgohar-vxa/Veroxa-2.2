@@ -412,6 +412,8 @@ export function validateDbTests(source){
     'actor identity restored after typed-hold private evidence inspection',
     'harness identity owns event-rollback private evidence inspection',
     'actor identity restored after event-rollback private evidence inspection',
+    'harness identity owns deterministic fingerprint derivation',
+    'actor identity restored before deterministic recovery mutations',
     'accepted closeout exposes terminal released head with no checkpoint-only budget',
     "'coord-event:ctrl006-freeze-recovery-input'",
     "build_control.checkpoint_coordinator_lease(",
@@ -461,12 +463,21 @@ export function validateDbTests(source){
   const recoveryResume=compact.indexOf("build_execution.resume_recovery_case(:'case_id',:'resume_payload'::jsonb) resumed_lease_id \\gset",wrongRouteActorRestore);
   if(driftHarness<successorReceiptMutation || driftPrivateRead<driftHarness || driftActorRestore<driftPrivateRead || wrongRouteRollback<driftActorRestore || wrongRouteHarness<wrongRouteRollback || wrongRoutePrivateRead<wrongRouteHarness || wrongRouteActorRestore<wrongRoutePrivateRead || recoveryResume<wrongRouteActorRestore)
     throw Error('lock-drift and wrong-route private evidence must remain harness-only before actor recovery resume');
+  const deterministicHarness=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns deterministic fingerprint derivation')");
+  const deterministicFingerprint=compact.indexOf("build_execution.ctrl006_failure_fingerprint(:'deterministic_seed'::jsonb)",deterministicHarness);
+  const deterministicRequest=compact.indexOf("build_execution.ctrl006_case_request_sha(:'deterministic_fingerprinted'::jsonb)",deterministicFingerprint);
+  const deterministicActor=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored before deterministic recovery mutations')",deterministicRequest);
+  const deterministicMutation=compact.indexOf("build_execution.open_recovery_case(:'deterministic_payload'::jsonb) deterministic_case \\gset",deterministicActor);
+  if(deterministicHarness<0 || deterministicFingerprint<deterministicHarness || deterministicRequest<deterministicFingerprint || deterministicActor<deterministicRequest || deterministicMutation<deterministicActor)
+    throw Error('deterministic fingerprint derivation must run under harness identity before actor recovery mutations resume');
   let sessionIdentity='harness';
   for(const raw of live.replace(/\\gset\b/g,';').split(';')){
     const statement=raw.trim();
     const setAuthorization=statement.match(/^SET\s+SESSION\s+AUTHORIZATION\s+([a-z_][a-z0-9_]*)$/i);
     if(setAuthorization){sessionIdentity=setAuthorization[1].toLowerCase();continue;}
     if(/^RESET\s+SESSION\s+AUTHORIZATION$/i.test(statement)){sessionIdentity='harness';continue;}
+    if(sessionIdentity!=='harness' && /\bbuild_execution\.(?:ctrl006_failure_fingerprint|ctrl006_case_request_sha)\s*\(/i.test(statement))
+      throw Error(`private recovery identity derivation under restricted session identity: ${sessionIdentity}`);
     if(sessionIdentity!=='harness' && /\bFROM\s+build_execution\.(?:recovery_cases|recovery_events|action_reconciliations|recovery_handoff_links|successor_outbox_receipts)\b/i.test(statement))
       throw Error(`private recovery evidence read under restricted session identity: ${sessionIdentity}`);
   }
