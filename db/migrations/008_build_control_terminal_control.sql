@@ -365,7 +365,6 @@ SET search_path=pg_catalog,build_control,build_execution SET row_security=off AS
         OR (p -> format('CTRL-%s',lpad(n::text,3,'0')))->>'verdict'<>'PASS'
         OR (p -> format('CTRL-%s',lpad(n::text,3,'0')))->>'evidence_sha256' !~ '^[0-9a-f]{64}$'
         OR (SELECT count(*) FROM jsonb_object_keys(p -> format('CTRL-%s',lpad(n::text,3,'0'))))<>2)
-    )
     AND p IS NOT DISTINCT FROM build_execution.ctrl008_accepted_pass_evidence()
 $f$;
 
