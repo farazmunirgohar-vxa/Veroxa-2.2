@@ -60,6 +60,8 @@ test('stale proof executes every fenced writer and proves no mutation',()=>{
 });
 test('terminal guardian uses owner-backed Boolean predecessor projections without raw RLS reads',()=>{
   for(const marker of [
+    'GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian',
+    'GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian',
     'GRANT SELECT (task_id,gate_id) ON build_control.task_identities TO veroxa_terminal_guardian',
     'CREATE FUNCTION build_action.ctrl008_action_authority_revoked',
     'CREATE FUNCTION build_execution.ctrl008_wave_terminal_revoked',
@@ -154,6 +156,10 @@ rejected('PUBLIC denial is mandatory','FROM PUBLIC','FROM nobody');
 rejected('issuer boundary is mandatory','TO veroxa_action_issuer','TO PUBLIC');
 rejected('attestor boundary is mandatory','TO veroxa_action_attestor','TO PUBLIC');
 rejected('task identity least-privilege read is mandatory','GRANT SELECT (task_id,gate_id) ON build_control.task_identities TO veroxa_terminal_guardian','GRANT SELECT (task_id) ON build_control.task_identities TO veroxa_terminal_guardian');
+rejected('terminal guardian exact digest helper execution is mandatory','GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian','-- exact digest helper grant removed');
+rejected('terminal guardian digest helper grant cannot be rebound','GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian','GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_execution_guardian');
+rejected('terminal guardian exact key helper execution is mandatory','GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian','-- exact key helper grant removed');
+rejected('terminal guardian exact key helper grant cannot be rebound','GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian','GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_execution_guardian');
 rejected('action revocation owner-backed Boolean is mandatory','CREATE FUNCTION build_action.ctrl008_action_authority_revoked','CREATE FUNCTION build_action.untrusted_action_authority_revoked');
 rejected('guard policy owner-backed Boolean is mandatory','CREATE FUNCTION build_execution.ctrl008_guard_policy_terminal_denied','CREATE FUNCTION build_execution.untrusted_guard_policy_terminal_denied');
 rejected('terminal wave Boolean boundary is mandatory','CREATE FUNCTION build_execution.ctrl008_wave_terminal_revoked','CREATE FUNCTION build_execution.untrusted_wave_terminal_revoked');

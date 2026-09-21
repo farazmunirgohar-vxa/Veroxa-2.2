@@ -1,4 +1,16 @@
 \set ON_ERROR_STOP on
+SET ROLE veroxa_terminal_guardian;
+DO $$
+BEGIN
+  IF build_execution.sha256_json('{"repair":"CTRL008"}'::jsonb)
+      IS DISTINCT FROM '0e1a5006573f485924792c81fc5ac476db8e75e1cc0c19951dfe9fc483bf315f'
+    OR build_execution.exact_keys('{"alpha":1,"beta":2}'::jsonb,ARRAY['alpha','beta']) IS DISTINCT FROM true
+    OR has_any_column_privilege(current_user,'build_action.revocations','SELECT')
+    OR has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT') THEN
+    RAISE EXCEPTION 'terminal guardian exact predecessor helpers execute without raw predecessor access';
+  END IF;
+END $$;
+RESET ROLE;
 DO $$
 DECLARE name text; owner_name text; rls boolean; projection_row record;
 BEGIN
@@ -48,6 +60,8 @@ BEGIN
   -- cross only fixed-search-path owner-backed Boolean functions.
   IF NOT has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','task_id','SELECT')
     OR NOT has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','gate_id','SELECT')
+    OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.sha256_json(jsonb)','EXECUTE')
+    OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.exact_keys(jsonb,text[])','EXECUTE')
     OR NOT has_function_privilege('veroxa_terminal_guardian','build_action.ctrl008_action_authority_revoked(text)','EXECUTE')
     OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_guard_policy_terminal_denied(text)','EXECUTE')
     OR NOT has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)','EXECUTE') THEN
