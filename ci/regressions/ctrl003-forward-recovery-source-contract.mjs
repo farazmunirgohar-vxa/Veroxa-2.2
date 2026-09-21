@@ -127,13 +127,20 @@ export function validateMigration(source){
 
 export function validateBootstrap(source){
   requireAll(source,['BEGIN;','COMMIT;','ROLLBACK;','005a_build_control_forward_coordinator_recovery.sql',
+    "migration_id='005_build_control_forward_coordinator_recovery'",
+    "VALUES('005_build_control_forward_coordinator_recovery'",
     'ctrl003f_migration_sha256','ctrl003f_test_fail_after_migration','ctrl003_forward_recovery_catalog.sql',
     "SELECT 'ctrl003f-bootstrap-ok'"],'bootstrap');
+  const ids=[...source.matchAll(/(?:migration_id=|VALUES\()'([^']+)'/g)].map(match=>match[1]);
+  if(ids.length!==3||ids.some(id=>!/^\d{3}_[a-z0-9_]+$/.test(id))
+    ||ids.some(id=>id!=='005_build_control_forward_coordinator_recovery'))
+    throw Error('bootstrap requires one exact schema-compatible CTRL003F migration id');
   return true;
 }
 export function validateDbSources(sources){
   const all=sources.join('\n');
   requireAll(all,['admit_coordinator_capacity_revision','forward_recover_coordinator',
+    '005_build_control_forward_coordinator_recovery',
     'included zero-cost','revoked','remaining_budget','superseded','stale writer',
     'coordinator_assert_admission','stale_admission',
     'changed replay','stale snapshot','concurrent','distinct successors','injected atomic rollback','PUBLIC','row security','ctrl003f-postgres-ok'],'database tests');

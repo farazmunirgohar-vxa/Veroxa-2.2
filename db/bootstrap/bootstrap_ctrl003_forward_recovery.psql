@@ -14,10 +14,10 @@ DO $$ BEGIN
   THEN RAISE EXCEPTION 'CTRL003F requires PostgreSQL17 and accepted CTRL001-005'; END IF;
 END $$;
 SELECT EXISTS(SELECT FROM build_control.schema_migrations
-  WHERE migration_id='005a_build_control_forward_coordinator_recovery'
+  WHERE migration_id='005_build_control_forward_coordinator_recovery'
     AND checksum_sha256=:'ctrl003f_migration_sha256') matching,
   EXISTS(SELECT FROM build_control.schema_migrations
-  WHERE migration_id='005a_build_control_forward_coordinator_recovery'
+  WHERE migration_id='005_build_control_forward_coordinator_recovery'
     AND checksum_sha256<>:'ctrl003f_migration_sha256') conflicting \gset
 \if :conflicting
   ROLLBACK;
@@ -33,7 +33,7 @@ SELECT EXISTS(SELECT FROM build_control.schema_migrations
     \endif
   \endif
   INSERT INTO build_control.schema_migrations(migration_id,checksum_sha256,source_path)
-  VALUES('005a_build_control_forward_coordinator_recovery',:'ctrl003f_migration_sha256',
+  VALUES('005_build_control_forward_coordinator_recovery',:'ctrl003f_migration_sha256',
     'db/migrations/005a_build_control_forward_coordinator_recovery.sql');
 \endif
 \ir ../tests/ctrl003_forward_recovery_catalog.sql

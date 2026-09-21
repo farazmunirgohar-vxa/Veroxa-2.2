@@ -2,6 +2,10 @@
 DO $$
 DECLARE n integer;
 BEGIN
+  IF (SELECT count(*) FROM build_control.schema_migrations
+      WHERE migration_id='005_build_control_forward_coordinator_recovery'
+        AND source_path='db/migrations/005a_build_control_forward_coordinator_recovery.sql')<>1
+  THEN RAISE EXCEPTION 'CTRL003F exact migration ledger row missing'; END IF;
   SELECT count(*) INTO n FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace
   WHERE ns.nspname='build_control' AND c.relname IN('coordinator_capacity_revisions','coordinator_forward_recoveries')
     AND c.relrowsecurity AND NOT c.relforcerowsecurity
