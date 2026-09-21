@@ -245,6 +245,8 @@ export function validateDbTests(source){
     'record_action_target_readback','APPLIED denial cannot create phantom consumed settlement','lock-set drift blocks recovery resume',
     'accepted live CTRL005 recovery input requires an observed non-null checkpoint budget',
     'first recovery payload is fully non-null and canonically bound before open',
+    'harness identity owns direct private outbox inspection',
+    'actor identity restored before recovery mutations',
     "'coord-event:ctrl006-freeze-recovery-input'",
     "build_control.checkpoint_coordinator_lease(",
     'actual remaining_budget=0 becomes ready only after exact accepted CTRL003F attestation pair',
@@ -267,6 +269,13 @@ export function validateDbTests(source){
     throw Error('capacity hold fixture requires canonical exact-resolution next action');
   if(!compact.includes("'{disposition}',to_jsonb('HOLD_AUTHORITY'::text)) authority_revoked_seed_a \\gset SELECT jsonb_set(jsonb_set(jsonb_set(jsonb_set(:'authority_revoked_seed_a'::jsonb, '{remaining_included_budget}',to_jsonb(0)), '{next_action}',to_jsonb('WAIT_FOR_EXACT_RESOLUTION'::text)),"))
     throw Error('authority hold fixture requires canonical exact-resolution next action');
+  const successorClose=compact.indexOf("close_execution_pass_atomic((:'live_snapshot'::jsonb)->>'execution_attempt_id') successor_pass_event \\gset");
+  const harnessReset=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns direct private outbox inspection')",successorClose);
+  const privateOutboxRead=compact.indexOf("FROM build_control.task_outbox_events o JOIN build_control.task_transition_events e USING(event_id) WHERE e.task_id='CTRL-850' \\gset recovered_",harnessReset);
+  const actorRestore=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored before recovery mutations')",privateOutboxRead);
+  const recoveryMutation=compact.indexOf("append_recovery_event(:'successor_case_id'",actorRestore);
+  if(successorClose<0 || harnessReset<successorClose || privateOutboxRead<harnessReset || actorRestore<privateOutboxRead || recoveryMutation<actorRestore)
+    throw Error('successor proof must isolate harness-only private outbox inspection and restore actor for recovery mutations');
   if(/\bWHEN\s+OTHERS\b/i.test(live))throw Error('database tests cannot swallow unexpected failures');
   return true;
 }
