@@ -112,6 +112,9 @@ rejects('explicit target-readback owner alteration is mandatory',s=>s.replace(
 rejects('all CTRL006 functions must remain execution-guardian owned',s=>s.replace(
   'ALTER FUNCTION build_control.ctrl006_recovery_snapshot(text) OWNER TO veroxa_execution_guardian;',
   'ALTER FUNCTION build_control.ctrl006_recovery_snapshot(text) OWNER TO veroxa_coordinator_guardian;'));
+rejects('recovery snapshot dependency helper grant is mandatory',s=>s.replace(
+  'GRANT EXECUTE ON FUNCTION build_control.coordinator_dependency_sha256(text)\n  TO veroxa_execution_guardian;',
+  'REVOKE EXECUTE ON FUNCTION build_control.coordinator_dependency_sha256(text)\n  FROM veroxa_execution_guardian;'));
 rejects('accepted CTRL003F composition cannot be removed',s=>s.replace(
   'forward_result:=build_control.forward_recover_coordinator(p);',
   "forward_result:=jsonb_build_object('successor_lease_id',c.prior_lease_id);"));
@@ -123,6 +126,9 @@ test('bootstrap rejects omitted failure injection',()=>assert.throws(()=>validat
 test('catalog rejects missing RLS proof',()=>assert.throws(()=>validateCatalogReadback(read('db/tests/ctrl006_catalog_readback.sql').replace('relrowsecurity','false'))));
 test('catalog rejects missing exact function-owner assertion',()=>assert.throws(()=>validateCatalogReadback(
   read('db/tests/ctrl006_catalog_readback.sql').replace("OR f.owner_name IS DISTINCT FROM 'veroxa_execution_guardian'",''))));
+test('catalog rejects missing dependency-helper privilege proof',()=>assert.throws(()=>validateCatalogReadback(
+  read('db/tests/ctrl006_catalog_readback.sql').replace(
+    "OR NOT has_function_privilege('veroxa_execution_guardian','build_control.coordinator_dependency_sha256(text)','EXECUTE')",''))));
 test('database matrix rejects inert zero-capacity forward proof',()=>assert.throws(()=>validateDbTests(
   dbTests.replace(/SELECT pg_temp\.assert_true\(build_execution\.recovery_case_ready\(:'capacity_zero_case'\),\n\s*'actual remaining_budget=0 becomes ready only after exact accepted CTRL003F attestation pair'\);/,
     "SELECT 'actual remaining_budget=0 becomes ready only after exact accepted CTRL003F attestation pair';"))));

@@ -1080,6 +1080,12 @@ GRANT SELECT ON TABLE build_control.ctrl006_recovery_snapshot_source,
   build_control.ctrl006_forward_revision_source,
   build_action.ctrl006_unsettled_request_source TO veroxa_execution_guardian;
 
+-- The recovery snapshot projection evaluates this accepted CTRL-003 helper as
+-- the invoking execution guardian. Grant only that read-only helper; do not
+-- expose predecessor tables or a broader coordinator API.
+GRANT EXECUTE ON FUNCTION build_control.coordinator_dependency_sha256(text)
+  TO veroxa_execution_guardian;
+
 GRANT EXECUTE ON FUNCTION build_action.settle(text,text,text),
   build_action.ctrl006_unsettled_request_binding(text,text,integer,text,text,text,text),
   build_action.ctrl006_unsettled_request_target_sha(text,text,integer,text,text,text,text),

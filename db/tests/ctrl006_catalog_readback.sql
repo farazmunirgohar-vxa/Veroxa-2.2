@@ -37,7 +37,8 @@ BEGIN
     RAISE EXCEPTION 'attestor API boundary mismatch'; END IF;
   IF has_table_privilege('veroxa_execution_guardian','build_control.coordinator_leases','SELECT')
     OR has_table_privilege('veroxa_execution_guardian','build_control.coordinator_capacity_revisions','SELECT')
-    OR has_table_privilege('veroxa_execution_guardian','build_action.decisions','SELECT') THEN
+    OR has_table_privilege('veroxa_execution_guardian','build_action.decisions','SELECT')
+    OR NOT has_function_privilege('veroxa_execution_guardian','build_control.coordinator_dependency_sha256(text)','EXECUTE') THEN
     RAISE EXCEPTION 'execution guardian bypasses predecessor adapters'; END IF;
   IF NOT has_table_privilege('veroxa_execution_guardian','build_control.ctrl006_recovery_snapshot_source','SELECT')
     OR NOT has_table_privilege('veroxa_execution_guardian','build_control.ctrl006_authority_reissue_source','SELECT')
