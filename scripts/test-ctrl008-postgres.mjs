@@ -51,16 +51,43 @@ const processEnv=()=>({...process.env,PSQLRC:'/dev/null',PGOPTIONS:'-c statement
 const run=(cmd,args,options={})=>{const result=spawnSync(cmd,args,{cwd:root,encoding:'utf8',timeout:180000,env:processEnv(),...options});if(result.status!==0)throw Error(`${cmd} failed ${result.status}: ${result.stdout}\n${result.stderr}`);return result;};
 const psql=(url,file,vars={})=>run('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',url,...Object.entries(vars).flatMap(([k,v])=>['--set',`${k}=${v}`]),'--file',path.join(root,file)]);
 const marker=(result,value)=>{if(!result.stdout.split(/\r?\n/).map(x=>x.trim()).includes(value))throw Error('missing marker '+value);};
+export function assertSessionHelperImports(){
+  for(const file of ['db/tests/ctrl008_terminal_setup.sql','db/tests/ctrl008_terminal_contender.sql',
+    'db/tests/ctrl008_terminal_verify.sql']){
+    const source=fs.readFileSync(path.join(root,file),'utf8');
+    if(source.split('\\ir ctrl004_helpers.sql').length!==2)
+      throw Error('CTRL008 separate psql session must import helpers exactly once: '+file);
+  }
+  return true;
+}
 export function assertInjectedBootstrapFailure(result){
   const detail=`${result.stdout??''}\n${result.stderr??''}`;
   if(result.status===0)throw Error('missing transactional CTRL008 bootstrap failure');
   if(!detail.includes('division by zero'))throw Error(`unexpected CTRL008 bootstrap error before injected sentinel:\n${detail}`);
+}
+export function assertUnknownContenderFailure(result){
+  const detail=`${result.stdout??''}\n${result.stderr??''}`;
+  if(result.status===0)throw Error('unknown CTRL008 contender kind was accepted');
+  if(!/ERROR:\s+unknown CTRL008 contender kind(?:\r?\n|$)/.test(detail)
+    ||/syntax error/i.test(detail))
+    throw Error(`unknown CTRL008 contender did not reach the deliberate rejection:\n${detail}`);
+  return true;
 }
 const contender=(url,kind)=>new Promise((resolve,reject)=>{
   const child=spawn('psql',['-X','--set','ON_ERROR_STOP=1','--set',`contender_kind=${kind}`,'--dbname',url,'--file',path.join(root,'db/tests/ctrl008_terminal_contender.sql')],{cwd:root,env:processEnv(),stdio:['ignore','pipe','pipe']});
   let output='',error='';child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>error+=b);
   const timer=setTimeout(()=>child.kill('SIGKILL'),30000);
   child.on('error',reject);child.on('close',code=>{clearTimeout(timer);code===0?resolve(output):reject(Error(`contender ${kind} ${code}: ${output}\n${error}`));});
+});
+const unknownContender=url=>new Promise((resolve,reject)=>{
+  const child=spawn('psql',['-X','--set','ON_ERROR_STOP=1','--set','contender_kind=unknown',
+    '--dbname',url,'--file',path.join(root,'db/tests/ctrl008_terminal_contender.sql')],
+  {cwd:root,env:processEnv(),stdio:['ignore','pipe','pipe']});
+  let output='',error='';child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>error+=b);
+  const timer=setTimeout(()=>child.kill('SIGKILL'),30000);
+  child.on('error',reject);child.on('close',code=>{clearTimeout(timer);try{
+    assertUnknownContenderFailure({status:code,stdout:output,stderr:error});resolve();
+  }catch(failure){reject(failure);}});
 });
 const fingerprint=(url)=>{
   const output=psql(url,'db/tests/ctrl008_fingerprint.sql').stdout;
@@ -94,6 +121,7 @@ const restoreFingerprint=(sourceUrl,restoreUrl)=>{
 };
 
 export async function main(){
+  assertSessionHelperImports();
   const url=assertSafeTarget(process.env.TEST_DATABASE_URL??'',process.env);
   const restoreUrl=assertSafeAuxiliaryTarget(process.env.PREDECESSOR_TEST_DATABASE_URL??'',url,process.env);
   const files={
@@ -121,6 +149,7 @@ export async function main(){
   marker(psql(url,'db/bootstrap/bootstrap_ctrl008.psql',vars),'ctrl008-bootstrap-ok');
   marker(psql(url,'db/tests/008_ctrl008.sql'),'ctrl008-integration-sql-ok');
   marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');
+  await unknownContender(url);
   const cross=await Promise.all([contender(url,'terminal'),contender(url,'action')]);
   if(!cross[0].includes('ctrl008-cross-terminal-ok')||!cross[1].includes('ctrl008-cross-action-ok'))
     throw Error('terminal-vs-action serialization marker absent');
