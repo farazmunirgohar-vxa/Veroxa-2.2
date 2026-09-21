@@ -39,6 +39,26 @@ RESET SESSION AUTHORIZATION;
 SELECT build_execution.sha256_json(request) unresolved_request_sha
 FROM build_action.decisions WHERE request_id='REQUEST-CTRL006-UNKNOWN-001' \gset
 
+-- The accepted CTRL005 race fixture intentionally leaves the live lease at its
+-- acquired event.  That event has no checkpoint-only remaining_budget value,
+-- so freeze the complete six-stage execution journal and the remaining
+-- included test capacity before constructing any recovery payload.  Recovery
+-- must consume this observed checkpoint; it must not invent/coalesce capacity.
+SELECT build_execution.execution_journal_binding_sha256('EXEC-ATTEMPT-CTRL005-001') ctrl005_journal_binding \gset
+SET ROLE veroxa_build_owner;
+SELECT build_control.checkpoint_coordinator_lease(
+  :'old_lease_id','CTRL-850','ATTEMPT-CTRL005-850',(:'old_runtime_generation')::bigint,
+  (:'old_leader_fence_token')::bigint,(:'old_fence_token')::bigint,
+  'TEST-AUTH-CTRL005-COORD-A',1,'A_COORDINATOR_MUTATION',:'old_lock_set_sha256',
+  'BOUNDARY-EXEC-ATTEMPT-CTRL005-001',:'ctrl005_journal_binding',1,false,
+  'coord-event:ctrl006-freeze-recovery-input',repeat('f',64));
+RESET ROLE;
+SELECT pg_temp.assert_true(
+  (build_control.ctrl006_recovery_snapshot(:'old_lease_id')->>'remaining_budget')::integer=1
+  AND build_control.ctrl006_recovery_snapshot(:'old_lease_id')->>'checkpoint_boundary'='BOUNDARY-EXEC-ATTEMPT-CTRL005-001'
+  AND build_control.ctrl006_recovery_snapshot(:'old_lease_id')->>'checkpoint_payload_sha256'=:'ctrl005_journal_binding',
+  'accepted live CTRL005 recovery input requires an observed non-null checkpoint budget');
+
 -- Exercise a real APPLIED readback and consumed settlement while the accepted
 -- coordinator/grant remains live, then roll the entire transaction fragment back.
 SAVEPOINT applied_atomic_proof;
@@ -71,6 +91,13 @@ SELECT jsonb_set(:'applied_case_draft'::jsonb,'{failure_fingerprint_sha256}',
 SELECT build_execution.ctrl006_case_request_sha(:'applied_case_fingerprinted'::jsonb) applied_case_request_sha \gset
 SELECT jsonb_set(jsonb_set(:'applied_case_fingerprinted'::jsonb,'{request_sha256}',to_jsonb(:'applied_case_request_sha'::text)),
   '{recovery_case_id}',to_jsonb(('RECOVERY-CASE-'||:'applied_case_request_sha')::text)) applied_case_payload \gset
+SELECT pg_temp.assert_true(
+  NOT EXISTS(SELECT FROM jsonb_each(:'applied_case_payload'::jsonb) x WHERE x.value='null'::jsonb)
+  AND (:'applied_case_payload'::jsonb)->>'remaining_included_budget'='1'
+  AND (:'applied_case_payload'::jsonb)->>'request_sha256'=build_execution.ctrl006_case_request_sha(:'applied_case_payload'::jsonb)
+  AND (:'applied_case_payload'::jsonb)->>'recovery_case_id'='RECOVERY-CASE-'||build_execution.ctrl006_case_request_sha(:'applied_case_payload'::jsonb)
+  AND (:'applied_case_payload'::jsonb)->>'failure_fingerprint_sha256'=build_execution.ctrl006_failure_fingerprint(:'applied_case_payload'::jsonb),
+  'first recovery payload is fully non-null and canonically bound before open');
 SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT build_execution.open_recovery_case(:'applied_case_payload'::jsonb) applied_case_id \gset
 RESET SESSION AUTHORIZATION;

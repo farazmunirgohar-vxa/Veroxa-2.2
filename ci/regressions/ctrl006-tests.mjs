@@ -135,6 +135,10 @@ test('database matrix rejects inert zero-capacity forward proof',()=>assert.thro
 test('database matrix rejects inert revoked-authority forward proof',()=>assert.throws(()=>validateDbTests(
   dbTests.replace(/SELECT pg_temp\.assert_true\(build_execution\.recovery_case_ready\(:'authority_revoked_case'\),\n\s*'actually revoked old authority becomes ready only after exact accepted CTRL003F attestation pair'\);/,
     "SELECT 'actually revoked old authority becomes ready only after exact accepted CTRL003F attestation pair';"))));
+test('database matrix rejects invented recovery budget without an observed checkpoint',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace("'coord-event:ctrl006-freeze-recovery-input'","'coord-event:removed-recovery-input'"))));
+test('database matrix rejects removal of non-null canonical first-payload proof',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace('first recovery payload is fully non-null and canonically bound before open','first payload unchecked'))));
 test('database matrix rejects noncanonical capacity-hold next action',()=>assert.throws(()=>validateDbTests(
   dbTests.replace(
     "'{next_action}',to_jsonb('WAIT_FOR_EXACT_RESOLUTION'::text)),\n  '{failure_fingerprint_sha256}',to_jsonb(build_execution.ctrl006_failure_fingerprint(:'capacity_zero_seed_a'::jsonb)))",
