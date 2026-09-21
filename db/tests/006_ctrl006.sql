@@ -178,11 +178,17 @@ SELECT pg_temp.assert_true(build_execution.recovery_case_ready(:'successor_case_
 SAVEPOINT successor_receipt_crash;
 SELECT build_execution.complete_recovered_successor_handoff(:'successor_case_id',:'successor_handoff'::jsonb);
 ROLLBACK TO SAVEPOINT successor_receipt_crash;
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns post-crash successor evidence inspection');
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.successor_outbox_receipts
     WHERE outbox_id=:'recovered_outbox_id')
   AND NOT EXISTS(SELECT FROM build_execution.recovery_handoff_links
     WHERE recovery_case_id=:'successor_case_id'),
   'crash before recovered successor receipt leaves no receipt or terminal link');
+SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored after post-crash successor evidence inspection');
 SELECT build_execution.complete_recovered_successor_handoff(:'successor_case_id',:'successor_handoff'::jsonb) successor_receipt \gset
 SELECT pg_temp.assert_true(build_execution.complete_recovered_successor_handoff(
   :'successor_case_id',:'successor_handoff'::jsonb)=:'successor_receipt',
@@ -444,11 +450,13 @@ SELECT pg_temp.expect_42501(format('SELECT build_execution.append_recovery_event
   'event_kind','CHILD_REVIEW_ACCEPTED','idempotency_key','recovery-event:ctrl006-self-review',
   'request_sha256',repeat('6',64),'evidence_sha256',repeat('7',64),
   'subject_id','PRINCIPAL-TEST-ACTOR','subject_sha256',repeat('8',64))),'unauthenticated action principal');
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns self-review denial evidence inspection');
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.recovery_events
   WHERE recovery_case_id=:'case_id' AND event_kind='CHILD_REVIEW_ACCEPTED'),
   'authenticated child review required');
 
-RESET SESSION AUTHORIZATION;
 SET SESSION AUTHORIZATION ctrl004_test_attestor;
 SELECT pg_temp.expect_23514(format('SELECT build_execution.append_recovery_event(%L,%L::jsonb)',:'case_id',jsonb_build_object(
   'event_kind','AUTHORITY_RESOLVED','idempotency_key','recovery-event:ctrl006-wrong-authority-hold',
@@ -458,6 +466,9 @@ RESET SESSION AUTHORIZATION;
 SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT pg_temp.assert_true(NOT build_execution.recovery_case_ready(:'case_id'),
   'typed authority hold remains blocked');
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns typed-hold private evidence inspection');
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.recovery_events
   WHERE recovery_case_id=:'case_id' AND event_kind='TRUTH_RIGHTS_RESOLVED'),
   'typed truth/rights hold remains blocked');
@@ -467,6 +478,9 @@ SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.recovery_event
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.recovery_events
   WHERE recovery_case_id=:'case_id' AND event_kind='CAPACITY_RESTORED'),
   'typed capacity hold remains blocked');
+SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored after typed-hold private evidence inspection');
 
 SAVEPOINT event_crash;
 SELECT build_execution.append_recovery_event(:'case_id',jsonb_build_object(
@@ -474,8 +488,14 @@ SELECT build_execution.append_recovery_event(:'case_id',jsonb_build_object(
   'request_sha256',repeat('9',64),'evidence_sha256',repeat('a',64),
   'subject_id','FAILURE-CTRL006','subject_sha256',repeat('b',64)));
 ROLLBACK TO SAVEPOINT event_crash;
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns event-rollback private evidence inspection');
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.recovery_events
   WHERE idempotency_key='recovery-event:ctrl006-rollback'),'transaction rollback preserves no partial recovery state');
+SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored after event-rollback private evidence inspection');
 
 -- A deterministic defect requires an actual bounded repair plus an independent
 -- authenticated review bound to the same request, repair event, and candidate.
@@ -606,8 +626,14 @@ SELECT jsonb_set(jsonb_set(:'resume_payload'::jsonb,'{new_lock_claims}',
   '["file:ctrl005/predecessor","task:ctrl-850","task:drift"]'::jsonb)-'request_sha256'))) drift_resume \gset
 SELECT pg_temp.expect_23514(format('SELECT build_execution.resume_recovery_case(%L,%L::jsonb)',
   :'case_id',:'drift_resume'),'new lock claims do not equal frozen recovery lock set');
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns lock-drift private evidence inspection');
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.recovery_handoff_links
   WHERE recovery_case_id=:'case_id'),'lock-set drift blocks recovery resume');
+SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored after lock-drift private evidence inspection');
 SAVEPOINT successor_crash;
 SELECT pg_temp.expect_55000(format('SELECT build_execution.complete_recovered_successor_handoff(%L,%L::jsonb)',
   :'case_id',jsonb_build_object('execution_attempt_id','EXEC-ATTEMPT-CTRL005-001','outbox_id','OUTBOX-NONE',
@@ -617,8 +643,14 @@ SELECT pg_temp.expect_55000(format('SELECT build_execution.complete_recovered_su
   'event_id','EVENT-NONE','event_sha256',repeat('1',64),'successor_task_id','CTRL-851',
   'successor_task_version',1,'receipt_sha256',repeat('2',64))))),'recovery case is not ready for successor handoff');
 ROLLBACK TO SAVEPOINT successor_crash;
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns wrong-route crash private evidence inspection');
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.successor_outbox_receipts
   WHERE outbox_id='OUTBOX-NONE'),'wrong-route successor crash creates no receipt');
+SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored after wrong-route crash private evidence inspection');
 SELECT build_execution.resume_recovery_case(:'case_id',:'resume_payload'::jsonb) resumed_lease_id \gset
 SELECT pg_temp.assert_true(build_execution.resume_recovery_case(:'case_id',:'resume_payload'::jsonb)=:'resumed_lease_id','exact resume replay');
 RESET SESSION AUTHORIZATION;

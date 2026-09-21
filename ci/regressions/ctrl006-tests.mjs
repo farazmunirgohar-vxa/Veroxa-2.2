@@ -28,6 +28,39 @@ const handoffHash=`SELECT jsonb_set(:'successor_handoff_draft'::jsonb,'{request_
 const actorRestore=`SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
   'actor identity restored before recovery mutations');`;
+const postCrashHarness=`RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns post-crash successor evidence inspection');`;
+const postCrashActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored after post-crash successor evidence inspection');`;
+const driftHarness=`RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns lock-drift private evidence inspection');`;
+const driftActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored after lock-drift private evidence inspection');`;
+const wrongRouteHarness=`RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns wrong-route crash private evidence inspection');`;
+const wrongRouteActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored after wrong-route crash private evidence inspection');`;
+const selfReviewHarness=`RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns self-review denial evidence inspection');`;
+const typedHoldHarness=`RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns typed-hold private evidence inspection');`;
+const typedHoldActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored after typed-hold private evidence inspection');`;
+const eventRollbackHarness=`RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns event-rollback private evidence inspection');`;
+const eventRollbackActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored after event-rollback private evidence inspection');`;
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 
 test('exact CTRL006 source candidate validates',()=>{
@@ -53,6 +86,28 @@ test('database matrix rejects terminal-head inspection after actor authorization
   dbTests.replace(terminalHeadProof,'').replace(actorRestore,`${actorRestore}\n${terminalHeadProof}`))));
 test('database matrix rejects successor handoff hashing after actor authorization is restored',()=>assert.throws(()=>validateDbTests(
   dbTests.replace(`${handoffHash}\n${actorRestore}`,`${actorRestore}\n${handoffHash}`))));
+test('database matrix rejects post-crash successor evidence under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${postCrashHarness}\n`,''))));
+test('database matrix rejects post-crash successor mutation without restored actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${postCrashActor}\n`,''))));
+test('database matrix rejects lock-drift evidence under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${driftHarness}\n`,''))));
+test('database matrix rejects lock-drift path without restored actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${driftActor}\n`,''))));
+test('database matrix rejects wrong-route crash evidence under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${wrongRouteHarness}\n`,''))));
+test('database matrix rejects recovery resume without restored actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${wrongRouteActor}\n`,''))));
+test('database matrix rejects self-review denial evidence under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${selfReviewHarness}\n`,''))));
+test('database matrix rejects typed-hold evidence under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${typedHoldHarness}\n`,''))));
+test('database matrix rejects typed-hold mutations without restored actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${typedHoldActor}\n`,''))));
+test('database matrix rejects event-rollback evidence under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${eventRollbackHarness}\n`,''))));
+test('database matrix rejects deterministic recovery without restored actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${eventRollbackActor}\n`,''))));
 test('catalog readback validates',()=>assert.equal(validateCatalogReadback(read('db/tests/ctrl006_catalog_readback.sql')),true));
 test('runner validates',()=>assert.equal(validateRunner(read('scripts/test-ctrl006-postgres.mjs')),true));
 test('runner target safety rejects unsafe destinations',()=>{
