@@ -206,6 +206,8 @@ export function validateSql(source){
     const ownerSplit=`ALTER FUNCTION ${signature}  OWNER TO veroxa_execution_guardian`;
     if(!compact.includes(owner)&&!compact.includes(ownerSplit))throw Error('explicit execution-guardian owner missing: '+signature);
   }
+  if(!/GRANT EXECUTE ON FUNCTION build_control\.coordinator_dependency_sha256\(text\) TO veroxa_execution_guardian;/.test(compact))
+    throw Error('recovery snapshot requires exact read-only CTRL003 dependency helper grant');
   if(/coalesce\(\(snapshot->>'revoked'\)::boolean,true\) AND false/.test(compact))throw Error('revocation denial cannot be disabled');
   const fingerprintBody=compact.slice(compact.indexOf('CREATE FUNCTION build_execution.ctrl006_failure_fingerprint'),compact.indexOf('CREATE FUNCTION build_execution.open_recovery_case'));
   for(const forbidden of ['failure_class','failure_evidence_sha256','strategy_sha256','research_sha256','failure_domain_sha256','disposition','resume_condition_sha256'])if(fingerprintBody.includes(forbidden))throw Error('failure fingerprint includes strategy-controlled material: '+forbidden);
@@ -277,6 +279,7 @@ export function validateCatalogReadback(source){
     "has_function_privilege('veroxa_action_actor','build_execution.recovery_case_ready(text)','EXECUTE')",
     "has_function_privilege('veroxa_action_attestor','build_execution.append_recovery_event(text,jsonb)','EXECUTE')",
     "has_function_privilege('veroxa_action_attestor','build_execution.record_action_target_readback(text,text,text,text)','EXECUTE')",
+    "has_function_privilege('veroxa_execution_guardian','build_control.coordinator_dependency_sha256(text)','EXECUTE')",
     "('build_execution','record_action_target_readback')",
     "owner_name IS DISTINCT FROM 'veroxa_execution_guardian'",
     "expected exact 15 CTRL006 functions",
