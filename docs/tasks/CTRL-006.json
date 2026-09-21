@@ -1,0 +1,53 @@
+{
+  "task_id": "CTRL-006",
+  "task_version": 1,
+  "title": "Recovery and reconciliation",
+  "status": "reconstructed_awaiting_independent_source_review",
+  "authoritative_record": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/issues/36",
+  "baseline": {
+    "pull_request": 42,
+    "commit": "5a83ddb1587b2a8ab8233bff08eb4212413f8a89",
+    "tree": "467736f7ddc16547375eef2627cba12d5ce9084a",
+    "files": 367,
+    "bytes": 8009911,
+    "manifest_sha256": "830c5d805c7f616813496f940b3df45909bf00e4ec2bf9ac5fccfb54088f6895",
+    "identity_sha256": "7d6639d8cfe72a6deb5d8852fcacbd1b92e285e426038d3f2677ea0416bef9ea"
+  },
+  "dependencies": ["CTRL-001", "CTRL-002", "CTRL-003", "CTRL-004", "CTRL-005"],
+  "outcomes": ["RESUME_ORIGINAL_TASK", "COMPLETE_SUCCESSOR_HANDOFF", "TYPED_HOLD"],
+  "acceptance": {
+    "criteria_count": 16,
+    "source_review_required": true,
+    "postgresql_17_required": true,
+    "fresh_final_review_required": true
+  },
+  "focused_source_repairs": [
+    "authenticated_child_review_attestation",
+    "original_case_bound_successor_handoff",
+    "mandatory_typed_hold_readiness",
+    "exact_ctrl004_target_readback",
+    "deterministic_failure_fingerprint",
+    "complete_runtime_matrix",
+    "null_safe_settlement_proof",
+    "canonical_lock_set_equality",
+    "semantic_source_guards"
+    ,"accepted_passed_head_successor_recovery"
+    ,"authenticated_action_readback_and_applied_settlement"
+    ,"terminal_handoff_chain_seal"
+    ,"revoked_authority_structural_hold"
+    ,"zero_capacity_structural_hold"
+    ,"explicit_ctrl006_function_ownership"
+    ,"structural_hold_mutation_guards"
+    ,"accepted_ctrl003f_forward_recovery_composition"
+  ],
+  "exclusions": [
+    "CTRL-007",
+    "CTRL-008",
+    "scheduler",
+    "monitoring",
+    "production",
+    "provider_or_customer_action",
+    "credentials_or_product_data",
+    "merge_or_default_branch_change"
+  ]
+}
