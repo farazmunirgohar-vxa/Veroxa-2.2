@@ -146,9 +146,15 @@ SELECT jsonb_set(jsonb_set(:'successor_case_fingerprinted'::jsonb,'{request_sha2
 SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT build_execution.open_recovery_case(:'successor_case_payload'::jsonb) successor_case_id \gset
 SELECT build_execution.close_execution_pass_atomic((:'live_snapshot'::jsonb)->>'execution_attempt_id') successor_pass_event \gset
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns direct private outbox inspection');
 SELECT o.outbox_id,e.event_id,e.event_sha256,e.successor_task_id,e.successor_task_version
 FROM build_control.task_outbox_events o JOIN build_control.task_transition_events e USING(event_id)
 WHERE e.task_id='CTRL-850' \gset recovered_
+SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored before recovery mutations');
 SELECT build_execution.append_recovery_event(:'successor_case_id',jsonb_build_object(
   'event_kind','OWNER_RELEASED','idempotency_key','recovery-event:ctrl006-successor-owner-release',
   'request_sha256',repeat('1',64),'evidence_sha256',repeat('2',64),

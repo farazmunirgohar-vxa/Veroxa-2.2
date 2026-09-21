@@ -30,6 +30,14 @@ test('exact CTRL006 source candidate validates',()=>{
 test('admitted path list is exact and unique',()=>assert.equal(new Set(ADMITTED_PATHS).size,15));
 test('bootstrap validates',()=>assert.equal(validateBootstrap(read('db/bootstrap/bootstrap_ctrl006.psql')),true));
 test('database matrix validates',()=>assert.equal(validateDbTests(dbTests),true));
+test('database matrix rejects private outbox inspection under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(
+    "RESET SESSION AUTHORIZATION;\nSELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',\n  'harness identity owns direct private outbox inspection');\n",
+    ''))));
+test('database matrix rejects recovery mutation without restored actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(
+    "SET SESSION AUTHORIZATION ctrl004_test_actor;\nSELECT pg_temp.assert_true(current_user='ctrl004_test_actor',\n  'actor identity restored before recovery mutations');\n",
+    ''))));
 test('catalog readback validates',()=>assert.equal(validateCatalogReadback(read('db/tests/ctrl006_catalog_readback.sql')),true));
 test('runner validates',()=>assert.equal(validateRunner(read('scripts/test-ctrl006-postgres.mjs')),true));
 test('runner target safety rejects unsafe destinations',()=>{
