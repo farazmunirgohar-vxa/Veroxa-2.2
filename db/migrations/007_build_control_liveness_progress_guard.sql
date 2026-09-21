@@ -636,8 +636,9 @@ SELECT i.incident_id,i.incident_version,p.project_id project,p.task_id,p.task_ve
   e.faraz_action_code action_needed_from_faraz,e.retry_condition_code automatic_retry_condition,
   e.retry_after,e.evidence_set_sha256,i.incident_evidence_sha256
 FROM build_execution.guard_incidents i
-JOIN build_execution.guard_evaluations e USING(evaluation_id)
-JOIN build_execution.guard_policies p USING(policy_id);
+JOIN build_execution.guard_evaluations e
+  ON e.evaluation_id=i.evaluation_id AND e.policy_id=i.policy_id
+JOIN build_execution.guard_policies p ON p.policy_id=i.policy_id;
 
 DO $seal$
 DECLARE t text;

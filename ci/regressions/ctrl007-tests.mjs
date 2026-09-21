@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ADMITTED_PATHS,BASELINE,inventory,validateMigration,validateSource} from './ctrl007-source-contract.mjs';
+import {ADMITTED_PATHS,BASELINE,inventory,validateCatalogReadback,validateMigration,validateSource} from './ctrl007-source-contract.mjs';
+import {assertInjectedBootstrapFailure} from '../../scripts/test-ctrl007-postgres.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const migrationPath=path.join(root,'db/migrations/007_build_control_liveness_progress_guard.sql');
 const migration=fs.readFileSync(migrationPath,'utf8');
+const catalogReadback=fs.readFileSync(path.join(root,'db/tests/ctrl007_catalog_readback.sql'),'utf8');
 const copyTree=()=>{
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ctrl007-source-'));
   fs.cpSync(root,temp,{recursive:true});return temp;
@@ -17,6 +19,8 @@ const mutate=(source,from,to)=>{
   assert.ok(source.includes(from),`fixture absent: ${from}`);return source.split(from).join(to);
 };
 const rejected=(name,from,to)=>test(name,()=>assert.throws(()=>validateMigration(mutate(migration,from,to))));
+const readbackRejected=(name,from,to)=>test(name,()=>
+  assert.throws(()=>validateCatalogReadback(mutate(catalogReadback,from,to))));
 
 test('exact CTRL007 source candidate validates',()=>assert.ok(validateSource(root)));
 test('admitted path list is exact and unique',()=>{
@@ -71,6 +75,9 @@ rejected('capacity equality must be exhausted','resource_total>=policy.capacity_
 rejected('contradictory usage must fail closed',"resource_unit<>'INCLUDED_UNIT' OR resource_delta<0","resource_unit='INCLUDED_UNIT' AND resource_delta>=0");
 rejected('incident stream serialization cannot use caller key',"'ctrl007-incident-stream:'||policy.policy_id","p->>'idempotency_key'");
 rejected('policy version uniqueness is mandatory','guard_incident_policy_version UNIQUE(policy_id,incident_version)','guard_incident_policy_version CHECK(incident_version>0)');
+rejected('incident projection joins must be explicit and unambiguous',
+  'JOIN build_execution.guard_evaluations e\n  ON e.evaluation_id=i.evaluation_id AND e.policy_id=i.policy_id\nJOIN build_execution.guard_policies p ON p.policy_id=i.policy_id',
+  'JOIN build_execution.guard_evaluations e USING(evaluation_id)\nJOIN build_execution.guard_policies p USING(policy_id)');
 rejected('exact successor receipt and head are mandatory','successor execution lacks exact accepted handoff receipt and planned head','successor accepted from caller');
 rejected('duplicate suppression marker is mandatory','incident.incident_id IS NOT NULL','false');
 rejected('other eligible work code is mandatory','CONTINUE_INDEPENDENT_ELIGIBLE_WORK','STOP_ALL_WORK');
@@ -84,6 +91,15 @@ rejected('attestor boundary is mandatory','TO veroxa_action_attestor','TO PUBLIC
 rejected('source cannot use pg_cron','CREATE TABLE build_execution.guard_policies','SELECT pg_cron.schedule();\nCREATE TABLE build_execution.guard_policies');
 rejected('source cannot use dblink','CREATE TABLE build_execution.guard_policies','SELECT dblink();\nCREATE TABLE build_execution.guard_policies');
 rejected('source cannot use HTTP','CREATE TABLE build_execution.guard_policies','SELECT http_post();\nCREATE TABLE build_execution.guard_policies');
+readbackRejected('projection ordinal name/type mutation is rejected',
+  "jsonb_build_array(20,'incident_evidence_sha256','text','pg_catalog','text')",
+  "jsonb_build_array(20,'incident_evidence_digest','text','pg_catalog','text')");
+readbackRejected('projection all-column omission is rejected',
+  ',p.incident_evidence_sha256\n      INTO STRICT projection_row',
+  '\n      INTO STRICT projection_row');
+readbackRejected('projection zero-row weak readback is rejected',
+  'SELECT p.incident_id,p.incident_version,p.project,p.task_id,p.task_version,',
+  'PERFORM 1 FROM build_execution.guard_incident_projection WHERE false;\n    SELECT p.incident_id,p.incident_version,p.project,p.task_id,p.task_version,');
 
 test('commented lookalike cannot satisfy required proof',()=>{
   const changed=mutate(migration,'guard observation is reordered or nonmonotonic','removed ordering guard');
@@ -92,6 +108,13 @@ test('commented lookalike cannot satisfy required proof',()=>{
 test('block-commented lookalike cannot satisfy required proof',()=>{
   const changed=mutate(migration,'future guard fact rejected','future fact accepted');
   assert.throws(()=>validateMigration(changed+'\n/* future guard fact rejected */\n'));
+});
+test('bootstrap sentinel classifier accepts only the injected failure',()=>{
+  assert.doesNotThrow(()=>assertInjectedBootstrapFailure({status:1,stdout:'',stderr:'ERROR: division by zero'}));
+  assert.throws(()=>assertInjectedBootstrapFailure({status:1,stdout:'',stderr:'ERROR: common column name "policy_id" appears more than once in left table'}),
+    /unexpected CTRL007 bootstrap error before injected sentinel:.*common column name/s);
+  assert.throws(()=>assertInjectedBootstrapFailure({status:0,stdout:'ctrl007-bootstrap-ok',stderr:''}),
+    /missing transactional CTRL007 bootstrap failure/);
 });
 test('baseline byte mutation fails exact identity',()=>{
   const temp=copyTree(),file=path.join(temp,'README.md');fs.appendFileSync(file,'\nmutation\n');
