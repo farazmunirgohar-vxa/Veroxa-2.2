@@ -24,6 +24,8 @@ CREATE FUNCTION pg_temp.bind_raw_observation(p jsonb) RETURNS jsonb LANGUAGE plp
 DECLARE h text; BEGIN h:=build_execution.ctrl007_request_sha(p);RETURN jsonb_set(jsonb_set(p,'{request_sha256}',to_jsonb(h)),'{observation_id}',to_jsonb('GUARD-OBS-'||h));END $$;
 CREATE FUNCTION pg_temp.bind_raw_evaluation(p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE h text; BEGIN h:=build_execution.ctrl007_request_sha(p);RETURN jsonb_set(jsonb_set(p,'{request_sha256}',to_jsonb(h)),'{evaluation_id}',to_jsonb('GUARD-EVAL-'||h));END $$;
+CREATE FUNCTION pg_temp.bind_incident(p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE h text; BEGIN h:=build_execution.ctrl007_request_sha(p);RETURN jsonb_set(p,'{request_sha256}',to_jsonb(h));END $$;
 
 SELECT l.lease_id,l.runtime_generation,l.leader_fence_token,l.fence_token,
   l.lock_set_sha256,l.coordinator_id
@@ -107,6 +109,9 @@ SELECT pg_temp.bind_observation(jsonb_build_object('observation_id','PENDING','p
   'planned_head_sha256','NONE','idempotency_key','guard-observation:main-heartbeat-1','request_sha256','PENDING')) obs \gset
 SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT build_execution.record_guard_observation(:'obs'::jsonb) heartbeat_observation_id \gset
+SELECT pg_temp.assert_true(
+  :'heartbeat_observation_id'=('GUARD-OBS-'::text||((:'obs')::jsonb->>'request_sha256')),
+  'valid observation request returns exact deterministic observation id');
 SELECT pg_temp.assert_true(build_execution.record_guard_observation(:'obs'::jsonb)=:'heartbeat_observation_id',
   'exact canonical observation replay');
 RESET SESSION AUTHORIZATION;
@@ -136,8 +141,21 @@ SELECT pg_temp.bind_evaluation(jsonb_build_object('evaluation_id','PENDING','pol
 SET SESSION AUTHORIZATION ctrl004_test_attestor;
 SELECT build_execution.evaluate_guard(:'evaluation'::jsonb) evaluation_id \gset
 RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(
+  :'evaluation_id'=('GUARD-EVAL-'::text||((:'evaluation')::jsonb->>'request_sha256')),
+  'valid evaluation request returns exact deterministic evaluation id');
 SELECT pg_temp.assert_true((SELECT derived_state='RESOURCE_UNKNOWN' FROM build_execution.guard_evaluations
   WHERE evaluation_id=:'evaluation_id'),'absent usage evidence fails closed');
+SELECT pg_temp.bind_incident(jsonb_build_object('evaluation_id',:'evaluation_id',
+  'incident_evidence_sha256',repeat('9',64),'idempotency_key','guard-incident:integration-exact-id',
+  'request_sha256','PENDING')) incident \gset
+SET SESSION AUTHORIZATION ctrl004_test_attestor;
+SELECT build_execution.record_guard_incident(:'incident'::jsonb) incident_id \gset
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(EXISTS(SELECT FROM build_execution.guard_incident_callbacks
+  WHERE callback_id=('GUARD-CALLBACK-'::text||((:'incident')::jsonb->>'request_sha256'))
+    AND incident_id=:'incident_id'),
+  'valid incident request stores exact deterministic callback id');
 SELECT pg_temp.bind_observation(jsonb_build_object('observation_id','PENDING','policy_id',:'policy_id',
   'fact_kind','RESOURCE_USAGE','monotonic_sequence',3,'worker_principal_id','PRINCIPAL-TEST-ACTOR',
   'subject_lease_id',:'current_lease_id','subject_attempt_id','ATTEMPT-CTRL-840-ACTION',

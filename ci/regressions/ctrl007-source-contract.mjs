@@ -128,7 +128,10 @@ export function validateIntegrationFixture(source){
     'clock_timestamp()<h.expires_at',
     'successor fixture requires current valid exact leader authority',
     "'CTRL-841',1,'ATTEMPT-CTRL007-SUCCESSOR',:'current_coordinator_id',(:'current_runtime_generation')::bigint",
-    'valid policy request returns exact deterministic policy id'
+    'valid policy request returns exact deterministic policy id',
+    'valid observation request returns exact deterministic observation id',
+    'valid evaluation request returns exact deterministic evaluation id',
+    'valid incident request stores exact deterministic callback id'
   ],'integration fixture');
   if((canonical.match(/l\.leader_lease_id IS NULL/g)??[]).length<2){
     throw Error('integration fixture must bind and recheck the exact leader lease');
@@ -209,8 +212,12 @@ export function validateMigration(source){
   if(!/operation\.operation_expected_until>=at_time/s.test(compact))throw Error('expected operation must protect unchanged long work');
   if(!/ctrl007_trusted_instant\(p->>'observed_at'\)/s.test(compact))throw Error('stored observation instant must be canonical and digest bound');
   if(!/resource_count=0.*resource_total>=policy\.capacity_units/s.test(compact))throw Error('included usage must fail closed and exhaust at equality');
-  if(!/expected\s*:=\s*'GUARD-POLICY-'::text\s*\|\|\s*\(p->>'request_sha256'\)/.test(compact)){
-    throw Error('policy id must use explicitly grouped text extraction');
+  for(const [variable,prefix] of [
+    ['expected','GUARD-POLICY-'],['expected','GUARD-OBS-'],
+    ['expected','GUARD-EVAL-'],['cid','GUARD-CALLBACK-']
+  ]){
+    const expression=new RegExp(`${variable}\\s*:=\\s*'${prefix}'::text\\s*\\|\\|\\s*\\(p->>'request_sha256'\\)`);
+    if(!expression.test(compact))throw Error(`${prefix} id must use explicitly grouped text extraction`);
   }
   if(/JOIN build_execution\.guard_evaluations e USING\s*\(evaluation_id\).*JOIN build_execution\.guard_policies p USING\s*\(policy_id\)/s.test(compact))throw Error('incident projection join cannot expose ambiguous policy_id');
   return true;
