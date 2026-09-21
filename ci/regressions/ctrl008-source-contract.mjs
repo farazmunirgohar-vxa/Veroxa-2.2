@@ -67,6 +67,7 @@ export function validateMigration(source){
     'CREATE FUNCTION build_action.ctrl008_action_authority_revoked',
     'CREATE FUNCTION build_execution.ctrl008_wave_terminal_revoked',
     'CREATE FUNCTION build_execution.ctrl008_guard_policy_terminal_denied',
+    'JOIN build_control.task_identities t ON t.task_id=l.task_id',
     'CREATE TABLE build_execution.terminal_requests',
     'CREATE FUNCTION build_execution.ctrl008_terminal_program',
     'CREATE TABLE build_execution.terminal_authorities',
