@@ -911,6 +911,10 @@ GRANT EXECUTE ON FUNCTION build_action.ctrl008_action_authority_revoked(text),
 GRANT SELECT ON build_control.ctrl008_wave_source TO veroxa_execution_guardian;
 GRANT EXECUTE ON FUNCTION build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)
   TO veroxa_execution_guardian;
+-- Accepted CTRL-005 revoked PUBLIC schema access.  These are the only two
+-- external principals admitted to call CTRL-008 APIs; schema USAGE merely
+-- permits exact function lookup and confers no raw predecessor visibility.
+GRANT USAGE ON SCHEMA build_execution TO veroxa_action_issuer,veroxa_action_attestor;
 GRANT EXECUTE ON FUNCTION build_execution.admit_terminal_authority(jsonb),build_execution.admit_terminal_request(jsonb),
   build_execution.apply_terminal_control(text,jsonb) TO veroxa_action_issuer;
 GRANT EXECUTE ON FUNCTION build_execution.record_terminal_shutdown_receipt(jsonb) TO veroxa_action_attestor;

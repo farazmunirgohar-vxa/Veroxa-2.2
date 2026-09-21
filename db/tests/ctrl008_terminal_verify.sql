@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP on
+\ir ctrl004_helpers.sql
 DO $$ BEGIN
   IF (SELECT count(*) FROM build_execution.terminal_records)<>1
     OR (SELECT count(*) FROM build_execution.terminal_revocations)<>1
@@ -109,22 +110,43 @@ SET search_path=pg_catalog AS $$
     'outbox',(SELECT count(*) FROM build_execution.terminal_shutdown_outbox),
     'receipts',(SELECT count(*) FROM build_execution.terminal_shutdown_receipts))
 $$;
-CREATE FUNCTION pg_temp.ctrl008_expect_forbidden_callback(p_request text,p jsonb,p_label text) RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,build_execution AS $$
-DECLARE before_state jsonb; message text;
+CREATE FUNCTION pg_temp.ctrl008_verify_expect_api(p_sql text,p_expected text) RETURNS void
+LANGUAGE plpgsql SECURITY INVOKER AS $probe$
+DECLARE message text;
 BEGIN
-  before_state:=pg_temp.ctrl008_terminal_durable_counts();
-  p:=jsonb_set(p,'{request_sha256}',to_jsonb(build_execution.sha256_json(p-'request_sha256')));
+  IF current_user<>session_user
+    OR session_user NOT IN ('ctrl004_test_issuer','ctrl004_test_attestor')
+    OR (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname=current_user) THEN
+    RAISE EXCEPTION 'verification API probe is not running as exact restricted principal';
+  END IF;
   BEGIN
-    PERFORM build_execution.apply_terminal_control(p_request,p);
-    RAISE EXCEPTION 'forbidden terminal callback unexpectedly admitted: %',p_label;
+    EXECUTE p_sql;
+    RAISE EXCEPTION 'negative verification API probe unexpectedly succeeded';
   EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS message=MESSAGE_TEXT;
-    IF message<>'terminal caller payload contains forbidden data' THEN RAISE; END IF;
+    IF position(p_expected IN message)=0 THEN RAISE; END IF;
   END;
-  IF before_state IS DISTINCT FROM pg_temp.ctrl008_terminal_durable_counts() THEN
-    RAISE EXCEPTION 'forbidden callback left durable mutation: %',p_label; END IF;
-END $$;
+END $probe$;
+CREATE FUNCTION pg_temp.ctrl008_verify_case(p_role text,p_sql text,p_expected text,p_label text)
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER AS $case$
+DECLARE before_state jsonb:=pg_temp.ctrl008_terminal_durable_counts();
+BEGIN
+  IF p_role NOT IN ('ctrl004_test_issuer','ctrl004_test_attestor') THEN
+    RAISE EXCEPTION 'unexpected verification principal';
+  END IF;
+  RETURN format(
+    'SET SESSION AUTHORIZATION %I; SELECT pg_temp.ctrl008_verify_expect_api(%L,%L); RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(pg_temp.ctrl008_terminal_durable_counts()=%L::jsonb,%L);',
+    p_role,p_sql,p_expected,before_state,p_label);
+END $case$;
+CREATE FUNCTION pg_temp.ctrl008_expect_forbidden_callback(p_request text,p jsonb,p_label text) RETURNS text
+LANGUAGE plpgsql SECURITY INVOKER AS $forbidden_callback$
+BEGIN
+  p:=jsonb_set(p,'{request_sha256}',to_jsonb(build_execution.sha256_json(p-'request_sha256')));
+  RETURN pg_temp.ctrl008_verify_case('ctrl004_test_issuer',
+    format('SELECT build_execution.apply_terminal_control(%L,%L::jsonb)',p_request,p),
+    'terminal caller payload contains forbidden data',
+    'forbidden callback left durable mutation: '||p_label);
+END $forbidden_callback$;
 CREATE FUNCTION pg_temp.ctrl008_existing_callback(p_request text) RETURNS jsonb LANGUAGE sql
 SECURITY DEFINER SET search_path=pg_catalog AS $$
   SELECT jsonb_build_object('terminal_request_id',r.terminal_request_id,'request_sha256','PENDING',
@@ -136,20 +158,18 @@ SECURITY DEFINER SET search_path=pg_catalog AS $$
   FROM build_execution.terminal_records r WHERE r.terminal_request_id=p_request
 $$;
 SELECT r.terminal_request_id ctrl008_recorded_request_id FROM build_execution.terminal_records r LIMIT 1 \gset
-SET SESSION AUTHORIZATION ctrl004_test_issuer;
 SELECT pg_temp.ctrl008_expect_forbidden_callback(:'ctrl008_recorded_request_id',
   jsonb_set(pg_temp.ctrl008_existing_callback(:'ctrl008_recorded_request_id'),
-    '{test_crash_at}',to_jsonb('CUSTOMER'::text)),'callback-value');
+    '{test_crash_at}',to_jsonb('CUSTOMER'::text)),'callback-value') \gexec
 SELECT pg_temp.ctrl008_expect_forbidden_callback('TERMINAL-REQUEST-PROVIDER',
-  pg_temp.ctrl008_existing_callback(:'ctrl008_recorded_request_id'),'callback-identifier');
-RESET SESSION AUTHORIZATION;
+  pg_temp.ctrl008_existing_callback(:'ctrl008_recorded_request_id'),'callback-identifier') \gexec
 
 -- Exact replay means every governed callback field participates in the one
 -- canonical callback digest.  A caller may recompute its self-hash, but that
 -- produces a conflicting callback identity rather than replay=true.
-CREATE FUNCTION pg_temp.ctrl008_expect_changed_callback(p_field text,p_value text) RETURNS void LANGUAGE plpgsql
-SECURITY DEFINER SET search_path=pg_catalog,build_execution AS $$
-DECLARE r build_execution.terminal_records; p jsonb; message text; result jsonb;
+CREATE FUNCTION pg_temp.ctrl008_expect_changed_callback(p_field text,p_value text) RETURNS text LANGUAGE plpgsql
+SECURITY DEFINER SET search_path=pg_catalog AS $changed_callback$
+DECLARE r build_execution.terminal_records; p jsonb;
 BEGIN
   SELECT * INTO r FROM build_execution.terminal_records LIMIT 1;
   p:=jsonb_build_object('terminal_request_id',r.terminal_request_id,'request_sha256','PENDING',
@@ -160,23 +180,16 @@ BEGIN
     'retry_condition_sha256',r.retry_condition_sha256,'test_crash_at','NONE');
   p:=jsonb_set(p,ARRAY[p_field],to_jsonb(p_value));
   p:=jsonb_set(p,'{request_sha256}',to_jsonb(build_execution.sha256_json(p-'request_sha256')));
-  BEGIN
-    result:=build_execution.apply_terminal_control(r.terminal_request_id,p);
-    IF result->>'replay'='true' THEN RAISE EXCEPTION 'changed callback replayed: %',p_field; END IF;
-    RAISE EXCEPTION 'changed callback unexpectedly succeeded: %',p_field;
-  EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS message=MESSAGE_TEXT;
-    IF message<>'changed terminal callback replay' THEN RAISE; END IF;
-  END;
-END $$;
-SET SESSION AUTHORIZATION ctrl004_test_issuer;
-SELECT pg_temp.ctrl008_expect_changed_callback('final_evidence_manifest_sha256',repeat('1',64));
-SELECT pg_temp.ctrl008_expect_changed_callback('current_state_invalidation_sha256',repeat('2',64));
-SELECT pg_temp.ctrl008_expect_changed_callback('lock_release_disposition_sha256',repeat('3',64));
-SELECT pg_temp.ctrl008_expect_changed_callback('terminal_projection_sha256',repeat('4',64));
-SELECT pg_temp.ctrl008_expect_changed_callback('retry_condition_sha256',repeat('5',64));
-SELECT pg_temp.ctrl008_expect_changed_callback('test_crash_at','AFTER_OUTBOX');
-RESET SESSION AUTHORIZATION;
+  RETURN pg_temp.ctrl008_verify_case('ctrl004_test_issuer',
+    format('SELECT build_execution.apply_terminal_control(%L,%L::jsonb)',r.terminal_request_id,p),
+    'changed terminal callback replay','changed callback left durable mutation: '||p_field);
+END $changed_callback$;
+SELECT pg_temp.ctrl008_expect_changed_callback('final_evidence_manifest_sha256',repeat('1',64)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_callback('current_state_invalidation_sha256',repeat('2',64)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_callback('lock_release_disposition_sha256',repeat('3',64)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_callback('terminal_projection_sha256',repeat('4',64)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_callback('retry_condition_sha256',repeat('5',64)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_callback('test_crash_at','AFTER_OUTBOX') \gexec
 SELECT o.outbox_id,o.payload_sha256,
   build_execution.sha256_json(jsonb_build_object('outbox_id',o.outbox_id,
     'payload_sha256',o.payload_sha256,'receiver','PRINCIPAL-TEST-ATTESTOR')) receipt_sha256
@@ -185,26 +198,17 @@ SELECT jsonb_build_object('outbox_id',:'outbox_id','receiver_principal_id','PRIN
   'receipt_sha256',:'receipt_sha256','request_sha256','PENDING')::text receipt_request \gset
 SELECT jsonb_set(:'receipt_request'::jsonb,'{request_sha256}',
   to_jsonb(build_execution.sha256_json(:'receipt_request'::jsonb-'request_sha256')))::text receipt_request \gset
-CREATE FUNCTION pg_temp.ctrl008_expect_forbidden_receipt(p jsonb) RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,build_execution AS $$
-DECLARE before_state jsonb; message text;
+CREATE FUNCTION pg_temp.ctrl008_expect_forbidden_receipt(p jsonb) RETURNS text
+LANGUAGE plpgsql SECURITY INVOKER AS $forbidden_receipt$
 BEGIN
-  before_state:=pg_temp.ctrl008_terminal_durable_counts();
   p:=jsonb_set(p,'{request_sha256}',to_jsonb(build_execution.sha256_json(p-'request_sha256')));
-  BEGIN
-    PERFORM build_execution.record_terminal_shutdown_receipt(p);
-    RAISE EXCEPTION 'forbidden terminal receipt unexpectedly admitted';
-  EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS message=MESSAGE_TEXT;
-    IF message<>'terminal caller payload contains forbidden data' THEN RAISE; END IF;
-  END;
-  IF before_state IS DISTINCT FROM pg_temp.ctrl008_terminal_durable_counts() THEN
-    RAISE EXCEPTION 'forbidden receipt left durable mutation'; END IF;
-END $$;
-SET SESSION AUTHORIZATION ctrl004_test_attestor;
+  RETURN pg_temp.ctrl008_verify_case('ctrl004_test_attestor',
+    format('SELECT build_execution.record_terminal_shutdown_receipt(%L::jsonb)',p),
+    'terminal caller payload contains forbidden data',
+    'forbidden receipt left durable mutation');
+END $forbidden_receipt$;
 SELECT pg_temp.ctrl008_expect_forbidden_receipt(
-  jsonb_set(:'receipt_request'::jsonb,'{receiver_principal_id}',to_jsonb('PRINCIPAL-CUSTOMER-001'::text)));
-RESET SESSION AUTHORIZATION;
+  jsonb_set(:'receipt_request'::jsonb,'{receiver_principal_id}',to_jsonb('PRINCIPAL-CUSTOMER-001'::text))) \gexec
 SET SESSION AUTHORIZATION ctrl004_test_attestor;
 SELECT build_execution.record_terminal_shutdown_receipt(:'receipt_request'::jsonb) recorded_receipt \gset
 SELECT build_execution.record_terminal_shutdown_receipt(:'receipt_request'::jsonb) replayed_receipt \gset

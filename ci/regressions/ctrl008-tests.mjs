@@ -4,18 +4,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ADMITTED_PATHS,BASELINE,inventory,validateMigration,validateRunner,validateSource} from './ctrl008-source-contract.mjs';
-import {assertInjectedBootstrapFailure} from '../../scripts/test-ctrl008-postgres.mjs';
+import {ADMITTED_PATHS,BASELINE,assertNoPsqlVariablesInDollarQuotedBodies,inventory,validateMigration,validateRunner,validateSource} from './ctrl008-source-contract.mjs';
+import {assertInjectedBootstrapFailure,assertSessionHelperImports,assertUnknownContenderFailure} from '../../scripts/test-ctrl008-postgres.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const migration=fs.readFileSync(path.join(root,'db/migrations/008_build_control_terminal_control.sql'),'utf8');
 const terminalSetup=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_setup.sql'),'utf8');
+const terminalContender=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_contender.sql'),'utf8');
 const terminalVerify=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_verify.sql'),'utf8');
+const catalogReadback=fs.readFileSync(path.join(root,'db/tests/ctrl008_catalog_readback.sql'),'utf8');
 const runner=fs.readFileSync(path.join(root,'scripts/test-ctrl008-postgres.mjs'),'utf8');
 const fingerprint=fs.readFileSync(path.join(root,'db/tests/ctrl008_fingerprint.sql'),'utf8');
 const mutate=(source,from,to)=>{assert.ok(source.includes(from),`fixture absent: ${from}`);return source.split(from).join(to);};
 const rejected=(name,from,to)=>test(name,()=>assert.throws(()=>validateMigration(mutate(migration,from,to))));
 const copyTree=()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ctrl008-source-'));fs.cpSync(root,temp,{recursive:true});return temp;};
+const rejectedSource=(name,file,from,to)=>test(name,()=>{const temp=copyTree();const target=path.join(temp,file);
+  fs.writeFileSync(target,mutate(fs.readFileSync(target,'utf8'),from,to));assert.throws(()=>validateSource(temp));});
 
 test('exact CTRL008 source candidate validates',()=>assert.ok(validateSource(root)));
 test('admitted path list is exact and unique',()=>{assert.equal(ADMITTED_PATHS.length,15);assert.equal(new Set(ADMITTED_PATHS).size,15);assert.deepEqual([...ADMITTED_PATHS].sort(),ADMITTED_PATHS);});
@@ -45,6 +49,7 @@ test('runtime runner requires real dump restore and exact comparison',()=>{
     assert.ok(runner.includes(marker),`backup/restore runner marker missing: ${marker}`);
 });
 test('runtime runner requires accepted CTRL005 race fixture before CTRL003F and CTRL006',()=>assert.ok(validateRunner(runner)));
+test('each separate CTRL008 psql session imports its helpers exactly once',()=>assert.ok(assertSessionHelperImports()));
 test('runtime runner rejects omitted CTRL005 race fixture',()=>assert.throws(()=>validateRunner(mutate(runner,
   "  marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');\n",''))));
 test('runtime runner rejects reordered CTRL005 race fixture',()=>assert.throws(()=>validateRunner(mutate(runner,
@@ -53,6 +58,14 @@ test('runtime runner rejects reordered CTRL005 race fixture',()=>assert.throws((
 test('runtime runner rejects race fixture rebound to auxiliary cluster',()=>assert.throws(()=>validateRunner(mutate(runner,
   "marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');",
   "marker(psql(restoreUrl,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');"))));
+test('runtime runner composes one deliberate unknown contender rejection before known actions',()=>{
+  assert.ok(validateRunner(runner));
+  assert.doesNotThrow(()=>assertUnknownContenderFailure({status:3,stdout:'',stderr:'ERROR:  unknown CTRL008 contender kind\n'}));
+  assert.throws(()=>assertUnknownContenderFailure({status:3,stdout:'',stderr:'ERROR:  syntax error at or near ":"\n'}),/did not reach/);
+  assert.throws(()=>assertUnknownContenderFailure({status:0,stdout:'',stderr:''}),/was accepted/);
+});
+test('runtime runner rejects omitted unknown contender session',()=>assert.throws(()=>validateRunner(mutate(runner,
+  '  await unknownContender(url);\n',''))));
 test('stale proof executes every fenced writer and proves no mutation',()=>{
   for(const marker of ['build_control.coordinator_leases','build_action.decisions','build_execution.execution_attempts',
     'build_execution.recovery_cases','build_execution.guard_incidents','before_state IS DISTINCT FROM pg_temp.ctrl008_fenced_counts()'])
@@ -76,6 +89,34 @@ test('terminal guardian uses owner-backed Boolean predecessor projections withou
   for(const marker of ['build_execution.ctrl008_guard_policy_terminal_denied',
     "NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT')"])
     assert.ok(terminalVerify.includes(marker),`guard-policy behavior proof missing: ${marker}`);
+});
+test('exact API callers receive schema usage but no protected-table visibility',()=>{
+  assert.ok(migration.includes('GRANT USAGE ON SCHEMA build_execution TO veroxa_action_issuer,veroxa_action_attestor'));
+  for(const marker of [
+    "has_schema_privilege('veroxa_action_issuer','build_execution','USAGE')",
+    "has_schema_privilege('veroxa_action_attestor','build_execution','USAGE')",
+    "has_any_column_privilege('veroxa_action_issuer','build_control.coordinator_leases','SELECT')",
+    "has_any_column_privilege('veroxa_action_issuer','build_action.grants','SELECT')",
+    "has_any_column_privilege('veroxa_action_attestor','build_execution.terminal_shutdown_outbox','SELECT')"])
+    assert.ok(catalogReadback.includes(marker),'API caller boundary missing: '+marker);
+});
+test('fixture construction is separated from restricted API execution',()=>{
+  for(const marker of ['action_grant_input','terminal_authority_input','SET SESSION AUTHORIZATION %I',
+    'SECURITY INVOKER','\\gexec'])assert.ok(terminalSetup.includes(marker),'fixture separation missing: '+marker);
+  assert.doesNotMatch(terminalSetup,/issue_grant\s*\(\s*pg_temp\./);
+  assert.doesNotMatch(terminalSetup,/admit_terminal_authority\s*\(\s*pg_temp\./);
+  assert.doesNotMatch(terminalSetup,/apply_terminal_control\([^;]*pg_temp\.ctrl008_callback/);
+});
+test('contender selects all routes from SQL-evaluated Boolean variables',()=>{
+  for(const marker of ["IN ('action','settle','terminal') contender_kind_valid",'contender_is_action',
+    'contender_is_settle','contender_is_terminal','unknown CTRL008 contender kind',
+    'ctrl008-cross-action-ok','ctrl008-cross-settle-ok','ctrl008-cross-terminal-ok'])
+    assert.ok(terminalContender.includes(marker),'contender route marker missing: '+marker);
+  assert.doesNotMatch(terminalContender,/\\(?:if|elif)\s+:'contender_kind'\s*=/);
+  assert.match(terminalContender,/RAISE EXCEPTION 'unknown CTRL008 contender kind';/);
+  assert.ok(assertNoPsqlVariablesInDollarQuotedBodies(terminalContender));
+  assert.match(terminalContender,/CREATE FUNCTION pg_temp\.ctrl008_apply_terminal_contender\([\s\S]*?SECURITY INVOKER/);
+  assert.match(terminalContender,/SET SESSION AUTHORIZATION ctrl004_test_issuer;[\s\S]*?SELECT pg_temp\.ctrl008_apply_terminal_contender\(/);
 });
 test('privacy proof covers authority request callback receipt and nested JSON without mutation',()=>{
   for(const marker of ['ctrl008_expect_forbidden_authority','ctrl008_expect_forbidden_request',
@@ -154,6 +195,12 @@ rejected('append-only update/delete trigger is mandatory','CREATE TRIGGER immuta
 rejected('fixed search path is mandatory','SET search_path=pg_catalog,build_control,build_action,build_execution','SET search_path=public');
 rejected('PUBLIC denial is mandatory','FROM PUBLIC','FROM nobody');
 rejected('issuer boundary is mandatory','TO veroxa_action_issuer','TO PUBLIC');
+rejected('exact terminal API caller schema usage is mandatory',
+  'GRANT USAGE ON SCHEMA build_execution TO veroxa_action_issuer,veroxa_action_attestor',
+  '-- exact API caller schema usage removed');
+rejected('terminal API caller schema usage cannot include CREATE',
+  'GRANT USAGE ON SCHEMA build_execution TO veroxa_action_issuer,veroxa_action_attestor',
+  'GRANT CREATE ON SCHEMA build_execution TO veroxa_action_issuer');
 rejected('attestor boundary is mandatory','TO veroxa_action_attestor','TO PUBLIC');
 rejected('task identity least-privilege read is mandatory','GRANT SELECT (task_id,gate_id) ON build_control.task_identities TO veroxa_terminal_guardian','GRANT SELECT (task_id) ON build_control.task_identities TO veroxa_terminal_guardian');
 rejected('terminal guardian exact digest helper execution is mandatory','GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian','-- exact digest helper grant removed');
@@ -180,6 +227,32 @@ test('block-commented lookalike cannot satisfy same-wave fence',()=>{
   assert.throws(()=>validateMigration(changed+'\n/* terminal revocation denies new same-wave or same-epoch work */\n'));
 });
 test('baseline byte mutation fails exact identity',()=>{const temp=copyTree();fs.appendFileSync(path.join(temp,'README.md'),'\nmutation\n');assert.throws(()=>validateSource(temp),/baseline/);});
+rejectedSource('setup cannot construct predecessor fixture inside restricted API call',
+  'db/tests/ctrl008_terminal_setup.sql',
+  "SELECT build_action.issue_grant(:'action_grant_input'::jsonb) authentic_action_grant",
+  "SELECT build_action.issue_grant(pg_temp.ctrl008_action_grant('AUTH-CTRL008-001')) authentic_action_grant");
+rejectedSource('contender cannot use unevaluated psql comparison',
+  'db/tests/ctrl008_terminal_contender.sql',
+  '\\if :contender_is_action',"\\if :'contender_kind' = 'action'");
+rejectedSource('unknown contender rejection cannot interpolate inside a dollar-quoted body',
+  'db/tests/ctrl008_terminal_contender.sql',
+  "RAISE EXCEPTION 'unknown CTRL008 contender kind';",
+  "RAISE EXCEPTION 'unknown CTRL008 contender kind: %',:'contender_kind';");
+rejectedSource('terminal contender request id cannot interpolate inside a dollar-quoted body',
+  'db/tests/ctrl008_terminal_contender.sql',
+  'build_execution.apply_terminal_control(p_request_id,p_callback)',
+  "build_execution.apply_terminal_control(:'contender_terminal_request_id',p_callback)");
+rejectedSource('terminal contender callback cannot interpolate inside a dollar-quoted body',
+  'db/tests/ctrl008_terminal_contender.sql',
+  'build_execution.apply_terminal_control(p_request_id,p_callback)',
+  "build_execution.apply_terminal_control(p_request_id,:'contender_terminal_callback'::jsonb)");
+for(const file of ['db/tests/ctrl008_terminal_setup.sql','db/tests/ctrl008_terminal_contender.sql',
+  'db/tests/ctrl008_terminal_verify.sql'])
+  rejectedSource('separate psql session helper import is mandatory: '+file,file,'\\ir ctrl004_helpers.sql','-- helper import removed');
+rejectedSource('issuer raw predecessor denial proof is mandatory',
+  'db/tests/ctrl008_catalog_readback.sql',
+  "has_any_column_privilege('veroxa_action_issuer','build_control.coordinator_leases','SELECT')",
+  'false');
 test('extra path fails exact boundary',()=>{const temp=copyTree();fs.writeFileSync(path.join(temp,'extra.txt'),'x');assert.throws(()=>validateSource(temp),/baseline|unadmitted/);});
 test('workflow addition fails exact boundary',()=>{const temp=copyTree();fs.writeFileSync(path.join(temp,'.github/workflows/ctrl008.yml'),'name: forbidden\n');assert.throws(()=>validateSource(temp),/baseline|unadmitted/);});
 test('bootstrap sentinel accepts only injected failure',()=>{

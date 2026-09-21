@@ -44,6 +44,22 @@ const stripComments=source=>source.replace(/\/\*[\s\S]*?\*\//g,m=>m.replace(/[^\
   .replace(/(^|\n)\s*--[^\n]*/g,'$1');
 const required=(source,parts,label)=>{for(const part of parts)if(!source.includes(part))throw Error(`${label} missing: ${part}`);};
 
+export function assertNoPsqlVariablesInDollarQuotedBodies(source){
+  const variable=/(^|[^:]):(?:'[^'\r\n]+'|"[^"\r\n]+"|\{\??[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)/m;
+  let cursor=0;
+  while(cursor<source.length){
+    const open=source.slice(cursor).match(/\$([A-Za-z_][A-Za-z0-9_]*)?\$/);
+    if(!open)break;
+    const start=cursor+open.index,delimiter=open[0];
+    const end=source.indexOf(delimiter,start+delimiter.length);
+    if(end<0)throw Error('unterminated dollar-quoted contender body: '+delimiter);
+    if(variable.test(source.slice(start+delimiter.length,end)))
+      throw Error('psql contender variable is dead inside dollar-quoted body: '+delimiter);
+    cursor=end+delimiter.length;
+  }
+  return true;
+}
+
 export function validateRunner(source){
   const integration="marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok');";
   const race="marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');";
@@ -56,6 +72,13 @@ export function validateRunner(source){
   const positions=[integration,race,recovery,ctrl006,ctrl007].map(step=>source.indexOf(step));
   if(positions.some((position,index)=>index>0&&position<=positions[index-1]))
     throw Error('CTRL008 runner predecessor order mismatch');
+  const unknown="await unknownContender(url);";
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  if(source.split(unknown).length!==2||source.indexOf(unknown)<=source.indexOf(setup)
+    ||source.indexOf(unknown)>=source.indexOf("contender(url,'terminal')"))
+    throw Error('CTRL008 runner must deliberately reject one unknown contender before known contender actions');
+  required(source,['assertSessionHelperImports();',"contender(url,'action')",
+    "contender(url,'settle')","contender(url,'terminal')",'assertUnknownContenderFailure'],'CTRL008 runner session composition');
   return true;
 }
 
@@ -128,6 +151,7 @@ export function validateMigration(source){
     'GRANT EXECUTE ON FUNCTION build_action.ctrl008_action_authority_revoked(text)',
     'build_execution.ctrl008_guard_policy_terminal_denied(text) TO veroxa_terminal_guardian',
     'GRANT EXECUTE ON FUNCTION build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)',
+    'GRANT USAGE ON SCHEMA build_execution TO veroxa_action_issuer,veroxa_action_attestor',
     'SET search_path=pg_catalog SET row_security=off',
     'NOT EXISTS(SELECT FROM nodes WHERE depth>16)',
     'octet_length(p::text)<=16384',
@@ -172,6 +196,12 @@ export function validateMigration(source){
     ||/GRANT ALL ON FUNCTION build_execution\.(?:exact_keys|sha256_json)\([^)]*\)/i.test(compact)
     ||/GRANT EXECUTE ON FUNCTION build_execution\.(?:exact_keys|sha256_json)\([^)]*\) TO (?!veroxa_terminal_guardian;)/i.test(compact))
     throw Error('terminal guardian predecessor helper grant is broader than exact call graph');
+  const callerSchemaGrant='GRANT USAGE ON SCHEMA build_execution TO veroxa_action_issuer,veroxa_action_attestor;';
+  const callerSchemaGrants=[...compact.matchAll(/GRANT (?:ALL|USAGE|CREATE) ON SCHEMA build_execution TO ([^;]+);/gi)]
+    .map(match=>match[0]).filter(grant=>/veroxa_action_(?:issuer|attestor)/i.test(grant));
+  if(compact.split(callerSchemaGrant).length!==2
+    ||callerSchemaGrants.length!==1||callerSchemaGrants[0]!==callerSchemaGrant)
+    throw Error('CTRL008 API caller schema privilege is not the exact least-privilege grant');
   if(/GRANT SELECT \([^)]*\) ON (?:build_action\.revocations|build_execution\.guard_policies) TO veroxa_terminal_guardian/.test(compact)
     ||/GRANT SELECT ON (?:build_action\.revocations|build_execution\.guard_policies) TO veroxa_terminal_guardian/.test(compact))
     throw Error('terminal guardian raw RLS predecessor read forbidden');
@@ -230,11 +260,28 @@ export function validateSource(root){
     'ctrl008_expect_forbidden_authority','ctrl008_expect_forbidden_request','nested-json-key','nested-json-value',
     'nested-over-depth','over-16kib','AUTH-CTRL008-REVOKED',
     'build_action.ctrl008_action_authority_revoked','changed request replay left durable terminal/current-state/outbox mutation',
-    'forbidden terminal request left durable state'],'terminal setup');
+    'forbidden terminal request left durable state','action_grant_input',
+    'terminal_authority_input','SECURITY INVOKER','SET SESSION AUTHORIZATION %I',
+    '\\gexec','\\ir ctrl004_helpers.sql'],'terminal setup');
   if(/INSERT INTO build_action\.(?:grants|budgets)/.test(setup)||/INSERT INTO build_execution\.terminal_authorities/.test(setup))
     throw Error('positive CTRL008 authority fixture bypasses accepted API');
+  if(/issue_grant\s*\(\s*pg_temp\./.test(setup)
+    ||/admit_terminal_authority\s*\(\s*pg_temp\./.test(setup)
+    ||/apply_terminal_control\([^;]*pg_temp\.ctrl008_callback/.test(setup))
+    throw Error('restricted CTRL008 API must not construct protected fixture input as its invoker');
   const contender=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_contender.sql'),'utf8');
-  required(contender,['build_action.decide','ctrl008-cross-action-ok','ctrl008-cross-terminal-ok','serialized-pending-action'],'cross-API contender');
+  required(contender,['build_action.decide','ctrl008-cross-action-ok','ctrl008-cross-settle-ok',
+    'ctrl008-cross-terminal-ok',"IN ('action','settle','terminal') contender_kind_valid",
+    'contender_is_action','contender_is_settle','contender_is_terminal',
+    "RAISE EXCEPTION 'unknown CTRL008 contender kind';",'ctrl008_contender_action_request',
+    'ctrl008_contender_decision_exists','ctrl008_contender_terminal_input',
+    'ctrl008_apply_terminal_contender','LANGUAGE plpgsql SECURITY INVOKER',
+    'build_execution.apply_terminal_control(p_request_id,p_callback)',
+    ":'contender_terminal_request_id',:'contender_terminal_callback'::jsonb",
+    '\\ir ctrl004_helpers.sql'],'cross-API contender');
+  if(/\\(?:if|elif)\s+:'contender_kind'\s*=/.test(contender))
+    throw Error('psql contender branch compares SQL text instead of a bound Boolean');
+  assertNoPsqlVariablesInDollarQuotedBodies(contender);
   const verify=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_verify.sql'),'utf8');
   required(verify,['ctrl008-stale-writers-ok all-five','build_control.coordinator_leases','build_action.decisions',
     'build_execution.execution_attempts','build_execution.recovery_cases','build_execution.guard_incidents',
@@ -243,7 +290,9 @@ export function validateSource(root){
     "message<>'terminal revocation denies new same-wave or same-epoch work'",
     'before_state IS DISTINCT FROM pg_temp.ctrl008_fenced_counts()',
     'ctrl008_expect_forbidden_callback','ctrl008_expect_forbidden_receipt',
-    'forbidden callback left durable mutation','forbidden receipt left durable mutation'],'stale-writer/privacy proof');
+    'forbidden callback left durable mutation','forbidden receipt left durable mutation',
+    '\\ir ctrl004_helpers.sql','ctrl008_verify_expect_api','ctrl008_verify_case',
+    'SECURITY INVOKER','SET SESSION AUTHORIZATION %I','\\gexec'],'stale-writer/privacy proof');
   const catalog=fs.readFileSync(path.join(root,'db/tests/ctrl008_catalog_readback.sql'),'utf8');
   required(catalog,['SET ROLE veroxa_terminal_guardian',
     "build_execution.sha256_json('{\"repair\":\"CTRL008\"}'::jsonb)",
@@ -256,13 +305,21 @@ export function validateSource(root){
     "has_any_column_privilege('veroxa_terminal_guardian','build_execution.guard_policies','SELECT')",
     "has_function_privilege('veroxa_terminal_guardian','build_action.ctrl008_action_authority_revoked(text)','EXECUTE')",
     "has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_guard_policy_terminal_denied(text)','EXECUTE')",
+    "has_schema_privilege('veroxa_action_issuer','build_execution','USAGE')",
+    "has_schema_privilege('veroxa_action_attestor','build_execution','USAGE')",
+    "has_any_column_privilege('veroxa_action_issuer','build_control.coordinator_leases','SELECT')",
+    "has_any_column_privilege('veroxa_action_attestor','build_execution.terminal_shutdown_outbox','SELECT')",
+    'CTRL008 API callers require schema usage without raw predecessor access',
     'owner-backed predecessor Boolean projection boundary mismatch',
     'terminal guardian predecessor privilege is broader than admitted'],'terminal guardian privilege readback');
   const fingerprint=fs.readFileSync(path.join(root,'db/tests/ctrl008_fingerprint.sql'),'utf8');
   required(fingerprint,['pg_attribute','pg_get_constraintdef','pg_get_functiondef','pg_get_viewdef',
     'pg_get_triggerdef',"'acl'",'checksum_sha256'],'normalized catalog fingerprint');
   const runner=fs.readFileSync(path.join(root,'scripts/test-ctrl008-postgres.mjs'),'utf8');
-  required(runner,['pg_dump','pg_restore','restoreFingerprint','terminal-vs-action','stale-writers','CTRL008 backup/restore fingerprint mismatch'],'runtime runner');
+  required(runner,['pg_dump','pg_restore','restoreFingerprint','terminal-vs-action','stale-writers',
+    'CTRL008 backup/restore fingerprint mismatch','assertSessionHelperImports',
+    'CTRL008 separate psql session must import helpers exactly once','assertUnknownContenderFailure',
+    'await unknownContender(url);'],'runtime runner');
   validateRunner(runner);
   return {candidate:summarize(rows),baseline,rows};
 }

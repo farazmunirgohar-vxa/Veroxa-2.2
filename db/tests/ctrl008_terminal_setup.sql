@@ -2,6 +2,51 @@
 \set VERBOSITY verbose
 \ir ctrl004_helpers.sql
 
+-- Protected predecessor state is read only by this harness-owned fixture
+-- layer.  Each generated API statement is then executed after
+-- SET SESSION AUTHORIZATION as the exact NOSUPERUSER/NOBYPASSRLS principal.
+CREATE FUNCTION pg_temp.ctrl008_snapshot() RETURNS jsonb LANGUAGE sql SECURITY DEFINER
+SET search_path=pg_catalog AS $snapshot$
+  SELECT jsonb_build_object(
+    'authorities',(SELECT count(*) FROM build_execution.terminal_authorities),
+    'requests',(SELECT count(*) FROM build_execution.terminal_requests),
+    'revocations',(SELECT count(*) FROM build_execution.terminal_revocations),
+    'records',(SELECT count(*) FROM build_execution.terminal_records),
+    'events',(SELECT count(*) FROM build_execution.terminal_events),
+    'outbox',(SELECT count(*) FROM build_execution.terminal_shutdown_outbox),
+    'receipts',(SELECT count(*) FROM build_execution.terminal_shutdown_receipts),
+    'action_revocations',(SELECT count(*) FROM build_action.revocations),
+    'coordinator_revocations',(SELECT count(*) FROM build_control.coordinator_authority_revocations))
+$snapshot$;
+CREATE FUNCTION pg_temp.ctrl008_expect_api(p_sql text,p_expected text) RETURNS void
+LANGUAGE plpgsql SECURITY INVOKER AS $probe$
+DECLARE message text;
+BEGIN
+  IF current_user<>session_user
+    OR session_user NOT IN ('ctrl004_test_issuer','ctrl004_test_attestor')
+    OR (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname=current_user) THEN
+    RAISE EXCEPTION 'API probe is not running as exact restricted principal';
+  END IF;
+  BEGIN
+    EXECUTE p_sql;
+    RAISE EXCEPTION 'negative API probe unexpectedly succeeded';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS message=MESSAGE_TEXT;
+    IF position(p_expected IN message)=0 THEN RAISE; END IF;
+  END;
+END $probe$;
+CREATE FUNCTION pg_temp.ctrl008_case(p_role text,p_sql text,p_expected text,p_label text) RETURNS text
+LANGUAGE plpgsql SECURITY INVOKER AS $case$
+DECLARE before_state jsonb:=pg_temp.ctrl008_snapshot();
+BEGIN
+  IF p_role NOT IN ('ctrl004_test_issuer','ctrl004_test_attestor') THEN
+    RAISE EXCEPTION 'unexpected test principal';
+  END IF;
+  RETURN format(
+    'SET SESSION AUTHORIZATION %I; SELECT pg_temp.ctrl008_expect_api(%L,%L); RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(pg_temp.ctrl008_snapshot()=%L::jsonb,%L);',
+    p_role,p_sql,p_expected,before_state,p_label);
+END $case$;
+
 -- Install an exact Gate-1 coordinator source for CTRL-008.  The predecessor
 -- runtime fixtures intentionally exercise unrelated PROGRAM-ACTION-PROOF /
 -- GATE-840 work and therefore cannot authenticate this terminal transition.
@@ -66,8 +111,9 @@ CREATE FUNCTION pg_temp.ctrl008_action_grant(p_id text) RETURNS jsonb LANGUAGE s
   WHERE l.admission_id='COORD-ADMISSION-CTRL008-TERMINAL'
     AND l.attempt_id='ATTEMPT-CTRL008-TERMINAL'
 $$;
+SELECT pg_temp.ctrl008_action_grant('AUTH-CTRL008-001')::text action_grant_input \gset
 SET SESSION AUTHORIZATION ctrl004_test_issuer;
-SELECT build_action.issue_grant(pg_temp.ctrl008_action_grant('AUTH-CTRL008-001')) authentic_action_grant \gset
+SELECT build_action.issue_grant(:'action_grant_input'::jsonb) authentic_action_grant \gset
 RESET SESSION AUTHORIZATION;
 SELECT pg_temp.assert_true((:'authentic_action_grant'::jsonb->>'state')='recorded',
   'positive action authority must be issued by accepted CTRL004 API');
@@ -79,8 +125,9 @@ RESET SESSION AUTHORIZATION;
 -- A second authority follows the same accepted issuance/condition APIs and is
 -- then revoked through accepted CTRL-004.  The terminal guardian can observe
 -- only the Boolean owner-backed result, never the protected revocation row.
+SELECT pg_temp.ctrl008_action_grant('AUTH-CTRL008-REVOKED')::text revoked_grant_input \gset
 SET SESSION AUTHORIZATION ctrl004_test_issuer;
-SELECT build_action.issue_grant(pg_temp.ctrl008_action_grant('AUTH-CTRL008-REVOKED')) authentic_revoked_grant \gset
+SELECT build_action.issue_grant(:'revoked_grant_input'::jsonb) authentic_revoked_grant \gset
 RESET SESSION AUTHORIZATION;
 SELECT pg_temp.assert_true((:'authentic_revoked_grant'::jsonb->>'state')='recorded',
   'revocation fence fixture must use accepted action issuance');
@@ -121,24 +168,17 @@ BEGIN
     to_jsonb(build_execution.sha256_json(p-'compatibility_sha256')));
 END $$;
 CREATE FUNCTION pg_temp.ctrl008_expect_forbidden_authority(p_field text,p_value jsonb)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,build_execution AS $$
-DECLARE p jsonb; message text; before_count bigint;
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER AS $forbidden_authority$
+DECLARE p jsonb;
 BEGIN
   p:=jsonb_set(pg_temp.ctrl008_terminal_authority(),ARRAY[p_field],p_value);
   p:=jsonb_set(p,'{compatibility_sha256}',
     to_jsonb(build_execution.sha256_json(p-'compatibility_sha256')));
-  SELECT count(*) INTO before_count FROM build_execution.terminal_authorities;
-  BEGIN
-    PERFORM build_execution.admit_terminal_authority(p);
-    RAISE EXCEPTION 'forbidden terminal authority unexpectedly admitted: %',p_field;
-  EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS message=MESSAGE_TEXT;
-    IF message<>'terminal caller payload contains forbidden data' THEN RAISE; END IF;
-  END;
-  IF before_count<>(SELECT count(*) FROM build_execution.terminal_authorities) THEN
-    RAISE EXCEPTION 'forbidden terminal authority left durable state: %',p_field; END IF;
-END $$;
-SET SESSION AUTHORIZATION ctrl004_test_issuer;
+  RETURN pg_temp.ctrl008_case('ctrl004_test_issuer',
+    format('SELECT build_execution.admit_terminal_authority(%L::jsonb)',p),
+    'terminal caller payload contains forbidden data',
+    'forbidden terminal authority left durable state: '||p_field);
+END $forbidden_authority$;
 SELECT pg_temp.ctrl008_expect_forbidden_authority(field_name,to_jsonb(field_value))
 FROM (VALUES
   ('terminal_authorization_id','AUTH-CUSTOMER-001'),
@@ -152,44 +192,35 @@ FROM (VALUES
   ('action_program_id','PROGRAM-PRODUCT-OS'),
   ('action_gate_id','GATE-ADDRESS'),
   ('valid_from','https://forbidden.invalid/authority'),
-  ('expires_at','owner@example.invalid')) AS forbidden(field_name,field_value);
-RESET SESSION AUTHORIZATION;
+  ('expires_at','owner@example.invalid')) AS forbidden(field_name,field_value) \gexec
+SELECT pg_temp.ctrl008_terminal_authority()::text terminal_authority_input \gset
 SET SESSION AUTHORIZATION ctrl004_test_issuer;
-SELECT build_execution.admit_terminal_authority(pg_temp.ctrl008_terminal_authority()) authentic_terminal_authority \gset
+SELECT build_execution.admit_terminal_authority(:'terminal_authority_input'::jsonb) authentic_terminal_authority \gset
 RESET SESSION AUTHORIZATION;
 SELECT pg_temp.assert_true(:'authentic_terminal_authority'='TERMINAL-AUTH-'||repeat('6',64),
   'terminal authority must be admitted through authenticated CTRL008 API');
 
 CREATE FUNCTION pg_temp.ctrl008_expect_authority_rejection(p_field text,p_value jsonb,p_fragment text)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,build_execution AS $$
-DECLARE p jsonb; message text; before_count bigint;
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER AS $authority_rejection$
+DECLARE p jsonb;
 BEGIN
   p:=jsonb_set(pg_temp.ctrl008_terminal_authority(),ARRAY[p_field],p_value);
   p:=jsonb_set(p,'{terminal_authorization_id}',to_jsonb(('TERMINAL-AUTH-'||
     encode(sha256(convert_to(p_field,'UTF8')),'hex'))::text));
   p:=jsonb_set(p,'{compatibility_sha256}',
     to_jsonb(build_execution.sha256_json(p-'compatibility_sha256')));
-  SELECT count(*) INTO before_count FROM build_execution.terminal_authorities;
-  BEGIN
-    PERFORM build_execution.admit_terminal_authority(p);
-    RAISE EXCEPTION 'mutated terminal authority unexpectedly admitted';
-  EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS message=MESSAGE_TEXT;
-    IF position(p_fragment IN message)=0 THEN RAISE; END IF;
-  END;
-  IF before_count<>(SELECT count(*) FROM build_execution.terminal_authorities) THEN
-    RAISE EXCEPTION 'rejected terminal authority left durable state'; END IF;
-END $$;
-SET SESSION AUTHORIZATION ctrl004_test_issuer;
+  RETURN pg_temp.ctrl008_case('ctrl004_test_issuer',
+    format('SELECT build_execution.admit_terminal_authority(%L::jsonb)',p),p_fragment,
+    'rejected terminal authority left durable state');
+END $authority_rejection$;
 SELECT pg_temp.ctrl008_expect_authority_rejection('action_program_id',to_jsonb('PROGRAM-MISMATCH'::text),
-  'terminal authority is not bound to authentic predecessor authority');
+  'terminal authority is not bound to authentic predecessor authority') \gexec
 SELECT pg_temp.ctrl008_expect_authority_rejection('action_gate_id',to_jsonb('GATE-840'::text),
-  'terminal authority is not bound to authentic predecessor authority');
+  'terminal authority is not bound to authentic predecessor authority') \gexec
 SELECT pg_temp.ctrl008_expect_authority_rejection('coordinator_authorization_id',to_jsonb('TEST-AUTH-CHANGED-A'::text),
-  'terminal authority is not bound to authentic predecessor authority');
+  'terminal authority is not bound to authentic predecessor authority') \gexec
 SELECT pg_temp.ctrl008_expect_authority_rejection('action_authorization_id',to_jsonb('AUTH-CTRL008-REVOKED'::text),
-  'terminal authority is not bound to authentic predecessor authority');
-RESET SESSION AUTHORIZATION;
+  'terminal authority is not bound to authentic predecessor authority') \gexec
 CREATE FUNCTION pg_temp.ctrl008_bind_request(p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE h text; BEGIN h:=build_execution.ctrl008_request_sha(p);
   RETURN jsonb_set(jsonb_set(p,'{request_sha256}',to_jsonb(h)),
@@ -231,22 +262,14 @@ BEGIN
 END $$;
 
 CREATE FUNCTION pg_temp.ctrl008_expect_forbidden_request(p jsonb,p_label text)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,build_execution AS $$
-DECLARE message text; before_count bigint;
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER AS $forbidden_request$
 BEGIN
-  SELECT count(*) INTO before_count FROM build_execution.terminal_requests;
   p:=pg_temp.ctrl008_bind_request(p);
-  BEGIN
-    PERFORM build_execution.admit_terminal_request(p);
-    RAISE EXCEPTION 'forbidden terminal request unexpectedly admitted: %',p_label;
-  EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS message=MESSAGE_TEXT;
-    IF message<>'terminal caller payload contains forbidden data' THEN RAISE; END IF;
-  END;
-  IF before_count<>(SELECT count(*) FROM build_execution.terminal_requests) THEN
-    RAISE EXCEPTION 'forbidden terminal request left durable state: %',p_label; END IF;
-END $$;
-SET SESSION AUTHORIZATION ctrl004_test_issuer;
+  RETURN pg_temp.ctrl008_case('ctrl004_test_issuer',
+    format('SELECT build_execution.admit_terminal_request(%L::jsonb)',p),
+    'terminal caller payload contains forbidden data',
+    'forbidden terminal request left durable state: '||p_label);
+END $forbidden_request$;
 SELECT pg_temp.ctrl008_expect_forbidden_request(
   jsonb_set(pg_temp.ctrl008_request('DRAIN_AND_SEAL','privacy'),ARRAY[field_name],to_jsonb(field_value)),field_name)
 FROM (VALUES
@@ -260,7 +283,7 @@ FROM (VALUES
   ('coordinator_task_id','CTRL-PRODUCT-OS'),
   ('action_authorization_id','AUTH-ADDRESS-001'),
   ('faraz_action_code','PHONE'),
-  ('idempotency_key','terminal-request:customer-profile')) AS forbidden(field_name,field_value);
+  ('idempotency_key','terminal-request:customer-profile')) AS forbidden(field_name,field_value) \gexec
 SELECT pg_temp.ctrl008_expect_forbidden_request(
   jsonb_set(
     jsonb_set(pg_temp.ctrl008_request('DRAIN_AND_SEAL','privacy-nested-key'),
@@ -268,7 +291,7 @@ SELECT pg_temp.ctrl008_expect_forbidden_request(
     '{accepted_pass_evidence_sha256}',
     to_jsonb(build_execution.sha256_json(jsonb_set(pg_temp.ctrl008_evidence(),
       '{CTRL-001,customer_profile}',to_jsonb('OPAQUE-CONTROL-001'::text),true)))),
-  'nested-json-key');
+  'nested-json-key') \gexec
 SELECT pg_temp.ctrl008_expect_forbidden_request(
   jsonb_set(
     jsonb_set(pg_temp.ctrl008_request('DRAIN_AND_SEAL','privacy-nested-value'),
@@ -276,7 +299,7 @@ SELECT pg_temp.ctrl008_expect_forbidden_request(
     '{accepted_pass_evidence_sha256}',
     to_jsonb(build_execution.sha256_json(jsonb_set(pg_temp.ctrl008_evidence(),
       '{CTRL-001,evidence_sha256}',to_jsonb('provider-secret@example.invalid'::text))))),
-  'nested-json-value');
+  'nested-json-value') \gexec
 WITH RECURSIVE nested(depth,payload) AS (
   SELECT 0,'{}'::jsonb
   UNION ALL
@@ -285,12 +308,11 @@ WITH RECURSIVE nested(depth,payload) AS (
 SELECT pg_temp.ctrl008_expect_forbidden_request(
   pg_temp.ctrl008_request('DRAIN_AND_SEAL','privacy-depth')||
     jsonb_build_object('opaque_nested',(SELECT payload FROM nested WHERE depth=18)),
-  'nested-over-depth');
+  'nested-over-depth') \gexec
 SELECT pg_temp.ctrl008_expect_forbidden_request(
   pg_temp.ctrl008_request('DRAIN_AND_SEAL','privacy-size')||
     jsonb_build_object('opaque_padding',repeat('z',16384)),
-  'over-16kib');
-RESET SESSION AUTHORIZATION;
+  'over-16kib') \gexec
 
 SELECT pg_temp.ctrl008_request('REVOKE_NEW_WORK','revoke')::text revoke_request \gset
 SELECT pg_temp.ctrl008_request('EMERGENCY_HOLD','hold')::text hold_request \gset
@@ -303,86 +325,60 @@ RESET SESSION AUTHORIZATION;
 
 -- Recomputing the self-hash cannot turn any changed governed request field
 -- into an exact replay.  All such same-key mutations conflict.
-CREATE FUNCTION pg_temp.ctrl008_expect_changed_request(p_field text,p_value jsonb) RETURNS void LANGUAGE plpgsql
-SECURITY DEFINER SET search_path=pg_catalog,build_execution AS $$
-DECLARE p jsonb; message text; replay_id text; before_state jsonb; after_state jsonb;
+CREATE FUNCTION pg_temp.ctrl008_expect_changed_request(p_field text,p_value jsonb) RETURNS text LANGUAGE plpgsql
+SECURITY INVOKER AS $changed_request$
+DECLARE p jsonb;
 BEGIN
-  SELECT jsonb_build_object(
-    'requests',(SELECT count(*) FROM build_execution.terminal_requests),
-    'revocations',(SELECT count(*) FROM build_execution.terminal_revocations),
-    'records',(SELECT count(*) FROM build_execution.terminal_records),
-    'outbox',(SELECT count(*) FROM build_execution.terminal_shutdown_outbox)) INTO before_state;
   p:=pg_temp.ctrl008_request('DRAIN_AND_SEAL','drain');
   p:=pg_temp.ctrl008_bind_request(jsonb_set(p,ARRAY[p_field],p_value));
-  BEGIN
-    replay_id:=build_execution.admit_terminal_request(p);
-    RAISE EXCEPTION 'changed request unexpectedly replayed: % -> %',p_field,replay_id;
-  EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS message=MESSAGE_TEXT;
-    IF message<>'changed terminal request replay' THEN RAISE; END IF;
-  END;
-  SELECT jsonb_build_object(
-    'requests',(SELECT count(*) FROM build_execution.terminal_requests),
-    'revocations',(SELECT count(*) FROM build_execution.terminal_revocations),
-    'records',(SELECT count(*) FROM build_execution.terminal_records),
-    'outbox',(SELECT count(*) FROM build_execution.terminal_shutdown_outbox)) INTO after_state;
-  IF after_state IS DISTINCT FROM before_state THEN
-    RAISE EXCEPTION 'changed request replay left durable terminal/current-state/outbox mutation';
-  END IF;
-END $$;
-CREATE FUNCTION pg_temp.ctrl008_expect_request_rejection(p jsonb,p_fragment text) RETURNS void LANGUAGE plpgsql
-SECURITY DEFINER SET search_path=pg_catalog,build_execution AS $$
-DECLARE message text; replay_id text; before_count bigint;
+  RETURN pg_temp.ctrl008_case('ctrl004_test_issuer',
+    format('SELECT build_execution.admit_terminal_request(%L::jsonb)',p),
+    'changed terminal request replay',
+    'changed request replay left durable terminal/current-state/outbox mutation');
+END $changed_request$;
+CREATE FUNCTION pg_temp.ctrl008_expect_request_rejection(p jsonb,p_fragment text) RETURNS text LANGUAGE plpgsql
+SECURITY INVOKER AS $request_rejection$
 BEGIN
-  SELECT count(*) INTO before_count FROM build_execution.terminal_requests;
-  BEGIN
-    replay_id:=build_execution.admit_terminal_request(p);
-    RAISE EXCEPTION 'mutated request unexpectedly admitted: %',replay_id;
-  EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS message=MESSAGE_TEXT;
-    IF position(p_fragment IN message)=0 THEN RAISE; END IF;
-  END;
-  IF before_count<>(SELECT count(*) FROM build_execution.terminal_requests) THEN
-    RAISE EXCEPTION 'rejected terminal authority left a durable request';
-  END IF;
-END $$;
-SET SESSION AUTHORIZATION ctrl004_test_issuer;
-SELECT pg_temp.ctrl008_expect_changed_request('wave_id',to_jsonb('WAVE-CHANGED-001'::text));
-SELECT pg_temp.ctrl008_expect_changed_request('control_epoch',to_jsonb(2));
-SELECT pg_temp.ctrl008_expect_changed_request('terminal_mode',to_jsonb('EMERGENCY_HOLD'::text));
-SELECT pg_temp.ctrl008_expect_changed_request('terminal_authorization_id',to_jsonb('AUTH-TERMINAL-CHANGED'::text));
-SELECT pg_temp.ctrl008_expect_changed_request('terminal_authorization_version',to_jsonb(2));
-SELECT pg_temp.ctrl008_expect_changed_request('coordinator_authorization_id',to_jsonb('TEST-AUTH-CHANGED-A'::text));
-SELECT pg_temp.ctrl008_expect_changed_request('coordinator_authorization_version',to_jsonb(2));
-SELECT pg_temp.ctrl008_expect_changed_request('coordinator_task_id',to_jsonb('CTRL-841'::text));
-SELECT pg_temp.ctrl008_expect_changed_request('action_authorization_id',to_jsonb('AUTH-CTRL008-CHANGED'::text));
-SELECT pg_temp.ctrl008_expect_changed_request('action_authorization_version',to_jsonb(2));
-SELECT pg_temp.ctrl008_expect_changed_request('current_state_sha256',to_jsonb(repeat('1',64)));
-SELECT pg_temp.ctrl008_expect_changed_request('lock_set_sha256',to_jsonb(repeat('2',64)));
-SELECT pg_temp.ctrl008_expect_changed_request('disposition_sha256',to_jsonb(repeat('3',64)));
-SELECT pg_temp.ctrl008_expect_changed_request('recovery_attempt_sha256',to_jsonb(repeat('4',64)));
-SELECT pg_temp.ctrl008_expect_changed_request('faraz_action_code',to_jsonb('SECURITY_DECISION_REQUIRED'::text));
-SELECT pg_temp.ctrl008_expect_changed_request('resume_condition_sha256',to_jsonb(repeat('5',64)));
+  RETURN pg_temp.ctrl008_case('ctrl004_test_issuer',
+    format('SELECT build_execution.admit_terminal_request(%L::jsonb)',p),p_fragment,
+    'rejected terminal authority left a durable request');
+END $request_rejection$;
+SELECT pg_temp.ctrl008_expect_changed_request('wave_id',to_jsonb('WAVE-CHANGED-001'::text)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('control_epoch',to_jsonb(2)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('terminal_mode',to_jsonb('EMERGENCY_HOLD'::text)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('terminal_authorization_id',to_jsonb('AUTH-TERMINAL-CHANGED'::text)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('terminal_authorization_version',to_jsonb(2)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('coordinator_authorization_id',to_jsonb('TEST-AUTH-CHANGED-A'::text)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('coordinator_authorization_version',to_jsonb(2)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('coordinator_task_id',to_jsonb('CTRL-841'::text)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('action_authorization_id',to_jsonb('AUTH-CTRL008-CHANGED'::text)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('action_authorization_version',to_jsonb(2)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('current_state_sha256',to_jsonb(repeat('1',64))) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('lock_set_sha256',to_jsonb(repeat('2',64))) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('disposition_sha256',to_jsonb(repeat('3',64))) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('recovery_attempt_sha256',to_jsonb(repeat('4',64))) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('faraz_action_code',to_jsonb('SECURITY_DECISION_REQUIRED'::text)) \gexec
+SELECT pg_temp.ctrl008_expect_changed_request('resume_condition_sha256',to_jsonb(repeat('5',64))) \gexec
 SELECT pg_temp.ctrl008_expect_request_rejection(
   pg_temp.ctrl008_bind_request(jsonb_set(pg_temp.ctrl008_request('DRAIN_AND_SEAL','drain'),'{program_id}',to_jsonb('PROGRAM-CALLER'::text))),
-  'invalid terminal request shape, digest, or accepted evidence');
+  'invalid terminal request shape, digest, or accepted evidence') \gexec
 SELECT pg_temp.ctrl008_expect_request_rejection(
   pg_temp.ctrl008_bind_request(jsonb_set(pg_temp.ctrl008_request('DRAIN_AND_SEAL','drain'),'{gate_id}',to_jsonb('GATE-999'::text))),
-  'invalid terminal request shape, digest, or accepted evidence');
+  'invalid terminal request shape, digest, or accepted evidence') \gexec
 SELECT pg_temp.ctrl008_expect_request_rejection(
   pg_temp.ctrl008_bind_request(
     jsonb_set(jsonb_set(pg_temp.ctrl008_request('DRAIN_AND_SEAL','drain'),'{accepted_pass_evidence,CTRL-001,evidence_sha256}',to_jsonb(repeat('0',64))),
       '{accepted_pass_evidence_sha256}',to_jsonb(build_execution.sha256_json(jsonb_set(pg_temp.ctrl008_evidence(),'{CTRL-001,evidence_sha256}',to_jsonb(repeat('0',64))))))),
-  'invalid terminal request shape, digest, or accepted evidence');
-RESET SESSION AUTHORIZATION;
+  'invalid terminal request shape, digest, or accepted evidence') \gexec
 
 -- REVOKE and HOLD are demonstrated without leaving history behind for the
 -- subsequent clean-seal concurrency proof.
 BEGIN;
 SAVEPOINT ctrl008_revoke_probe;
+SELECT pg_temp.ctrl008_callback(:'revoke_request_id','REVOKED')::text revoke_callback \gset
 SET SESSION AUTHORIZATION ctrl004_test_issuer;
 SELECT build_execution.apply_terminal_control(:'revoke_request_id',
-  pg_temp.ctrl008_callback(:'revoke_request_id','REVOKED')) revoke_result \gset
+  :'revoke_callback'::jsonb) revoke_result \gset
 RESET SESSION AUTHORIZATION;
 SELECT pg_temp.assert_true((:'revoke_result'::jsonb->>'state')='REVOKED','revoke mode is distinct');
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.terminal_shutdown_outbox),'revoke does not claim clean shutdown');
@@ -391,39 +387,31 @@ COMMIT;
 
 BEGIN;
 SAVEPOINT ctrl008_hold_probe;
+SELECT pg_temp.ctrl008_callback(:'hold_request_id','HELD')::text hold_callback \gset
 SET SESSION AUTHORIZATION ctrl004_test_issuer;
 SELECT build_execution.apply_terminal_control(:'hold_request_id',
-  pg_temp.ctrl008_callback(:'hold_request_id','HELD')) hold_result \gset
+  :'hold_callback'::jsonb) hold_result \gset
 RESET SESSION AUTHORIZATION;
 SELECT pg_temp.assert_true((:'hold_result'::jsonb->>'state')='HELD','emergency hold is distinct from clean seal');
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.terminal_shutdown_outbox),'hold does not claim clean shutdown');
 ROLLBACK TO SAVEPOINT ctrl008_hold_probe;
 COMMIT;
 
--- Each injected exception is caught in its own PL/pgSQL subtransaction. All
--- terminal rows and predecessor revocations from that call must roll back.
-SET SESSION AUTHORIZATION ctrl004_test_issuer;
-CREATE FUNCTION pg_temp.ctrl008_expect_crash(p_request text,boundary text) RETURNS void LANGUAGE plpgsql AS $$
-DECLARE message text; p jsonb;
+-- Each generated crash call is executed by the restricted issuer. The fixture
+-- constructor and durable before/after readback remain harness-owned.
+CREATE FUNCTION pg_temp.ctrl008_expect_crash(p_request text,boundary text) RETURNS text
+LANGUAGE plpgsql SECURITY INVOKER AS $crash$
+DECLARE p jsonb;
 BEGIN
   p:=pg_temp.ctrl008_callback(p_request,'SEALED',boundary);
-  BEGIN
-    PERFORM build_execution.apply_terminal_control(p_request,p);
-    RAISE EXCEPTION 'crash boundary unexpectedly succeeded';
-  EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS message=MESSAGE_TEXT;
-    IF position('CTRL008_TEST_CRASH_' IN message)=0 THEN RAISE; END IF;
-  END;
-  IF EXISTS(SELECT FROM build_execution.terminal_revocations WHERE terminal_request_id=p_request)
-    OR EXISTS(SELECT FROM build_execution.terminal_records WHERE terminal_request_id=p_request)
-    OR EXISTS(SELECT FROM build_execution.terminal_shutdown_outbox) THEN
-    RAISE EXCEPTION 'crash injection left partial terminal state at %',boundary;
-  END IF;
-END $$;
-SELECT pg_temp.ctrl008_expect_crash(:'drain_request_id','BEFORE_REVOCATION');
-SELECT pg_temp.ctrl008_expect_crash(:'drain_request_id','AFTER_REVOCATION');
-SELECT pg_temp.ctrl008_expect_crash(:'drain_request_id','AFTER_DRAIN_DECISION');
-SELECT pg_temp.ctrl008_expect_crash(:'drain_request_id','AFTER_TERMINAL_RECORD');
-SELECT pg_temp.ctrl008_expect_crash(:'drain_request_id','AFTER_OUTBOX');
-RESET SESSION AUTHORIZATION;
+  RETURN pg_temp.ctrl008_case('ctrl004_test_issuer',
+    format('SELECT build_execution.apply_terminal_control(%L,%L::jsonb)',p_request,p),
+    'CTRL008_TEST_CRASH_'||boundary,
+    'crash injection left partial terminal state at '||boundary);
+END $crash$;
+SELECT pg_temp.ctrl008_expect_crash(:'drain_request_id','BEFORE_REVOCATION') \gexec
+SELECT pg_temp.ctrl008_expect_crash(:'drain_request_id','AFTER_REVOCATION') \gexec
+SELECT pg_temp.ctrl008_expect_crash(:'drain_request_id','AFTER_DRAIN_DECISION') \gexec
+SELECT pg_temp.ctrl008_expect_crash(:'drain_request_id','AFTER_TERMINAL_RECORD') \gexec
+SELECT pg_temp.ctrl008_expect_crash(:'drain_request_id','AFTER_OUTBOX') \gexec
 SELECT 'ctrl008-terminal-setup-ok';

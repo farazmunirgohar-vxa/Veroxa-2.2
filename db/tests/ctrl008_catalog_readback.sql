@@ -54,6 +54,17 @@ BEGIN
     OR NOT has_function_privilege('veroxa_action_attestor','build_execution.record_terminal_shutdown_receipt(jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'CTRL008 role boundary missing';
   END IF;
+  IF NOT has_schema_privilege('veroxa_action_issuer','build_execution','USAGE')
+    OR NOT has_schema_privilege('veroxa_action_attestor','build_execution','USAGE')
+    OR has_any_column_privilege('veroxa_action_issuer','build_control.coordinator_leases','SELECT')
+    OR has_any_column_privilege('veroxa_action_issuer','build_action.grants','SELECT')
+    OR has_any_column_privilege('veroxa_action_issuer','build_action.revocations','SELECT')
+    OR has_any_column_privilege('veroxa_action_issuer','build_execution.terminal_authorities','SELECT')
+    OR has_any_column_privilege('veroxa_action_issuer','build_execution.terminal_requests','SELECT')
+    OR has_any_column_privilege('veroxa_action_attestor','build_execution.terminal_shutdown_outbox','SELECT')
+    OR has_any_column_privilege('veroxa_action_attestor','build_execution.terminal_shutdown_receipts','SELECT') THEN
+    RAISE EXCEPTION 'CTRL008 API callers require schema usage without raw predecessor access';
+  END IF;
   -- The terminal guardian retains the task-identity columns needed by its
   -- canonical program adapter, but has no raw access at all to the two
   -- RLS-protected predecessor relations.  Revocation and guard-policy facts
