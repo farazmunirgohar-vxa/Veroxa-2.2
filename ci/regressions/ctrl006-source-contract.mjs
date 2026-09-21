@@ -280,12 +280,11 @@ export function validateDbTests(source){
   const successorClose=compact.indexOf("close_execution_pass_atomic((:'live_snapshot'::jsonb)->>'execution_attempt_id') successor_pass_event \\gset");
   const harnessReset=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns direct private outbox inspection')",successorClose);
   const privateOutboxRead=compact.indexOf("FROM build_control.task_outbox_events o JOIN build_control.task_transition_events e USING(event_id) WHERE e.task_id='CTRL-850' \\gset recovered_",harnessReset);
-  const actorRestore=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored before recovery mutations')",privateOutboxRead);
+  const terminalHeadProof=compact.indexOf("build_control.ctrl006_recovery_snapshot(:'old_lease_id')->>'event_kind'='released' AND build_control.ctrl006_recovery_snapshot(:'old_lease_id')->'remaining_budget'='null'::jsonb, 'accepted closeout exposes terminal released head with no checkpoint-only budget'",privateOutboxRead);
+  const actorRestore=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored before recovery mutations')",terminalHeadProof);
   const recoveryMutation=compact.indexOf("append_recovery_event(:'successor_case_id'",actorRestore);
-  if(successorClose<0 || harnessReset<successorClose || privateOutboxRead<harnessReset || actorRestore<privateOutboxRead || recoveryMutation<actorRestore)
-    throw Error('successor proof must isolate harness-only private outbox inspection and restore actor for recovery mutations');
-  if(!compact.includes("build_control.ctrl006_recovery_snapshot(:'old_lease_id')->>'event_kind'='released' AND build_control.ctrl006_recovery_snapshot(:'old_lease_id')->'remaining_budget'='null'::jsonb, 'accepted closeout exposes terminal released head with no checkpoint-only budget'"))
-    throw Error('successor proof must execute the accepted terminal lease-head shape');
+  if(successorClose<0 || harnessReset<successorClose || privateOutboxRead<harnessReset || terminalHeadProof<privateOutboxRead || actorRestore<terminalHeadProof || recoveryMutation<actorRestore)
+    throw Error('successor proof must keep private outbox and terminal-head inspection under harness identity, then restore actor for recovery mutations');
   if(/\bWHEN\s+OTHERS\b/i.test(live))throw Error('database tests cannot swallow unexpected failures');
   return true;
 }
