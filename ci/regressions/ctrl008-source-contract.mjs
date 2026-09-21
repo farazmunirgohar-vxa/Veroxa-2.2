@@ -1,0 +1,205 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+export const ADMITTED_PATHS=Object.freeze([
+  'ci/regressions/ctrl008-source-contract.mjs',
+  'ci/regressions/ctrl008-tests.mjs',
+  'db/bootstrap/bootstrap_ctrl008.psql',
+  'db/migrations/008_build_control_terminal_control.sql',
+  'db/tests/008_ctrl008.sql',
+  'db/tests/ctrl008_absent.sql',
+  'db/tests/ctrl008_catalog_readback.sql',
+  'db/tests/ctrl008_fingerprint.sql',
+  'db/tests/ctrl008_terminal_contender.sql',
+  'db/tests/ctrl008_terminal_setup.sql',
+  'db/tests/ctrl008_terminal_verify.sql',
+  'docs/contracts/CTRL-008-terminal-control.md',
+  'docs/tasks/CTRL-008.json',
+  'scripts/test-ctrl008-postgres.mjs',
+  'scripts/validate-ctrl008.mjs'
+].sort());
+
+export const BASELINE=Object.freeze({
+  files:397,bytes:8427165,
+  manifest_sha256:'b9e07fa7f63cbd91fe4400659f7a44bdf3ae913ceefabb8d2c2f74ce6527c8f9',
+  identity_sha256:'79bbf53e0adc187eba4bfaa9d601bb57985a7435f47738f829b01cd74df498d8'
+});
+export const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
+export function inventory(root){
+  const rows=[];const visit=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+    const full=path.join(dir,entry.name),rel=path.relative(root,full).split(path.sep).join('/');
+    if(entry.isSymbolicLink())throw Error('symlink forbidden: '+rel);
+    if(entry.isDirectory())visit(full);else if(entry.isFile()){
+      const content=fs.readFileSync(full),mode=(fs.statSync(full).mode&0o777).toString(8).padStart(3,'0');
+      rows.push({path:rel,mode,bytes:content.length,sha256:sha(content)});
+    }else throw Error('unsupported entry: '+rel);
+  }};visit(root);return rows.sort((a,b)=>a.path.localeCompare(b.path));
+}
+export const summarize=rows=>({files:rows.length,bytes:rows.reduce((n,r)=>n+r.bytes,0),
+  manifest_sha256:sha(rows.map(r=>`${r.sha256}  ./${r.path}\n`).join('')),
+  identity_sha256:sha(rows.map(r=>`${r.mode} ${r.bytes} ${r.sha256}  ./${r.path}\n`).join(''))});
+
+const stripComments=source=>source.replace(/\/\*[\s\S]*?\*\//g,m=>m.replace(/[^\n]/g,' '))
+  .replace(/(^|\n)\s*--[^\n]*/g,'$1');
+const required=(source,parts,label)=>{for(const part of parts)if(!source.includes(part))throw Error(`${label} missing: ${part}`);};
+
+export function validateMigration(source){
+  const live=stripComments(source),compact=live.replace(/\s+/g,' ');
+  required(live,[
+    "'REVOKE_NEW_WORK','DRAIN_AND_SEAL','EMERGENCY_HOLD'",
+    'CREATE FUNCTION build_execution.ctrl008_caller_payload_safe',
+    'CREATE FUNCTION build_action.ctrl008_action_authority_revoked',
+    'CREATE FUNCTION build_execution.ctrl008_wave_terminal_revoked',
+    'CREATE FUNCTION build_execution.ctrl008_guard_policy_terminal_denied',
+    'CREATE TABLE build_execution.terminal_requests',
+    'CREATE FUNCTION build_execution.ctrl008_terminal_program',
+    'CREATE TABLE build_execution.terminal_authorities',
+    'CREATE FUNCTION build_execution.admit_terminal_authority',
+    'CREATE FUNCTION build_execution.ctrl008_lock_transition',
+    'CREATE TABLE build_execution.terminal_revocations',
+    'CREATE TABLE build_execution.terminal_records',
+    'CREATE TABLE build_execution.terminal_events',
+    'CREATE TABLE build_execution.terminal_shutdown_outbox',
+    'CREATE TABLE build_execution.terminal_shutdown_receipts',
+    'CREATE FUNCTION build_execution.admit_terminal_request',
+    'CREATE FUNCTION build_execution.ctrl008_accepted_pass_evidence',
+    'CREATE FUNCTION build_execution.apply_terminal_control',
+    'CREATE FUNCTION build_execution.record_terminal_shutdown_receipt',
+    'CREATE FUNCTION build_execution.ctrl008_deny_after_terminal',
+    'build_control.revoke_coordinator_authority',
+    'build_action.revoke_grant',
+    "jsonb_object_keys(p))=7",
+    "format('CTRL-%s',lpad(n::text,3,'0'))",
+    "p->>'program_id'<>'VEROXA-2.2' OR p->>'gate_id'<>'GATE-001'",
+    "p->'accepted_pass_evidence' IS DISTINCT FROM accepted",
+    'build_action.ctrl008_terminal_authority_source',
+    'terminal authority is absent, expired, or incompatible',
+    'terminal authority has no authenticated compatible action authority',
+    'action_authority.program_id IS DISTINCT FROM authority.action_program_id',
+    'action_authority.gate_id IS DISTINCT FROM authority.action_gate_id',
+    'action_authority.program_id IS DISTINCT FROM coordinator_program',
+    "s.program_id=p->>'program_id'",
+    "s.gate_id=p->>'gate_id'",
+    'coordinator_program_id',
+    'terminal authority compatibility digest mismatch',
+    "prior.callback_request_sha256<>p->>'request_sha256'",
+    "terminal request has stale wave authority, epoch, or lock set",
+    "changed terminal request replay",
+    "changed terminal callback replay",
+    "changed terminal receipt replay",
+    "terminal drain is not ready; live, unresolved, incomplete, retry, or unknown work remains",
+    "caller terminal truth does not match derived projection",
+    "terminal revocation denies new same-wave or same-epoch work",
+    "'ctrl008:'||p_terminal_program||':'||p_terminal_gate||':'||p_wave",
+    "tr.program_id=program_value AND tr.gate_id=gate_value",
+    "CTRL008_TEST_CRASH_BEFORE_REVOCATION",
+    "CTRL008_TEST_CRASH_AFTER_REVOCATION",
+    "CTRL008_TEST_CRASH_AFTER_DRAIN_DECISION",
+    "CTRL008_TEST_CRASH_AFTER_TERMINAL_RECORD",
+    "CTRL008_TEST_CRASH_AFTER_OUTBOX",
+    "ALTER TABLE build_execution.%I ENABLE ROW LEVEL SECURITY",
+    "CREATE TRIGGER immutable_ctrl008_row BEFORE UPDATE OR DELETE",
+    "SET search_path=pg_catalog,build_control,build_action,build_execution",
+    "FROM PUBLIC",
+    "TO veroxa_action_issuer",
+    "TO veroxa_action_attestor"
+  ],'migration');
+  required(live,[
+    'GRANT SELECT (task_id,gate_id) ON build_control.task_identities TO veroxa_terminal_guardian',
+    'GRANT EXECUTE ON FUNCTION build_action.ctrl008_action_authority_revoked(text)',
+    'build_execution.ctrl008_guard_policy_terminal_denied(text) TO veroxa_terminal_guardian',
+    'GRANT EXECUTE ON FUNCTION build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)',
+    'SET search_path=pg_catalog SET row_security=off',
+    'NOT EXISTS(SELECT FROM nodes WHERE depth>16)',
+    'octet_length(p::text)<=16384',
+    'customer|provider|restaurant|campaign|credential|secret|password',
+    'terminal caller payload contains forbidden data'
+  ],'owner-backed/privacy repair');
+  required(live,["terminal_authorization_id ~ '^TERMINAL-AUTH-[0-9a-f]{64}$'",
+    "idempotency_key ~ '^terminal-request:[0-9a-f]{64}$'"],'digest-only caller identifiers');
+  const forbidden=[
+    /CREATE\s+(?:TABLE|FUNCTION|VIEW)\s+[^\s(]*(?:scheduler|runner|dispatcher|publisher|notifier|parallel_controller)/i,
+    /\bpg_cron\b|\bdblink\b|\bhttp_(?:get|post)\b/i,
+    /\bUPDATE\s+(?:build_control|build_action|build_execution)\./i,
+    /\bDELETE\s+FROM\s+(?:build_control|build_action|build_execution)\./i,
+    /\bclose_execution_pass_atomic\s*\(/i,
+    /\bcomplete_recovered_successor_handoff\s*\(/i,
+    /\brecord_guard_incident\s*\(/i,
+    /\bIF\s+(?:false|1\s*=\s*0)\s+THEN/i
+  ];
+  for(const re of forbidden)if(re.test(live))throw Error('forbidden CTRL008 scope or dead code: '+re);
+  if(/GRANT SELECT \([^)]*\) ON (?:build_action\.revocations|build_execution\.guard_policies) TO veroxa_terminal_guardian/.test(compact)
+    ||/GRANT SELECT ON (?:build_action\.revocations|build_execution\.guard_policies) TO veroxa_terminal_guardian/.test(compact))
+    throw Error('terminal guardian raw RLS predecessor read forbidden');
+  const authorityBody=compact.match(/CREATE FUNCTION build_execution\.admit_terminal_authority[\s\S]*?END \$f\$/)?.[0]??'';
+  const requestBody=compact.match(/CREATE FUNCTION build_execution\.admit_terminal_request[\s\S]*?END \$f\$/)?.[0]??'';
+  const fenceBody=compact.match(/CREATE FUNCTION build_execution\.ctrl008_deny_after_terminal[\s\S]*?END \$f\$/)?.[0]??'';
+  if(/FROM build_action\.revocations/.test(authorityBody+requestBody)
+    ||/FROM build_execution\.guard_policies/.test(fenceBody))
+    throw Error('terminal guardian function bypasses owner-backed predecessor predicate');
+  const requesterIdentity=requestBody.indexOf("p->>'terminal_request_id'<>expected");
+  const replayLookup=requestBody.indexOf('SELECT * INTO old FROM build_execution.terminal_requests');
+  const authorityLookup=requestBody.indexOf('SELECT * INTO authority FROM build_execution.terminal_authorities');
+  if(requesterIdentity<0||replayLookup<=requesterIdentity||authorityLookup<=replayLookup)
+    throw Error('authenticated idempotency conflict must precede compatibility lookup');
+  if((live.match(/CREATE TRIGGER ctrl008_terminal_fence/g)??[]).length!==5)throw Error('exactly five post-revocation admission fences required');
+  if((live.match(/ctrl008_caller_payload_safe\(/g)??[]).length<6)throw Error('every public terminal payload boundary must enforce recursive privacy safety');
+  if(!/coordinator_at:=build_control\.revoke_coordinator_authority[\s\S]*action_at:=build_action\.revoke_grant[\s\S]*counts:=build_execution\.ctrl008_wave_counts/.test(live))throw Error('revocation must precede drain decision');
+  if(!/terminal_state<>'SEALED'[\s\S]*live_lease_count\+unresolved_action_count/.test(compact))throw Error('clean seal must require zero pending work');
+  if(!/terminal_mode='DRAIN_AND_SEAL'[\s\S]*<>0/.test(compact))throw Error('caller Boolean cannot establish drain readiness');
+  if(!/ctrl008_accepted_pass_evidence\(\)[\s\S]*repo:1353041974\/comment:5503472695[\s\S]*repo:1353041974\/comment:5762158595/.test(live))throw Error('all seven immutable acceptance identities required');
+  if(!/terminal_authorities a[\s\S]*action_authorization_id[\s\S]*ctrl008_terminal_authority_source/.test(live))throw Error('authenticated terminal authority compatibility boundary required');
+  if(!/ctrl008_lock_transition[\s\S]*build_action\.lock_grant[\s\S]*'ctrl008:'\|\|p_terminal_program/.test(live))throw Error('global action-before-terminal lock order required');
+  if(!/locked_action:=build_execution\.ctrl008_lock_transition[\s\S]*coordinator_at:=build_control\.revoke_coordinator_authority/.test(live))throw Error('terminal callback must hold canonical action locks before revocation');
+  if(!/IF FOUND THEN[\s\S]*prior\.callback_request_sha256<>p->>'request_sha256'[\s\S]*changed terminal callback replay/.test(live))throw Error('full canonical callback digest must define replay identity');
+  if(!/test_crash_at/.test(live)||!/(BEFORE_REVOCATION|AFTER_OUTBOX)/.test(live))throw Error('crash injection boundaries missing');
+  if(/schedule|provider|customer/i.test(compact.match(/CREATE FUNCTION build_execution\.apply_terminal_control[\s\S]*?END \$f\$/)?.[0]??'') && /http_|pg_cron|dblink/i.test(live))throw Error('external terminal effect forbidden');
+  return true;
+}
+
+export function validateSource(root){
+  const rows=inventory(root),byPath=new Map(rows.map(r=>[r.path,r]));
+  for(const p of ADMITTED_PATHS){const row=byPath.get(p);if(!row)throw Error('missing admitted CTRL008 path: '+p);if(row.mode!=='644')throw Error('CTRL008 path must be mode 0644: '+p);}
+  const baselineRows=rows.filter(r=>!ADMITTED_PATHS.includes(r.path)),baseline=summarize(baselineRows);
+  for(const key of Object.keys(BASELINE))if(baseline[key]!==BASELINE[key])throw Error(`baseline ${key} mismatch`);
+  if(rows.length!==BASELINE.files+ADMITTED_PATHS.length)throw Error('unadmitted CTRL008 path');
+  validateMigration(fs.readFileSync(path.join(root,'db/migrations/008_build_control_terminal_control.sql'),'utf8'));
+  const task=JSON.parse(fs.readFileSync(path.join(root,'docs/tasks/CTRL-008.json'),'utf8'));
+  if(task.task_id!=='CTRL-008'||task.status!=='SOURCE_CANDIDATE'||task.acceptance_criteria?.length!==16)throw Error('CTRL008 task shape mismatch');
+  const contract=fs.readFileSync(path.join(root,'docs/contracts/CTRL-008-terminal-control.md'),'utf8');
+  required(contract,['`REVOKE_NEW_WORK`','`DRAIN_AND_SEAL`','`EMERGENCY_HOLD`','does not disable a schedule','later wave'],'contract');
+  const setup=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_setup.sql'),'utf8');
+  required(setup,['build_action.issue_grant','build_execution.admit_terminal_authority','authentic predecessor authority',
+    'ctrl008_expect_forbidden_authority','ctrl008_expect_forbidden_request','nested-json-key','nested-json-value',
+    'nested-over-depth','over-16kib','AUTH-CTRL008-REVOKED',
+    'build_action.ctrl008_action_authority_revoked','changed request replay left durable terminal/current-state/outbox mutation',
+    'forbidden terminal request left durable state'],'terminal setup');
+  if(/INSERT INTO build_action\.(?:grants|budgets)/.test(setup)||/INSERT INTO build_execution\.terminal_authorities/.test(setup))
+    throw Error('positive CTRL008 authority fixture bypasses accepted API');
+  const contender=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_contender.sql'),'utf8');
+  required(contender,['build_action.decide','ctrl008-cross-action-ok','ctrl008-cross-terminal-ok','serialized-pending-action'],'cross-API contender');
+  const verify=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_verify.sql'),'utf8');
+  required(verify,['ctrl008-stale-writers-ok all-five','build_control.coordinator_leases','build_action.decisions',
+    'build_execution.execution_attempts','build_execution.recovery_cases','build_execution.guard_incidents',
+    'SET ROLE veroxa_terminal_guardian','build_execution.ctrl008_guard_policy_terminal_denied',
+    "NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT')",
+    "message<>'terminal revocation denies new same-wave or same-epoch work'",
+    'before_state IS DISTINCT FROM pg_temp.ctrl008_fenced_counts()',
+    'ctrl008_expect_forbidden_callback','ctrl008_expect_forbidden_receipt',
+    'forbidden callback left durable mutation','forbidden receipt left durable mutation'],'stale-writer/privacy proof');
+  const catalog=fs.readFileSync(path.join(root,'db/tests/ctrl008_catalog_readback.sql'),'utf8');
+  required(catalog,["has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','task_id','SELECT')",
+    "has_any_column_privilege('veroxa_terminal_guardian','build_action.revocations','SELECT')",
+    "has_any_column_privilege('veroxa_terminal_guardian','build_execution.guard_policies','SELECT')",
+    "has_function_privilege('veroxa_terminal_guardian','build_action.ctrl008_action_authority_revoked(text)','EXECUTE')",
+    "has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_guard_policy_terminal_denied(text)','EXECUTE')",
+    'owner-backed predecessor Boolean projection boundary mismatch',
+    'terminal guardian predecessor privilege is broader than admitted'],'terminal guardian privilege readback');
+  const fingerprint=fs.readFileSync(path.join(root,'db/tests/ctrl008_fingerprint.sql'),'utf8');
+  required(fingerprint,['pg_attribute','pg_get_constraintdef','pg_get_functiondef','pg_get_viewdef',
+    'pg_get_triggerdef',"'acl'",'checksum_sha256'],'normalized catalog fingerprint');
+  const runner=fs.readFileSync(path.join(root,'scripts/test-ctrl008-postgres.mjs'),'utf8');
+  required(runner,['pg_dump','pg_restore','restoreFingerprint','terminal-vs-action','stale-writers','CTRL008 backup/restore fingerprint mismatch'],'runtime runner');
+  return {candidate:summarize(rows),baseline,rows};
+}
