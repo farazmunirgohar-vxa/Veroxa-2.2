@@ -319,7 +319,7 @@ BEGIN
     'source_evidence_sha256','idempotency_key','request_sha256']) IS DISTINCT FROM true
     OR p->>'request_sha256'<>build_execution.ctrl007_request_sha(p) THEN
     RAISE EXCEPTION 'invalid guard policy shape or digest' USING ERRCODE='22023'; END IF;
-  expected:='GUARD-POLICY-'||p->>'request_sha256';
+  expected:='GUARD-POLICY-'::text||(p->>'request_sha256');
   IF p->>'policy_id'<>expected OR p->>'worker_principal_id'<>who THEN
     RAISE EXCEPTION 'guard policy caller is not authenticated worker' USING ERRCODE='42501'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(p->>'idempotency_key',0));

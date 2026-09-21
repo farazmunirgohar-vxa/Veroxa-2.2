@@ -89,6 +89,9 @@ SELECT pg_temp.bind_policy(jsonb_build_object(
   'idempotency_key','guard-policy:ctrl007-main','request_sha256','PENDING')) policy \gset
 SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT build_execution.admit_guard_policy(:'policy'::jsonb) policy_id \gset
+SELECT pg_temp.assert_true(
+  :'policy_id'=('GUARD-POLICY-'::text||((:'policy')::jsonb->>'request_sha256')),
+  'valid policy request returns exact deterministic policy id');
 SELECT pg_temp.assert_true(build_execution.admit_guard_policy(:'policy'::jsonb)=:'policy_id','exact policy replay');
 SELECT pg_temp.expect_failure(format('SELECT build_execution.admit_guard_policy(%L::jsonb)',
   jsonb_set(:'policy'::jsonb,'{source_evidence_sha256}',to_jsonb(repeat('5',64)))),'22023','digest');

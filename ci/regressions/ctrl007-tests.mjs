@@ -56,6 +56,9 @@ rejected('future fact rejection is mandatory','future guard fact rejected','futu
 rejected('canonical trusted instant is mandatory','CREATE FUNCTION build_execution.ctrl007_trusted_instant','CREATE FUNCTION build_execution.ctrl007_untrusted_instant');
 rejected('future evaluation rejection is mandatory','future guard evaluation instant rejected','future evaluation accepted');
 rejected('future policy epoch rejection is mandatory','future trusted policy epoch rejected','future policy epoch accepted');
+rejected('policy id text extraction must remain explicitly grouped',
+  "expected:='GUARD-POLICY-'::text||(p->>'request_sha256');",
+  "expected:='GUARD-POLICY-'||p->>'request_sha256';");
 rejected('policy-epoch lower bound is mandatory','guard observation predates trusted policy epoch','backdated guard observation accepted');
 rejected('fact cannot backdate an evaluation','guard observation backdates an existing evaluation','backdated evaluation fact accepted');
 rejected('changed observation replay rejection is mandatory','changed guard observation replay','changed observation accepted');
@@ -110,6 +113,9 @@ fixtureRejected('successor prerequisite must reject expired leader',
   'clock_timestamp()<h.expires_at','clock_timestamp()>h.expires_at');
 fixtureRejected('successor prerequisite must reject paused or terminal leader',
   "h.event_kind NOT IN ('released','superseded','drain','fence')","h.event_kind IS NOT NULL");
+fixtureRejected('runtime must assert the exact deterministic policy id',
+  'valid policy request returns exact deterministic policy id',
+  'policy admission returned some id');
 
 test('commented lookalike cannot satisfy required proof',()=>{
   const changed=mutate(migration,'guard observation is reordered or nonmonotonic','removed ordering guard');
