@@ -67,6 +67,31 @@ SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
 const deterministicActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
   'actor identity restored before deterministic recovery mutations');`;
+const deterministicReviewHarness=`RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_attestor',
+  'harness identity owns deterministic review binding hash');`;
+const deterministicReviewAttestor=`SET SESSION AUTHORIZATION ctrl004_test_attestor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_attestor',
+  'attestor identity restored before deterministic review event');`;
+const changedReconciliationHarness=`RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns changed reconciliation hash');`;
+const changedReconciliationActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored before changed reconciliation denial');`;
+const driftResumeHarness=`SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns drift resume hash');`;
+const driftDenialActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored before drift denial');`;
+const wrongRouteHashHarness=`SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns wrong-route handoff hash');`;
+const concurrentHashHarness=`RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns concurrent reconciliation hash');`;
+const concurrentActor=`SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored before concurrent reconciliation mutation');`;
 const rejects=(name,mutate)=>test(name,()=>assert.throws(()=>validateSql(mutate(sql))));
 
 test('exact CTRL006 source candidate validates',()=>{
@@ -118,6 +143,24 @@ test('database matrix rejects deterministic fingerprint derivation under actor a
   dbTests.replace(`${deterministicHarness}\n`,''))));
 test('database matrix rejects deterministic mutation without restored actor authorization',()=>assert.throws(()=>validateDbTests(
   dbTests.replace(`${deterministicActor}\n`,''))));
+test('database matrix rejects deterministic review hash under attestor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${deterministicReviewHarness}\n`,''))));
+test('database matrix rejects deterministic review event without restored attestor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${deterministicReviewAttestor}\n`,''))));
+test('database matrix rejects changed reconciliation hash under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${changedReconciliationHarness}\n`,''))));
+test('database matrix rejects changed reconciliation denial without restored actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${changedReconciliationActor}\n`,''))));
+test('database matrix rejects drift resume hash under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${driftResumeHarness}\n`,''))));
+test('database matrix rejects drift denial without restored actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${driftDenialActor}\n`,''))));
+test('database matrix rejects wrong-route handoff hash under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${wrongRouteHashHarness}\n`,''))));
+test('database matrix rejects concurrent reconciliation hash under actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${concurrentHashHarness}\n`,''))));
+test('database matrix rejects concurrent reconciliation mutation without restored actor authorization',()=>assert.throws(()=>validateDbTests(
+  dbTests.replace(`${concurrentActor}\n`,''))));
 test('catalog readback validates',()=>assert.equal(validateCatalogReadback(read('db/tests/ctrl006_catalog_readback.sql')),true));
 test('runner validates',()=>assert.equal(validateRunner(read('scripts/test-ctrl006-postgres.mjs')),true));
 test('runner target safety rejects unsafe destinations',()=>{

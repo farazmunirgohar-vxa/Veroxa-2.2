@@ -534,15 +534,20 @@ SELECT build_execution.append_recovery_event(:'deterministic_case',jsonb_build_o
   'request_sha256',repeat('6',64),'evidence_sha256',repeat('7',64),
   'subject_id','CHILD-REPAIR-CTRL006-FOCUSED','subject_sha256',repeat('8',64))) repair_event \gset
 RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_attestor',
+  'harness identity owns deterministic review binding hash');
+SELECT build_execution.sha256_json(jsonb_build_object(
+  'recovery_case_id',:'deterministic_case','reviewer_principal_id','PRINCIPAL-TEST-ATTESTOR',
+  'repair_event_id',:'repair_event','repair_sha256',repeat('8',64),
+  'candidate_sha256',(:'snapshot'::jsonb)->>'baseline_sha256','review_request_sha256',repeat('6',64))) deterministic_review_subject_sha \gset
 SET SESSION AUTHORIZATION ctrl004_test_attestor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_attestor',
+  'attestor identity restored before deterministic review event');
 SELECT build_execution.append_recovery_event(:'deterministic_case',jsonb_build_object(
   'event_kind','CHILD_REVIEW_ACCEPTED','idempotency_key','recovery-event:ctrl006-deterministic-review',
   'request_sha256',repeat('6',64),'evidence_sha256',(:'snapshot'::jsonb)->>'baseline_sha256',
   'subject_id','CHILD-REVIEW-'||substr(:'repair_event',16),
-  'subject_sha256',build_execution.sha256_json(jsonb_build_object(
-    'recovery_case_id',:'deterministic_case','reviewer_principal_id','PRINCIPAL-TEST-ATTESTOR',
-    'repair_event_id',:'repair_event','repair_sha256',repeat('8',64),
-    'candidate_sha256',(:'snapshot'::jsonb)->>'baseline_sha256','review_request_sha256',repeat('6',64)))));
+  'subject_sha256',:'deterministic_review_subject_sha'));
 RESET SESSION AUTHORIZATION;
 SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT pg_temp.assert_true(build_execution.recovery_case_ready(:'deterministic_case'),
@@ -604,9 +609,15 @@ SELECT jsonb_set(:'reconciliation_draft'::jsonb,'{callback_request_sha256}',
 SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT build_execution.reconcile_uncertain_action(:'case_id',:'reconciliation_payload'::jsonb) reconciliation_sha \gset
 SELECT pg_temp.assert_true(build_execution.reconcile_uncertain_action(:'case_id',:'reconciliation_payload'::jsonb)=:'reconciliation_sha','exact reconciliation replay');
+RESET SESSION AUTHORIZATION;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns changed reconciliation hash');
 SELECT jsonb_set(jsonb_set(:'reconciliation_payload'::jsonb,'{settlement_receipt_sha256}',to_jsonb(repeat('f',64))),
   '{callback_request_sha256}',to_jsonb(build_execution.sha256_json(jsonb_set(:'reconciliation_payload'::jsonb,
     '{settlement_receipt_sha256}',to_jsonb(repeat('f',64)))-'callback_request_sha256'))) changed_reconciliation \gset
+SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored before changed reconciliation denial');
 SELECT pg_temp.expect_23514(format('SELECT build_execution.reconcile_uncertain_action(%L,%L::jsonb)',
   :'case_id',:'changed_reconciliation'),'changed action reconciliation replay');
 SELECT pg_temp.assert_true(build_execution.recovery_case_ready(:'case_id'),'readback and old owner release make recovery ready');
@@ -626,11 +637,15 @@ SELECT jsonb_build_object('new_admission_id','COORD-ADMISSION-CTRL006-850','coor
   'lease_seconds',300,'idempotency_key','coord-acquire:ctrl006-recovery-resume','request_sha256','PENDING') resume_draft \gset
 SELECT jsonb_set(:'resume_draft'::jsonb,'{request_sha256}',
   to_jsonb(build_execution.sha256_json(:'resume_draft'::jsonb-'request_sha256'))) resume_payload \gset
-SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns drift resume hash');
 SELECT jsonb_set(jsonb_set(:'resume_payload'::jsonb,'{new_lock_claims}',
   '["file:ctrl005/predecessor","task:ctrl-850","task:drift"]'::jsonb),'{request_sha256}',
   to_jsonb(build_execution.sha256_json(jsonb_set(:'resume_payload'::jsonb,'{new_lock_claims}',
   '["file:ctrl005/predecessor","task:ctrl-850","task:drift"]'::jsonb)-'request_sha256'))) drift_resume \gset
+SET SESSION AUTHORIZATION ctrl004_test_actor;
+SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
+  'actor identity restored before drift denial');
 SELECT pg_temp.expect_23514(format('SELECT build_execution.resume_recovery_case(%L,%L::jsonb)',
   :'case_id',:'drift_resume'),'new lock claims do not equal frozen recovery lock set');
 RESET SESSION AUTHORIZATION;
@@ -638,17 +653,19 @@ SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
   'harness identity owns lock-drift private evidence inspection');
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT FROM build_execution.recovery_handoff_links
   WHERE recovery_case_id=:'case_id'),'lock-set drift blocks recovery resume');
+SELECT jsonb_build_object('execution_attempt_id','EXEC-ATTEMPT-CTRL005-001','outbox_id','OUTBOX-NONE',
+  'event_id','EVENT-NONE','event_sha256',repeat('1',64),'successor_task_id','CTRL-851',
+  'successor_task_version',1,'receipt_sha256',repeat('2',64),'request_sha256','PENDING') wrong_route_handoff_draft \gset
+SELECT jsonb_set(:'wrong_route_handoff_draft'::jsonb,'{request_sha256}',
+  to_jsonb(build_execution.sha256_json(:'wrong_route_handoff_draft'::jsonb-'request_sha256'))) wrong_route_handoff \gset
+SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
+  'harness identity owns wrong-route handoff hash');
 SET SESSION AUTHORIZATION ctrl004_test_actor;
 SELECT pg_temp.assert_true(current_user='ctrl004_test_actor',
   'actor identity restored after lock-drift private evidence inspection');
 SAVEPOINT successor_crash;
 SELECT pg_temp.expect_55000(format('SELECT build_execution.complete_recovered_successor_handoff(%L,%L::jsonb)',
-  :'case_id',jsonb_build_object('execution_attempt_id','EXEC-ATTEMPT-CTRL005-001','outbox_id','OUTBOX-NONE',
-  'event_id','EVENT-NONE','event_sha256',repeat('1',64),'successor_task_id','CTRL-851',
-  'successor_task_version',1,'receipt_sha256',repeat('2',64),'request_sha256',
-  build_execution.sha256_json(jsonb_build_object('execution_attempt_id','EXEC-ATTEMPT-CTRL005-001','outbox_id','OUTBOX-NONE',
-  'event_id','EVENT-NONE','event_sha256',repeat('1',64),'successor_task_id','CTRL-851',
-  'successor_task_version',1,'receipt_sha256',repeat('2',64))))),'recovery case is not ready for successor handoff');
+  :'case_id',:'wrong_route_handoff'::jsonb),'recovery case is not ready for successor handoff');
 ROLLBACK TO SAVEPOINT successor_crash;
 RESET SESSION AUTHORIZATION;
 SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor',
