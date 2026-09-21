@@ -254,6 +254,17 @@ export function validateDbTests(source){
     'first recovery payload is fully non-null and canonically bound before open',
     'harness identity owns direct private outbox inspection',
     'actor identity restored before recovery mutations',
+    'harness identity owns post-crash successor evidence inspection',
+    'actor identity restored after post-crash successor evidence inspection',
+    'harness identity owns lock-drift private evidence inspection',
+    'actor identity restored after lock-drift private evidence inspection',
+    'harness identity owns wrong-route crash private evidence inspection',
+    'actor identity restored after wrong-route crash private evidence inspection',
+    'harness identity owns self-review denial evidence inspection',
+    'harness identity owns typed-hold private evidence inspection',
+    'actor identity restored after typed-hold private evidence inspection',
+    'harness identity owns event-rollback private evidence inspection',
+    'actor identity restored after event-rollback private evidence inspection',
     'accepted closeout exposes terminal released head with no checkpoint-only budget',
     "'coord-event:ctrl006-freeze-recovery-input'",
     "build_control.checkpoint_coordinator_lease(",
@@ -286,6 +297,32 @@ export function validateDbTests(source){
   const recoveryMutation=compact.indexOf("append_recovery_event(:'successor_case_id'",actorRestore);
   if(successorClose<0 || harnessReset<successorClose || privateOutboxRead<harnessReset || terminalHeadProof<privateOutboxRead || handoffHash<terminalHeadProof || actorRestore<handoffHash || recoveryMutation<actorRestore)
     throw Error('successor proof must keep private outbox, terminal-head and handoff hashing under harness identity, then restore actor for recovery mutations');
+  const crashRollback=compact.indexOf('ROLLBACK TO SAVEPOINT successor_receipt_crash;',recoveryMutation);
+  const crashHarness=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns post-crash successor evidence inspection')",crashRollback);
+  const crashPrivateRead=compact.indexOf("NOT EXISTS(SELECT FROM build_execution.successor_outbox_receipts WHERE outbox_id=:'recovered_outbox_id') AND NOT EXISTS(SELECT FROM build_execution.recovery_handoff_links WHERE recovery_case_id=:'successor_case_id')",crashHarness);
+  const crashActorRestore=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored after post-crash successor evidence inspection')",crashPrivateRead);
+  const successorReceiptMutation=compact.indexOf("complete_recovered_successor_handoff(:'successor_case_id',:'successor_handoff'::jsonb) successor_receipt \\gset",crashActorRestore);
+  if(crashRollback<0 || crashHarness<crashRollback || crashPrivateRead<crashHarness || crashActorRestore<crashPrivateRead || successorReceiptMutation<crashActorRestore)
+    throw Error('post-crash successor evidence must be inspected by the harness before actor recovery mutations resume');
+  const driftHarness=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns lock-drift private evidence inspection')",successorReceiptMutation);
+  const driftPrivateRead=compact.indexOf("NOT EXISTS(SELECT FROM build_execution.recovery_handoff_links WHERE recovery_case_id=:'case_id'),'lock-set drift blocks recovery resume'",driftHarness);
+  const driftActorRestore=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored after lock-drift private evidence inspection')",driftPrivateRead);
+  const wrongRouteRollback=compact.indexOf('ROLLBACK TO SAVEPOINT successor_crash;',driftActorRestore);
+  const wrongRouteHarness=compact.indexOf("RESET SESSION AUTHORIZATION; SELECT pg_temp.assert_true(current_user<>'ctrl004_test_actor', 'harness identity owns wrong-route crash private evidence inspection')",wrongRouteRollback);
+  const wrongRoutePrivateRead=compact.indexOf("NOT EXISTS(SELECT FROM build_execution.successor_outbox_receipts WHERE outbox_id='OUTBOX-NONE'),'wrong-route successor crash creates no receipt'",wrongRouteHarness);
+  const wrongRouteActorRestore=compact.indexOf("SET SESSION AUTHORIZATION ctrl004_test_actor; SELECT pg_temp.assert_true(current_user='ctrl004_test_actor', 'actor identity restored after wrong-route crash private evidence inspection')",wrongRoutePrivateRead);
+  const recoveryResume=compact.indexOf("build_execution.resume_recovery_case(:'case_id',:'resume_payload'::jsonb) resumed_lease_id \\gset",wrongRouteActorRestore);
+  if(driftHarness<successorReceiptMutation || driftPrivateRead<driftHarness || driftActorRestore<driftPrivateRead || wrongRouteRollback<driftActorRestore || wrongRouteHarness<wrongRouteRollback || wrongRoutePrivateRead<wrongRouteHarness || wrongRouteActorRestore<wrongRoutePrivateRead || recoveryResume<wrongRouteActorRestore)
+    throw Error('lock-drift and wrong-route private evidence must remain harness-only before actor recovery resume');
+  let sessionIdentity='harness';
+  for(const raw of live.replace(/\\gset\b/g,';').split(';')){
+    const statement=raw.trim();
+    const setAuthorization=statement.match(/^SET\s+SESSION\s+AUTHORIZATION\s+([a-z_][a-z0-9_]*)$/i);
+    if(setAuthorization){sessionIdentity=setAuthorization[1].toLowerCase();continue;}
+    if(/^RESET\s+SESSION\s+AUTHORIZATION$/i.test(statement)){sessionIdentity='harness';continue;}
+    if(sessionIdentity!=='harness' && /\bFROM\s+build_execution\.(?:recovery_cases|recovery_events|action_reconciliations|recovery_handoff_links|successor_outbox_receipts)\b/i.test(statement))
+      throw Error(`private recovery evidence read under restricted session identity: ${sessionIdentity}`);
+  }
   if(/\bWHEN\s+OTHERS\b/i.test(live))throw Error('database tests cannot swallow unexpected failures');
   return true;
 }
