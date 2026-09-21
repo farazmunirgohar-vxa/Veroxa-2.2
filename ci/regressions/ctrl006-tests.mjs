@@ -246,8 +246,14 @@ rejects('all CTRL006 functions must remain execution-guardian owned',s=>s.replac
   'ALTER FUNCTION build_control.ctrl006_recovery_snapshot(text) OWNER TO veroxa_execution_guardian;',
   'ALTER FUNCTION build_control.ctrl006_recovery_snapshot(text) OWNER TO veroxa_coordinator_guardian;'));
 rejects('recovery snapshot dependency helper grant is mandatory',s=>s.replace(
-  'GRANT EXECUTE ON FUNCTION build_control.coordinator_dependency_sha256(text)\n  TO veroxa_execution_guardian;',
-  'REVOKE EXECUTE ON FUNCTION build_control.coordinator_dependency_sha256(text)\n  FROM veroxa_execution_guardian;'));
+  'GRANT EXECUTE ON FUNCTION build_control.coordinator_dependency_sha256(text),\n  build_control.canonical_lock_set(text[]),\n  build_control.lock_set_sha256(text[])\n  TO veroxa_execution_guardian;',
+  'REVOKE EXECUTE ON FUNCTION build_control.coordinator_dependency_sha256(text),\n  build_control.canonical_lock_set(text[]),\n  build_control.lock_set_sha256(text[])\n  FROM veroxa_execution_guardian;'));
+rejects('recovery canonical-lock helper grant is mandatory',s=>s.replace(
+  '  build_control.canonical_lock_set(text[]),\n  build_control.lock_set_sha256(text[])',
+  '  build_control.lock_set_sha256(text[])'));
+rejects('recovery exact-lock digest helper grant is mandatory',s=>s.replace(
+  '  build_control.lock_set_sha256(text[])\n  TO veroxa_execution_guardian;',
+  '  build_control.lock_set_sha256(text[])\n  TO veroxa_action_actor;'));
 rejects('accepted CTRL003F composition cannot be removed',s=>s.replace(
   'forward_result:=build_control.forward_recover_coordinator(p);',
   "forward_result:=jsonb_build_object('successor_lease_id',c.prior_lease_id);"));
@@ -474,6 +480,12 @@ test('catalog rejects missing exact function-owner assertion',()=>assert.throws(
 test('catalog rejects missing dependency-helper privilege proof',()=>assert.throws(()=>validateCatalogReadback(
   read('db/tests/ctrl006_catalog_readback.sql').replace(
     "OR NOT has_function_privilege('veroxa_execution_guardian','build_control.coordinator_dependency_sha256(text)','EXECUTE')",''))));
+test('catalog rejects missing exact-lock helper privilege proof',()=>assert.throws(()=>validateCatalogReadback(
+  read('db/tests/ctrl006_catalog_readback.sql').replace(
+    "OR NOT has_function_privilege('veroxa_execution_guardian','build_control.lock_set_sha256(text[])','EXECUTE')",''))));
+test('catalog rejects missing canonical-lock helper privilege proof',()=>assert.throws(()=>validateCatalogReadback(
+  read('db/tests/ctrl006_catalog_readback.sql').replace(
+    "OR NOT has_function_privilege('veroxa_execution_guardian','build_control.canonical_lock_set(text[])','EXECUTE')",''))));
 test('database matrix rejects inert zero-capacity forward proof',()=>assert.throws(()=>validateDbTests(
   dbTests.replace(/SELECT pg_temp\.assert_true\(build_execution\.recovery_case_ready\(:'capacity_zero_case'\),\n\s*'actual remaining_budget=0 becomes ready only after exact accepted CTRL003F attestation pair'\);/,
     "SELECT 'actual remaining_budget=0 becomes ready only after exact accepted CTRL003F attestation pair';"))));
