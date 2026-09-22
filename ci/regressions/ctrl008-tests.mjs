@@ -17,9 +17,14 @@ const runner=fs.readFileSync(path.join(root,'scripts/test-ctrl008-postgres.mjs')
 const fingerprint=fs.readFileSync(path.join(root,'db/tests/ctrl008_fingerprint.sql'),'utf8');
 const mutate=(source,from,to)=>{assert.ok(source.includes(from),`fixture absent: ${from}`);return source.split(from).join(to);};
 const rejected=(name,from,to)=>test(name,()=>assert.throws(()=>validateMigration(mutate(migration,from,to))));
+const rejectedGrant=(name,grant)=>test(name,()=>assert.throws(()=>validateMigration(`${migration}\n${grant}\n`),
+  /terminal guardian predecessor helper grant is broader than exact call graph/));
+const rejectedAdapterGrant=(name,grant)=>test(name,()=>assert.throws(()=>validateMigration(`${migration}\n${grant}\n`),
+  /terminal program adapter grant is not the exact single three-role grant/));
 const copyTree=()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ctrl008-source-'));fs.cpSync(root,temp,{recursive:true});return temp;};
 const rejectedSource=(name,file,from,to)=>test(name,()=>{const temp=copyTree();const target=path.join(temp,file);
-  fs.writeFileSync(target,mutate(fs.readFileSync(target,'utf8'),from,to));assert.throws(()=>validateSource(temp));});
+  try{fs.writeFileSync(target,mutate(fs.readFileSync(target,'utf8'),from,to));assert.throws(()=>validateSource(temp));}
+  finally{fs.rmSync(temp,{recursive:true,force:true});}});
 
 test('exact CTRL008 source candidate validates',()=>assert.ok(validateSource(root)));
 test('admitted path list is exact and unique',()=>{assert.equal(ADMITTED_PATHS.length,15);assert.equal(new Set(ADMITTED_PATHS).size,15);assert.deepEqual([...ADMITTED_PATHS].sort(),ADMITTED_PATHS);});
@@ -94,6 +99,7 @@ test('terminal guardian uses owner-backed Boolean predecessor projections withou
   for(const marker of [
     'GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian',
     'GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian',
+    'GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian',
     'GRANT SELECT (task_id,gate_id) ON build_control.task_identities TO veroxa_terminal_guardian',
     'CREATE FUNCTION build_action.ctrl008_action_authority_revoked',
     'CREATE FUNCTION build_execution.ctrl008_wave_terminal_revoked',
@@ -109,6 +115,193 @@ test('terminal guardian uses owner-backed Boolean predecessor projections withou
     "NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT')"])
     assert.ok(terminalVerify.includes(marker),`guard-policy behavior proof missing: ${marker}`);
 });
+test('every CTRL008 wave projection invoker can execute its program adapter',()=>{
+  const exact='GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text)\n  TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian;';
+  assert.ok(migration.includes(exact),'complete wave projection invoker grant missing');
+  for(const marker of [
+    "has_function_privilege('veroxa_coordinator_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
+    "has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
+    "has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
+    'terminal guardian cannot execute the wave projection program adapter',
+    'execution guardian cannot execute the wave projection program adapter'])
+    assert.ok(catalogReadback.includes(marker),`wave projection executable readback missing: ${marker}`);
+});
+rejected('wave projection grant cannot omit its direct terminal selector',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
+  'veroxa_coordinator_guardian,veroxa_execution_guardian');
+rejected('wave projection grant cannot omit the execution-owner predicate selector',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian');
+rejected('wave projection grant cannot expand to an API caller',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian,veroxa_action_issuer');
+rejected('wave projection grant cannot omit its coordinator view owner',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
+  'veroxa_terminal_guardian,veroxa_execution_guardian');
+for(const principal of ['PUBLIC','veroxa_action_attestor'])rejected(`wave projection grant cannot broaden to ${principal}`,
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
+  `veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian,${principal}`);
+rejected('wave projection grant cannot delegate grant option',
+  'TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian;',
+  'TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian WITH GRANT OPTION;');
+rejected('wave projection grant cannot be split across duplicate statements',
+  'GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text)\n  TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian;',
+  `GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_coordinator_guardian;
+GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_terminal_guardian;
+GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_execution_guardian;`);
+for(const [name,grant] of [
+  ['review counterexample: EXECUTE ON ROUTINE to API caller','GRANT EXECUTE ON ROUTINE build_execution.ctrl008_terminal_program(text,text) TO veroxa_action_issuer;'],
+  ['review counterexample: EXECUTE ON ROUTINE to PUBLIC','GRANT EXECUTE ON ROUTINE build_execution.ctrl008_terminal_program(text,text) TO PUBLIC;'],
+  ['review counterexample: ALL ON ROUTINE to PUBLIC','GRANT ALL ON ROUTINE build_execution.ctrl008_terminal_program(text,text) TO PUBLIC;'],
+  ['review counterexample: quoted FUNCTION to PUBLIC','GRANT EXECUTE ON FUNCTION "build_execution"."ctrl008_terminal_program"(text,text) TO PUBLIC;'],
+  ['ALL PRIVILEGES ON FUNCTION to other principal','GRANT ALL PRIVILEGES ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_build_reader;'],
+  ['unqualified ROUTINE to other principal','GRANT EXECUTE ON ROUTINE ctrl008_terminal_program(text,text) TO veroxa_build_reader;'],
+  ['schema-wide FUNCTIONS grant includes adapter','GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA build_execution TO veroxa_build_reader;'],
+  ['quoted schema-wide ROUTINES grant includes adapter','GRANT ALL ON ALL ROUTINES IN SCHEMA "build_execution" TO veroxa_build_reader;'],
+  ['review counterexample: protected schema is second in FUNCTIONS list','GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pg_catalog, build_execution TO veroxa_build_reader;'],
+  ['mixed-case quoted protected schema is later in commented ROUTINES list','GrAnT ALL ON ALL ROUTINES IN SCHEMA "pg_catalog", /* protected second */ "build_execution" TO veroxa_build_reader;'],
+  ['fresh equivalent: protected schema is third after whitespace','GRANT EXECUTE ON ALL ROUTINES IN SCHEMA pg_catalog,\n public ,\n build_execution TO veroxa_action_issuer;'],
+  ['duplicate exact grant is forbidden','GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian;']
+])rejectedAdapterGrant(name,grant);
+test('procedural ALL grant cannot hide an adapter privilege',()=>assert.throws(()=>validateMigration(`${migration}\nDO $x$ BEGIN
+  GRANT ALL ON ROUTINE build_execution.ctrl008_terminal_program(text,text) TO PUBLIC;
+END $x$;\n`),/procedural grant or role-membership statement is forbidden/));
+for(const [name,grant] of [
+  ['review counterexample: action issuer can SET ROLE into terminal guardian',
+    'GRANT veroxa_terminal_guardian TO veroxa_action_issuer;'],
+  ['quoted coordinator guardian membership with admin option',
+    'GRANT "veroxa_coordinator_guardian" TO "veroxa_action_issuer" WITH ADMIN OPTION;'],
+  ['execution guardian hidden in a granted-role list',
+    'GRANT veroxa_build_reader, /* bridge */ veroxa_execution_guardian TO veroxa_action_attestor;'],
+  ['legacy ALTER GROUP membership spelling',
+    'ALTER GROUP veroxa_terminal_guardian ADD USER veroxa_action_issuer;']
+])test(`Repair28 role-membership privilege bridge is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${grant}\n`),/role-membership bridge is forbidden/));
+for(const [name,sql] of [
+  ['review counterexample: CREATE ROLE IN ROLE enters terminal guardian',
+    'CREATE ROLE ctrl008_qa_bridge IN ROLE veroxa_terminal_guardian;'],
+  ['CREATE USER complete IN ROLE list reaches quoted execution guardian',
+    'CrEaTe UsEr ctrl008_qa_user In RoLe veroxa_build_reader, "veroxa_execution_guardian";'],
+  ['legacy IN GROUP list reaches coordinator guardian after unrelated role',
+    'CREATE ROLE ctrl008_qa_group IN GROUP veroxa_build_reader, veroxa_coordinator_guardian;'],
+  ['converse ROLE option makes a member of newly created terminal guardian',
+    'CREATE ROLE veroxa_terminal_guardian ROLE ctrl008_qa_member, ctrl008_qa_member_two;'],
+  ['converse ADMIN option makes an admin member of newly created execution guardian',
+    'CREATE USER veroxa_execution_guardian ADMIN ctrl008_qa_admin;'],
+  ['converse USER option makes a member of newly created coordinator guardian',
+    'CREATE GROUP veroxa_coordinator_guardian USER ctrl008_qa_legacy_user;'],
+  ['grouped CREATE options contain a guardian route after unrelated options',
+    `CREATE ROLE ctrl008_qa_grouped NOLOGIN IN ROLE veroxa_build_reader,
+      veroxa_terminal_guardian ROLE ctrl008_qa_child ADMIN ctrl008_qa_admin;`],
+  ['indirect CREATE ROLE chain terminates at terminal guardian',
+    `CREATE ROLE ctrl008_qa_mid IN ROLE veroxa_terminal_guardian;
+CREATE ROLE ctrl008_qa_leaf IN ROLE ctrl008_qa_mid;`],
+  ['indirect mixed CREATE USER and GRANT chain terminates at execution guardian',
+    `CREATE USER ctrl008_qa_mid_user IN ROLE veroxa_execution_guardian;
+GRANT ctrl008_qa_mid_user TO ctrl008_qa_leaf_user;`],
+  ['procedural static CREATE ROLE membership reaches terminal guardian',
+    'DO $body$ BEGIN CREATE ROLE ctrl008_qa_proc IN ROLE veroxa_terminal_guardian; END $body$;'],
+  ['procedural static CREATE USER mixed-case membership reaches coordinator guardian',
+    'DO $body$ BEGIN CrEaTe UsEr ctrl008_qa_proc_user In RoLe veroxa_build_reader, veroxa_coordinator_guardian; END $body$;']
+])test(`Repair29 CREATE ROLE/USER membership bridge is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/role-membership bridge is forbidden/));
+for(const [name,sql] of [
+  ['review counterexample: first IN ROLE list identifier is the LOGIN keyword',
+    `CREATE ROLE login;
+CREATE ROLE ctrl008_qa_keyword_list IN ROLE login, veroxa_terminal_guardian;`],
+  ['fresh IN ROLE equivalent uses mixed-case option and keyword-named first member',
+    `CREATE ROLE inherit;
+CrEaTe UsEr ctrl008_qa_keyword_user In RoLe InHeRiT, veroxa_execution_guardian;`],
+  ['ROLE family consumes LOGIN as the required first member',
+    'CREATE ROLE veroxa_terminal_guardian ROLE login, ctrl008_qa_role_member;'],
+  ['ADMIN family consumes VALID as the required first member',
+    'CREATE USER veroxa_execution_guardian ADMIN valid, ctrl008_qa_admin_member;'],
+  ['quoted keyword and mixed-case unquoted guardian remain complete list items',
+    'CREATE ROLE ctrl008_qa_quoted IN ROLE "login", VeRoXa_CoOrDiNaToR_GuArDiAn;'],
+  ['grouped options and chained keyword-first memberships reach terminal guardian',
+    `CREATE ROLE login;
+CREATE ROLE ctrl008_qa_keyword_mid NOLOGIN IN ROLE login, veroxa_terminal_guardian ROLE ctrl008_qa_child;
+CREATE USER ctrl008_qa_keyword_leaf IN ROLE admin, ctrl008_qa_keyword_mid;`]
+])test(`Repair30 contextual CREATE membership list is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/role-membership bridge is forbidden/));
+for(const [name,sql] of [
+  ['unrelated CREATE ROLE IN ROLE and ROLE options',
+    'CREATE ROLE ctrl008_legit_parent; CREATE ROLE ctrl008_legit_child IN ROLE ctrl008_legit_parent ROLE ctrl008_legit_grandchild;'],
+  ['unrelated quoted and comma-separated CREATE USER memberships',
+    'CREATE USER "ctrl008_legit_user" IN ROLE ctrl008_legit_parent, "ctrl008_legit_second" ADMIN ctrl008_legit_admin;'],
+  ['unrelated keyword-named roles in IN ROLE, ROLE, and ADMIN lists',
+    `CREATE ROLE login;
+CREATE ROLE valid;
+CREATE ROLE ctrl008_legit_keyword_lists IN ROLE login, valid ROLE admin, user ADMIN inherit, nologin;`],
+  ['quoted and mixed-case keyword-named unrelated roles across grouped options',
+    'CrEaTe UsEr ctrl008_legit_keyword_quoted In RoLe "LOGIN", NoLoGiN AdMiN "VALID", SySiD;']
+])test(`Repair30 preserves ${name}`,
+  ()=>assert.doesNotThrow(()=>validateMigration(`${migration}\n${sql}\n`)));
+for(const [name,sql] of [
+  ['inert single-quoted adapter grant',`DO $body$ BEGIN RAISE NOTICE 'GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO PUBLIC'; END $body$;`],
+  ['inert line-comment membership',`DO $body$ BEGIN\n  -- GRANT veroxa_terminal_guardian TO veroxa_action_issuer;\n  PERFORM 1;\nEND $body$;`],
+  ['inert nested block-comment membership',`DO $body$ BEGIN\n  /* outer /* GRANT veroxa_execution_guardian TO veroxa_action_issuer; */ outer */\n  PERFORM 1;\nEND $body$;`]
+  ,['inert grant text inside a single-quoted procedural body',`DO 'BEGIN RAISE NOTICE ''GRANT veroxa_terminal_guardian TO veroxa_action_issuer''; END';`]
+])test(`Repair28 procedural lexer accepts ${name}`,
+  ()=>assert.doesNotThrow(()=>validateMigration(`${migration}\n${sql}\n`)));
+for(const [name,sql] of [
+  ['executable static role membership',`DO $body$ BEGIN GRANT veroxa_terminal_guardian TO veroxa_action_issuer; END $body$;`],
+  ['executable static adapter grant',`CREATE PROCEDURE pg_temp.bridge() LANGUAGE plpgsql AS $body$ BEGIN GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO PUBLIC; END $body$;`],
+  ['single-quoted executable membership body',`DO 'BEGIN GRANT veroxa_terminal_guardian TO veroxa_action_issuer; END';`],
+  ['dynamic composed membership',`DO $body$ BEGIN EXECUTE 'GRANT veroxa_'||'terminal_guardian TO veroxa_action_issuer'; END $body$;`]
+])test(`Repair28 procedural lexer rejects ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/procedural grant or role-membership|unsupported procedural dynamic SQL/));
+rejectedSource('Repair31 catalog readback cannot accept a missing ACL row','db/tests/ctrl008_catalog_readback.sql',
+  "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3",
+  "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>2");
+rejectedSource('Repair31 catalog readback cannot accept an extra ACL row','db/tests/ctrl008_catalog_readback.sql',
+  "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3",
+  "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>4");
+rejectedSource('Repair31 catalog readback requires the terminal guardian function owner','db/tests/ctrl008_catalog_readback.sql',
+  "IS DISTINCT FROM 'veroxa_terminal_guardian'::regrole",
+  "IS DISTINCT FROM 'veroxa_coordinator_guardian'::regrole");
+rejectedSource('Repair31 catalog readback cannot give owner grant option','db/tests/ctrl008_catalog_readback.sql',
+  "acl.grantee='veroxa_terminal_guardian'::regrole AND NOT acl.is_grantable",
+  "acl.grantee='veroxa_terminal_guardian'::regrole AND acl.is_grantable");
+rejectedSource('Repair31 catalog readback cannot give coordinator grant option','db/tests/ctrl008_catalog_readback.sql',
+  "acl.grantee='veroxa_coordinator_guardian'::regrole AND NOT acl.is_grantable",
+  "acl.grantee='veroxa_coordinator_guardian'::regrole AND acl.is_grantable");
+rejectedSource('Repair31 catalog readback cannot give execution guardian grant option','db/tests/ctrl008_catalog_readback.sql',
+  "acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable",
+  "acl.grantee='veroxa_execution_guardian'::regrole AND acl.is_grantable");
+rejectedSource('Repair31 catalog readback cannot accept PUBLIC as an adapter grantee','db/tests/ctrl008_catalog_readback.sql',
+  "acl.grantee='veroxa_terminal_guardian'::regrole AND NOT acl.is_grantable",
+  "acl.grantee=0 AND NOT acl.is_grantable");
+rejectedSource('Repair31 catalog readback cannot broaden adapter ACL to an extra grantee','db/tests/ctrl008_catalog_readback.sql',
+  "acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable",
+  "acl.grantee='veroxa_action_issuer'::regrole AND NOT acl.is_grantable");
+rejectedSource('Repair31 catalog readback cannot accept the wrong ACL grantor','db/tests/ctrl008_catalog_readback.sql',
+  'acl.grantor<>p.proowner',"acl.grantor<>'veroxa_coordinator_guardian'::regrole");
+rejectedSource('Repair31 catalog readback cannot accept the wrong privilege type','db/tests/ctrl008_catalog_readback.sql',
+  "acl.privilege_type<>'EXECUTE'","acl.privilege_type<>'UPDATE'");
+rejectedSource('Repair31 catalog readback cannot omit bounded normalized ACL failure detail','db/tests/ctrl008_catalog_readback.sql',
+  "USING DETAIL=format('owner=%s;acl_rows=%s'","USING HINT=format('owner=%s;acl_rows=%s'");
+for(const [name,from,to] of [
+  ['false-AND short circuit',
+    "  IF (SELECT p.proowner FROM pg_proc p",
+    "  IF false AND (SELECT p.proowner FROM pg_proc p"],
+  ['OR-true short circuit',
+    ")))) THEN\n    SELECT left(coalesce(string_agg(format('grantor=%s,grantee=%s,privilege=%s,is_grantable=%s',",
+    ")))) OR true THEN\n    SELECT left(coalesce(string_agg(format('grantor=%s,grantee=%s,privilege=%s,is_grantable=%s',"],
+  ['cardinality assertion removal',
+    ")<>3\n    OR EXISTS(SELECT FROM pg_proc p",
+    ")<>3\n    AND false\n    OR EXISTS(SELECT FROM pg_proc p"],
+  ['no-other-principal assertion removal',
+    "OR (acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable)))) THEN",
+    "OR true)))) THEN"],
+  ['membership assertion disabled',
+    "  IF EXISTS(SELECT FROM pg_catalog.pg_auth_members membership",
+    "  IF false AND EXISTS(SELECT FROM pg_catalog.pg_auth_members membership"],
+  ['outer procedural RETURN bypass preserving the exact inner ACL text',
+    "BEGIN\n  FOREACH name IN ARRAY",
+    "BEGIN\n  RETURN;\n  FOREACH name IN ARRAY"]
+])rejectedSource(`Repair28 structurally bound catalog assertion rejects ${name}`,
+  'db/tests/ctrl008_catalog_readback.sql',from,to);
 test('exact API callers receive schema usage but no protected-table visibility',()=>{
   assert.ok(migration.includes('GRANT USAGE ON SCHEMA build_execution TO veroxa_action_issuer,veroxa_action_attestor'));
   for(const marker of [
@@ -226,6 +419,370 @@ rejected('terminal guardian exact digest helper execution is mandatory','GRANT E
 rejected('terminal guardian digest helper grant cannot be rebound','GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian','GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_execution_guardian');
 rejected('terminal guardian exact key helper execution is mandatory','GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian','-- exact key helper grant removed');
 rejected('terminal guardian exact key helper grant cannot be rebound','GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian','GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_execution_guardian');
+rejected('terminal guardian exact journal-completion helper execution is mandatory','GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian','-- exact journal-completion helper grant removed');
+rejected('terminal guardian journal-completion helper grant cannot be rebound','GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian','GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_action_issuer');
+rejected('terminal guardian cannot receive journal transitive helper execution','GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian','GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian; GRANT EXECUTE ON FUNCTION build_execution.entry_sha(text,integer,text,text,text,text,text,timestamptz) TO veroxa_terminal_guardian');
+for(const [name,signature] of [
+  ['entry_sha','text,integer,text,text,text,text,text,timestamptz'],
+  ['stage_payload_valid','build_execution.execution_attempts,build_execution.journal_stage,jsonb'],
+  ['execution_journal_binding_sha256','text']
+]) rejected(`terminal guardian grouped grant cannot include ${name}`,
+  'GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian',
+  `GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian; GRANT EXECUTE ON FUNCTION build_execution.${name}(${signature}), build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian`);
+for(const [name,signature] of [
+  ['entry_sha','text,integer,text,text,text,text,text,timestamptz'],
+  ['stage_payload_valid','build_execution.execution_attempts,build_execution.journal_stage,jsonb'],
+  ['execution_journal_binding_sha256','text']
+]){
+  const object=`build_execution.${name}(${signature})`;
+  rejectedGrant(`${name}: forbidden first and allowed last`,
+    `GRANT EXECUTE ON FUNCTION\n ${object},\n /* allowed function last */ build_execution.execution_journal_complete(text)\n TO veroxa_terminal_guardian;`);
+  rejectedGrant(`${name}: allowed first, forbidden last, guardian last`,
+    `GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text),\n -- forbidden function last\n ${object} TO veroxa_action_issuer, veroxa_terminal_guardian;`);
+  rejectedGrant(`${name}: guardian first in grantee list`,
+    `GRANT EXECUTE ON FUNCTION ${object} TO veroxa_terminal_guardian, veroxa_action_issuer;`);
+  rejectedGrant(`${name}: WITH GRANT OPTION`,
+    `GRANT EXECUTE ON FUNCTION ${object} TO veroxa_terminal_guardian WITH GRANT OPTION;`);
+  rejectedGrant(`${name}: quoted exact guardian`,
+    `GRANT EXECUTE ON FUNCTION ${object} TO "veroxa_terminal_guardian";`);
+  rejectedGrant(`${name}: ALL PRIVILEGES`,
+    `GRANT ALL PRIVILEGES ON FUNCTION ${object} TO veroxa_terminal_guardian;`);
+  rejectedGrant(`${name}: ALL privilege`,
+    `GRANT ALL ON FUNCTION ${object} TO veroxa_terminal_guardian;`);
+  rejectedGrant(`${name}: ROUTINE spelling`,
+    `GRANT EXECUTE ON ROUTINE ${object} TO veroxa_terminal_guardian;`);
+  rejectedGrant(`${name}: combined equivalent privilege grammar`,
+    `GRANT ALL PRIVILEGES ON ROUTINE "build_execution"."${name}"(${signature})\n TO "veroxa_terminal_guardian", veroxa_action_issuer WITH GRANT OPTION;`);
+  rejectedGrant(`${name}: quoted schema/function with comments and whitespace`,
+    `GRANT /* privilege */ EXECUTE ON FUNCTION\n "build_execution" . "${name}" ( ${signature} )\n TO /* exact role */ "veroxa_terminal_guardian";`);
+}
+for(const grant of [
+  'GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian WITH GRANT OPTION;',
+  'GRANT ALL ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian;',
+  'GRANT ALL PRIVILEGES ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian;',
+  'GRANT EXECUTE ON ROUTINE build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian;',
+  'GRANT EXECUTE ON FUNCTION "build_execution"."execution_journal_complete"(text) TO "veroxa_terminal_guardian";'
+]) rejectedGrant(`journal completion admits only its exact canonical grant: ${grant}`,grant);
+rejectedGrant('terminal guardian cannot receive all build_execution function privileges',
+  'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA "build_execution" TO "veroxa_terminal_guardian" WITH GRANT OPTION;');
+for(const grant of [
+  'GRANT EXECUTE ON ALL ROUTINES IN SCHEMA build_execution TO veroxa_terminal_guardian;',
+  'GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA "build_execution" TO "veroxa_terminal_guardian" WITH GRANT OPTION;',
+  'GRANT ALL ON ALL FUNCTIONS IN SCHEMA build_execution TO veroxa_action_issuer, veroxa_terminal_guardian;',
+  'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA "build_execution" TO veroxa_terminal_guardian;'
+]) rejectedGrant(`terminal guardian cannot receive schema-wide protected routine privileges: ${grant}`,grant);
+for(const prefix of [
+  'SET search_path=build_execution,pg_catalog;',
+  'SET search_path TO build_execution,pg_catalog;',
+  'SET LOCAL search_path="build_execution",pg_catalog;'
+]) rejectedGrant(`unqualified forbidden helper is rejected under effective search path: ${prefix}`,
+  `${prefix}\nGRANT EXECUTE ON FUNCTION entry_sha(text,integer,text,text,text,text,text,timestamptz) TO veroxa_terminal_guardian;`);
+for(const target of [
+  'entry_sha(text,integer,text,text,text,text,text,timestamptz)',
+  '"entry_sha"(text,integer,text,text,text,text,text,timestamptz)'
+]) rejectedGrant(`unqualified protected helper is conservatively rejected: ${target}`,
+  `GRANT EXECUTE ON FUNCTION ${target} TO veroxa_terminal_guardian;`);
+for(const sql of [
+  `SELECT '--'; GRANT EXECUTE ON FUNCTION build_execution.entry_sha(text,integer,text,text,text,text,text,timestamptz) TO veroxa_terminal_guardian;`,
+  `DO $x$ BEGIN RAISE NOTICE '--'; END $x$; GRANT EXECUTE ON FUNCTION build_execution.entry_sha(text,integer,text,text,text,text,text,timestamptz) TO veroxa_terminal_guardian;`,
+  `SELECT '/*'; GRANT EXECUTE ON FUNCTION build_execution.entry_sha(text,integer,text,text,text,text,text,timestamptz) TO veroxa_terminal_guardian; SELECT '*/';`,
+  `SELECT "--"; GRANT EXECUTE ON FUNCTION build_execution.entry_sha(text,integer,text,text,text,text,text,timestamptz) TO veroxa_terminal_guardian;`,
+  `SELECT $tag$/* not a comment */$tag$; GRANT EXECUTE ON FUNCTION build_execution.entry_sha(text,integer,text,text,text,text,text,timestamptz) TO veroxa_terminal_guardian;`,
+  "SELECT E'quoted\\'--still string'; GRANT EXECUTE ON FUNCTION build_execution.entry_sha(text,integer,text,text,text,text,text,timestamptz) TO veroxa_terminal_guardian;"
+]) rejectedGrant('quoted comment marker cannot mask a later forbidden helper grant: '+sql,sql);
+test('actual comments can safely contain forbidden grant text',()=>{
+  const forbidden='GRANT EXECUTE ON FUNCTION build_execution.entry_sha(text,integer,text,text,text,text,text,timestamptz) TO veroxa_terminal_guardian;';
+  assert.doesNotThrow(()=>validateMigration(`${migration}\n-- ${forbidden}\n`));
+  assert.doesNotThrow(()=>validateMigration(`${migration}\n/* outer /* ${forbidden} */ outer */\n`));
+});
+const forbiddenEntryGrant='GRANT EXECUTE ON FUNCTION build_execution.entry_sha(text,integer,text,text,text,text,text,timestamptz) TO veroxa_terminal_guardian;';
+const unqualifiedEntryGrant=forbiddenEntryGrant.replace('build_execution.','');
+const repair18ReviewMatrix=[
+  ['REJECT','embedded tagged-dollar delimiters in unquoted aliases',`SELECT 1 AS before$x$; ${forbiddenEntryGrant} SELECT 1 AS after$x$;`],
+  ['REJECT','embedded untagged-dollar delimiters in unquoted aliases',`SELECT 1 AS before$$; ${forbiddenEntryGrant} SELECT 1 AS after$$;`],
+  ['REJECT','non-ASCII PostgreSQL dollar tag',`SELECT $é$--$é$; ${forbiddenEntryGrant}`],
+  ['REJECT','ordinary escaped string after standard_conforming_strings off',`SET standard_conforming_strings=off; SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['REJECT','E string escaped quote followed by forbidden grant',`SELECT E'x\\'--'; ${forbiddenEntryGrant}`],
+  ['REJECT','nested block comment followed by forbidden grant',`/* a /* b */ c */ ${forbiddenEntryGrant}`],
+  ['REJECT','ALL ROUTINES protected schema grant','GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA build_execution TO veroxa_terminal_guardian;'],
+  ['REJECT','ALL FUNCTIONS quoted protected schema mixed grantees','GRANT ALL ON ALL FUNCTIONS IN SCHEMA "build_execution" TO veroxa_action_issuer,veroxa_terminal_guardian;'],
+  ['REJECT','SET LOCAL search_path transaction then unqualified helper',`BEGIN; SET LOCAL search_path=build_execution,pg_catalog; ${unqualifiedEntryGrant} ROLLBACK;`],
+  ['REJECT','SET search_path then RESET then unqualified helper',`SET search_path=build_execution,pg_catalog; RESET search_path; ${unqualifiedEntryGrant}`],
+  ['REJECT','quoted E-like identifier and E string',`SELECT "E", E'x\\'--'; ${forbiddenEntryGrant}`],
+  ['ACCEPT','nested comments contain non-executable grant',`/* outer /* ${forbiddenEntryGrant} */ outer */`],
+  ['ACCEPT','line comment contains non-executable grant',`-- ${forbiddenEntryGrant}\nSELECT 1;`],
+  ['ACCEPT','tagged dollar string contains grant text',`SELECT $tag$${forbiddenEntryGrant}$tag$;`]
+];
+for(const [expected,name,sql] of repair18ReviewMatrix)test(`Repair18 reviewer matrix: ${name}`,()=>{
+  const validate=()=>validateMigration(`${migration}\n${sql}\n`);
+  if(expected==='REJECT')assert.throws(validate);else assert.doesNotThrow(validate);
+});
+for(const [name,sql] of [
+  ['non-ASCII dollar delimiters embedded in identifiers stay ordinary tokens',`SELECT 1 AS before$é$; ${forbiddenEntryGrant} SELECT 1 AS after$é$;`],
+  ['SET TO off changes ordinary string escape behavior',`SET standard_conforming_strings TO off; SELECT 'x\\'/*'; ${forbiddenEntryGrant}`],
+  ['quoted off value changes ordinary string escape behavior',`SET SESSION standard_conforming_strings='off'; SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['transaction-local off changes ordinary string escape behavior',`BEGIN; SET LOCAL standard_conforming_strings=off; SELECT 'x\\'--'; ${forbiddenEntryGrant} ROLLBACK;`],
+  ['RESET restores standard string behavior before a later grant',`SET standard_conforming_strings=off; RESET standard_conforming_strings; SELECT 'safe'; ${forbiddenEntryGrant}`],
+  ['RESET ALL restores standard string behavior before a later grant',`SET standard_conforming_strings=off; RESET ALL; SELECT 'safe'; ${forbiddenEntryGrant}`],
+  ['high-byte untagged dollar body closes before a later grant',`SELECT $東京$comment -- text$東京$; ${forbiddenEntryGrant}`]
+])rejectedGrant(`focused PostgreSQL lexical boundary: ${name}`,sql);
+test('valid non-ASCII dollar body keeps contained grant text inert',()=>assert.doesNotThrow(()=>validateMigration(
+  `${migration}\nSELECT $é$${forbiddenEntryGrant}$é$;\n`)));
+const repair20ReviewMatrix=[
+  ['prior off is restored after transactional SET on rollback',
+    `SET standard_conforming_strings=off; BEGIN; SET standard_conforming_strings=on; ROLLBACK; SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['prior off is restored after transactional RESET rollback',
+    `SET standard_conforming_strings=off; BEGIN; RESET standard_conforming_strings; ROLLBACK; SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['prior off is restored after savepoint rollback',
+    `SET standard_conforming_strings=off; BEGIN; SAVEPOINT before_on; SET standard_conforming_strings=on; ROLLBACK TO SAVEPOINT before_on; SELECT 'x\\'--'; ${forbiddenEntryGrant} ROLLBACK;`],
+  ['set_config session mutation fails closed',
+    `SELECT set_config('standard_conforming_strings','off',false); SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['qualified set_config session mutation fails closed',
+    `SELECT pg_catalog.set_config('standard_conforming_strings','off',false); SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['writable pg_settings mutation fails closed',
+    `UPDATE pg_catalog.pg_settings SET setting='off' WHERE name='standard_conforming_strings'; SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['quoted set_config mutation fails closed',
+    `SELECT "pg_catalog"."set_config"('standard_'||'conforming_strings','off',false); SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['quoted writable pg_settings mutation fails closed',
+    `UPDATE "pg_catalog"."pg_settings" SET setting='off' WHERE name='standard_conforming_strings'; SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['UPDATE ONLY pg_settings mutation fails closed',
+    `UPDATE ONLY pg_catalog.pg_settings SET setting='off' WHERE name='standard_conforming_strings'; SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['nested savepoint rollback restores the matching snapshot',
+    `SET standard_conforming_strings=off; BEGIN; SAVEPOINT outer_point; SET standard_conforming_strings=on; SAVEPOINT inner_point; SET standard_conforming_strings=off; ROLLBACK TO inner_point; RELEASE SAVEPOINT inner_point; ROLLBACK TO outer_point; SELECT 'x\\'--'; ${forbiddenEntryGrant} ROLLBACK;`],
+  ['released savepoint changes remain transactional and outer rollback restores prior off',
+    `SET standard_conforming_strings=off; BEGIN; SAVEPOINT changed; SET standard_conforming_strings=on; RELEASE SAVEPOINT changed; ROLLBACK; SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['committed session off remains effective',
+    `BEGIN; SET standard_conforming_strings=off; COMMIT; SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['rollback and chain restores off before the chained transaction',
+    `SET standard_conforming_strings=off; BEGIN; SET standard_conforming_strings=on; ROLLBACK AND CHAIN; SELECT 'x\\'--'; ${forbiddenEntryGrant} COMMIT;`]
+];
+for(const [name,sql] of repair20ReviewMatrix)test(`Repair20 transaction and GUC mutation matrix: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`)));
+const repair21ReviewMatrix=[
+  ['Unicode-escaped quoted set_config',
+    `SELECT U&"set_confi\\0067"('standard_conforming_strings','off',false); SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['qualified Unicode-escaped quoted set_config',
+    `SELECT pg_catalog.U&"set_confi\\0067"('standard_conforming_strings','off',false); SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['Unicode-escaped quoted pg_settings in writable DML',
+    `UPDATE pg_catalog.U&"pg_settin\\0067s" SET setting='off' WHERE name='standard_conforming_strings'; SELECT 'x\\'--'; ${forbiddenEntryGrant}`],
+  ['procedural block dynamically composes and executes set_config',
+    `DO $x$ DECLARE f text:='set_'||'config'; BEGIN EXECUTE format('SELECT pg_catalog.%I(%L,%L,false)',f,'standard_conforming_strings','off'); END $x$; SELECT 'x\\'--'; ${forbiddenEntryGrant}`]
+];
+for(const [name,sql] of repair21ReviewMatrix)test(`Repair21 independent QA finding: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`)));
+for(const [name,sql] of [
+  ['Unicode-escaped schema and function with alternate UESCAPE',
+    `SELECT U&"pg_catalo!0067".U&"set_confi!0067"('standard_conforming_strings','off',false) UESCAPE '!';`],
+  ['procedural direct Unicode-escaped configuration call',
+    `DO $x$ BEGIN PERFORM pg_catalog.U&"set_confi\\0067"('standard_conforming_strings','off',false); END $x$;`],
+  ['procedural character-by-character dynamic SQL',
+    `DO $x$ DECLARE q text; BEGIN q:=chr(83)||chr(69)||chr(84)||' standard_conforming_strings=off'; EXECUTE q; END $x$;`],
+  ['function body with variable dynamic SQL',
+    `CREATE FUNCTION pg_temp.change_setting() RETURNS void LANGUAGE plpgsql AS $x$ BEGIN EXECUTE current_setting('application_name'); END $x$;`],
+  ['procedural writable pg_settings composition',
+    `DO $x$ BEGIN EXECUTE 'UPDATE pg_catalog.'||'pg_'||'settings SET setting=''off'''; END $x$;`]
+])test(`Repair21 conservative procedural/configuration boundary: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`)));
+for(const [name,sql] of [
+  ['ordinary string may contain Unicode-identifier spelling',`SELECT 'U&"set_confi\\0067"';`],
+  ['dollar string may contain Unicode-identifier spelling',`SELECT $x$U&"pg_settin\\0067s"$x$;`],
+  ['comment may contain Unicode-identifier spelling',`-- U&"set_confi\\0067"\nSELECT 1;`]
+])test(`Repair21 inert lexical positive control: ${name}`,
+  ()=>assert.doesNotThrow(()=>validateMigration(`${migration}\n${sql}\n`)));
+const exactProceduralSealingBlock=`DO $seal$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['terminal_requests','terminal_revocations','terminal_records','terminal_events',
+    'terminal_shutdown_outbox','terminal_shutdown_receipts','terminal_authorities'] LOOP
+    EXECUTE format('ALTER TABLE build_execution.%I OWNER TO veroxa_terminal_guardian',t);
+    EXECUTE format('ALTER TABLE build_execution.%I ENABLE ROW LEVEL SECURITY',t);
+    EXECUTE format('CREATE TRIGGER immutable_ctrl008_row BEFORE UPDATE OR DELETE ON build_execution.%I FOR EACH ROW EXECUTE FUNCTION build_execution.reject_mutation()',t);
+    EXECUTE format('CREATE TRIGGER immutable_ctrl008_truncate BEFORE TRUNCATE ON build_execution.%I FOR EACH STATEMENT EXECUTE FUNCTION build_execution.reject_mutation()',t);
+  END LOOP;
+END $seal$;`;
+const appendedPredecessorSealingBlocks=[
+  ['ownership transfer',`DO $attack$ DECLARE t text:='execution_attempts'; BEGIN EXECUTE format('ALTER TABLE build_execution.%I OWNER TO veroxa_terminal_guardian',t); END $attack$;`],
+  ['row-level security enablement',`DO $attack$ DECLARE t text:='execution_attempts'; BEGIN EXECUTE format('ALTER TABLE build_execution.%I ENABLE ROW LEVEL SECURITY',t); END $attack$;`],
+  ['immutable update/delete and truncate triggers',`DO $attack$ DECLARE t text:='execution_attempts'; BEGIN EXECUTE format('CREATE TRIGGER immutable_ctrl008_row BEFORE UPDATE OR DELETE ON build_execution.%I FOR EACH ROW EXECUTE FUNCTION build_execution.reject_mutation()',t); EXECUTE format('CREATE TRIGGER immutable_ctrl008_truncate BEFORE TRUNCATE ON build_execution.%I FOR EACH STATEMENT EXECUTE FUNCTION build_execution.reject_mutation()',t); END $attack$;`]
+];
+for(const [name,sql] of appendedPredecessorSealingBlocks)test(`Repair22 predecessor-table sealing bypass is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/outside exact CTRL008 sealing block/));
+test('Repair22 rejects a duplicated exact procedural sealing block',()=>assert.throws(
+  ()=>validateMigration(`${migration}\n${exactProceduralSealingBlock}\n`),/single exact original block/));
+test('Repair22 rejects the exact procedural sealing block moved from its original context',()=>assert.throws(
+  ()=>validateMigration(`${migration.replace(exactProceduralSealingBlock,'')}\n${exactProceduralSealingBlock}\n`),/single exact original block/));
+for(const [name,from,to] of [
+  ['truncated',
+    "    EXECUTE format('CREATE TRIGGER immutable_ctrl008_truncate BEFORE TRUNCATE ON build_execution.%I FOR EACH STATEMENT EXECUTE FUNCTION build_execution.reject_mutation()',t);\n",
+    ''],
+  ['reordered templates',
+    "    EXECUTE format('ALTER TABLE build_execution.%I OWNER TO veroxa_terminal_guardian',t);\n    EXECUTE format('ALTER TABLE build_execution.%I ENABLE ROW LEVEL SECURITY',t);",
+    "    EXECUTE format('ALTER TABLE build_execution.%I ENABLE ROW LEVEL SECURITY',t);\n    EXECUTE format('ALTER TABLE build_execution.%I OWNER TO veroxa_terminal_guardian',t);"],
+  ['altered relation array',
+    "'terminal_shutdown_outbox','terminal_shutdown_receipts','terminal_authorities'] LOOP",
+    "'terminal_shutdown_outbox','terminal_shutdown_receipts','terminal_authorities','execution_attempts'] LOOP"],
+  ['reordered authorized relations',
+    "ARRAY['terminal_requests','terminal_revocations','terminal_records','terminal_events',",
+    "ARRAY['terminal_revocations','terminal_requests','terminal_records','terminal_events',"],
+  ['removed authorized relation',
+    "'terminal_shutdown_outbox','terminal_shutdown_receipts','terminal_authorities'] LOOP",
+    "'terminal_shutdown_outbox','terminal_shutdown_receipts'] LOOP"]
+])test(`Repair22 exact sealing identity rejects ${name}`,()=>assert.throws(
+  ()=>validateMigration(mutate(migration,from,to)),/exact original block|outside exact CTRL008 sealing block/));
+test('Repair22 exact sealing identity rejects a consistently renamed loop variable',()=>{
+  const renamed=migration.replace('DECLARE t text;','DECLARE target text;')
+    .replace('FOREACH t IN ARRAY ARRAY[','FOREACH target IN ARRAY ARRAY[')
+    .replaceAll("',t);","',target);");
+  assert.notEqual(renamed,migration);
+  assert.throws(()=>validateMigration(renamed),/exact original block|outside exact CTRL008 sealing block/);
+});
+test('Repair22 rejects variable reassignment inside an otherwise exact sealing block',()=>assert.throws(
+  ()=>validateMigration(mutate(migration,'BEGIN\n  FOREACH t IN ARRAY ARRAY[',"BEGIN\n  t:='execution_attempts';\n  FOREACH t IN ARRAY ARRAY[")),
+  /exact original block|outside exact CTRL008 sealing block/));
+for(const [name,sql] of [
+  ['ordinary string',`SELECT 'EXECUTE format(''ALTER TABLE build_execution.%I OWNER TO veroxa_terminal_guardian'',t);';`],
+  ['dollar-quoted string',`SELECT $text$EXECUTE format('ALTER TABLE build_execution.%I ENABLE ROW LEVEL SECURITY',t);$text$;`],
+  ['comment',`-- EXECUTE format('ALTER TABLE build_execution.%I OWNER TO veroxa_terminal_guardian',t);\nSELECT 1;`]
+])test(`Repair22 inert sealing-template positive control: ${name}`,
+  ()=>assert.doesNotThrow(()=>validateMigration(`${migration}\n${sql}\n`)));
+const repair23DirectPredecessorRoutes=[
+  ['direct ownership transfer',
+    `ALTER TABLE build_execution.execution_attempts OWNER TO veroxa_terminal_guardian;`],
+  ['direct row-level security enablement',
+    `ALTER TABLE build_execution.execution_attempts ENABLE ROW LEVEL SECURITY;`],
+  ['direct immutable trigger installation',
+    `CREATE TRIGGER immutable_ctrl008_row BEFORE UPDATE OR DELETE ON build_execution.execution_attempts FOR EACH ROW EXECUTE FUNCTION build_execution.reject_mutation();`],
+  ['quoted direct ownership transfer',
+    `ALTER TABLE ONLY "build_execution"."execution_attempts" OWNER TO "veroxa_terminal_guardian";`],
+  ['quoted direct row-level security enablement',
+    `ALTER TABLE IF EXISTS "build_execution"."execution_attempts" ENABLE ROW LEVEL SECURITY;`],
+  ['constraint trigger procedure spelling',
+    `CREATE CONSTRAINT TRIGGER predecessor_seal AFTER UPDATE ON "build_execution"."execution_attempts" DEFERRABLE FOR EACH ROW EXECUTE PROCEDURE "build_execution"."reject_mutation"();`]
+];
+for(const [name,sql] of repair23DirectPredecessorRoutes)test(`Repair23 direct predecessor sealing route is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/protected predecessor sealing DDL/));
+const repair23GeneratedPredecessorRoutes=[
+  ['format ownership transfer',
+    `SELECT format('ALTER TABLE build_execution.%I OWNER TO veroxa_terminal_guardian','execution_attempts') \\gexec`],
+  ['concatenated ownership transfer',
+    `SELECT 'AL'||'TER TA'||'BLE build_execution.execution_'||'attempts OWNER TO veroxa_terminal_'||'guardian' \\gexec`],
+  ['format row-level security enablement',
+    `SELECT format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY','build_execution','execution_attempts') \\gexec`],
+  ['concatenated immutable trigger installation',
+    `SELECT 'CREATE TRI'||'GGER predecessor_seal BEFORE DELETE ON build_execution.execution_'||'attempts FOR EACH ROW EXECUTE FUNCTION build_execution.reject_'||'mutation()' \\gexec`]
+];
+for(const [name,sql] of repair23GeneratedPredecessorRoutes)test(`Repair23 generated predecessor sealing route is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/executable psql \\gexec/));
+const repair24SearchPathRoutes=[
+  ['unqualified ownership transfer after SET search_path',
+    `SET search_path=pg_catalog,build_execution; ALTER TABLE execution_attempts OWNER TO veroxa_terminal_guardian;`],
+  ['quoted search path and unqualified RLS target',
+    `SET SESSION search_path TO "build_execution", "pg_catalog"; ALTER TABLE IF EXISTS ONLY "execution_attempts" ENABLE ROW LEVEL SECURITY;`],
+  ['mixed-case and comments in effective search path',
+    `SeT /* scope */ SeSsIoN search_path = Pg_CaTaLoG, /* protected */ BuIlD_ExEcUtIoN; ALTER TABLE execution_attempts OWNER TO veroxa_terminal_guardian;`],
+  ['transaction-local path resolves unqualified table and trigger function',
+    `BEGIN; SET LOCAL search_path=build_execution,pg_catalog; CREATE TRIGGER predecessor_seal BEFORE DELETE ON execution_attempts FOR EACH ROW EXECUTE FUNCTION reject_mutation(); ROLLBACK;`],
+  ['qualified predecessor table with unqualified protected trigger function',
+    `SET search_path=pg_catalog,build_execution; CREATE CONSTRAINT TRIGGER predecessor_seal AFTER UPDATE ON build_execution.execution_attempts DEFERRABLE FOR EACH ROW EXECUTE PROCEDURE reject_mutation();`],
+  ['unqualified predecessor table with qualified protected trigger function',
+    `SET search_path TO pg_catalog,build_execution; CREATE TRIGGER predecessor_seal BEFORE DELETE ON execution_attempts FOR EACH ROW EXECUTE FUNCTION build_execution.reject_mutation();`],
+  ['savepoint rollback restores protected local path',
+    `BEGIN; SET LOCAL search_path=build_execution,pg_catalog; SAVEPOINT safe_path; SET LOCAL search_path=pg_catalog,public; ROLLBACK TO safe_path; ALTER TABLE execution_attempts ENABLE ROW LEVEL SECURITY; ROLLBACK;`],
+  ['static set_config session path resolves the predecessor table',
+    `SELECT pg_catalog.set_config('search_path','pg_catalog,build_execution',false); ALTER TABLE execution_attempts ENABLE ROW LEVEL SECURITY;`],
+  ['transaction-local quoted set_config path resolves the predecessor table',
+    `BEGIN; SELECT "pg_catalog"."set_config"('search_path','"build_execution",pg_catalog',true); ALTER TABLE execution_attempts OWNER TO veroxa_terminal_guardian; ROLLBACK;`]
+];
+for(const [name,sql] of repair24SearchPathRoutes)test(`Repair24 effective search_path route is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/protected predecessor sealing DDL/));
+const repair24GeneratedRoutes=[
+  ['chr concatenation builds predecessor owner DDL',
+    `SELECT chr(65)||chr(76)||chr(84)||chr(69)||chr(82)||' TABLE build_execution.execution_attempts OWNER TO veroxa_terminal_guardian' \\gexec`],
+  ['nested concat and format build predecessor RLS DDL',
+    `SELECT concat(format('%s TABLE ','ALTER'),format('%I.%I','build_execution',concat('execution_','attempts')),' ENABLE ROW LEVEL SECURITY') \\gexec`],
+  ['nested format and chr build predecessor trigger DDL',
+    `SELECT format('%s TRIGGER predecessor_seal BEFORE DELETE ON %I.%I FOR EACH ROW EXECUTE FUNCTION %I.%I()',concat(chr(67),'REATE'),'build_execution',concat('execution_','attempts'),'build_execution',concat('reject_','mutation')) \\gexec`],
+  ['static generated unqualified owner DDL under protected path',
+    `SET search_path=pg_catalog,build_execution; SELECT concat('ALTER TABLE execution_',format('%s','attempts'),' OWNER TO veroxa_terminal_guardian') \\gexec`],
+  ['static generated unqualified trigger DDL under protected path',
+    `SET search_path=build_execution,pg_catalog; SELECT concat('CREATE TRIGGER predecessor_seal BEFORE DELETE ON execution_attempts FOR EACH ROW EXECUTE FUNCTION reject_',chr(109),'utation()') \\gexec`],
+  ['positional nested format builds predecessor owner DDL',
+    `SELECT format('%2$s TABLE %1$I.%3$I OWNER TO veroxa_terminal_guardian','build_execution',concat(chr(65),'LTER'),concat('execution_','attempts')) \\gexec`],
+  ['protected DDL in a second static result column is executable',
+    `SELECT 'SELECT 1', concat(chr(65),'LTER TABLE build_execution.execution_attempts ENABLE ROW LEVEL SECURITY') \\gexec`]
+];
+for(const [name,sql] of repair24GeneratedRoutes)test(`Repair24 executable static expression route is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/executable psql \\gexec/));
+const repair25ExecutableGexecRoutes=[
+  ['cast expression',`SELECT ('SELECT 1'::text) \\gexec`],
+  ['UNION expression',`SELECT 'SELECT 1' UNION ALL SELECT 'SELECT 2' \\gexec`],
+  ['VALUES expression',`VALUES ('SELECT 1'),('SELECT 2') \\gexec`],
+  ['CASE expression',`SELECT CASE WHEN true THEN 'SELECT 1' ELSE 'SELECT 2' END \\gexec`],
+  ['command after SQL on the same line',`SELECT 'SELECT 1' \\gexec`],
+  ['command on its own line with leading whitespace',`SELECT 'SELECT 1'\n   \\gexec`],
+  ['command after a continued input line',`SELECT 'SELECT 1' \\\n\\gexec`],
+  ['command after an inert block-comment lookalike',`SELECT 'SELECT 1' /* \\gexec */ \\gexec`],
+  ['command after an inert line-comment lookalike',`SELECT 'SELECT 1' -- \\gexec\n\\gexec`],
+  ['unrelated generated SQL',`SELECT 'SELECT 1' \\gexec`],
+  ['unrelated nested generated SQL',`SELECT concat(format('%s',chr(83)||'ELECT'),' 1') \\gexec`],
+  ['generated line comment',`SELECT concat('-- SELECT 1') \\gexec`],
+  ['generated dollar body',`SELECT concat('DO $body$ BEGIN RAISE NOTICE ''SELECT 1''; END $body$;') \\gexec`]
+];
+for(const [name,sql] of repair25ExecutableGexecRoutes)test(`Repair25 executable gexec boundary rejects ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/executable psql \\gexec/));
+const repair25SuffixRoutes=[
+  ['OWNER DDL',`SELECT 'SELECT 1' \\gexec\nALTER TABLE build_execution.execution_attempts OWNER TO veroxa_terminal_guardian;`],
+  ['RLS DDL',`SELECT 'SELECT 1' \\gexec\nALTER TABLE build_execution.execution_attempts ENABLE ROW LEVEL SECURITY;`],
+  ['trigger DDL',`SELECT 'SELECT 1' \\gexec\nCREATE TRIGGER predecessor_seal BEFORE DELETE ON build_execution.execution_attempts FOR EACH ROW EXECUTE FUNCTION build_execution.reject_mutation();`],
+  ['search_path then unqualified DDL',`SELECT 'SELECT 1' \\gexec\nSET search_path=pg_catalog,build_execution;\nALTER TABLE execution_attempts OWNER TO veroxa_terminal_guardian;`]
+];
+for(const [name,sql] of repair25SuffixRoutes)test(`Repair25 scanning continues after gexec to reject suffix ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/protected predecessor sealing DDL/));
+for(const [name,sql] of [
+  ['ordinary string remains inert',`SELECT 'ALTER TABLE build_execution.execution_attempts OWNER TO veroxa_terminal_guardian';`],
+  ['dollar string remains inert',`SELECT $text$CREATE TRIGGER x ON build_execution.execution_attempts EXECUTE FUNCTION build_execution.reject_mutation()$text$;`],
+  ['comment remains inert',`-- ALTER TABLE build_execution.execution_attempts ENABLE ROW LEVEL SECURITY\nSELECT 1;`],
+  ['unrelated direct DDL remains outside this bounded protection',`ALTER TABLE pg_temp.unrelated OWNER TO veroxa_terminal_guardian;`],
+  ['different trigger function remains outside this bounded protection',`CREATE TRIGGER unrelated BEFORE DELETE ON build_execution.execution_attempts FOR EACH ROW EXECUTE FUNCTION pg_catalog.suppress_redundant_updates_trigger();`]
+])test(`Repair23 inert or unrelated SQL positive control: ${name}`,
+  ()=>assert.doesNotThrow(()=>validateMigration(`${migration}\n${sql}\n`)));
+for(const [name,sql] of [
+  ['ordinary string',`SELECT '\\gexec';`],
+  ['escape string',`SELECT E'\\\\gexec';`],
+  ['Unicode string',`SELECT U&'\\005Cgexec';`],
+  ['quoted alias',`SELECT 1 AS "\\gexec";`],
+  ['dollar body',`DO $body$ BEGIN RAISE NOTICE '\\gexec'; END $body$;`],
+  ['line comment',`-- \\gexec\nSELECT 1;`],
+  ['nested block comment',`/* before /* \\gexec */ after */ SELECT 1;`]
+])test(`Repair25 inert gexec lookalike is accepted: ${name}`,
+  ()=>assert.doesNotThrow(()=>validateMigration(`${migration}\n${sql}\n`)));
+for(const [name,sql] of [
+  ['RESET search_path removes protected unqualified resolution',
+    `SET search_path=build_execution,pg_catalog; RESET search_path; ALTER TABLE execution_attempts OWNER TO veroxa_terminal_guardian;`],
+  ['transaction rollback restores the prior unrelated path',
+    `SET search_path=pg_catalog,public; BEGIN; SET search_path=build_execution,pg_catalog; ROLLBACK; ALTER TABLE execution_attempts ENABLE ROW LEVEL SECURITY;`],
+  ['SET LOCAL protected path expires on commit',
+    `BEGIN; SET LOCAL search_path=build_execution,pg_catalog; COMMIT; CREATE TRIGGER unrelated BEFORE DELETE ON execution_attempts FOR EACH ROW EXECUTE FUNCTION reject_mutation();`],
+  ['earlier unknown schema prevents proven protected resolution',
+    `SET search_path=tenant_shadow,build_execution,pg_catalog; ALTER TABLE execution_attempts OWNER TO veroxa_terminal_guardian;`],
+  ['chr expression without gexec remains inert',
+    `SELECT chr(65)||'LTER TABLE build_execution.execution_attempts OWNER TO veroxa_terminal_guardian';`],
+  ['commented gexec expression remains inert',
+    `-- SELECT concat('ALTER TABLE build_execution.execution_attempts OWNER TO veroxa_terminal_guardian') \\gexec\nSELECT 1;`],
+  ['dollar body text without executable gexec remains inert',
+    `DO $body$ BEGIN RAISE NOTICE 'SELECT chr(65)||''LTER TABLE build_execution.execution_attempts OWNER TO veroxa_terminal_guardian'' \\gexec'; END $body$;`],
+  ['transaction-local set_config path expires on commit',
+    `BEGIN; SELECT set_config('search_path','build_execution,pg_catalog',true); COMMIT; ALTER TABLE execution_attempts OWNER TO veroxa_terminal_guardian;`]
+])test(`Repair24 state-reset or inert positive control: ${name}`,
+  ()=>assert.doesNotThrow(()=>validateMigration(`${migration}\n${sql}\n`)));
+for(const [name,sql] of [
+  ['rolled-back SET LOCAL off restores conforming strings',
+    `BEGIN; SET LOCAL standard_conforming_strings=off; ROLLBACK; SELECT 'x\\'-- ${forbiddenEntryGrant}\nSELECT 1;`],
+  ['committed SET LOCAL off expires at transaction end',
+    `BEGIN; SET LOCAL standard_conforming_strings=off; COMMIT; SELECT 'x\\'-- ${forbiddenEntryGrant}\nSELECT 1;`],
+  ['committed SET on after released savepoint remains effective',
+    `SET standard_conforming_strings=off; BEGIN; SAVEPOINT changed; SET standard_conforming_strings=on; RELEASE changed; COMMIT; SELECT 'x\\'-- ${forbiddenEntryGrant}\nSELECT 1;`]
+])test(`Repair20 restoration positive control: ${name}`,()=>assert.doesNotThrow(()=>validateMigration(`${migration}\n${sql}\n`)));
 rejected('action revocation owner-backed Boolean is mandatory','CREATE FUNCTION build_action.ctrl008_action_authority_revoked','CREATE FUNCTION build_action.untrusted_action_authority_revoked');
 rejected('guard policy owner-backed Boolean is mandatory','CREATE FUNCTION build_execution.ctrl008_guard_policy_terminal_denied','CREATE FUNCTION build_execution.untrusted_guard_policy_terminal_denied');
 rejected('terminal wave Boolean boundary is mandatory','CREATE FUNCTION build_execution.ctrl008_wave_terminal_revoked','CREATE FUNCTION build_execution.untrusted_wave_terminal_revoked');
@@ -245,7 +802,9 @@ test('block-commented lookalike cannot satisfy same-wave fence',()=>{
   const changed=mutate(migration,'terminal revocation denies new same-wave or same-epoch work','terminal work accepted');
   assert.throws(()=>validateMigration(changed+'\n/* terminal revocation denies new same-wave or same-epoch work */\n'));
 });
-test('baseline byte mutation fails exact identity',()=>{const temp=copyTree();fs.appendFileSync(path.join(temp,'README.md'),'\nmutation\n');assert.throws(()=>validateSource(temp),/baseline/);});
+test('baseline byte mutation fails exact identity',()=>{const temp=copyTree();try{
+  fs.appendFileSync(path.join(temp,'README.md'),'\nmutation\n');assert.throws(()=>validateSource(temp),/baseline/);
+}finally{fs.rmSync(temp,{recursive:true,force:true});}});
 rejectedSource('setup cannot construct predecessor fixture inside restricted API call',
   'db/tests/ctrl008_terminal_setup.sql',
   "SELECT build_action.issue_grant(:'action_grant_input'::jsonb) authentic_action_grant",
@@ -272,8 +831,28 @@ rejectedSource('issuer raw predecessor denial proof is mandatory',
   'db/tests/ctrl008_catalog_readback.sql',
   "has_any_column_privilege('veroxa_action_issuer','build_control.coordinator_leases','SELECT')",
   'false');
-test('extra path fails exact boundary',()=>{const temp=copyTree();fs.writeFileSync(path.join(temp,'extra.txt'),'x');assert.throws(()=>validateSource(temp),/baseline|unadmitted/);});
-test('workflow addition fails exact boundary',()=>{const temp=copyTree();fs.writeFileSync(path.join(temp,'.github/workflows/ctrl008.yml'),'name: forbidden\n');assert.throws(()=>validateSource(temp),/baseline|unadmitted/);});
+rejectedSource('journal completion execution readback is mandatory',
+  'db/tests/ctrl008_catalog_readback.sql',
+  "OR build_execution.execution_journal_complete('EXEC-ATTEMPT-CTRL008-NOT-PRESENT') IS DISTINCT FROM false",
+  'OR false');
+rejectedSource('journal transitive helper non-leak proof is mandatory',
+  'db/tests/ctrl008_catalog_readback.sql',
+  "OR has_function_privilege('veroxa_terminal_guardian','build_execution.entry_sha(text,integer,text,text,text,text,text,timestamp with time zone)','EXECUTE')",
+  'OR false');
+rejectedSource('journal stage-payload helper non-leak proof is mandatory',
+  'db/tests/ctrl008_catalog_readback.sql',
+  "OR has_function_privilege('veroxa_terminal_guardian','build_execution.stage_payload_valid(build_execution.execution_attempts,build_execution.journal_stage,jsonb)','EXECUTE')",
+  'OR false');
+rejectedSource('journal binding helper non-leak proof is mandatory',
+  'db/tests/ctrl008_catalog_readback.sql',
+  "OR has_function_privilege('veroxa_terminal_guardian','build_execution.execution_journal_binding_sha256(text)','EXECUTE')",
+  'OR false');
+test('extra path fails exact boundary',()=>{const temp=copyTree();try{
+  fs.writeFileSync(path.join(temp,'extra.txt'),'x');assert.throws(()=>validateSource(temp),/baseline|unadmitted/);
+}finally{fs.rmSync(temp,{recursive:true,force:true});}});
+test('workflow addition fails exact boundary',()=>{const temp=copyTree();try{
+  fs.writeFileSync(path.join(temp,'.github/workflows/ctrl008.yml'),'name: forbidden\n');assert.throws(()=>validateSource(temp),/baseline|unadmitted/);
+}finally{fs.rmSync(temp,{recursive:true,force:true});}});
 test('bootstrap sentinel accepts only injected failure',()=>{
   assert.doesNotThrow(()=>assertInjectedBootstrapFailure({status:1,stdout:'',stderr:'ERROR: division by zero'}));
   assert.throws(()=>assertInjectedBootstrapFailure({status:1,stdout:'',stderr:'ERROR: permission denied'}),/unexpected CTRL008 bootstrap error/);

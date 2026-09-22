@@ -40,9 +40,727 @@ export const summarize=rows=>({files:rows.length,bytes:rows.reduce((n,r)=>n+r.by
   manifest_sha256:sha(rows.map(r=>`${r.sha256}  ./${r.path}\n`).join('')),
   identity_sha256:sha(rows.map(r=>`${r.mode} ${r.bytes} ${r.sha256}  ./${r.path}\n`).join(''))});
 
-const stripComments=source=>source.replace(/\/\*[\s\S]*?\*\//g,m=>m.replace(/[^\n]/g,' '))
-  .replace(/(^|\n)\s*--[^\n]*/g,'$1');
+// PostgreSQL's scanner accepts high-bit identifier characters. Dollar tags
+// use the same grammar as unquoted identifiers except that '$' cannot occur
+// inside the tag. A delimiter also cannot start in the middle of an unquoted
+// identifier (for example, before$x$ or before$$).
+const identifierStart=ch=>ch!==undefined&&(/[A-Za-z_]/.test(ch)||ch.codePointAt(0)>=0x80);
+const identifierContinue=ch=>identifierStart(ch)||(ch!==undefined&&/[0-9$]/.test(ch));
+const dollarDelimiterAt=(source,index)=>{
+  if(source[index]!=='$'||(index>0&&identifierContinue(source[index-1])))return null;
+  if(source[index+1]==='$')return '$$';
+  if(!identifierStart(source[index+1]))return null;
+  let cursor=index+2;
+  while(cursor<source.length&&source[cursor]!=='$'){
+    if(!identifierContinue(source[cursor]))return null;
+    cursor++;
+  }
+  return source[cursor]==='$'?source.slice(index,cursor+1):null;
+};
+const eStringPrefixAt=(source,index)=>{
+  const prefix=source[index-1];
+  return (prefix==='e'||prefix==='E')&&(index===1||!identifierContinue(source[index-2]));
+};
+const psqlGexecAt=(source,index)=>{
+  if(source[index]!=="\\"||source.slice(index+1,index+6)!=='gexec')return false;
+  const following=source[index+6];
+  return following===undefined||!/^[A-Za-z0-9_]$/.test(following);
+};
+const settingValue=value=>['off','false','no','0'].includes(value.toLowerCase())?false:true;
+const exactProceduralSealingBlock=`DO $seal$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['terminal_requests','terminal_revocations','terminal_records','terminal_events',
+    'terminal_shutdown_outbox','terminal_shutdown_receipts','terminal_authorities'] LOOP
+    EXECUTE format('ALTER TABLE build_execution.%I OWNER TO veroxa_terminal_guardian',t);
+    EXECUTE format('ALTER TABLE build_execution.%I ENABLE ROW LEVEL SECURITY',t);
+    EXECUTE format('CREATE TRIGGER immutable_ctrl008_row BEFORE UPDATE OR DELETE ON build_execution.%I FOR EACH ROW EXECUTE FUNCTION build_execution.reject_mutation()',t);
+    EXECUTE format('CREATE TRIGGER immutable_ctrl008_truncate BEFORE TRUNCATE ON build_execution.%I FOR EACH STATEMENT EXECUTE FUNCTION build_execution.reject_mutation()',t);
+  END LOOP;
+END $seal$`;
+const exactProceduralSealingContext=`LEFT JOIN build_execution.terminal_shutdown_receipts x USING(outbox_id);
+
+${exactProceduralSealingBlock};
+
+ALTER TYPE build_execution.ctrl008_terminal_mode OWNER TO veroxa_terminal_guardian;`;
+const exactAdapterAclReadback=`  IF (SELECT p.proowner FROM pg_proc p
+      WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)
+      IS DISTINCT FROM 'veroxa_terminal_guardian'::regrole
+    OR (SELECT count(*) FROM pg_proc p
+      CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+      WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3
+    OR EXISTS(SELECT FROM pg_proc p
+      CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+      WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure
+        AND (acl.grantor<>p.proowner OR acl.privilege_type<>'EXECUTE' OR NOT (
+          (acl.grantee='veroxa_terminal_guardian'::regrole AND NOT acl.is_grantable)
+          OR (acl.grantee='veroxa_coordinator_guardian'::regrole AND NOT acl.is_grantable)
+          OR (acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable)))) THEN
+    SELECT left(coalesce(string_agg(format('grantor=%s,grantee=%s,privilege=%s,is_grantable=%s',
+        CASE WHEN acl.grantor=0 THEN 'PUBLIC' ELSE pg_get_userbyid(acl.grantor) END,
+        CASE WHEN acl.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(acl.grantee) END,
+        acl.privilege_type,acl.is_grantable),';' ORDER BY acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),'<none>'),2048)
+      INTO adapter_acl_detail
+      FROM pg_proc p
+      CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+      WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure;
+    RAISE EXCEPTION 'CTRL008 terminal program adapter ACL is not the exact three-role effective set'
+      USING DETAIL=format('owner=%s;acl_rows=%s',coalesce((SELECT pg_get_userbyid(p.proowner) FROM pg_proc p
+        WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure),'<missing>'),adapter_acl_detail);
+  END IF;`;
+const exactAdapterMembershipReadback=`  IF EXISTS(SELECT FROM pg_catalog.pg_auth_members membership
+      JOIN pg_catalog.pg_roles granted ON granted.oid=membership.roleid
+      JOIN pg_catalog.pg_roles member ON member.oid=membership.member
+      WHERE granted.rolname IN ('veroxa_coordinator_guardian','veroxa_terminal_guardian','veroxa_execution_guardian')) THEN
+    RAISE EXCEPTION 'CTRL008 adapter-authorized guardian has a role-membership SET ROLE bridge';
+  END IF;`;
+const exactCatalogReadbackSha256='2dc635e0eb4c0067b4aa669145bec72ed01bed768997c0d52312749069a53492';
+const requireExactProceduralSealingContext=source=>{
+  if(source.split(exactProceduralSealingBlock).length!==2
+    ||source.split(exactProceduralSealingContext).length!==2)
+    throw Error('CTRL008 procedural sealing block must be the single exact original block and authorized relation array');
+};
+const proceduralBodies=statement=>{
+  const bodies=[];
+  for(let index=0;index<statement.length;index++){
+    const delimiter=dollarDelimiterAt(statement,index);
+    if(!delimiter)continue;
+    const end=statement.indexOf(delimiter,index+delimiter.length);
+    if(end<0)throw Error('unterminated PostgreSQL procedural body');
+    bodies.push(statement.slice(index+delimiter.length,end));
+    index=end+delimiter.length-1;
+  }
+  if(bodies.length)return bodies;
+  // PostgreSQL also permits DO and CREATE FUNCTION/PROCEDURE bodies as
+  // ordinary or E-prefixed string constants. When no dollar body exists,
+  // decode those constants and inspect their executable contents too.
+  for(let index=0;index<statement.length;index++){
+    if(statement[index]!=="'")continue;
+    const escape=eStringPrefixAt(statement,index);let value='';index++;
+    for(;index<statement.length;index++){
+      const ch=statement[index],next=statement[index+1];
+      if(ch==="'"&&next==="'"){value+="'";index++;continue;}
+      if(ch==="'")break;
+      if(escape&&ch==='\\'&&next!==undefined){value+=next;index++;continue;}
+      value+=ch;
+    }
+    if(index>=statement.length)throw Error('unterminated procedural string body');
+    bodies.push(value);
+  }
+  return bodies;
+};
+const proceduralExecutableCode=body=>{
+  let result='',state='normal',blockDepth=0,dollar=null,escapeString=false;
+  const blank=ch=>ch==='\n'||ch==='\r'?ch:' ';
+  for(let index=0;index<body.length;index++){
+    const ch=body[index],next=body[index+1];
+    if(state==='line-comment'){
+      if(ch==='\n'||ch==='\r'){result+=ch;state='normal';}else result+=' ';
+      continue;
+    }
+    if(state==='block-comment'){
+      if(ch==='/'&&next==='*'){result+='  ';index++;blockDepth++;continue;}
+      if(ch==='*'&&next==='/'){result+='  ';index++;if(--blockDepth===0)state='normal';continue;}
+      result+=blank(ch);continue;
+    }
+    if(state==='single'){
+      result+=blank(ch);
+      if(escapeString&&ch==='\\'&&index+1<body.length){result+=blank(body[++index]);continue;}
+      if(ch==="'"){
+        if(next==="'"){result+=' ';index++;}else state='normal';
+      }
+      continue;
+    }
+    if(state==='double'){
+      result+=blank(ch);
+      if(ch==='"'){
+        if(next==='"'){result+=' ';index++;}else state='normal';
+      }
+      continue;
+    }
+    if(state==='dollar'){
+      if(body.startsWith(dollar,index)){
+        result+=' '.repeat(dollar.length);index+=dollar.length-1;state='normal';dollar=null;
+      }else result+=blank(ch);
+      continue;
+    }
+    if(ch==='-'&&next==='-'){result+='  ';index++;state='line-comment';continue;}
+    if(ch==='/'&&next==='*'){result+='  ';index++;state='block-comment';blockDepth=1;continue;}
+    if(ch==="'"){escapeString=eStringPrefixAt(body,index);result+=' ';state='single';continue;}
+    if(ch==='"'){
+      if(body[index-1]==='&'&&(body[index-2]==='u'||body[index-2]==='U'))
+        throw Error('unsupported procedural Unicode-escaped identifier');
+      result+=' ';state='double';continue;
+    }
+    if(ch==='$'){
+      const delimiter=dollarDelimiterAt(body,index);
+      if(delimiter){dollar=delimiter;result+=' '.repeat(delimiter.length);index+=delimiter.length-1;state='dollar';continue;}
+    }
+    result+=ch;
+  }
+  if(state!=='normal')throw Error('unterminated procedural lexical construct');
+  return result;
+};
+const rejectUnsupportedProceduralConfiguration=(normalized)=>{
+  if(!/^(?:DO\b|CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\b)/i.test(normalized))return;
+  const bodies=proceduralBodies(normalized);
+  const code=(bodies.length?bodies:[normalized]).map(proceduralExecutableCode).join('\n');
+  // Inspect executable procedural tokens, not inert string/comment text.
+  // Dynamic SQL remains fail-closed outside the migration's single exact
+  // sealing block, while static GRANTs (including role membership) are never
+  // admitted in a CTRL008 procedure/function body.
+  if(/U&"/i.test(code)||/\b(?:standard_conforming_strings|set_config|pg_settings)\b/i.test(code))
+    throw Error('unsupported procedural configuration construct');
+  if(/\bGRANT\b/i.test(code))
+    throw Error('procedural grant or role-membership statement is forbidden');
+  if(/\bCREATE\s+(?:ROLE|USER|GROUP)\b/i.test(code))
+    rejectProceduralCreateRoleMembership(code);
+  if(/\bEXECUTE\b/i.test(code)&&normalized!==exactProceduralSealingBlock)
+    throw Error('unsupported procedural dynamic SQL outside exact CTRL008 sealing block');
+};
+
+// One scanner drives both comment stripping and top-level statement splitting.
+// It also follows the effective standard_conforming_strings setting, including
+// transaction-local SET and RESET behavior, so ordinary strings are scanned as
+// the server will scan them.
+const scanSql=(source,{enforceConfiguration=false}={})=>{
+  let result='',statement='',state='normal',dollar=null,blockDepth=0,escapeString=false;
+  let sessionConforming=true,localConforming=null,inTransaction=false,transactionBase=null;
+  const savepoints=[];
+  const metaCommands=[];
+  const statements=[];
+  const effectiveConforming=()=>localConforming??sessionConforming;
+  const append=value=>{result+=value;statement+=value;};
+  const transactionSnapshot=()=>({sessionConforming,localConforming});
+  const restoreSnapshot=snapshot=>{
+    sessionConforming=snapshot.sessionConforming;localConforming=snapshot.localConforming;
+  };
+  const savepointName=value=>{
+    const match=value.match(/^"((?:[^"]|"")+)"$|^([A-Za-z_][A-Za-z0-9_$]*)$/);
+    if(!match)throw Error('unsupported savepoint identifier');
+    return match[1]===undefined?match[2].toLowerCase():match[1].replace(/""/g,'"');
+  };
+  const applySetting=value=>{
+    const normalized=value.trim().replace(/;\s*$/,'').trim();
+    if(enforceConfiguration)rejectUnsupportedProceduralConfiguration(normalized);
+    if(/^(?:BEGIN|START\s+TRANSACTION)(?:\s+[^;]+)?$/i.test(normalized)){
+      if(inTransaction)throw Error('nested transaction statement is unsupported');
+      transactionBase=transactionSnapshot();inTransaction=true;localConforming=null;savepoints.length=0;return;
+    }
+    const rollbackTo=normalized.match(/^ROLLBACK(?:\s+(?:WORK|TRANSACTION))?\s+TO(?:\s+SAVEPOINT)?\s+(.+)$/i);
+    if(rollbackTo){
+      if(!inTransaction)throw Error('ROLLBACK TO outside transaction');
+      const name=savepointName(rollbackTo[1].trim());
+      const index=savepoints.map(item=>item.name).lastIndexOf(name);
+      if(index<0)throw Error('unknown savepoint');
+      restoreSnapshot(savepoints[index].snapshot);savepoints.length=index+1;return;
+    }
+    const savepoint=normalized.match(/^SAVEPOINT\s+(.+)$/i);
+    if(savepoint){
+      // psql meta-commands do not end in semicolons, so a preceding generated
+      // statement can make the textual BEGIN part of a larger scanner chunk.
+      // SAVEPOINT itself still proves that the server is in a transaction.
+      if(!inTransaction){transactionBase=transactionSnapshot();inTransaction=true;localConforming=null;}
+      savepoints.push({name:savepointName(savepoint[1].trim()),snapshot:transactionSnapshot()});return;
+    }
+    const release=normalized.match(/^RELEASE(?:\s+SAVEPOINT)?\s+(.+)$/i);
+    if(release){
+      if(!inTransaction)throw Error('RELEASE outside transaction');
+      const name=savepointName(release[1].trim());
+      const index=savepoints.map(item=>item.name).lastIndexOf(name);
+      if(index<0)throw Error('unknown savepoint');
+      savepoints.length=index;return;
+    }
+    const transactionEnd=normalized.match(/^(COMMIT|END|ROLLBACK|ABORT)(?:\s+(?:WORK|TRANSACTION))?(?:\s+AND\s+(NO\s+)?CHAIN)?$/i);
+    if(transactionEnd){
+      if(inTransaction&&/^(?:ROLLBACK|ABORT)$/i.test(transactionEnd[1]))restoreSnapshot(transactionBase);
+      localConforming=null;savepoints.length=0;
+      const chain=/\sAND\s+CHAIN$/i.test(normalized);
+      inTransaction=chain;transactionBase=chain?transactionSnapshot():null;return;
+    }
+    const set=normalized.match(/^SET\s+(?:(LOCAL|SESSION)\s+)?standard_conforming_strings\s*(?:=|TO)\s*'?((?:on|off|true|false|yes|no|1|0|default))'?$/i);
+    if(set){
+      const conforming=set[2].toLowerCase()==='default'?true:settingValue(set[2]);
+      if(set[1]?.toLowerCase()==='local'){
+        // PostgreSQL ignores SET LOCAL outside a transaction block.
+        if(inTransaction)localConforming=conforming;
+      }else{
+        sessionConforming=conforming;localConforming=null;
+      }
+      return;
+    }
+    if(/^RESET\s+(?:standard_conforming_strings|ALL)$/i.test(normalized)){
+      sessionConforming=true;localConforming=null;return;
+    }
+    const staticSearchPathSetConfig=/^SELECT\s+(?:(?:pg_catalog|"pg_catalog")\s*\.\s*)?(?:set_config|"set_config")\s*\(\s*'search_path'\s*,\s*'((?:[^']|'')*)'\s*,\s*(?:true|false)\s*\)$/i;
+    if(/"?set_config"?\s*\(/i.test(normalized)&&!staticSearchPathSetConfig.test(normalized))
+      throw Error('unsupported standard_conforming_strings set_config mutation');
+    if(/\b(?:UPDATE|INSERT\s+INTO|DELETE\s+FROM|MERGE\s+INTO)\b/i.test(normalized)
+      &&/"?pg_settings"?/i.test(normalized))
+      throw Error('unsupported writable pg_settings standard_conforming_strings mutation');
+    if(/^(?:BEGIN|START\s+TRANSACTION|COMMIT|END|ROLLBACK|ABORT|SAVEPOINT|RELEASE)\b/i.test(normalized))
+      throw Error('unsupported transaction control statement');
+    if(/^SET\s+(?:(?:LOCAL|SESSION)\s+)?standard_conforming_strings\b/i.test(normalized)
+      ||/^RESET\s+standard_conforming_strings\b/i.test(normalized))
+      throw Error('unsupported standard_conforming_strings statement');
+  };
+  const finish=()=>{statements.push(statement);applySetting(statement);statement='';};
+  const blank=ch=>ch==='\n'||ch==='\r'?ch:' ';
+  for(let i=0;i<source.length;i++){
+    const ch=source[i],next=source[i+1];
+    if(state==='line-comment'){
+      if(ch==='\n'||ch==='\r'){append(ch);state='normal';}else append(' ');
+      continue;
+    }
+    if(state==='block-comment'){
+      if(ch==='/'&&next==='*'){append('  ');i++;blockDepth++;continue;}
+      if(ch==='*'&&next==='/'){append('  ');i++;if(--blockDepth===0)state='normal';continue;}
+      append(blank(ch));continue;
+    }
+    if(state==='dollar'){
+      if(source.startsWith(dollar,i)){append(dollar);i+=dollar.length-1;state='normal';dollar=null;}
+      else append(ch);
+      continue;
+    }
+    if(state==='single'){
+      append(ch);
+      if(escapeString&&ch==='\\'&&i+1<source.length){append(source[++i]);continue;}
+      if(ch==="'"){
+        if(next==="'"){append(next);i++;}else state='normal';
+      }
+      continue;
+    }
+    if(state==='double'){
+      append(ch);
+      if(ch==='"'){
+        if(next==='"'){append(next);i++;}else state='normal';
+      }
+      continue;
+    }
+    if(ch==='-'&&next==='-'){append('  ');i++;state='line-comment';continue;}
+    if(ch==='/'&&next==='*'){append('  ');i++;state='block-comment';blockDepth=1;continue;}
+    // PostgreSQL resolves U&"..." to an identifier before lookup. This
+    // bounded migration contract does not interpret those escapes, so any
+    // executable occurrence is rejected rather than compared as ASCII text.
+    if(enforceConfiguration&&(ch==='u'||ch==='U')&&next==='&'&&source[i+2]==='"')
+      throw Error('unsupported Unicode-escaped PostgreSQL identifier');
+    if(ch==="'"){
+      escapeString=eStringPrefixAt(source,i)||!effectiveConforming();append(ch);state='single';continue;
+    }
+    if(ch==='"'){append(ch);state='double';continue;}
+    if(ch==='$'){
+      const delimiter=dollarDelimiterAt(source,i);
+      if(delimiter){dollar=delimiter;append(dollar);i+=dollar.length-1;state='dollar';continue;}
+    }
+    if(psqlGexecAt(source,i)){
+      // psql ends the current query buffer at an executable \gexec command.
+      // Preserve that boundary as a semicolon and keep scanning the remaining
+      // input so SQL after the meta-command remains visible to every bounded
+      // DDL and search_path check. Quoted/commented occurrences never reach
+      // this normal-state branch.
+      metaCommands.push({command:'gexec',index:i});append(';     ');i+=5;finish();continue;
+    }
+    append(ch);
+    if(ch===';')finish();
+  }
+  if(state==='block-comment'||state==='dollar'||state==='single'||state==='double')
+    throw Error('unterminated PostgreSQL lexical construct');
+  if(statement.trim())statements.push(statement);
+  return {source:result,statements,metaCommands};
+};
+const stripComments=(source,enforceConfiguration=false)=>scanSql(source,{enforceConfiguration}).source;
 const required=(source,parts,label)=>{for(const part of parts)if(!source.includes(part))throw Error(`${label} missing: ${part}`);};
+
+// Tokenize only executable SQL structure. Quoted values and dollar bodies are
+// deliberately opaque here: text in them is inert unless psql is explicitly
+// asked to execute generated rows with \gexec. Quoted identifiers remain
+// identifiers so equivalent spellings of the protected predecessor objects do
+// not evade the bounded DDL check.
+const executableStructureTokens=source=>{
+  const tokens=[];
+  for(let i=0;i<source.length;){
+    const ch=source[i];
+    if(/\s/.test(ch)){i++;continue;}
+    if(ch==="'"){
+      i++;
+      while(i<source.length){
+        if(source[i]==="'"&&source[i+1]==="'"){i+=2;continue;}
+        if(source[i++]==="'")break;
+      }
+      continue;
+    }
+    if(ch==='$'){
+      const delimiter=dollarDelimiterAt(source,i);
+      if(delimiter){
+        const end=source.indexOf(delimiter,i+delimiter.length);
+        if(end<0)throw Error('unterminated PostgreSQL dollar body');
+        i=end+delimiter.length;continue;
+      }
+    }
+    if(ch==='"'){
+      let value='';i++;
+      while(i<source.length){
+        if(source[i]==='"'){
+          if(source[i+1]==='"'){value+='"';i+=2;continue;}
+          i++;break;
+        }
+        value+=source[i++];
+      }
+      tokens.push(value);continue;
+    }
+    if(ch==='\\'){
+      const command=source.slice(i+1).match(/^[A-Za-z]+/)?.[0];
+      if(command){tokens.push('\\'+command.toLowerCase());i+=command.length+1;continue;}
+    }
+    const word=source.slice(i).match(/^[A-Za-z_][A-Za-z0-9_$]*/)?.[0];
+    if(word){tokens.push(word.toLowerCase());i+=word.length;continue;}
+    i++;
+  }
+  return tokens;
+};
+const sequenceAt=(tokens,index,values)=>values.every((value,offset)=>tokens[index+offset]===value);
+const protectedName=(tokens,index,name,unqualifiedProtected)=>{
+  if(sequenceAt(tokens,index,['build_execution',name]))return {matches:true,width:2};
+  if(tokens[index]===name&&unqualifiedProtected)return {matches:true,width:1};
+  return {matches:false,width:0};
+};
+const directProtectedPredecessorDdl=(tokens,unqualifiedProtected=false)=>{
+  if(tokens[0]==='alter'&&tokens[1]==='table'){
+    let table=2;
+    if(sequenceAt(tokens,table,['if','exists']))table+=2;
+    if(tokens[table]==='only')table++;
+    const target=protectedName(tokens,table,'execution_attempts',unqualifiedProtected);
+    if(!target.matches)return false;
+    const tail=tokens.slice(table+target.width);
+    return tail.some((_,index)=>sequenceAt(tail,index,['owner','to','veroxa_terminal_guardian']))
+      ||tail.some((_,index)=>sequenceAt(tail,index,['enable','row','level','security']));
+  }
+  let cursor=0;
+  if(tokens[cursor++]!=='create')return false;
+  if(sequenceAt(tokens,cursor,['or','replace']))cursor+=2;
+  if(tokens[cursor]==='constraint')cursor++;
+  if(tokens[cursor]!=='trigger')return false;
+  const on=tokens.indexOf('on',cursor+1);
+  if(on<0)return false;
+  let table=on+1;if(tokens[table]==='only')table++;
+  if(!protectedName(tokens,table,'execution_attempts',unqualifiedProtected).matches)return false;
+  return tokens.some((_,index)=>{
+    if(!['function','procedure'].includes(tokens[index+1])||tokens[index]!=='execute')return false;
+    return protectedName(tokens,index+2,'reject_mutation',unqualifiedProtected).matches;
+  });
+};
+
+const rejectProtectedPredecessorSealingRoutes=source=>{
+  let sessionPath=['$user','public'],localPath=null,inTransaction=false,transactionBase=null;
+  const savepoints=[];
+  const snapshot=()=>({sessionPath:[...sessionPath],localPath:localPath&&[...localPath]});
+  const restore=value=>{sessionPath=[...value.sessionPath];localPath=value.localPath&&[...value.localPath];};
+  const effectivePath=()=>localPath??sessionPath;
+  const unqualifiedProtected=()=>{
+    for(const schema of effectivePath()){
+      if(schema==='build_execution')return true;
+      if(!['pg_catalog','pg_temp'].includes(schema))return false;
+    }
+    return false;
+  };
+  const pathValue=value=>{
+    let input=value.trim();
+    if(input.startsWith("'")&&input.endsWith("'"))input=input.slice(1,-1).replaceAll("''", "'");
+    const result=[];
+    for(const part of input.split(',')){
+      const item=part.trim();
+      if(/^"(?:[^"]|"")+"$/.test(item))result.push(item.slice(1,-1).replaceAll('""','"'));
+      else if(/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(item))result.push(item.toLowerCase());
+      else return null;
+    }
+    return result.length?result:null;
+  };
+  const savepointName=value=>{
+    const match=value.match(/^"((?:[^"]|"")+?)"$|^([A-Za-z_][A-Za-z0-9_$]*)$/);
+    return match?(match[1]===undefined?match[2].toLowerCase():match[1].replaceAll('""','"')):null;
+  };
+  for(const statement of scanSql(source).statements){
+    const normalized=statement.trim().replace(/;\s*$/,'').trim();
+    if(/^(?:BEGIN|START\s+TRANSACTION)(?:\s+[^;]+)?$/i.test(normalized)){
+      transactionBase=snapshot();inTransaction=true;localPath=null;savepoints.length=0;continue;
+    }
+    const rollbackTo=normalized.match(/^ROLLBACK(?:\s+(?:WORK|TRANSACTION))?\s+TO(?:\s+SAVEPOINT)?\s+(.+)$/i);
+    if(rollbackTo){
+      const name=savepointName(rollbackTo[1].trim());
+      const position=name===null?-1:savepoints.map(item=>item.name).lastIndexOf(name);
+      if(position>=0){restore(savepoints[position].snapshot);savepoints.length=position+1;}continue;
+    }
+    const savepoint=normalized.match(/^SAVEPOINT\s+(.+)$/i);
+    if(savepoint){
+      if(!inTransaction){transactionBase=snapshot();inTransaction=true;localPath=null;}
+      const name=savepointName(savepoint[1].trim());if(name!==null)savepoints.push({name,snapshot:snapshot()});continue;
+    }
+    const release=normalized.match(/^RELEASE(?:\s+SAVEPOINT)?\s+(.+)$/i);
+    if(release){
+      const name=savepointName(release[1].trim());
+      const position=name===null?-1:savepoints.map(item=>item.name).lastIndexOf(name);
+      if(position>=0)savepoints.length=position;continue;
+    }
+    const transactionEnd=normalized.match(/^(COMMIT|END|ROLLBACK|ABORT)(?:\s+(?:WORK|TRANSACTION))?(?:\s+AND\s+(NO\s+)?CHAIN)?$/i);
+    if(transactionEnd){
+      if(inTransaction&&/^(?:ROLLBACK|ABORT)$/i.test(transactionEnd[1]))restore(transactionBase);
+      localPath=null;savepoints.length=0;
+      const chain=/\sAND\s+CHAIN$/i.test(normalized);inTransaction=chain;transactionBase=chain?snapshot():null;continue;
+    }
+    const set=normalized.match(/^SET\s+(?:(LOCAL|SESSION)\s+)?search_path\s*(?:=|TO)\s*(.+)$/i);
+    if(set){
+      const next=/^default$/i.test(set[2].trim())?['$user','public']:pathValue(set[2]);
+      if(next){
+        if(set[1]?.toLowerCase()==='local'){if(inTransaction)localPath=next;}
+        else{sessionPath=next;localPath=null;}
+      }
+      continue;
+    }
+    const setConfig=normalized.match(/^SELECT\s+(?:(?:pg_catalog|"pg_catalog")\s*\.\s*)?(?:set_config|"set_config")\s*\(\s*'search_path'\s*,\s*'((?:[^']|'')*)'\s*,\s*(true|false)\s*\)$/i);
+    if(setConfig){
+      const next=pathValue(setConfig[1].replaceAll("''", "'"));
+      if(next){
+        if(setConfig[2].toLowerCase()==='true'){if(inTransaction)localPath=next;}
+        else{sessionPath=next;localPath=null;}
+      }
+      continue;
+    }
+    if(/^RESET\s+(?:search_path|ALL)$/i.test(normalized)){sessionPath=['$user','public'];localPath=null;continue;}
+    const protectedHere=unqualifiedProtected();
+    if(directProtectedPredecessorDdl(executableStructureTokens(statement),protectedHere))
+      throw Error('protected predecessor sealing DDL outside exact CTRL008 sealing context');
+  }
+};
+
+// This is deliberately a bounded GRANT parser, not a general SQL parser. It
+// splits top-level statements without treating semicolons inside quoted or
+// dollar-quoted function bodies as boundaries, then tokenizes enough of the
+// PostgreSQL object-GRANT grammar to reason about FUNCTION/ROUTINE targets,
+// quoted identifiers, grantee lists, and trailing grant options.
+const sqlStatements=source=>scanSql(source).statements;
+const grantTokens=statement=>{
+  const tokens=[];
+  for(let i=0;i<statement.length;){
+    const ch=statement[i];
+    if(/\s/.test(ch)){i++;continue;}
+    if(ch==='"'){
+      let value='';i++;
+      while(i<statement.length){
+        if(statement[i]==='"'){
+          if(statement[i+1]==='"'){value+='"';i+=2;continue;}
+          i++;break;
+        }
+        value+=statement[i++];
+      }
+      tokens.push({kind:'identifier',value,quoted:true});continue;
+    }
+    if(ch==="'"){
+      let value='';i++;
+      while(i<statement.length){
+        if(statement[i]==="'"){
+          if(statement[i+1]==="'"){value+="'";i+=2;continue;}
+          i++;break;
+        }
+        value+=statement[i++];
+      }
+      tokens.push({kind:'string',value});continue;
+    }
+    const word=statement.slice(i).match(/^[A-Za-z_][A-Za-z0-9_$]*/)?.[0];
+    if(word){tokens.push({kind:'identifier',value:word.toLowerCase(),quoted:false});i+=word.length;continue;}
+    tokens.push({kind:'symbol',value:ch});i++;
+  }
+  return tokens;
+};
+const keyword=(token,value)=>token?.kind==='identifier'&&!token.quoted&&token.value===value;
+const topLevelToken=(tokens,value,start=0)=>{
+  let depth=0;
+  for(let i=start;i<tokens.length;i++){
+    if(tokens[i].value==='('||tokens[i].value==='[')depth++;
+    else if(tokens[i].value===')'||tokens[i].value===']')depth--;
+    else if(depth===0&&keyword(tokens[i],value))return i;
+  }
+  return -1;
+};
+const schemaWideGrantTouchesBuildExecution=object=>{
+  for(let index=0;index+3<object.length;index++){
+    if(object[index]?.value!=='all'||!['functions','routines'].includes(object[index+1]?.value)
+      ||object[index+2]?.value!=='in'||object[index+3]?.value!=='schema')continue;
+    // PostgreSQL accepts a comma-separated schema list. Inspect the complete
+    // object slice up to TO rather than only the first schema name.
+    for(let cursor=index+4;cursor<object.length;cursor++){
+      if(object[cursor]?.kind==='identifier'&&object[cursor].value==='build_execution')return true;
+    }
+  }
+  return false;
+};
+const adapterAuthorizedGuardians=new Set([
+  'veroxa_coordinator_guardian','veroxa_terminal_guardian','veroxa_execution_guardian'
+]);
+const createRoleList=(tokens,start)=>{
+  const roles=[];
+  // PostgreSQL's CREATE ROLE membership options require one role identifier,
+  // followed only by comma-plus-identifier pairs.  A required identifier may
+  // itself be an unquoted keyword (for example a role named `login`), so option
+  // keywords are meaningful only after a complete list item, never where the
+  // grammar requires the first or a post-comma identifier.
+  let index=start,needsIdentifier=true;
+  while(index<tokens.length){
+    const token=tokens[index];
+    if(needsIdentifier){
+      if(token?.kind!=='identifier')break;
+      roles.push(token.value);index++;needsIdentifier=false;continue;
+    }
+    if(token?.kind==='symbol'&&token.value===','){
+      index++;needsIdentifier=true;continue;
+    }
+    // The role list is complete.  The caller's outer scan will recognize any
+    // following CREATE option (ROLE, ADMIN, IN ROLE, and so on).
+    break;
+  }
+  return roles;
+};
+const createRoleMembershipEdges=tokens=>{
+  if(!keyword(tokens[0],'create')
+    ||!['role','user','group'].some(value=>keyword(tokens[1],value))
+    ||tokens[2]?.kind!=='identifier')return [];
+  const created=tokens[2].value,edges=[];
+  for(let index=3;index<tokens.length;index++){
+    if(keyword(tokens[index],'in')
+      &&(keyword(tokens[index+1],'role')||keyword(tokens[index+1],'group'))){
+      for(const granted of createRoleList(tokens,index+2))edges.push({member:created,granted});
+      continue;
+    }
+    // ROLE, USER, and ADMIN are the converse CREATE ROLE spellings: the
+    // listed existing roles become members of the newly created role.
+    if(['role','user','admin'].some(value=>keyword(tokens[index],value))
+      &&!keyword(tokens[index-1],'in'))
+      for(const member of createRoleList(tokens,index+1))edges.push({member,granted:created});
+  }
+  return edges;
+};
+const rejectProceduralCreateRoleMembership=source=>{
+  const tokens=grantTokens(source),edges=[];
+  for(let index=0;index<tokens.length;index++){
+    if(!keyword(tokens[index],'create'))continue;
+    let end=index;
+    while(end<tokens.length&&tokens[end].value!==';')end++;
+    edges.push(...createRoleMembershipEdges(tokens.slice(index,end)));
+  }
+  if(edges.some(edge=>adapterAuthorizedGuardians.has(edge.granted)))
+    throw Error('CTRL008 adapter-authorized guardian role-membership bridge is forbidden');
+};
+const rejectRoleMembershipBridges=source=>{
+  const edges=[];
+  for(const statement of sqlStatements(source)){
+    const tokens=grantTokens(statement);
+    if(keyword(tokens[0],'grant')){
+      const to=topLevelToken(tokens,'to',1),on=topLevelToken(tokens,'on',1);
+      if(to>1&&on<0){
+        const granted=tokens.slice(1,to).filter(token=>token.kind==='identifier').map(token=>token.value);
+        const end=[topLevelToken(tokens,'with',to+1),topLevelToken(tokens,'granted',to+1)]
+          .filter(index=>index>=0).reduce((lowest,index)=>Math.min(lowest,index),tokens.length);
+        const members=tokens.slice(to+1,end).filter(token=>token.kind==='identifier').map(token=>token.value);
+        for(const member of members)for(const role of granted)edges.push({member,granted:role});
+      }
+    }
+    // ALTER GROUP role ADD USER is PostgreSQL's legacy membership spelling.
+    if(keyword(tokens[0],'alter')&&keyword(tokens[1],'group')
+      &&tokens[2]?.kind==='identifier'&&keyword(tokens[3],'add')&&keyword(tokens[4],'user'))
+      for(const member of tokens.slice(5).filter(token=>token.kind==='identifier').map(token=>token.value))
+        edges.push({member,granted:tokens[2].value});
+    // A procedural body may prefix a utility statement with BEGIN/THEN/ELSE.
+    // Inspect each executable CREATE keyword rather than assuming it is the
+    // first token in the scanner chunk.
+    for(let index=0;index<tokens.length;index++)
+      if(keyword(tokens[index],'create'))edges.push(...createRoleMembershipEdges(tokens.slice(index)));
+  }
+  // An edge is member -> granted role, which is the direction in which SET
+  // ROLE authority flows. Reject every direct or chained route into an
+  // adapter-authorized guardian while leaving unrelated role relationships
+  // available to accepted predecessor setup.
+  const reachable=new Set(adapterAuthorizedGuardians);
+  for(let changed=true;changed;){
+    changed=false;
+    for(const edge of edges)if(reachable.has(edge.granted)&&!reachable.has(edge.member)){
+      reachable.add(edge.member);changed=true;
+    }
+  }
+  if(edges.some(edge=>adapterAuthorizedGuardians.has(edge.granted))
+    ||edges.some(edge=>reachable.has(edge.member)&&reachable.has(edge.granted)))
+    throw Error('CTRL008 adapter-authorized guardian role-membership bridge is forbidden');
+};
+const statementTargetsWaveProgramAdapter=tokens=>{
+  const on=topLevelToken(tokens,'on',1),to=on<0?-1:topLevelToken(tokens,'to',on+1);
+  if(tokens[0]?.value!=='grant'||on<0||to<0)return false;
+  const privilege=tokens.slice(1,on).filter(token=>token.kind==='identifier').map(token=>token.value);
+  if(!privilege.includes('execute')&&!privilege.includes('all'))return false;
+  const object=tokens.slice(on+1,to);
+  const kind=object.findIndex(token=>token.kind==='identifier'&&['function','routine'].includes(token.value));
+  if(kind>=0){
+    for(let i=kind+1;i<object.length;i++){
+      if(object[i]?.kind!=='identifier'||object[i].value!=='ctrl008_terminal_program')continue;
+      if(object[i-1]?.value==='.'&&object[i-2]?.kind==='identifier'){
+        if(object[i-2].value==='build_execution')return true;
+        continue;
+      }
+      // An unqualified routine name can resolve through search_path. Treat it
+      // as targeting the only CTRL008 adapter rather than accepting an
+      // authority-sensitive spelling.
+      return true;
+    }
+  }
+  return schemaWideGrantTouchesBuildExecution(object);
+};
+const exactWaveProgramGrantBoundary=source=>{
+  const canonical='GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian;';
+  const grants=[];
+  for(const statement of sqlStatements(source)){
+    const tokens=grantTokens(statement);
+    if(statementTargetsWaveProgramAdapter(tokens))grants.push(statement.replace(/\s+/g,' ').trim());
+  }
+  if(grants.length!==1||grants[0]!==canonical)
+    throw Error('CTRL008 terminal program adapter grant is not the exact single three-role grant');
+};
+const terminalGuardianGrantBoundary=source=>{
+  const allowed=new Set(['exact_keys','sha256_json','execution_journal_complete']);
+  const forbidden=new Set(['entry_sha','stage_payload_valid','execution_journal_binding_sha256']);
+  const canonical=new Set([
+    'GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian;',
+    'GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian;',
+    'GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian;'
+  ]);
+  for(const statement of sqlStatements(source)){
+    const tokens=grantTokens(statement);
+    if(tokens[0]?.value!=='grant')continue;
+    const on=topLevelToken(tokens,'on',1),to=on<0?-1:topLevelToken(tokens,'to',on+1);
+    if(on<0||to<0)continue;
+    const option=topLevelToken(tokens,'with',to+1),granted=topLevelToken(tokens,'granted',to+1);
+    const granteeEnd=Math.min(option<0?tokens.length:option,granted<0?tokens.length:granted);
+    const terminalGrantee=tokens.slice(to+1,granteeEnd)
+      .some(token=>token.kind==='identifier'&&token.value==='veroxa_terminal_guardian');
+    const targets=[];let depth=0;
+    for(let i=on+1;i<to;i++){
+      const token=tokens[i];
+      if(token.value==='('||token.value==='['){depth++;continue;}
+      if(token.value===')'||token.value===']'){depth--;continue;}
+      if(depth!==0||token.kind!=='identifier'||tokens[i+1]?.value!=='(')continue;
+      const qualified=i>=2&&tokens[i-1]?.value==='.'&&tokens[i-2]?.kind==='identifier';
+      targets.push({schema:qualified?tokens[i-2].value:null,name:token.value});
+    }
+    const protectedTargets=targets.filter(target=>target.schema===null||target.schema==='build_execution');
+    const protectedAllowed=protectedTargets.filter(target=>allowed.has(target.name));
+    if(protectedAllowed.length){
+      const normalized=statement.replace(/\s+/g,' ').trim();
+      if(!canonical.has(normalized))
+        throw Error('terminal guardian predecessor helper grant is broader than exact call graph');
+    }
+    if(!terminalGrantee)continue;
+    const objectTokens=tokens.slice(on+1,to);
+    const allFunctionsOrRoutines=schemaWideGrantTouchesBuildExecution(objectTokens);
+    if(allFunctionsOrRoutines||protectedTargets.some(target=>forbidden.has(target.name)))
+      throw Error('terminal guardian predecessor helper grant is broader than exact call graph');
+  }
+};
 
 export function assertNoPsqlVariablesInDollarQuotedBodies(source){
   const variable=/(^|[^:]):(?:'[^'\r\n]+'|"[^"\r\n]+"|\{\??[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)/m;
@@ -117,7 +835,12 @@ export function validateTerminalIdentityFixture(source){
 }
 
 export function validateMigration(source){
-  const live=stripComments(source),compact=live.replace(/\s+/g,' ');
+  const scanned=scanSql(source,{enforceConfiguration:true});
+  const live=scanned.source,compact=live.replace(/\s+/g,' ');
+  requireExactProceduralSealingContext(live);
+  rejectProtectedPredecessorSealingRoutes(live);
+  if(scanned.metaCommands.some(item=>item.command==='gexec'))
+    throw Error('executable psql \\gexec is forbidden in the CTRL008 migration');
   required(live,[
     "'REVOKE_NEW_WORK','DRAIN_AND_SEAL','EMERGENCY_HOLD'",
     'CREATE FUNCTION build_execution.ctrl008_caller_payload_safe',
@@ -181,6 +904,7 @@ export function validateMigration(source){
   required(live,[
     'GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian',
     'GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian',
+    'GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian',
     'GRANT SELECT (task_id,gate_id) ON build_control.task_identities TO veroxa_terminal_guardian',
     'GRANT EXECUTE ON FUNCTION build_action.ctrl008_action_authority_revoked(text)',
     'build_execution.ctrl008_guard_policy_terminal_denied(text) TO veroxa_terminal_guardian',
@@ -215,9 +939,14 @@ export function validateMigration(source){
       if(!createdFunctions.has(call[1])&&!relationTargets.has(call[1]))predecessorCalls.add(call[1]);
     }
   }
+  const executionProjection=live.match(/CREATE VIEW build_execution\.ctrl008_execution_source[\s\S]*?;/i)?.[0]??'';
+  for(const call of executionProjection.matchAll(/build_execution\.([a-z0-9_]+)\s*\(/gi)){
+    if(!createdFunctions.has(call[1])&&!relationTargets.has(call[1]))predecessorCalls.add(call[1]);
+  }
   const predecessorSignatures=new Map([
     ['exact_keys','jsonb,text[]'],
-    ['sha256_json','jsonb']
+    ['sha256_json','jsonb'],
+    ['execution_journal_complete','text']
   ]);
   if([...predecessorCalls].some(name=>!predecessorSignatures.has(name))
     ||[...predecessorSignatures].some(([name])=>!predecessorCalls.has(name)))
@@ -226,10 +955,25 @@ export function validateMigration(source){
     const exactGrant=`GRANT EXECUTE ON FUNCTION build_execution.${name}(${signature}) TO veroxa_terminal_guardian;`;
     if(compact.split(exactGrant).length!==2)throw Error(`terminal guardian predecessor helper exact grant mismatch: ${name}`);
   }
-  if(/GRANT (?:ALL|EXECUTE) ON ALL FUNCTIONS IN SCHEMA build_execution TO veroxa_terminal_guardian/i.test(compact)
-    ||/GRANT ALL ON FUNCTION build_execution\.(?:exact_keys|sha256_json)\([^)]*\)/i.test(compact)
-    ||/GRANT EXECUTE ON FUNCTION build_execution\.(?:exact_keys|sha256_json)\([^)]*\) TO (?!veroxa_terminal_guardian;)/i.test(compact))
-    throw Error('terminal guardian predecessor helper grant is broader than exact call graph');
+  // Functions referenced by a PostgreSQL view execute with the invoking
+  // role's function privileges.  Bind the full, finite selector set here so
+  // a newly admitted view caller cannot fail later at runtime one role at a
+  // time.  These are the view owner, its direct terminal selector, and the
+  // execution-owner predicate that selects the same projection.
+  // Preserve the established predecessor-helper diagnostic for grants that
+  // already violate the terminal-guardian boundary, then apply the stricter
+  // adapter-specific exact-set check to every equivalent spelling.
+  terminalGuardianGrantBoundary(live);
+  exactWaveProgramGrantBoundary(live);
+  rejectRoleMembershipBridges(live);
+  for(const marker of [
+    'ALTER VIEW build_control.ctrl008_wave_source OWNER TO veroxa_coordinator_guardian;',
+    'GRANT SELECT ON build_control.ctrl008_wave_source TO veroxa_terminal_guardian;',
+    'GRANT SELECT ON build_control.ctrl008_wave_source TO veroxa_execution_guardian;',
+    'GRANT EXECUTE ON FUNCTION build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint) TO veroxa_execution_guardian;',
+    'build_execution.ctrl008_guard_policy_terminal_denied(text) TO veroxa_terminal_guardian;'
+  ])if(compact.split(marker).length!==2)
+    throw Error('CTRL008 wave projection and owner-backed predicate call graph mismatch');
   const callerSchemaGrant='GRANT USAGE ON SCHEMA build_execution TO veroxa_action_issuer,veroxa_action_attestor;';
   const callerSchemaGrants=[...compact.matchAll(/GRANT (?:ALL|USAGE|CREATE) ON SCHEMA build_execution TO ([^;]+);/gi)]
     .map(match=>match[0]).filter(grant=>/veroxa_action_(?:issuer|attestor)/i.test(grant));
@@ -329,12 +1073,42 @@ export function validateSource(root){
     '\\ir ctrl004_helpers.sql','ctrl008_verify_expect_api','ctrl008_verify_case',
     'SECURITY INVOKER','SET SESSION AUTHORIZATION %I','\\gexec'],'stale-writer/privacy proof');
   const catalog=fs.readFileSync(path.join(root,'db/tests/ctrl008_catalog_readback.sql'),'utf8');
+  // The ACL assertion lives inside a procedural readback. Binding the complete
+  // readback prevents an unchanged inner IF from being wrapped by false control
+  // flow, bypassed by RETURN, or otherwise short-circuited outside its text.
+  if(sha(catalog)!==exactCatalogReadbackSha256)
+    throw Error('CTRL008 catalog readback exact control-flow identity mismatch');
+  if(catalog.split(exactAdapterAclReadback).length!==2)
+    throw Error('CTRL008 exact adapter ACL catalog assertion must be structurally unchanged and occur once');
+  if(catalog.split(exactAdapterMembershipReadback).length!==2)
+    throw Error('CTRL008 exact adapter role-membership catalog assertion must be structurally unchanged and occur once');
   required(catalog,['SET ROLE veroxa_terminal_guardian',
     "build_execution.sha256_json('{\"repair\":\"CTRL008\"}'::jsonb)",
     "build_execution.exact_keys('{\"alpha\":1,\"beta\":2}'::jsonb,ARRAY['alpha','beta'])",
+    "build_execution.execution_journal_complete('EXEC-ATTEMPT-CTRL008-NOT-PRESENT')",
     'terminal guardian exact predecessor helpers execute without raw predecessor access',
     "has_function_privilege('veroxa_terminal_guardian','build_execution.sha256_json(jsonb)','EXECUTE')",
     "has_function_privilege('veroxa_terminal_guardian','build_execution.exact_keys(jsonb,text[])','EXECUTE')",
+    "has_function_privilege('veroxa_terminal_guardian','build_execution.execution_journal_complete(text)','EXECUTE')",
+    "has_function_privilege('veroxa_coordinator_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
+    "has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
+    "has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
+    "IS DISTINCT FROM 'veroxa_terminal_guardian'::regrole",
+    "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3",
+    "acl.grantee='veroxa_terminal_guardian'::regrole AND NOT acl.is_grantable",
+    "acl.grantee='veroxa_coordinator_guardian'::regrole AND NOT acl.is_grantable",
+    "acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable",
+    "USING DETAIL=format('owner=%s;acl_rows=%s'",
+    'CTRL008 terminal program adapter ACL is not the exact three-role effective set',
+    'pg_catalog.pg_auth_members membership',
+    'CTRL008 adapter-authorized guardian has a role-membership SET ROLE bridge',
+    "has_table_privilege('veroxa_terminal_guardian','build_control.ctrl008_wave_source','SELECT')",
+    "has_table_privilege('veroxa_execution_guardian','build_control.ctrl008_wave_source','SELECT')",
+    'execution guardian cannot execute the wave projection program adapter',
+    "has_function_privilege('veroxa_terminal_guardian','build_execution.entry_sha(text,integer,text,text,text,text,text,timestamp with time zone)','EXECUTE')",
+    "has_function_privilege('veroxa_terminal_guardian','build_execution.stage_payload_valid(build_execution.execution_attempts,build_execution.journal_stage,jsonb)','EXECUTE')",
+    "has_function_privilege('veroxa_terminal_guardian','build_execution.execution_journal_binding_sha256(text)','EXECUTE')",
+    'execution journal helper ownership or security boundary mismatch',
     "has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','task_id','SELECT')",
     "has_any_column_privilege('veroxa_terminal_guardian','build_action.revocations','SELECT')",
     "has_any_column_privilege('veroxa_terminal_guardian','build_execution.guard_policies','SELECT')",
