@@ -83,17 +83,30 @@ const exactProceduralSealingContext=`LEFT JOIN build_execution.terminal_shutdown
 ${exactProceduralSealingBlock};
 
 ALTER TYPE build_execution.ctrl008_terminal_mode OWNER TO veroxa_terminal_guardian;`;
-const exactAdapterAclReadback=`  IF (SELECT count(*) FROM pg_proc p
+const exactAdapterAclReadback=`  IF (SELECT p.proowner FROM pg_proc p
+      WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)
+      IS DISTINCT FROM 'veroxa_terminal_guardian'::regrole
+    OR (SELECT count(*) FROM pg_proc p
       CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
       WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3
     OR EXISTS(SELECT FROM pg_proc p
       CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
       WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure
         AND (acl.grantor<>p.proowner OR acl.privilege_type<>'EXECUTE' OR NOT (
-          (acl.grantee='veroxa_terminal_guardian'::regrole AND acl.is_grantable)
+          (acl.grantee='veroxa_terminal_guardian'::regrole AND NOT acl.is_grantable)
           OR (acl.grantee='veroxa_coordinator_guardian'::regrole AND NOT acl.is_grantable)
           OR (acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable)))) THEN
-    RAISE EXCEPTION 'CTRL008 terminal program adapter ACL is not the exact three-role effective set';
+    SELECT left(coalesce(string_agg(format('grantor=%s,grantee=%s,privilege=%s,is_grantable=%s',
+        CASE WHEN acl.grantor=0 THEN 'PUBLIC' ELSE pg_get_userbyid(acl.grantor) END,
+        CASE WHEN acl.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(acl.grantee) END,
+        acl.privilege_type,acl.is_grantable),';' ORDER BY acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),'<none>'),2048)
+      INTO adapter_acl_detail
+      FROM pg_proc p
+      CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+      WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure;
+    RAISE EXCEPTION 'CTRL008 terminal program adapter ACL is not the exact three-role effective set'
+      USING DETAIL=format('owner=%s;acl_rows=%s',coalesce((SELECT pg_get_userbyid(p.proowner) FROM pg_proc p
+        WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure),'<missing>'),adapter_acl_detail);
   END IF;`;
 const exactAdapterMembershipReadback=`  IF EXISTS(SELECT FROM pg_catalog.pg_auth_members membership
       JOIN pg_catalog.pg_roles granted ON granted.oid=membership.roleid
@@ -101,7 +114,7 @@ const exactAdapterMembershipReadback=`  IF EXISTS(SELECT FROM pg_catalog.pg_auth
       WHERE granted.rolname IN ('veroxa_coordinator_guardian','veroxa_terminal_guardian','veroxa_execution_guardian')) THEN
     RAISE EXCEPTION 'CTRL008 adapter-authorized guardian has a role-membership SET ROLE bridge';
   END IF;`;
-const exactCatalogReadbackSha256='ca95e8f3405e8ce9bbf3c78f05847b1f4d0aea927ccb2d4aa4de4414403fc813';
+const exactCatalogReadbackSha256='2dc635e0eb4c0067b4aa669145bec72ed01bed768997c0d52312749069a53492';
 const requireExactProceduralSealingContext=source=>{
   if(source.split(exactProceduralSealingBlock).length!==2
     ||source.split(exactProceduralSealingContext).length!==2)
@@ -1080,10 +1093,12 @@ export function validateSource(root){
     "has_function_privilege('veroxa_coordinator_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
     "has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
     "has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
+    "IS DISTINCT FROM 'veroxa_terminal_guardian'::regrole",
     "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3",
-    "acl.grantee='veroxa_terminal_guardian'::regrole AND acl.is_grantable",
+    "acl.grantee='veroxa_terminal_guardian'::regrole AND NOT acl.is_grantable",
     "acl.grantee='veroxa_coordinator_guardian'::regrole AND NOT acl.is_grantable",
     "acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable",
+    "USING DETAIL=format('owner=%s;acl_rows=%s'",
     'CTRL008 terminal program adapter ACL is not the exact three-role effective set',
     'pg_catalog.pg_auth_members membership',
     'CTRL008 adapter-authorized guardian has a role-membership SET ROLE bridge',

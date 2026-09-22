@@ -13,7 +13,7 @@ BEGIN
 END $$;
 RESET ROLE;
 DO $$
-DECLARE name text; owner_name text; rls boolean; projection_row record; wave_program text;
+DECLARE name text; owner_name text; rls boolean; projection_row record; wave_program text; adapter_acl_detail text;
 BEGIN
   FOREACH name IN ARRAY ARRAY['terminal_requests','terminal_revocations','terminal_records','terminal_events',
     'terminal_shutdown_outbox','terminal_shutdown_receipts','terminal_authorities'] LOOP
@@ -49,21 +49,33 @@ BEGIN
     OR has_function_privilege('public','build_execution.record_terminal_shutdown_receipt(jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'PUBLIC function privilege remains';
   END IF;
-  -- Exact adapter ACL: the owner has PostgreSQL's intrinsic grantable EXECUTE;
-  -- the only delegated EXECUTE entries are the coordinator and execution
-  -- guardians, neither with grant option.  The terminal guardian is the
-  -- owner, so its effective EXECUTE is represented by that owner ACL row.
-  IF (SELECT count(*) FROM pg_proc p
+  -- Exact adapter ACL: PostgreSQL gives the owner inherent grant options, but
+  -- does not mark that implicit power in ACL metadata.  The owner and the two
+  -- delegates therefore have ordinary direct EXECUTE rows without grant option.
+  IF (SELECT p.proowner FROM pg_proc p
+      WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)
+      IS DISTINCT FROM 'veroxa_terminal_guardian'::regrole
+    OR (SELECT count(*) FROM pg_proc p
       CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
       WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3
     OR EXISTS(SELECT FROM pg_proc p
       CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
       WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure
         AND (acl.grantor<>p.proowner OR acl.privilege_type<>'EXECUTE' OR NOT (
-          (acl.grantee='veroxa_terminal_guardian'::regrole AND acl.is_grantable)
+          (acl.grantee='veroxa_terminal_guardian'::regrole AND NOT acl.is_grantable)
           OR (acl.grantee='veroxa_coordinator_guardian'::regrole AND NOT acl.is_grantable)
           OR (acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable)))) THEN
-    RAISE EXCEPTION 'CTRL008 terminal program adapter ACL is not the exact three-role effective set';
+    SELECT left(coalesce(string_agg(format('grantor=%s,grantee=%s,privilege=%s,is_grantable=%s',
+        CASE WHEN acl.grantor=0 THEN 'PUBLIC' ELSE pg_get_userbyid(acl.grantor) END,
+        CASE WHEN acl.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(acl.grantee) END,
+        acl.privilege_type,acl.is_grantable),';' ORDER BY acl.grantor,acl.grantee,acl.privilege_type,acl.is_grantable),'<none>'),2048)
+      INTO adapter_acl_detail
+      FROM pg_proc p
+      CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+      WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure;
+    RAISE EXCEPTION 'CTRL008 terminal program adapter ACL is not the exact three-role effective set'
+      USING DETAIL=format('owner=%s;acl_rows=%s',coalesce((SELECT pg_get_userbyid(p.proowner) FROM pg_proc p
+        WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure),'<missing>'),adapter_acl_detail);
   END IF;
   -- Role membership is a privilege path even when the target role is
   -- NOINHERIT: a member can still SET ROLE.  Limit this assertion to roles

@@ -251,22 +251,43 @@ for(const [name,sql] of [
   ['dynamic composed membership',`DO $body$ BEGIN EXECUTE 'GRANT veroxa_'||'terminal_guardian TO veroxa_action_issuer'; END $body$;`]
 ])test(`Repair28 procedural lexer rejects ${name}`,
   ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/procedural grant or role-membership|unsupported procedural dynamic SQL/));
-rejectedSource('catalog readback cannot omit exact adapter ACL cardinality','db/tests/ctrl008_catalog_readback.sql',
+rejectedSource('Repair31 catalog readback cannot accept a missing ACL row','db/tests/ctrl008_catalog_readback.sql',
+  "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3",
+  "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>2");
+rejectedSource('Repair31 catalog readback cannot accept an extra ACL row','db/tests/ctrl008_catalog_readback.sql',
   "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3",
   "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>4");
-rejectedSource('catalog readback cannot give coordinator grant option','db/tests/ctrl008_catalog_readback.sql',
+rejectedSource('Repair31 catalog readback requires the terminal guardian function owner','db/tests/ctrl008_catalog_readback.sql',
+  "IS DISTINCT FROM 'veroxa_terminal_guardian'::regrole",
+  "IS DISTINCT FROM 'veroxa_coordinator_guardian'::regrole");
+rejectedSource('Repair31 catalog readback cannot give owner grant option','db/tests/ctrl008_catalog_readback.sql',
+  "acl.grantee='veroxa_terminal_guardian'::regrole AND NOT acl.is_grantable",
+  "acl.grantee='veroxa_terminal_guardian'::regrole AND acl.is_grantable");
+rejectedSource('Repair31 catalog readback cannot give coordinator grant option','db/tests/ctrl008_catalog_readback.sql',
   "acl.grantee='veroxa_coordinator_guardian'::regrole AND NOT acl.is_grantable",
   "acl.grantee='veroxa_coordinator_guardian'::regrole AND acl.is_grantable");
-rejectedSource('catalog readback cannot broaden adapter ACL principal','db/tests/ctrl008_catalog_readback.sql',
+rejectedSource('Repair31 catalog readback cannot give execution guardian grant option','db/tests/ctrl008_catalog_readback.sql',
+  "acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable",
+  "acl.grantee='veroxa_execution_guardian'::regrole AND acl.is_grantable");
+rejectedSource('Repair31 catalog readback cannot accept PUBLIC as an adapter grantee','db/tests/ctrl008_catalog_readback.sql',
+  "acl.grantee='veroxa_terminal_guardian'::regrole AND NOT acl.is_grantable",
+  "acl.grantee=0 AND NOT acl.is_grantable");
+rejectedSource('Repair31 catalog readback cannot broaden adapter ACL to an extra grantee','db/tests/ctrl008_catalog_readback.sql',
   "acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable",
   "acl.grantee='veroxa_action_issuer'::regrole AND NOT acl.is_grantable");
+rejectedSource('Repair31 catalog readback cannot accept the wrong ACL grantor','db/tests/ctrl008_catalog_readback.sql',
+  'acl.grantor<>p.proowner',"acl.grantor<>'veroxa_coordinator_guardian'::regrole");
+rejectedSource('Repair31 catalog readback cannot accept the wrong privilege type','db/tests/ctrl008_catalog_readback.sql',
+  "acl.privilege_type<>'EXECUTE'","acl.privilege_type<>'UPDATE'");
+rejectedSource('Repair31 catalog readback cannot omit bounded normalized ACL failure detail','db/tests/ctrl008_catalog_readback.sql',
+  "USING DETAIL=format('owner=%s;acl_rows=%s'","USING HINT=format('owner=%s;acl_rows=%s'");
 for(const [name,from,to] of [
   ['false-AND short circuit',
-    "  IF (SELECT count(*) FROM pg_proc p",
-    "  IF false AND (SELECT count(*) FROM pg_proc p"],
+    "  IF (SELECT p.proowner FROM pg_proc p",
+    "  IF false AND (SELECT p.proowner FROM pg_proc p"],
   ['OR-true short circuit',
-    ")))) THEN\n    RAISE EXCEPTION 'CTRL008 terminal program adapter ACL is not the exact three-role effective set';",
-    ")))) OR true THEN\n    RAISE EXCEPTION 'CTRL008 terminal program adapter ACL is not the exact three-role effective set';"],
+    ")))) THEN\n    SELECT left(coalesce(string_agg(format('grantor=%s,grantee=%s,privilege=%s,is_grantable=%s',",
+    ")))) OR true THEN\n    SELECT left(coalesce(string_agg(format('grantor=%s,grantee=%s,privilege=%s,is_grantable=%s',"],
   ['cardinality assertion removal',
     ")<>3\n    OR EXISTS(SELECT FROM pg_proc p",
     ")<>3\n    AND false\n    OR EXISTS(SELECT FROM pg_proc p"],
