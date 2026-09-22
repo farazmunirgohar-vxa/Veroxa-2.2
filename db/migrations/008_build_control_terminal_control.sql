@@ -897,6 +897,10 @@ GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO
 GRANT USAGE ON SCHEMA build_control,build_action,build_execution TO veroxa_terminal_guardian;
 GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian;
 GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian;
+-- ctrl008_execution_source projects the accepted six-stage completion Boolean.
+-- Admit exactly that predecessor entry point: its entry/hash/payload checks stay
+-- behind the CTRL-005 guardian's fixed-path SECURITY DEFINER boundary.
+GRANT EXECUTE ON FUNCTION build_execution.execution_journal_complete(text) TO veroxa_terminal_guardian;
 GRANT SELECT (task_id,gate_id) ON build_control.task_identities TO veroxa_terminal_guardian;
 GRANT SELECT ON build_action.ctrl008_action_source TO veroxa_terminal_guardian;
 GRANT SELECT ON build_action.ctrl008_terminal_authority_source TO veroxa_terminal_guardian;

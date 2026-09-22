@@ -5,6 +5,7 @@ BEGIN
   IF build_execution.sha256_json('{"repair":"CTRL008"}'::jsonb)
       IS DISTINCT FROM '0e1a5006573f485924792c81fc5ac476db8e75e1cc0c19951dfe9fc483bf315f'
     OR build_execution.exact_keys('{"alpha":1,"beta":2}'::jsonb,ARRAY['alpha','beta']) IS DISTINCT FROM true
+    OR build_execution.execution_journal_complete('EXEC-ATTEMPT-CTRL008-NOT-PRESENT') IS DISTINCT FROM false
     OR has_any_column_privilege(current_user,'build_action.revocations','SELECT')
     OR has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT') THEN
     RAISE EXCEPTION 'terminal guardian exact predecessor helpers execute without raw predecessor access';
@@ -73,6 +74,7 @@ BEGIN
     OR NOT has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','gate_id','SELECT')
     OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.sha256_json(jsonb)','EXECUTE')
     OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.exact_keys(jsonb,text[])','EXECUTE')
+    OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.execution_journal_complete(text)','EXECUTE')
     OR NOT has_function_privilege('veroxa_terminal_guardian','build_action.ctrl008_action_authority_revoked(text)','EXECUTE')
     OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_guard_policy_terminal_denied(text)','EXECUTE')
     OR NOT has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)','EXECUTE') THEN
@@ -81,6 +83,11 @@ BEGIN
   IF has_table_privilege('veroxa_terminal_guardian','build_control.task_identities','SELECT')
     OR has_table_privilege('veroxa_terminal_guardian','build_action.revocations','SELECT')
     OR has_table_privilege('veroxa_terminal_guardian','build_execution.guard_policies','SELECT')
+    OR has_function_privilege('veroxa_terminal_guardian','build_execution.entry_sha(text,integer,text,text,text,text,text,timestamp with time zone)','EXECUTE')
+    OR has_function_privilege('veroxa_terminal_guardian','build_execution.stage_payload_valid(build_execution.execution_attempts,build_execution.journal_stage,jsonb)','EXECUTE')
+    OR has_function_privilege('veroxa_terminal_guardian','build_execution.execution_journal_binding_sha256(text)','EXECUTE')
+    OR has_function_privilege('veroxa_action_issuer','build_execution.execution_journal_complete(text)','EXECUTE')
+    OR has_function_privilege('veroxa_action_attestor','build_execution.execution_journal_complete(text)','EXECUTE')
     OR has_column_privilege('veroxa_terminal_guardian','build_control.task_identities','wave_id','SELECT')
     OR has_any_column_privilege('veroxa_terminal_guardian','build_action.revocations','SELECT')
     OR has_any_column_privilege('veroxa_terminal_guardian','build_execution.guard_policies','SELECT')
@@ -88,6 +95,16 @@ BEGIN
     OR has_table_privilege('veroxa_terminal_guardian','build_action.revocations','INSERT,UPDATE,DELETE,TRUNCATE')
     OR has_table_privilege('veroxa_terminal_guardian','build_execution.guard_policies','INSERT,UPDATE,DELETE,TRUNCATE') THEN
     RAISE EXCEPTION 'terminal guardian predecessor privilege is broader than admitted';
+  END IF;
+  IF EXISTS(SELECT FROM pg_proc p WHERE p.oid IN (
+      'build_execution.execution_journal_complete(text)'::regprocedure,
+      'build_execution.entry_sha(text,integer,text,text,text,text,text,timestamp with time zone)'::regprocedure,
+      'build_execution.stage_payload_valid(build_execution.execution_attempts,build_execution.journal_stage,jsonb)'::regprocedure)
+    AND (pg_get_userbyid(p.proowner)<>'veroxa_execution_guardian'
+      OR p.prosecdef IS DISTINCT FROM true
+      OR NOT EXISTS(SELECT FROM unnest(p.proconfig) config
+        WHERE config LIKE 'search_path=pg_catalog, build_execution%'))) THEN
+    RAISE EXCEPTION 'execution journal helper ownership or security boundary mismatch';
   END IF;
   IF has_function_privilege('public','build_action.ctrl008_action_authority_revoked(text)','EXECUTE')
     OR has_function_privilege('public','build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)','EXECUTE')
