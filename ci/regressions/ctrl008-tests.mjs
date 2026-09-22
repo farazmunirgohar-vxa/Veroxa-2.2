@@ -19,9 +19,12 @@ const mutate=(source,from,to)=>{assert.ok(source.includes(from),`fixture absent:
 const rejected=(name,from,to)=>test(name,()=>assert.throws(()=>validateMigration(mutate(migration,from,to))));
 const rejectedGrant=(name,grant)=>test(name,()=>assert.throws(()=>validateMigration(`${migration}\n${grant}\n`),
   /terminal guardian predecessor helper grant is broader than exact call graph/));
+const rejectedAdapterGrant=(name,grant)=>test(name,()=>assert.throws(()=>validateMigration(`${migration}\n${grant}\n`),
+  /terminal program adapter grant is not the exact single three-role grant/));
 const copyTree=()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ctrl008-source-'));fs.cpSync(root,temp,{recursive:true});return temp;};
 const rejectedSource=(name,file,from,to)=>test(name,()=>{const temp=copyTree();const target=path.join(temp,file);
-  fs.writeFileSync(target,mutate(fs.readFileSync(target,'utf8'),from,to));assert.throws(()=>validateSource(temp));});
+  try{fs.writeFileSync(target,mutate(fs.readFileSync(target,'utf8'),from,to));assert.throws(()=>validateSource(temp));}
+  finally{fs.rmSync(temp,{recursive:true,force:true});}});
 
 test('exact CTRL008 source candidate validates',()=>assert.ok(validateSource(root)));
 test('admitted path list is exact and unique',()=>{assert.equal(ADMITTED_PATHS.length,15);assert.equal(new Set(ADMITTED_PATHS).size,15);assert.deepEqual([...ADMITTED_PATHS].sort(),ADMITTED_PATHS);});
@@ -112,6 +115,172 @@ test('terminal guardian uses owner-backed Boolean predecessor projections withou
     "NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT')"])
     assert.ok(terminalVerify.includes(marker),`guard-policy behavior proof missing: ${marker}`);
 });
+test('every CTRL008 wave projection invoker can execute its program adapter',()=>{
+  const exact='GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text)\n  TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian;';
+  assert.ok(migration.includes(exact),'complete wave projection invoker grant missing');
+  for(const marker of [
+    "has_function_privilege('veroxa_coordinator_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
+    "has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
+    "has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
+    'terminal guardian cannot execute the wave projection program adapter',
+    'execution guardian cannot execute the wave projection program adapter'])
+    assert.ok(catalogReadback.includes(marker),`wave projection executable readback missing: ${marker}`);
+});
+rejected('wave projection grant cannot omit its direct terminal selector',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
+  'veroxa_coordinator_guardian,veroxa_execution_guardian');
+rejected('wave projection grant cannot omit the execution-owner predicate selector',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian');
+rejected('wave projection grant cannot expand to an API caller',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian,veroxa_action_issuer');
+rejected('wave projection grant cannot omit its coordinator view owner',
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
+  'veroxa_terminal_guardian,veroxa_execution_guardian');
+for(const principal of ['PUBLIC','veroxa_action_attestor'])rejected(`wave projection grant cannot broaden to ${principal}`,
+  'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
+  `veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian,${principal}`);
+rejected('wave projection grant cannot delegate grant option',
+  'TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian;',
+  'TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian WITH GRANT OPTION;');
+rejected('wave projection grant cannot be split across duplicate statements',
+  'GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text)\n  TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian;',
+  `GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_coordinator_guardian;
+GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_terminal_guardian;
+GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_execution_guardian;`);
+for(const [name,grant] of [
+  ['review counterexample: EXECUTE ON ROUTINE to API caller','GRANT EXECUTE ON ROUTINE build_execution.ctrl008_terminal_program(text,text) TO veroxa_action_issuer;'],
+  ['review counterexample: EXECUTE ON ROUTINE to PUBLIC','GRANT EXECUTE ON ROUTINE build_execution.ctrl008_terminal_program(text,text) TO PUBLIC;'],
+  ['review counterexample: ALL ON ROUTINE to PUBLIC','GRANT ALL ON ROUTINE build_execution.ctrl008_terminal_program(text,text) TO PUBLIC;'],
+  ['review counterexample: quoted FUNCTION to PUBLIC','GRANT EXECUTE ON FUNCTION "build_execution"."ctrl008_terminal_program"(text,text) TO PUBLIC;'],
+  ['ALL PRIVILEGES ON FUNCTION to other principal','GRANT ALL PRIVILEGES ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_build_reader;'],
+  ['unqualified ROUTINE to other principal','GRANT EXECUTE ON ROUTINE ctrl008_terminal_program(text,text) TO veroxa_build_reader;'],
+  ['schema-wide FUNCTIONS grant includes adapter','GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA build_execution TO veroxa_build_reader;'],
+  ['quoted schema-wide ROUTINES grant includes adapter','GRANT ALL ON ALL ROUTINES IN SCHEMA "build_execution" TO veroxa_build_reader;'],
+  ['review counterexample: protected schema is second in FUNCTIONS list','GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pg_catalog, build_execution TO veroxa_build_reader;'],
+  ['mixed-case quoted protected schema is later in commented ROUTINES list','GrAnT ALL ON ALL ROUTINES IN SCHEMA "pg_catalog", /* protected second */ "build_execution" TO veroxa_build_reader;'],
+  ['fresh equivalent: protected schema is third after whitespace','GRANT EXECUTE ON ALL ROUTINES IN SCHEMA pg_catalog,\n public ,\n build_execution TO veroxa_action_issuer;'],
+  ['duplicate exact grant is forbidden','GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian;']
+])rejectedAdapterGrant(name,grant);
+test('procedural ALL grant cannot hide an adapter privilege',()=>assert.throws(()=>validateMigration(`${migration}\nDO $x$ BEGIN
+  GRANT ALL ON ROUTINE build_execution.ctrl008_terminal_program(text,text) TO PUBLIC;
+END $x$;\n`),/procedural grant or role-membership statement is forbidden/));
+for(const [name,grant] of [
+  ['review counterexample: action issuer can SET ROLE into terminal guardian',
+    'GRANT veroxa_terminal_guardian TO veroxa_action_issuer;'],
+  ['quoted coordinator guardian membership with admin option',
+    'GRANT "veroxa_coordinator_guardian" TO "veroxa_action_issuer" WITH ADMIN OPTION;'],
+  ['execution guardian hidden in a granted-role list',
+    'GRANT veroxa_build_reader, /* bridge */ veroxa_execution_guardian TO veroxa_action_attestor;'],
+  ['legacy ALTER GROUP membership spelling',
+    'ALTER GROUP veroxa_terminal_guardian ADD USER veroxa_action_issuer;']
+])test(`Repair28 role-membership privilege bridge is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${grant}\n`),/role-membership bridge is forbidden/));
+for(const [name,sql] of [
+  ['review counterexample: CREATE ROLE IN ROLE enters terminal guardian',
+    'CREATE ROLE ctrl008_qa_bridge IN ROLE veroxa_terminal_guardian;'],
+  ['CREATE USER complete IN ROLE list reaches quoted execution guardian',
+    'CrEaTe UsEr ctrl008_qa_user In RoLe veroxa_build_reader, "veroxa_execution_guardian";'],
+  ['legacy IN GROUP list reaches coordinator guardian after unrelated role',
+    'CREATE ROLE ctrl008_qa_group IN GROUP veroxa_build_reader, veroxa_coordinator_guardian;'],
+  ['converse ROLE option makes a member of newly created terminal guardian',
+    'CREATE ROLE veroxa_terminal_guardian ROLE ctrl008_qa_member, ctrl008_qa_member_two;'],
+  ['converse ADMIN option makes an admin member of newly created execution guardian',
+    'CREATE USER veroxa_execution_guardian ADMIN ctrl008_qa_admin;'],
+  ['converse USER option makes a member of newly created coordinator guardian',
+    'CREATE GROUP veroxa_coordinator_guardian USER ctrl008_qa_legacy_user;'],
+  ['grouped CREATE options contain a guardian route after unrelated options',
+    `CREATE ROLE ctrl008_qa_grouped NOLOGIN IN ROLE veroxa_build_reader,
+      veroxa_terminal_guardian ROLE ctrl008_qa_child ADMIN ctrl008_qa_admin;`],
+  ['indirect CREATE ROLE chain terminates at terminal guardian',
+    `CREATE ROLE ctrl008_qa_mid IN ROLE veroxa_terminal_guardian;
+CREATE ROLE ctrl008_qa_leaf IN ROLE ctrl008_qa_mid;`],
+  ['indirect mixed CREATE USER and GRANT chain terminates at execution guardian',
+    `CREATE USER ctrl008_qa_mid_user IN ROLE veroxa_execution_guardian;
+GRANT ctrl008_qa_mid_user TO ctrl008_qa_leaf_user;`],
+  ['procedural static CREATE ROLE membership reaches terminal guardian',
+    'DO $body$ BEGIN CREATE ROLE ctrl008_qa_proc IN ROLE veroxa_terminal_guardian; END $body$;'],
+  ['procedural static CREATE USER mixed-case membership reaches coordinator guardian',
+    'DO $body$ BEGIN CrEaTe UsEr ctrl008_qa_proc_user In RoLe veroxa_build_reader, veroxa_coordinator_guardian; END $body$;']
+])test(`Repair29 CREATE ROLE/USER membership bridge is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/role-membership bridge is forbidden/));
+for(const [name,sql] of [
+  ['review counterexample: first IN ROLE list identifier is the LOGIN keyword',
+    `CREATE ROLE login;
+CREATE ROLE ctrl008_qa_keyword_list IN ROLE login, veroxa_terminal_guardian;`],
+  ['fresh IN ROLE equivalent uses mixed-case option and keyword-named first member',
+    `CREATE ROLE inherit;
+CrEaTe UsEr ctrl008_qa_keyword_user In RoLe InHeRiT, veroxa_execution_guardian;`],
+  ['ROLE family consumes LOGIN as the required first member',
+    'CREATE ROLE veroxa_terminal_guardian ROLE login, ctrl008_qa_role_member;'],
+  ['ADMIN family consumes VALID as the required first member',
+    'CREATE USER veroxa_execution_guardian ADMIN valid, ctrl008_qa_admin_member;'],
+  ['quoted keyword and mixed-case unquoted guardian remain complete list items',
+    'CREATE ROLE ctrl008_qa_quoted IN ROLE "login", VeRoXa_CoOrDiNaToR_GuArDiAn;'],
+  ['grouped options and chained keyword-first memberships reach terminal guardian',
+    `CREATE ROLE login;
+CREATE ROLE ctrl008_qa_keyword_mid NOLOGIN IN ROLE login, veroxa_terminal_guardian ROLE ctrl008_qa_child;
+CREATE USER ctrl008_qa_keyword_leaf IN ROLE admin, ctrl008_qa_keyword_mid;`]
+])test(`Repair30 contextual CREATE membership list is rejected: ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/role-membership bridge is forbidden/));
+for(const [name,sql] of [
+  ['unrelated CREATE ROLE IN ROLE and ROLE options',
+    'CREATE ROLE ctrl008_legit_parent; CREATE ROLE ctrl008_legit_child IN ROLE ctrl008_legit_parent ROLE ctrl008_legit_grandchild;'],
+  ['unrelated quoted and comma-separated CREATE USER memberships',
+    'CREATE USER "ctrl008_legit_user" IN ROLE ctrl008_legit_parent, "ctrl008_legit_second" ADMIN ctrl008_legit_admin;'],
+  ['unrelated keyword-named roles in IN ROLE, ROLE, and ADMIN lists',
+    `CREATE ROLE login;
+CREATE ROLE valid;
+CREATE ROLE ctrl008_legit_keyword_lists IN ROLE login, valid ROLE admin, user ADMIN inherit, nologin;`],
+  ['quoted and mixed-case keyword-named unrelated roles across grouped options',
+    'CrEaTe UsEr ctrl008_legit_keyword_quoted In RoLe "LOGIN", NoLoGiN AdMiN "VALID", SySiD;']
+])test(`Repair30 preserves ${name}`,
+  ()=>assert.doesNotThrow(()=>validateMigration(`${migration}\n${sql}\n`)));
+for(const [name,sql] of [
+  ['inert single-quoted adapter grant',`DO $body$ BEGIN RAISE NOTICE 'GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO PUBLIC'; END $body$;`],
+  ['inert line-comment membership',`DO $body$ BEGIN\n  -- GRANT veroxa_terminal_guardian TO veroxa_action_issuer;\n  PERFORM 1;\nEND $body$;`],
+  ['inert nested block-comment membership',`DO $body$ BEGIN\n  /* outer /* GRANT veroxa_execution_guardian TO veroxa_action_issuer; */ outer */\n  PERFORM 1;\nEND $body$;`]
+  ,['inert grant text inside a single-quoted procedural body',`DO 'BEGIN RAISE NOTICE ''GRANT veroxa_terminal_guardian TO veroxa_action_issuer''; END';`]
+])test(`Repair28 procedural lexer accepts ${name}`,
+  ()=>assert.doesNotThrow(()=>validateMigration(`${migration}\n${sql}\n`)));
+for(const [name,sql] of [
+  ['executable static role membership',`DO $body$ BEGIN GRANT veroxa_terminal_guardian TO veroxa_action_issuer; END $body$;`],
+  ['executable static adapter grant',`CREATE PROCEDURE pg_temp.bridge() LANGUAGE plpgsql AS $body$ BEGIN GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO PUBLIC; END $body$;`],
+  ['single-quoted executable membership body',`DO 'BEGIN GRANT veroxa_terminal_guardian TO veroxa_action_issuer; END';`],
+  ['dynamic composed membership',`DO $body$ BEGIN EXECUTE 'GRANT veroxa_'||'terminal_guardian TO veroxa_action_issuer'; END $body$;`]
+])test(`Repair28 procedural lexer rejects ${name}`,
+  ()=>assert.throws(()=>validateMigration(`${migration}\n${sql}\n`),/procedural grant or role-membership|unsupported procedural dynamic SQL/));
+rejectedSource('catalog readback cannot omit exact adapter ACL cardinality','db/tests/ctrl008_catalog_readback.sql',
+  "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3",
+  "p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>4");
+rejectedSource('catalog readback cannot give coordinator grant option','db/tests/ctrl008_catalog_readback.sql',
+  "acl.grantee='veroxa_coordinator_guardian'::regrole AND NOT acl.is_grantable",
+  "acl.grantee='veroxa_coordinator_guardian'::regrole AND acl.is_grantable");
+rejectedSource('catalog readback cannot broaden adapter ACL principal','db/tests/ctrl008_catalog_readback.sql',
+  "acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable",
+  "acl.grantee='veroxa_action_issuer'::regrole AND NOT acl.is_grantable");
+for(const [name,from,to] of [
+  ['false-AND short circuit',
+    "  IF (SELECT count(*) FROM pg_proc p",
+    "  IF false AND (SELECT count(*) FROM pg_proc p"],
+  ['OR-true short circuit',
+    ")))) THEN\n    RAISE EXCEPTION 'CTRL008 terminal program adapter ACL is not the exact three-role effective set';",
+    ")))) OR true THEN\n    RAISE EXCEPTION 'CTRL008 terminal program adapter ACL is not the exact three-role effective set';"],
+  ['cardinality assertion removal',
+    ")<>3\n    OR EXISTS(SELECT FROM pg_proc p",
+    ")<>3\n    AND false\n    OR EXISTS(SELECT FROM pg_proc p"],
+  ['no-other-principal assertion removal',
+    "OR (acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable)))) THEN",
+    "OR true)))) THEN"],
+  ['membership assertion disabled',
+    "  IF EXISTS(SELECT FROM pg_catalog.pg_auth_members membership",
+    "  IF false AND EXISTS(SELECT FROM pg_catalog.pg_auth_members membership"],
+  ['outer procedural RETURN bypass preserving the exact inner ACL text',
+    "BEGIN\n  FOREACH name IN ARRAY",
+    "BEGIN\n  RETURN;\n  FOREACH name IN ARRAY"]
+])rejectedSource(`Repair28 structurally bound catalog assertion rejects ${name}`,
+  'db/tests/ctrl008_catalog_readback.sql',from,to);
 test('exact API callers receive schema usage but no protected-table visibility',()=>{
   assert.ok(migration.includes('GRANT USAGE ON SCHEMA build_execution TO veroxa_action_issuer,veroxa_action_attestor'));
   for(const marker of [
@@ -612,7 +781,9 @@ test('block-commented lookalike cannot satisfy same-wave fence',()=>{
   const changed=mutate(migration,'terminal revocation denies new same-wave or same-epoch work','terminal work accepted');
   assert.throws(()=>validateMigration(changed+'\n/* terminal revocation denies new same-wave or same-epoch work */\n'));
 });
-test('baseline byte mutation fails exact identity',()=>{const temp=copyTree();fs.appendFileSync(path.join(temp,'README.md'),'\nmutation\n');assert.throws(()=>validateSource(temp),/baseline/);});
+test('baseline byte mutation fails exact identity',()=>{const temp=copyTree();try{
+  fs.appendFileSync(path.join(temp,'README.md'),'\nmutation\n');assert.throws(()=>validateSource(temp),/baseline/);
+}finally{fs.rmSync(temp,{recursive:true,force:true});}});
 rejectedSource('setup cannot construct predecessor fixture inside restricted API call',
   'db/tests/ctrl008_terminal_setup.sql',
   "SELECT build_action.issue_grant(:'action_grant_input'::jsonb) authentic_action_grant",
@@ -655,8 +826,12 @@ rejectedSource('journal binding helper non-leak proof is mandatory',
   'db/tests/ctrl008_catalog_readback.sql',
   "OR has_function_privilege('veroxa_terminal_guardian','build_execution.execution_journal_binding_sha256(text)','EXECUTE')",
   'OR false');
-test('extra path fails exact boundary',()=>{const temp=copyTree();fs.writeFileSync(path.join(temp,'extra.txt'),'x');assert.throws(()=>validateSource(temp),/baseline|unadmitted/);});
-test('workflow addition fails exact boundary',()=>{const temp=copyTree();fs.writeFileSync(path.join(temp,'.github/workflows/ctrl008.yml'),'name: forbidden\n');assert.throws(()=>validateSource(temp),/baseline|unadmitted/);});
+test('extra path fails exact boundary',()=>{const temp=copyTree();try{
+  fs.writeFileSync(path.join(temp,'extra.txt'),'x');assert.throws(()=>validateSource(temp),/baseline|unadmitted/);
+}finally{fs.rmSync(temp,{recursive:true,force:true});}});
+test('workflow addition fails exact boundary',()=>{const temp=copyTree();try{
+  fs.writeFileSync(path.join(temp,'.github/workflows/ctrl008.yml'),'name: forbidden\n');assert.throws(()=>validateSource(temp),/baseline|unadmitted/);
+}finally{fs.rmSync(temp,{recursive:true,force:true});}});
 test('bootstrap sentinel accepts only injected failure',()=>{
   assert.doesNotThrow(()=>assertInjectedBootstrapFailure({status:1,stdout:'',stderr:'ERROR: division by zero'}));
   assert.throws(()=>assertInjectedBootstrapFailure({status:1,stdout:'',stderr:'ERROR: permission denied'}),/unexpected CTRL008 bootstrap error/);

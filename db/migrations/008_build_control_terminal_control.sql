@@ -893,7 +893,13 @@ REVOKE ALL ON FUNCTION build_action.ctrl008_action_authority_revoked(text),
   build_execution.ctrl008_guard_policy_terminal_denied(text) FROM PUBLIC;
 
 GRANT SELECT ON build_control.ctrl008_wave_source TO veroxa_terminal_guardian;
-GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text) TO veroxa_coordinator_guardian;
+-- PostgreSQL checks functions referenced by a view against the invoking role,
+-- even though the view owner's privileges cover its underlying relations.
+-- Cover the complete finite call chain: the coordinator guardian owns the
+-- view, while the terminal guardian selects it directly and the execution
+-- guardian selects it from the guard-policy owner-backed predicate.
+GRANT EXECUTE ON FUNCTION build_execution.ctrl008_terminal_program(text,text)
+  TO veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian;
 GRANT USAGE ON SCHEMA build_control,build_action,build_execution TO veroxa_terminal_guardian;
 GRANT EXECUTE ON FUNCTION build_execution.sha256_json(jsonb) TO veroxa_terminal_guardian;
 GRANT EXECUTE ON FUNCTION build_execution.exact_keys(jsonb,text[]) TO veroxa_terminal_guardian;

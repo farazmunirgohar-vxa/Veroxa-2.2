@@ -13,7 +13,7 @@ BEGIN
 END $$;
 RESET ROLE;
 DO $$
-DECLARE name text; owner_name text; rls boolean; projection_row record;
+DECLARE name text; owner_name text; rls boolean; projection_row record; wave_program text;
 BEGIN
   FOREACH name IN ARRAY ARRAY['terminal_requests','terminal_revocations','terminal_records','terminal_events',
     'terminal_shutdown_outbox','terminal_shutdown_receipts','terminal_authorities'] LOOP
@@ -49,6 +49,32 @@ BEGIN
     OR has_function_privilege('public','build_execution.record_terminal_shutdown_receipt(jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'PUBLIC function privilege remains';
   END IF;
+  -- Exact adapter ACL: the owner has PostgreSQL's intrinsic grantable EXECUTE;
+  -- the only delegated EXECUTE entries are the coordinator and execution
+  -- guardians, neither with grant option.  The terminal guardian is the
+  -- owner, so its effective EXECUTE is represented by that owner ACL row.
+  IF (SELECT count(*) FROM pg_proc p
+      CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+      WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure)<>3
+    OR EXISTS(SELECT FROM pg_proc p
+      CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+      WHERE p.oid='build_execution.ctrl008_terminal_program(text,text)'::regprocedure
+        AND (acl.grantor<>p.proowner OR acl.privilege_type<>'EXECUTE' OR NOT (
+          (acl.grantee='veroxa_terminal_guardian'::regrole AND acl.is_grantable)
+          OR (acl.grantee='veroxa_coordinator_guardian'::regrole AND NOT acl.is_grantable)
+          OR (acl.grantee='veroxa_execution_guardian'::regrole AND NOT acl.is_grantable)))) THEN
+    RAISE EXCEPTION 'CTRL008 terminal program adapter ACL is not the exact three-role effective set';
+  END IF;
+  -- Role membership is a privilege path even when the target role is
+  -- NOINHERIT: a member can still SET ROLE.  Limit this assertion to roles
+  -- authorized for the adapter so unrelated owner/system memberships remain
+  -- outside CTRL008's bounded catalog proof.
+  IF EXISTS(SELECT FROM pg_catalog.pg_auth_members membership
+      JOIN pg_catalog.pg_roles granted ON granted.oid=membership.roleid
+      JOIN pg_catalog.pg_roles member ON member.oid=membership.member
+      WHERE granted.rolname IN ('veroxa_coordinator_guardian','veroxa_terminal_guardian','veroxa_execution_guardian')) THEN
+    RAISE EXCEPTION 'CTRL008 adapter-authorized guardian has a role-membership SET ROLE bridge';
+  END IF;
   IF NOT has_function_privilege('veroxa_action_issuer','build_execution.admit_terminal_authority(jsonb)','EXECUTE')
     OR NOT has_function_privilege('veroxa_action_issuer','build_execution.admit_terminal_request(jsonb)','EXECUTE')
     OR NOT has_function_privilege('veroxa_action_issuer','build_execution.apply_terminal_control(text,jsonb)','EXECUTE')
@@ -77,8 +103,18 @@ BEGIN
     OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.execution_journal_complete(text)','EXECUTE')
     OR NOT has_function_privilege('veroxa_terminal_guardian','build_action.ctrl008_action_authority_revoked(text)','EXECUTE')
     OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_guard_policy_terminal_denied(text)','EXECUTE')
+    OR NOT has_function_privilege('veroxa_coordinator_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')
+    OR NOT has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')
+    OR NOT has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')
+    OR NOT has_table_privilege('veroxa_terminal_guardian','build_control.ctrl008_wave_source','SELECT')
+    OR NOT has_table_privilege('veroxa_execution_guardian','build_control.ctrl008_wave_source','SELECT')
     OR NOT has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)','EXECUTE') THEN
-    RAISE EXCEPTION 'terminal guardian owner-backed predecessor projection is missing';
+    RAISE EXCEPTION 'CTRL008 wave projection or owner-backed predicate privilege chain is missing';
+  END IF;
+  SELECT s.program_id INTO wave_program FROM build_control.ctrl008_wave_source s
+    WHERE s.task_id='CTRL-008' LIMIT 1;
+  IF wave_program IS DISTINCT FROM 'VEROXA-2.2' THEN
+    RAISE EXCEPTION 'terminal guardian cannot execute the wave projection program adapter';
   END IF;
   IF has_table_privilege('veroxa_terminal_guardian','build_control.task_identities','SELECT')
     OR has_table_privilege('veroxa_terminal_guardian','build_action.revocations','SELECT')
@@ -143,4 +179,15 @@ BEGIN
     p.created_at
     INTO projection_row FROM build_execution.terminal_projection p LIMIT 0;
 END $$;
+SET ROLE veroxa_execution_guardian;
+DO $$
+DECLARE wave_program text;
+BEGIN
+  SELECT s.program_id INTO wave_program FROM build_control.ctrl008_wave_source s
+    WHERE s.task_id='CTRL-008' LIMIT 1;
+  IF wave_program IS DISTINCT FROM 'VEROXA-2.2' THEN
+    RAISE EXCEPTION 'execution guardian cannot execute the wave projection program adapter';
+  END IF;
+END $$;
+RESET ROLE;
 SELECT 'ctrl008-catalog-readback-ok';
