@@ -19,6 +19,59 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+-- The shared catalog readback is intentionally fixture-free.  Prove the
+-- positive CTRL-008 wave mapping only here, after terminal setup and contender
+-- execution have created the accepted fixture.  Each direct view invoker must
+-- observe exactly one task row and that one row must carry the exact mapping.
+SET ROLE veroxa_terminal_guardian;
+DO $$
+DECLARE ctrl008_task_mapping_count bigint; ctrl008_exact_mapping_count bigint;
+BEGIN
+  SELECT count(*),count(*) FILTER (WHERE
+      s.program_id IS NOT DISTINCT FROM 'VEROXA-2.2'
+      AND s.coordinator_program_id IS NOT DISTINCT FROM 'PROGRAM-A'
+      AND s.gate_id IS NOT DISTINCT FROM 'GATE-001'
+      AND s.task_id IS NOT DISTINCT FROM 'CTRL-008')
+    INTO ctrl008_task_mapping_count,ctrl008_exact_mapping_count
+    FROM build_control.ctrl008_wave_source s WHERE s.task_id='CTRL-008';
+  IF ctrl008_task_mapping_count IS DISTINCT FROM 1
+    OR ctrl008_exact_mapping_count IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'terminal guardian must observe exactly one exact CTRL008 wave mapping';
+  END IF;
+END $$;
+RESET ROLE;
+DO $ctrl008_role_reset$
+BEGIN
+  IF current_user IS DISTINCT FROM session_user
+    OR current_user IN ('veroxa_terminal_guardian','veroxa_execution_guardian') THEN
+    RAISE EXCEPTION 'terminal guardian wave readback did not restore the session role';
+  END IF;
+END $ctrl008_role_reset$;
+SET ROLE veroxa_execution_guardian;
+DO $$
+DECLARE ctrl008_task_mapping_count bigint; ctrl008_exact_mapping_count bigint;
+BEGIN
+  SELECT count(*),count(*) FILTER (WHERE
+      s.program_id IS NOT DISTINCT FROM 'VEROXA-2.2'
+      AND s.coordinator_program_id IS NOT DISTINCT FROM 'PROGRAM-A'
+      AND s.gate_id IS NOT DISTINCT FROM 'GATE-001'
+      AND s.task_id IS NOT DISTINCT FROM 'CTRL-008')
+    INTO ctrl008_task_mapping_count,ctrl008_exact_mapping_count
+    FROM build_control.ctrl008_wave_source s WHERE s.task_id='CTRL-008';
+  IF ctrl008_task_mapping_count IS DISTINCT FROM 1
+    OR ctrl008_exact_mapping_count IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'execution guardian must observe exactly one exact CTRL008 wave mapping';
+  END IF;
+END $$;
+RESET ROLE;
+DO $ctrl008_role_reset$
+BEGIN
+  IF current_user IS DISTINCT FROM session_user
+    OR current_user IN ('veroxa_terminal_guardian','veroxa_execution_guardian') THEN
+    RAISE EXCEPTION 'execution guardian wave readback did not restore the session role';
+  END IF;
+END $ctrl008_role_reset$;
+
 -- Post-seal stale writers exercise every fenced admission table.  Each real
 -- INSERT reaches the installed trigger, must receive the terminal denial, and
 -- must leave all five target tables byte-for-byte/count unchanged.  The one

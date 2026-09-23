@@ -13,7 +13,7 @@ BEGIN
 END $$;
 RESET ROLE;
 DO $$
-DECLARE name text; owner_name text; rls boolean; projection_row record; wave_program text; adapter_acl_detail text;
+DECLARE name text; owner_name text; rls boolean; projection_row record; adapter_acl_detail text;
 BEGIN
   FOREACH name IN ARRAY ARRAY['terminal_requests','terminal_revocations','terminal_records','terminal_events',
     'terminal_shutdown_outbox','terminal_shutdown_receipts','terminal_authorities'] LOOP
@@ -120,13 +120,12 @@ BEGIN
     OR NOT has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')
     OR NOT has_table_privilege('veroxa_terminal_guardian','build_control.ctrl008_wave_source','SELECT')
     OR NOT has_table_privilege('veroxa_execution_guardian','build_control.ctrl008_wave_source','SELECT')
+    OR EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) acl
+      WHERE n.nspname='build_control' AND c.relname='ctrl008_wave_source'
+        AND acl.grantee=0 AND acl.privilege_type='SELECT')
     OR NOT has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_wave_terminal_revoked(text,text,text,bigint)','EXECUTE') THEN
     RAISE EXCEPTION 'CTRL008 wave projection or owner-backed predicate privilege chain is missing';
-  END IF;
-  SELECT s.program_id INTO wave_program FROM build_control.ctrl008_wave_source s
-    WHERE s.task_id='CTRL-008' LIMIT 1;
-  IF wave_program IS DISTINCT FROM 'VEROXA-2.2' THEN
-    RAISE EXCEPTION 'terminal guardian cannot execute the wave projection program adapter';
   END IF;
   IF has_table_privilege('veroxa_terminal_guardian','build_control.task_identities','SELECT')
     OR has_table_privilege('veroxa_terminal_guardian','build_action.revocations','SELECT')
@@ -191,15 +190,4 @@ BEGIN
     p.created_at
     INTO projection_row FROM build_execution.terminal_projection p LIMIT 0;
 END $$;
-SET ROLE veroxa_execution_guardian;
-DO $$
-DECLARE wave_program text;
-BEGIN
-  SELECT s.program_id INTO wave_program FROM build_control.ctrl008_wave_source s
-    WHERE s.task_id='CTRL-008' LIMIT 1;
-  IF wave_program IS DISTINCT FROM 'VEROXA-2.2' THEN
-    RAISE EXCEPTION 'execution guardian cannot execute the wave projection program adapter';
-  END IF;
-END $$;
-RESET ROLE;
 SELECT 'ctrl008-catalog-readback-ok';
