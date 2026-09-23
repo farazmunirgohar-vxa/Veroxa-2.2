@@ -114,7 +114,50 @@ const exactAdapterMembershipReadback=`  IF EXISTS(SELECT FROM pg_catalog.pg_auth
       WHERE granted.rolname IN ('veroxa_coordinator_guardian','veroxa_terminal_guardian','veroxa_execution_guardian')) THEN
     RAISE EXCEPTION 'CTRL008 adapter-authorized guardian has a role-membership SET ROLE bridge';
   END IF;`;
-const exactCatalogReadbackSha256='2dc635e0eb4c0067b4aa669145bec72ed01bed768997c0d52312749069a53492';
+const exactCatalogReadbackSha256='412ca1da8dc4cb299d06e43395b51dee880b374f00f5012dd645367c53ce22ba';
+const exactRoleResetAssertion=label=>`DO $ctrl008_role_reset$
+BEGIN
+  IF current_user IS DISTINCT FROM session_user
+    OR current_user IN ('veroxa_terminal_guardian','veroxa_execution_guardian') THEN
+    RAISE EXCEPTION '${label} guardian wave readback did not restore the session role';
+  END IF;
+END $ctrl008_role_reset$;`;
+export const TERMINAL_GUARDIAN_WAVE_READBACK=`SET ROLE veroxa_terminal_guardian;
+DO $$
+DECLARE ctrl008_task_mapping_count bigint; ctrl008_exact_mapping_count bigint;
+BEGIN
+  SELECT count(*),count(*) FILTER (WHERE
+      s.program_id IS NOT DISTINCT FROM 'VEROXA-2.2'
+      AND s.coordinator_program_id IS NOT DISTINCT FROM 'PROGRAM-A'
+      AND s.gate_id IS NOT DISTINCT FROM 'GATE-001'
+      AND s.task_id IS NOT DISTINCT FROM 'CTRL-008')
+    INTO ctrl008_task_mapping_count,ctrl008_exact_mapping_count
+    FROM build_control.ctrl008_wave_source s WHERE s.task_id='CTRL-008';
+  IF ctrl008_task_mapping_count IS DISTINCT FROM 1
+    OR ctrl008_exact_mapping_count IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'terminal guardian must observe exactly one exact CTRL008 wave mapping';
+  END IF;
+END $$;
+RESET ROLE;
+${exactRoleResetAssertion('terminal')}`;
+export const EXECUTION_GUARDIAN_WAVE_READBACK=`SET ROLE veroxa_execution_guardian;
+DO $$
+DECLARE ctrl008_task_mapping_count bigint; ctrl008_exact_mapping_count bigint;
+BEGIN
+  SELECT count(*),count(*) FILTER (WHERE
+      s.program_id IS NOT DISTINCT FROM 'VEROXA-2.2'
+      AND s.coordinator_program_id IS NOT DISTINCT FROM 'PROGRAM-A'
+      AND s.gate_id IS NOT DISTINCT FROM 'GATE-001'
+      AND s.task_id IS NOT DISTINCT FROM 'CTRL-008')
+    INTO ctrl008_task_mapping_count,ctrl008_exact_mapping_count
+    FROM build_control.ctrl008_wave_source s WHERE s.task_id='CTRL-008';
+  IF ctrl008_task_mapping_count IS DISTINCT FROM 1
+    OR ctrl008_exact_mapping_count IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'execution guardian must observe exactly one exact CTRL008 wave mapping';
+  END IF;
+END $$;
+RESET ROLE;
+${exactRoleResetAssertion('execution')}`;
 const requireExactProceduralSealingContext=source=>{
   if(source.split(exactProceduralSealingBlock).length!==2
     ||source.split(exactProceduralSealingContext).length!==2)
@@ -370,6 +413,523 @@ const scanSql=(source,{enforceConfiguration=false}={})=>{
 };
 const stripComments=(source,enforceConfiguration=false)=>scanSql(source,{enforceConfiguration}).source;
 const required=(source,parts,label)=>{for(const part of parts)if(!source.includes(part))throw Error(`${label} missing: ${part}`);};
+
+// CTRL008's post-fixture proofs and catalog handoff are unconditional runtime
+// phases.  Text inside any psql conditional is not acceptable evidence for
+// those phases: even a currently true variable could be rebound by a future
+// caller.  A psql meta-command is also executable only while PostgreSQL's
+// lexer is outside comments, identifiers, and every string form.  Preserve
+// byte positions while masking inert backslashes and conditional branches.
+const postgresqlExecutableMask=source=>{
+  let result='',state='normal',dollar=null,blockDepth=0,escapeString=false;
+  const blank=ch=>ch==='\n'||ch==='\r'?ch:' ';
+  for(let index=0;index<source.length;index++){
+    const ch=source[index],next=source[index+1];
+    if(state==='line-comment'){
+      if(ch==='\n'||ch==='\r'){result+=ch;state='normal';}else result+=' ';
+      continue;
+    }
+    if(state==='block-comment'){
+      if(ch==='/'&&next==='*'){result+='  ';index++;blockDepth++;continue;}
+      if(ch==='*'&&next==='/'){result+='  ';index++;if(--blockDepth===0)state='normal';continue;}
+      result+=blank(ch);continue;
+    }
+    if(state==='dollar'){
+      if(source.startsWith(dollar,index)){
+        result+=' '.repeat(dollar.length);index+=dollar.length-1;state='normal';dollar=null;
+      }else result+=blank(ch);
+      continue;
+    }
+    if(state==='single'){
+      result+=blank(ch);
+      if(escapeString&&ch==='\\'&&next!==undefined){result+=blank(next);index++;continue;}
+      if(ch==="'"){
+        if(next==="'"){result+=' ';index++;}else state='normal';
+      }
+      continue;
+    }
+    if(state==='double'){
+      result+=blank(ch);
+      if(ch==='"'){
+        if(next==='"'){result+=' ';index++;}else state='normal';
+      }
+      continue;
+    }
+    if(ch==='-'&&next==='-'){result+='  ';index++;state='line-comment';continue;}
+    if(ch==='/'&&next==='*'){result+='  ';index++;state='block-comment';blockDepth=1;continue;}
+    if(ch==="'"){escapeString=eStringPrefixAt(source,index);result+=' ';state='single';continue;}
+    if(ch==='"'){result+=' ';state='double';continue;}
+    if(ch==='$'){
+      const delimiter=dollarDelimiterAt(source,index);
+      if(delimiter){result+=' '.repeat(delimiter.length);index+=delimiter.length-1;state='dollar';dollar=delimiter;continue;}
+    }
+    result+=ch;
+  }
+  if(state==='block-comment'||state==='dollar'||state==='single'||state==='double')
+    throw Error('unterminated PostgreSQL lexical construct');
+  return result;
+};
+const psqlTopLevelExecutableSource=source=>{
+  if(/\b(?:standard_conforming_strings|set_config|pg_settings)\b/i.test(source))
+    throw Error('CTRL008 psql handoff requires fixed standard string configuration');
+  const live=stripComments(source),mask=postgresqlExecutableMask(source);
+  const executable=[...live].map((ch,index)=>ch==='\\'&&mask[index]!=='\\'?' ':ch).join('');
+  let depth=0,result='';
+  for(const line of executable.match(/.*(?:\r\n|\n|\r|$)/g)??[]){
+    if(line===''&&result.length===live.length)continue;
+    const command=line.trimStart();
+    if(/^\\if(?:\s|$)/i.test(command)){depth++;result+=line.replace(/[^\r\n]/g,' ');continue;}
+    if(/^\\(?:elif|else)(?:\s|$)/i.test(command)){
+      if(depth===0)throw Error('psql conditional branch without opening \\if');
+      result+=line.replace(/[^\r\n]/g,' ');continue;
+    }
+    if(/^\\endif(?:\s|$)/i.test(command)){
+      if(depth===0)throw Error('psql \\endif without opening \\if');
+      depth--;result+=line.replace(/[^\r\n]/g,' ');continue;
+    }
+    result+=depth===0?line:line.replace(/[^\r\n]/g,' ');
+  }
+  if(depth!==0)throw Error('unterminated psql conditional');
+  return result;
+};
+
+// The PostgreSQL runner is frozen, so its required phases must remain complete,
+// unconditional statements in main().  Preserve offsets while distinguishing
+// executable JavaScript from strings/templates, and reject a phase wrapped in
+// a short circuit, ternary, comma expression, label, return path, or block.
+const stripJavaScriptComments=source=>{
+  let result='',state='normal',blockDepth=0;
+  const blank=ch=>ch==='\n'||ch==='\r'?ch:' ';
+  for(let index=0;index<source.length;index++){
+    const ch=source[index],next=source[index+1];
+    if(state==='line'){
+      if(ch==='\n'||ch==='\r'){result+=ch;state='normal';}else result+=' ';
+      continue;
+    }
+    if(state==='block'){
+      if(ch==='/'&&next==='*'){result+='  ';index++;blockDepth++;continue;}
+      if(ch==='*'&&next==='/'){result+='  ';index++;if(--blockDepth===0)state='normal';continue;}
+      result+=blank(ch);continue;
+    }
+    if(state==='single'||state==='double'||state==='template'){
+      result+=ch;
+      if(ch==='\\'&&next!==undefined){result+=next;index++;continue;}
+      if((state==='single'&&ch==="'")||(state==='double'&&ch==='"')||(state==='template'&&ch==='`'))state='normal';
+      continue;
+    }
+    if(ch==='/'&&next==='/'){result+='  ';index++;state='line';continue;}
+    if(ch==='/'&&next==='*'){result+='  ';index++;state='block';blockDepth=1;continue;}
+    if(ch==="'"){result+=ch;state='single';continue;}
+    if(ch==='"'){result+=ch;state='double';continue;}
+    if(ch==='`'){result+=ch;state='template';continue;}
+    result+=ch;
+  }
+  if(state==='block'||state==='single'||state==='double'||state==='template')
+    throw Error('unterminated JavaScript lexical construct');
+  return result;
+};
+const javascriptBraceDepthAt=(source,end)=>{
+  let depth=0,state='normal';
+  for(let index=0;index<end;index++){
+    const ch=source[index],next=source[index+1];
+    if(state!=='normal'){
+      if(ch==='\\'&&next!==undefined){index++;continue;}
+      if((state==='single'&&ch==="'")||(state==='double'&&ch==='"')||(state==='template'&&ch==='`'))state='normal';
+      continue;
+    }
+    if(ch==="'"){state='single';continue;}
+    if(ch==='"'){state='double';continue;}
+    if(ch==='`'){state='template';continue;}
+    if(ch==='{')depth++;else if(ch==='}')depth--;
+  }
+  return depth;
+};
+const javascriptExecutableMask=source=>{
+  let result='',state='normal';
+  const blank=ch=>ch==='\n'||ch==='\r'?ch:' ';
+  for(let index=0;index<source.length;index++){
+    const ch=source[index],next=source[index+1];
+    if(state!=='normal'){
+      result+=blank(ch);
+      if(ch==='\\'&&next!==undefined){result+=blank(next);index++;continue;}
+      if((state==='single'&&ch==="'")||(state==='double'&&ch==='"')||(state==='template'&&ch==='`'))state='normal';
+      continue;
+    }
+    if(ch==="'"){result+=' ';state='single';continue;}
+    if(ch==='"'){result+=' ';state='double';continue;}
+    if(ch==='`'){result+=' ';state='template';continue;}
+    result+=ch;
+  }
+  if(state!=='normal')throw Error('unterminated JavaScript lexical construct');
+  return result;
+};
+const directMainStatementStart=(mask,opening,end)=>{
+  const mainDepth=javascriptBraceDepthAt(mask,opening)+1;
+  let braces=mainDepth,parens=0,brackets=0,start=opening+1;
+  for(let index=opening+1;index<end;index++){
+    const ch=mask[index];
+    if(ch==='{'){braces++;continue;}
+    if(ch==='}'){
+      braces--;
+      if(braces===mainDepth&&parens===0&&brackets===0)start=index+1;
+      continue;
+    }
+    if(ch==='('){parens++;continue;}
+    if(ch===')'){parens--;continue;}
+    if(ch==='['){brackets++;continue;}
+    if(ch===']'){brackets--;continue;}
+    if(ch===';'&&braces===mainDepth&&parens===0&&brackets===0)start=index+1;
+  }
+  return start;
+};
+const requireDirectMainStep=(source,step)=>{
+  const main='export async function main(){',opening=source.indexOf(main)+main.length-1,mask=javascriptExecutableMask(source);
+  const occurrences=[];let cursor=0;
+  while((cursor=source.indexOf(step,cursor))>=0){
+    if(mask[cursor]===source[cursor])occurrences.push(cursor);
+    cursor+=step.length;
+  }
+  if(occurrences.length!==1)throw Error('CTRL008 runner phase must occur exactly once as executable JavaScript: '+step);
+  const index=occurrences[0],start=directMainStatementStart(mask,opening,index);
+  if(opening<main.length-1||index<=opening
+    ||javascriptBraceDepthAt(mask,index)!==javascriptBraceDepthAt(mask,opening)+1
+    ||source.slice(start,index+step.length).trim()!==step)
+    throw Error('CTRL008 runner phase must be a direct executable main statement: '+step);
+  return index;
+};
+const rejectMainReturnBefore=(source,end)=>{
+  const main='export async function main(){',opening=source.indexOf(main)+main.length-1;
+  const mask=javascriptExecutableMask(source);
+  if(opening<main.length-1||end<=opening||/\breturn\b/.test(mask.slice(opening+1,end)))
+    throw Error('CTRL008 runner mandatory phases must be reachable before final success');
+};
+const javascriptSpace=(source,index,end)=>{while(index<end&&/\s/.test(source[index]))index++;return index;};
+const javascriptBalancedEnd=(source,index,open,close,end)=>{
+  if(source[index]!==open)return -1;
+  let depth=1;
+  for(index++;index<end;index++){
+    if(source[index]===open)depth++;
+    else if(source[index]===close&&--depth===0)return index;
+  }
+  return -1;
+};
+const javascriptKeywordAt=(source,index,word)=>source.startsWith(word,index)
+  &&!/[$\w]/.test(source[index-1]??'')&&!/[$\w]/.test(source[index+word.length]??'');
+const javascriptStatementEnd=(mask,index,end)=>{
+  index=javascriptSpace(mask,index,end);
+  if(index>=end)return index;
+  if(mask[index]==='{'){
+    const close=javascriptBalancedEnd(mask,index,'{','}',end);
+    return close<0?end:close+1;
+  }
+  const control=mask.slice(index).match(/^(?:if|while|for|with|switch|catch)\b/)?.[0];
+  if(control){
+    const open=javascriptSpace(mask,index+control.length,end);
+    if(mask[open]!=='(')return end;
+    const close=javascriptBalancedEnd(mask,open,'(',')',end);
+    if(close<0)return end;
+    let tail=javascriptStatementEnd(mask,close+1,end);
+    if(control==='if'){
+      const otherwise=javascriptSpace(mask,tail,end);
+      if(javascriptKeywordAt(mask,otherwise,'else'))tail=javascriptStatementEnd(mask,otherwise+4,end);
+    }
+    return tail;
+  }
+  if(javascriptKeywordAt(mask,index,'do')){
+    let tail=javascriptStatementEnd(mask,index+2,end);
+    const repeat=javascriptSpace(mask,tail,end);
+    if(javascriptKeywordAt(mask,repeat,'while')){
+      const open=javascriptSpace(mask,repeat+5,end),close=javascriptBalancedEnd(mask,open,'(',')',end);
+      if(close>=0)tail=javascriptSpace(mask,close+1,end)+(mask[javascriptSpace(mask,close+1,end)]===';'?1:0);
+    }
+    return tail;
+  }
+  const label=mask.slice(index,end).match(/^[$A-Za-z_][$\w]*\s*:/)?.[0];
+  if(label)return javascriptStatementEnd(mask,index+label.length,end);
+  let parens=0,brackets=0,braces=0;
+  for(let cursor=index;cursor<end;cursor++){
+    const ch=mask[cursor];
+    if(ch==='(')parens++;else if(ch===')')parens--;
+    else if(ch==='[')brackets++;else if(ch===']')brackets--;
+    else if(ch==='{')braces++;else if(ch==='}'&&braces>0)braces--;
+    else if(ch===';'&&parens===0&&brackets===0&&braces===0)return cursor+1;
+  }
+  return end;
+};
+const stripOuterJavaScriptParens=value=>{
+  for(;;){
+    value=value.trim();
+    if(value[0]!=='(')return value;
+    const close=javascriptBalancedEnd(value,0,'(',')',value.length);
+    if(close!==value.length-1)return value;
+    value=value.slice(1,-1);
+  }
+};
+const simpleJavaScriptStringValue=value=>{
+  const quote=value[0];
+  if((quote!=="'"&&quote!=='"'&&quote!=='`')||value.at(-1)!==quote
+    ||(quote==='`'&&value.includes('${')))return null;
+  let result='';
+  for(let index=1;index<value.length-1;index++){
+    const ch=value[index];
+    if(ch!=='\\'){result+=ch;continue;}
+    if(++index>=value.length-1)return null;
+    const escaped=value[index];
+    if(escaped==='\n')continue;
+    if(escaped==='\r'){
+      if(value[index+1]==='\n')index++;
+      continue;
+    }
+    const simple={b:'\b',f:'\f',n:'\n',r:'\r',t:'\t',v:'\v','0':'\0'}[escaped];
+    if(simple!==undefined){result+=simple;continue;}
+    if(escaped==='x'&&/^[\da-fA-F]{2}/.test(value.slice(index+1))){
+      result+=String.fromCodePoint(Number.parseInt(value.slice(index+1,index+3),16));index+=2;continue;
+    }
+    if(escaped==='u'){
+      const braced=value.slice(index+1).match(/^\{([\da-fA-F]{1,6})\}/);
+      if(braced){result+=String.fromCodePoint(Number.parseInt(braced[1],16));index+=braced[0].length;continue;}
+      if(/^[\da-fA-F]{4}/.test(value.slice(index+1))){
+        result+=String.fromCodePoint(Number.parseInt(value.slice(index+1,index+5),16));index+=4;continue;
+      }
+    }
+    result+=escaped;
+  }
+  return result;
+};
+const simpleConstantValue=input=>{
+  const value=stripOuterJavaScriptParens(input);
+  if(value==='true'||value==='false')return {abrupt:false,kind:'boolean',value:value==='true',truthy:value==='true'};
+  if(value==='null')return {abrupt:false,kind:'null',value:null,truthy:false};
+  if(value==='undefined')return {abrupt:false,kind:'undefined',value:undefined,truthy:false};
+  if(value==='NaN')return {abrupt:false,kind:'number',value:Number.NaN,truthy:false};
+  if(value==='Infinity')return {abrupt:false,kind:'number',value:Infinity,truthy:true};
+  if(value[0]==='!'||value[0]==='+'||value[0]==='-'){
+    const inner=simpleConstantValue(value.slice(1));
+    if(!inner)return null;
+    if(inner.abrupt)return inner;
+    if(value[0]==='!')return {abrupt:false,kind:'boolean',value:!inner.truthy,truthy:!inner.truthy};
+    if(value[0]==='+'&&inner.kind==='bigint')return {abrupt:true};
+    if(inner.kind!=='number'&&inner.kind!=='bigint')return null;
+    const parsed=value[0]==='-'?-inner.value:+inner.value;
+    return {abrupt:false,kind:inner.kind,value:parsed,truthy:parsed!==0&&parsed!==0n&&!Number.isNaN(parsed)};
+  }
+  const bigint=value.match(/^(?:(?:\d(?:_?\d)*)|(?:0[xX][\da-fA-F](?:_?[\da-fA-F])*)|(?:0[bB][01](?:_?[01])*)|(?:0[oO][0-7](?:_?[0-7])*))n$/);
+  if(bigint){
+    const parsed=BigInt(value.replaceAll('_','').slice(0,-1));
+    return {abrupt:false,kind:'bigint',value:parsed,truthy:parsed!==0n};
+  }
+  if(/^(?:(?:(?:\d(?:_?\d)*)?\.\d(?:_?\d)*|\d(?:_?\d)*\.?)(?:[eE][+-]?\d(?:_?\d)*)?|0[xX][\da-fA-F](?:_?[\da-fA-F])*|0[bB][01](?:_?[01])*|0[oO][0-7](?:_?[0-7])*)$/.test(value)){
+    const parsed=Number(value.replaceAll('_',''));
+    return {abrupt:false,kind:'number',value:parsed,truthy:parsed!==0&&!Number.isNaN(parsed)};
+  }
+  const string=simpleJavaScriptStringValue(value);
+  if(string!==null)return {abrupt:false,kind:'string',value:string,truthy:string.length>0};
+  if((value[0]==='['&&javascriptBalancedEnd(javascriptExecutableMask(value),0,'[',']',value.length)===value.length-1)
+    ||(value[0]==='{'&&javascriptBalancedEnd(javascriptExecutableMask(value),0,'{','}',value.length)===value.length-1))
+    return {abrupt:false,kind:'object',value:null,truthy:true};
+  return null;
+};
+const ABRUPT_CONSTANT=Symbol('abrupt constant completion');
+const simpleConstantTruthiness=value=>{
+  const evaluated=simpleConstantValue(value);
+  return evaluated?.abrupt?ABRUPT_CONSTANT:evaluated?.truthy??null;
+};
+const javascriptForTest=(source,mask,open,close)=>{
+  const separators=[];let parens=0,brackets=0,braces=0;
+  for(let index=open+1;index<close;index++){
+    const ch=mask[index];
+    if(ch==='(')parens++;else if(ch===')')parens--;
+    else if(ch==='[')brackets++;else if(ch===']')brackets--;
+    else if(ch==='{')braces++;else if(ch==='}')braces--;
+    else if(ch===';'&&parens===0&&brackets===0&&braces===0)separators.push(index);
+  }
+  if(separators.length!==2)return null;
+  const test=source.slice(separators[0]+1,separators[1]).trim();
+  return test===''?true:simpleConstantTruthiness(test);
+};
+const reachableLoopExitBreak=(source,mask,start,end,unlabeledTargetsCurrent,currentLabels)=>{
+  const outcome=(normal=false,outer=false,unlabeled=false,labels=new Set(),continuing=false,continueLabels=new Set())=>
+    ({normal,outer,unlabeled,labels,continuing,continueLabels});
+  const merge=results=>outcome(results.some(result=>result.normal),results.some(result=>result.outer),
+    results.some(result=>result.unlabeled),new Set(results.flatMap(result=>[...result.labels])),
+    results.some(result=>result.continuing),new Set(results.flatMap(result=>[...result.continueLabels])));
+  const withEnd=(result,end)=>({...result,end});
+  const caseHeaderEnd=(index,limit)=>{
+    let parens=0,brackets=0,braces=0;
+    for(let cursor=index;cursor<limit;cursor++){
+      const ch=mask[cursor];
+      if(ch==='(')parens++;else if(ch===')')parens--;
+      else if(ch==='[')brackets++;else if(ch===']')brackets--;
+      else if(ch==='{')braces++;else if(ch==='}')braces--;
+      else if(ch===':'&&parens===0&&brackets===0&&braces===0)return cursor+1;
+    }
+    return limit;
+  };
+  const scanSequence=(from,to,unlabeled)=>{
+    let cursor=javascriptSpace(mask,from,to),result=outcome(true);
+    while(cursor<to&&result.normal){
+      const statement=scanStatement(cursor,to,unlabeled);
+      if(statement.end<=cursor)break;
+      result=outcome(statement.normal,result.outer||statement.outer,result.unlabeled||statement.unlabeled,
+        new Set([...result.labels,...statement.labels]),result.continuing||statement.continuing,
+        new Set([...result.continueLabels,...statement.continueLabels]));
+      cursor=javascriptSpace(mask,statement.end,to);
+    }
+    return result;
+  };
+  const scanSwitch=(index,open,close,limit)=>{
+    const bodyOpen=javascriptSpace(mask,close+1,limit);
+    if(mask[bodyOpen]!=='{')return withEnd(outcome(true),javascriptStatementEnd(mask,index,limit));
+    const bodyClose=javascriptBalancedEnd(mask,bodyOpen,'{','}',limit);
+    if(bodyClose<0)return withEnd(outcome(true),limit);
+    const clauses=[];
+    let braces=0,parens=0,brackets=0;
+    for(let cursor=bodyOpen+1;cursor<bodyClose;cursor++){
+      const ch=mask[cursor];
+      if(ch==='{'){braces++;continue;}if(ch==='}'){braces--;continue;}
+      if(ch==='('){parens++;continue;}if(ch===')'){parens--;continue;}
+      if(ch==='['){brackets++;continue;}if(ch===']'){brackets--;continue;}
+      if(braces||parens||brackets)continue;
+      const kind=javascriptKeywordAt(mask,cursor,'case')?'case':javascriptKeywordAt(mask,cursor,'default')?'default':null;
+      if(!kind)continue;
+      const headerEnd=caseHeaderEnd(cursor+(kind==='case'?4:7),bodyClose);
+      const value=kind==='case'?simpleConstantValue(source.slice(cursor+4,headerEnd-1)):null;
+      clauses.push({kind,start:headerEnd,value});cursor=headerEnd-1;
+    }
+    const discriminant=simpleConstantValue(source.slice(open+1,close));
+    if(discriminant?.abrupt)return withEnd(outcome(),bodyClose+1);
+    let starts=[];
+    if(discriminant){
+      let completed=true;
+      for(const clause of clauses){
+        if(clause.kind!=='case')continue;
+        if(clause.value?.abrupt){completed=false;break;}
+        if(!clause.value){starts.push(clause.start);continue;}
+        if(clause.value.kind===discriminant.kind&&clause.value.kind!=='object'
+          &&clause.value.value===discriminant.value){starts.push(clause.start);completed=false;break;}
+      }
+      if(completed){
+        const selected=clauses.find(clause=>clause.kind==='default');
+        if(selected)starts.push(selected.start);else starts.push(null);
+      }
+    }else{
+      let completed=true;
+      for(const clause of clauses){
+        if(clause.kind!=='case')continue;
+        if(clause.value?.abrupt){completed=false;break;}
+        starts.push(clause.start);
+      }
+      if(completed){
+        const selected=clauses.find(clause=>clause.kind==='default');
+        if(selected)starts.push(selected.start);else starts.push(null);
+      }
+    }
+    const results=starts.map(from=>{
+      if(from===null)return outcome(true);
+      const result=scanSequence(from,bodyClose,true);
+      return outcome(result.normal||result.unlabeled,result.outer,false,result.labels,
+        result.continuing,result.continueLabels);
+    });
+    return withEnd(results.length?merge(results):outcome(),bodyClose+1);
+  };
+  const scanStatement=(index,limit,unlabeled,statementLabels=new Set())=>{
+    index=javascriptSpace(mask,index,limit);
+    if(mask[index]==='{'){
+      const close=javascriptBalancedEnd(mask,index,'{','}',limit);
+      const result=scanSequence(index+1,close<0?limit:close,unlabeled);
+      return withEnd(result,close<0?limit:close+1);
+    }
+    if(javascriptKeywordAt(mask,index,'case')||javascriptKeywordAt(mask,index,'default'))
+      return withEnd(outcome(true),caseHeaderEnd(index,limit));
+    if(javascriptKeywordAt(mask,index,'if')){
+      const open=javascriptSpace(mask,index+2,limit),close=javascriptBalancedEnd(mask,open,'(',')',limit);
+      if(close<0)return withEnd(outcome(true),limit);
+      const truth=simpleConstantTruthiness(source.slice(open+1,close));
+      const consequent=scanStatement(close+1,limit,unlabeled);
+      const otherwise=javascriptSpace(mask,consequent.end,limit);
+      const alternate=javascriptKeywordAt(mask,otherwise,'else')
+        ?scanStatement(otherwise+4,limit,unlabeled):withEnd(outcome(true),consequent.end);
+      const selected=truth===true?consequent:truth===false?alternate:merge([consequent,alternate]);
+      return withEnd(truth===ABRUPT_CONSTANT?outcome():selected,alternate.end);
+    }
+    const nested=mask.slice(index).match(/^(?:while|for|switch)\b/)?.[0];
+    if(nested){
+      const open=javascriptSpace(mask,index+nested.length,limit),close=javascriptBalancedEnd(mask,open,'(',')',limit);
+      if(close<0)return withEnd(outcome(true),limit);
+      if(nested==='switch')return scanSwitch(index,open,close,limit);
+      const truth=nested==='while'?simpleConstantTruthiness(source.slice(open+1,close))
+        :javascriptForTest(source,mask,open,close);
+      const body=scanStatement(close+1,limit,true);
+      if(truth===ABRUPT_CONSTANT)return withEnd(outcome(),body.end);
+      if(truth===false)return withEnd(outcome(true),body.end);
+      const continueLabels=new Set(body.continueLabels);
+      for(const label of statementLabels)continueLabels.delete(label);
+      const result=outcome(truth===null||body.unlabeled,body.outer,false,body.labels,false,continueLabels);
+      return withEnd(result,body.end);
+    }
+    if(javascriptKeywordAt(mask,index,'do')){
+      const body=scanStatement(index+2,limit,true),end=javascriptStatementEnd(mask,index,limit);
+      const repeat=javascriptSpace(mask,body.end,limit),open=javascriptSpace(mask,repeat+5,limit);
+      const close=javascriptBalancedEnd(mask,open,'(',')',limit);
+      const truth=javascriptKeywordAt(mask,repeat,'while')&&close>=0
+        ?simpleConstantTruthiness(source.slice(open+1,close)):null;
+      const continueLabels=new Set(body.continueLabels);
+      const labeledContinue=[...statementLabels].some(label=>continueLabels.delete(label));
+      const reachesTest=body.normal||body.continuing||labeledContinue;
+      const normal=body.unlabeled||(reachesTest&&truth!==true&&truth!==ABRUPT_CONSTANT);
+      return withEnd(outcome(normal,body.outer,false,body.labels,false,continueLabels),end);
+    }
+    const label=mask.slice(index,limit).match(/^([$A-Za-z_][$\w]*)\s*:/);
+    if(label){
+      const body=scanStatement(index+label[0].length,limit,unlabeled,new Set([...statementLabels,label[1]]));
+      const labels=new Set(body.labels),exits=labels.delete(label[1]);
+      return withEnd(outcome(body.normal||exits,body.outer,body.unlabeled,labels,body.continuing,
+        body.continueLabels),body.end);
+    }
+    if(javascriptKeywordAt(mask,index,'break')){
+      const tail=mask.slice(index+5,javascriptStatementEnd(mask,index,limit));
+      const target=tail.match(/^\s+([$A-Za-z_][$\w]*)/)?.[1];
+      const result=target?(currentLabels.has(target)?outcome(false,true):outcome(false,false,false,new Set([target])))
+        :outcome(false,false,unlabeled);
+      return withEnd(result,javascriptStatementEnd(mask,index,limit));
+    }
+    if(javascriptKeywordAt(mask,index,'continue')){
+      const tail=mask.slice(index+8,javascriptStatementEnd(mask,index,limit));
+      const target=tail.match(/^\s+([$A-Za-z_][$\w]*)/)?.[1];
+      return withEnd(target?outcome(false,false,false,new Set(),false,new Set([target]))
+        :outcome(false,false,false,new Set(),true),javascriptStatementEnd(mask,index,limit));
+    }
+    for(const abrupt of ['throw','return'])if(javascriptKeywordAt(mask,index,abrupt))
+      return withEnd(outcome(),javascriptStatementEnd(mask,index,limit));
+    return withEnd(outcome(true),javascriptStatementEnd(mask,index,limit));
+  };
+  const result=scanStatement(start,end,unlabeledTargetsCurrent);
+  return result.outer||result.unlabeled;
+};
+const rejectUnreachableMainPredecessors=(source,end)=>{
+  const main='export async function main(){',opening=source.indexOf(main)+main.length-1;
+  const mask=javascriptExecutableMask(source),mainDepth=javascriptBraceDepthAt(mask,opening)+1;
+  if(opening<main.length-1||end<=opening)throw Error('CTRL008 runner mandatory phase boundary is invalid');
+  const tokens=/\b(?:throw|while|for)\b/g;
+  tokens.lastIndex=opening+1;
+  for(let match;((match=tokens.exec(mask))&&match.index<end);){
+    const index=match.index;
+    if(javascriptBraceDepthAt(mask,index)!==mainDepth)continue;
+    const prefix=mask.slice(directMainStatementStart(mask,opening,index),index).trim();
+    const labels=[...prefix.matchAll(/([$A-Za-z_][$\w]*)\s*:/g)].map(label=>label[1]);
+    if(prefix&&labels.join(':')+':'!==prefix.replace(/\s/g,''))continue;
+    if(match[0]==='throw')throw Error('CTRL008 runner mandatory phases must be reachable before mandatory phase');
+    const open=javascriptSpace(mask,index+match[0].length,end),close=javascriptBalancedEnd(mask,open,'(',')',end);
+    if(close<0)continue;
+    const truth=match[0]==='while'?simpleConstantTruthiness(source.slice(open+1,close))
+      :javascriptForTest(source,mask,open,close);
+    if(truth===ABRUPT_CONSTANT)throw Error('CTRL008 runner mandatory phases must be reachable before mandatory phase');
+    if(truth!==true)continue;
+    const bodyStart=javascriptSpace(mask,close+1,end),bodyEnd=javascriptStatementEnd(mask,bodyStart,end);
+    if(!reachableLoopExitBreak(source,mask,bodyStart,bodyEnd,true,new Set(labels)))
+      throw Error('CTRL008 runner mandatory phases must be reachable before mandatory phase');
+  }
+};
 
 // Tokenize only executable SQL structure. Quoted values and dollar bodies are
 // deliberately opaque here: text in them is inert unless psql is explicitly
@@ -721,6 +1281,36 @@ const exactWaveProgramGrantBoundary=source=>{
   if(grants.length!==1||grants[0]!==canonical)
     throw Error('CTRL008 terminal program adapter grant is not the exact single three-role grant');
 };
+const statementTargetsWaveView=tokens=>{
+  const on=topLevelToken(tokens,'on',1),to=on<0?-1:topLevelToken(tokens,'to',on+1);
+  if(tokens[0]?.value!=='grant'||on<0||to<0)return false;
+  const privileges=tokens.slice(1,on).filter(token=>token.kind==='identifier').map(token=>token.value);
+  if(!privileges.includes('select')&&!privileges.includes('all'))return false;
+  const object=tokens.slice(on+1,to);
+  for(let index=0;index<object.length;index++){
+    if(object[index]?.kind!=='identifier'||object[index].value!=='ctrl008_wave_source')continue;
+    if(index>=2&&object[index-1]?.value==='.'&&object[index-2]?.kind==='identifier')
+      return object[index-2].value==='build_control';
+    // An unqualified name is search_path-sensitive and therefore cannot be
+    // accepted as an additional grant on the protected CTRL008 projection.
+    return true;
+  }
+  return false;
+};
+const exactWaveViewGrantBoundary=source=>{
+  const expected=[
+    'GRANT SELECT ON build_control.ctrl008_wave_source TO veroxa_execution_guardian;',
+    'GRANT SELECT ON build_control.ctrl008_wave_source TO veroxa_terminal_guardian;'
+  ].sort();
+  const grants=[];
+  for(const statement of sqlStatements(source)){
+    const tokens=grantTokens(statement);
+    if(statementTargetsWaveView(tokens))grants.push(statement.replace(/\s+/g,' ').trim());
+  }
+  grants.sort();
+  if(JSON.stringify(grants)!==JSON.stringify(expected))
+    throw Error('CTRL008 wave projection SELECT grant is not the exact two-guardian set');
+};
 const terminalGuardianGrantBoundary=source=>{
   const allowed=new Set(['exact_keys','sha256_json','execution_journal_complete']);
   const forbidden=new Set(['entry_sha','stage_payload_valid','execution_journal_binding_sha256']);
@@ -779,24 +1369,59 @@ export function assertNoPsqlVariablesInDollarQuotedBodies(source){
 }
 
 export function validateRunner(source){
+  const live=stripJavaScriptComments(source);
   const integration="marker(psql(url,'db/tests/005_ctrl005.sql'),'ctrl005-integration-sql-ok');";
   const race="marker(psql(url,'db/tests/005_ctrl005.sql',{ctrl005_race_fixture_only:'1'}),'ctrl005-race-fixture-ok');";
   const recovery="marker(psql(url,'db/bootstrap/bootstrap_ctrl003_forward_recovery.psql',vars),'ctrl003f-bootstrap-ok');";
   const ctrl006="psql(url,'db/bootstrap/bootstrap_ctrl006.psql',vars);marker(psql(url,'db/tests/006_ctrl006.sql'),'ctrl006-integration-sql-ok');";
   const ctrl007="psql(url,'db/bootstrap/bootstrap_ctrl007.psql',vars);marker(psql(url,'db/tests/007_ctrl007.sql'),'ctrl007-integration-sql-ok');";
-  for(const step of [integration,race,recovery,ctrl006,ctrl007]){
-    if(source.split(step).length!==2)throw Error('CTRL008 runner predecessor step must occur exactly once: '+step);
-  }
-  const positions=[integration,race,recovery,ctrl006,ctrl007].map(step=>source.indexOf(step));
+  const positions=[integration,race,recovery,ctrl006,ctrl007].map(step=>requireDirectMainStep(live,step));
   if(positions.some((position,index)=>index>0&&position<=positions[index-1]))
     throw Error('CTRL008 runner predecessor order mismatch');
   const unknown="await unknownContender(url);";
   const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
-  if(source.split(unknown).length!==2||source.indexOf(unknown)<=source.indexOf(setup)
-    ||source.indexOf(unknown)>=source.indexOf("contender(url,'terminal')"))
+  const verify="marker(psql(url,'db/tests/ctrl008_terminal_verify.sql'),'ctrl008-terminal-verify-ok');";
+  const catalog="marker(psql(url,'db/tests/ctrl008_catalog_readback.sql'),'ctrl008-catalog-readback-ok');";
+  const setupPosition=requireDirectMainStep(live,setup);
+  const verifyPosition=requireDirectMainStep(live,verify);
+  const catalogPosition=requireDirectMainStep(live,catalog);
+  const fingerprint="const originalFingerprint=fingerprint(url);";
+  const restore="const restoredFingerprint=restoreFingerprint(url,restoreUrl);";
+  const comparison="if(restoredFingerprint!==originalFingerprint)throw Error(`CTRL008 backup/restore fingerprint mismatch ${originalFingerprint} ${restoredFingerprint}`);";
+  const success="process.stdout.write('ctrl008-matrix-ok revoke,drain,hold,seal,replay,terminal-vs-action,terminal-vs-terminal,stale-writers,crash,predecessors,backup-restore\\nctrl008-concurrency-ok no-deadlock\\nctrl008-restore-ok fingerprint='+originalFingerprint+'\\nctrl008-cleanup-ok processes=0\\nctrl008-postgres-ok\\n');";
+  const finalPositions=[fingerprint,restore,comparison,success].map(step=>requireDirectMainStep(live,step));
+  const mandatoryPositions=[setupPosition,verifyPosition,catalogPosition,...finalPositions];
+  if(mandatoryPositions.some((position,index)=>index>0&&position<=mandatoryPositions[index-1]))
+    throw Error('CTRL008 positive wave mapping proof must run after terminal fixture setup and before shared catalog readback');
+  rejectUnreachableMainPredecessors(live,finalPositions.at(-1));
+  rejectMainReturnBefore(live,finalPositions.at(-1));
+  const unknownPosition=requireDirectMainStep(live,unknown);
+  if(unknownPosition<=setupPosition||unknownPosition>=live.indexOf("contender(url,'terminal')"))
     throw Error('CTRL008 runner must deliberately reject one unknown contender before known contender actions');
-  required(source,['assertSessionHelperImports();',"contender(url,'action')",
+  required(live,['assertSessionHelperImports();',"contender(url,'action')",
     "contender(url,'settle')","contender(url,'terminal')",'assertUnknownContenderFailure'],'CTRL008 runner session composition');
+  return true;
+}
+
+export function validateTerminalWaveReadback(source){
+  const live=psqlTopLevelExecutableSource(source);
+  if(live.split(TERMINAL_GUARDIAN_WAVE_READBACK).length!==2)
+    throw Error('CTRL008 terminal guardian exact post-fixture wave mapping readback must occur once');
+  if(live.split(EXECUTION_GUARDIAN_WAVE_READBACK).length!==2)
+    throw Error('CTRL008 execution guardian exact post-fixture wave mapping readback must occur once');
+  const fixtureProof=live.indexOf("RAISE EXCEPTION 'accepted predecessor revocations are missing'");
+  const terminal=live.indexOf(TERMINAL_GUARDIAN_WAVE_READBACK);
+  const execution=live.indexOf(EXECUTION_GUARDIAN_WAVE_READBACK);
+  const stale=live.indexOf('CREATE FUNCTION pg_temp.ctrl008_fenced_counts()');
+  const catalog=live.indexOf('\\ir ctrl008_catalog_readback.sql');
+  if(fixtureProof<0||terminal<=fixtureProof||execution<=terminal||stale<=execution||catalog<=stale
+    ||live.split('\\ir ctrl008_catalog_readback.sql').length!==2)
+    throw Error('CTRL008 wave mapping readback phase order or catalog handoff mismatch');
+  if(live.slice(terminal+TERMINAL_GUARDIAN_WAVE_READBACK.length,execution).trim()!=='')
+    throw Error('CTRL008 terminal guardian role reset must flow directly to the execution guardian proof');
+  if(/\bSET\s+ROLE\s+veroxa_(?:terminal|execution)_guardian\s*;/i.test(
+    live.slice(execution+EXECUTION_GUARDIAN_WAVE_READBACK.length,stale)))
+    throw Error('CTRL008 guardian role re-entry after wave readback RESET ROLE is forbidden');
   return true;
 }
 
@@ -965,6 +1590,7 @@ export function validateMigration(source){
   // adapter-specific exact-set check to every equivalent spelling.
   terminalGuardianGrantBoundary(live);
   exactWaveProgramGrantBoundary(live);
+  exactWaveViewGrantBoundary(live);
   rejectRoleMembershipBridges(live);
   for(const marker of [
     'ALTER VIEW build_control.ctrl008_wave_source OWNER TO veroxa_coordinator_guardian;',
@@ -1062,6 +1688,7 @@ export function validateSource(root){
     throw Error('psql contender branch compares SQL text instead of a bound Boolean');
   assertNoPsqlVariablesInDollarQuotedBodies(contender);
   const verify=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_verify.sql'),'utf8');
+  validateTerminalWaveReadback(verify);
   required(verify,['ctrl008-stale-writers-ok all-five','build_control.coordinator_leases','build_action.decisions',
     'build_execution.execution_attempts','build_execution.recovery_cases','build_execution.guard_incidents',
     'SET ROLE veroxa_terminal_guardian','build_execution.ctrl008_guard_policy_terminal_denied',
@@ -1071,7 +1698,9 @@ export function validateSource(root){
     'ctrl008_expect_forbidden_callback','ctrl008_expect_forbidden_receipt',
     'forbidden callback left durable mutation','forbidden receipt left durable mutation',
     '\\ir ctrl004_helpers.sql','ctrl008_verify_expect_api','ctrl008_verify_case',
-    'SECURITY INVOKER','SET SESSION AUTHORIZATION %I','\\gexec'],'stale-writer/privacy proof');
+    'SECURITY INVOKER','SET SESSION AUTHORIZATION %I','\\gexec',
+    'terminal guardian must observe exactly one exact CTRL008 wave mapping',
+    'execution guardian must observe exactly one exact CTRL008 wave mapping'],'stale-writer/privacy proof');
   const catalog=fs.readFileSync(path.join(root,'db/tests/ctrl008_catalog_readback.sql'),'utf8');
   // The ACL assertion lives inside a procedural readback. Binding the complete
   // readback prevents an unchanged inner IF from being wrapped by false control
@@ -1082,6 +1711,8 @@ export function validateSource(root){
     throw Error('CTRL008 exact adapter ACL catalog assertion must be structurally unchanged and occur once');
   if(catalog.split(exactAdapterMembershipReadback).length!==2)
     throw Error('CTRL008 exact adapter role-membership catalog assertion must be structurally unchanged and occur once');
+  if(/\bFROM\s+build_control\.ctrl008_wave_source\b/i.test(catalog))
+    throw Error('CTRL008 shared catalog readback must not depend on post-setup wave fixture rows');
   required(catalog,['SET ROLE veroxa_terminal_guardian',
     "build_execution.sha256_json('{\"repair\":\"CTRL008\"}'::jsonb)",
     "build_execution.exact_keys('{\"alpha\":1,\"beta\":2}'::jsonb,ARRAY['alpha','beta'])",
@@ -1104,7 +1735,8 @@ export function validateSource(root){
     'CTRL008 adapter-authorized guardian has a role-membership SET ROLE bridge',
     "has_table_privilege('veroxa_terminal_guardian','build_control.ctrl008_wave_source','SELECT')",
     "has_table_privilege('veroxa_execution_guardian','build_control.ctrl008_wave_source','SELECT')",
-    'execution guardian cannot execute the wave projection program adapter',
+    "n.nspname='build_control' AND c.relname='ctrl008_wave_source'",
+    "acl.grantee=0 AND acl.privilege_type='SELECT'",
     "has_function_privilege('veroxa_terminal_guardian','build_execution.entry_sha(text,integer,text,text,text,text,text,timestamp with time zone)','EXECUTE')",
     "has_function_privilege('veroxa_terminal_guardian','build_execution.stage_payload_valid(build_execution.execution_attempts,build_execution.journal_stage,jsonb)','EXECUTE')",
     "has_function_privilege('veroxa_terminal_guardian','build_execution.execution_journal_binding_sha256(text)','EXECUTE')",
