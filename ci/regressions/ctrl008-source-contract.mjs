@@ -158,6 +158,81 @@ BEGIN
 END $$;
 RESET ROLE;
 ${exactRoleResetAssertion('execution')}`;
+const exactSelfContainedGuardPolicyInsert=`INSERT INTO build_execution.guard_policies(
+  policy_id,project_id,task_id,task_version,attempt_id,lease_id,runtime_generation,
+  fence_token,lock_set_sha256,worker_principal_id,successor_task_id,
+  successor_task_version,planned_successor_head_sha256,handoff_outbox_id,
+  capacity_revision_id,capacity_units,heartbeat_expected_seconds,
+  heartbeat_missing_seconds,successor_start_seconds,recovery_seconds,
+  no_progress_seconds,source_evidence_sha256,idempotency_key,request_sha256)
+VALUES(
+  'GUARD-POLICY-'||repeat('9',64),'VEROXA-2.2','CTRL-008',1,
+  'ATTEMPT-CTRL008-TERMINAL',:'ctrl008_sealed_lease_id',1,1,repeat('0',64),
+  'PRINCIPAL-CTRL008-STALE','CTRL-008',1,repeat('1',64),'NONE',
+  'CAPACITY-REVISION-'||repeat('2',64),1,60,180,60,300,1800,repeat('3',64),
+  'guard-policy:ctrl008-stale',repeat('9',64));`;
+const exactGuardPolicyFixtureCount=`SELECT pg_temp.assert_true((SELECT count(*) FROM build_execution.guard_policies
+    WHERE policy_id='GUARD-POLICY-'||repeat('9',64))=1,
+  'stale guard-policy fixture must insert exactly one self-contained row');`;
+const exactGuardPolicyRollbackCount=`SELECT pg_temp.assert_true((SELECT count(*) FROM build_execution.guard_policies)
+    =:'ctrl008_guard_policy_count_before'::bigint,
+  'stale guard-policy fixture rollback must leave no durable mutation');`;
+const exactGuardPolicyBaselineCount='SELECT count(*) ctrl008_guard_policy_count_before FROM build_execution.guard_policies \\gset';
+const exactGuardPolicyOwnerBooleanAssertion=`SELECT pg_temp.assert_true(build_execution.ctrl008_guard_policy_terminal_denied(
+    'GUARD-POLICY-'||repeat('9',64)),
+  'terminal guardian owner-backed Boolean must observe the sealed guard-policy scope');`;
+const exactGuardPolicyRawSelectDenialAssertion=`SELECT pg_temp.assert_true(NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT'),
+  'terminal guardian must retain no raw guard-policy visibility');`;
+export function validateTerminalGuardPolicyFixture(source){
+  // These are runtime assertions, not marker strings. Require each complete
+  // assertion as one unconditional top-level SQL statement. This rejects
+  // constant short circuits (including reordered/equivalent spellings),
+  // predicate substitution/removal, and assertions preserved only in a
+  // comment, string, procedural body, or psql conditional.
+  const executable=psqlTopLevelExecutableSource(source);
+  const normalizedStatements=scanSql(executable).statements
+    .map(statement=>statement.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const requireExactAssertion=(assertion,label)=>{
+    const normalized=assertion.replace(/\s+/g,' ').trim();
+    if(normalizedStatements.filter(statement=>statement===normalized).length!==1)
+      throw Error(`CTRL008 stale guard-policy ${label} must be the single exact executable predicate assertion`);
+  };
+  requireExactAssertion(exactGuardPolicyOwnerBooleanAssertion,'owner-backed Boolean');
+  requireExactAssertion(exactGuardPolicyRawSelectDenialAssertion,'raw SELECT denial');
+  const candidateInsert=source.indexOf('INSERT INTO build_execution.guard_policies');
+  const candidateEnd=source.indexOf(';',candidateInsert);
+  if(candidateInsert<0||candidateEnd<0)throw Error('CTRL008 stale guard-policy fixture is missing');
+  const candidateInsertion=source.slice(candidateInsert,candidateEnd+1);
+  if(/\bSELECT\b[\s\S]*\bFROM\s+build_execution\.guard_policies\b/i.test(candidateInsertion)
+    ||/jsonb_populate_record[\s\S]*guard_policies/i.test(candidateInsertion))
+    throw Error('CTRL008 stale guard-policy fixture must not depend on ambient guard-policy rows');
+  for(const exact of [exactGuardPolicyBaselineCount,exactSelfContainedGuardPolicyInsert,exactGuardPolicyFixtureCount,
+    exactGuardPolicyRollbackCount])
+    if(source.split(exact).length!==2)
+      throw Error('CTRL008 stale guard-policy fixture must retain the exact self-contained row and rollback proof');
+  const before=source.indexOf(exactGuardPolicyBaselineCount);
+  const begin=source.indexOf('BEGIN;',before);
+  const savepoint=source.indexOf('SAVEPOINT ctrl008_guard_stale_fixture;',begin);
+  const insert=source.indexOf(exactSelfContainedGuardPolicyInsert,savepoint);
+  const count=source.indexOf(exactGuardPolicyFixtureCount,insert);
+  const setRole=source.indexOf('SET ROLE veroxa_terminal_guardian;',count);
+  const ownerBoolean=source.indexOf(exactGuardPolicyOwnerBooleanAssertion,setRole);
+  const rawSelectDenied=source.indexOf(exactGuardPolicyRawSelectDenialAssertion,ownerBoolean);
+  const resetRole=source.indexOf('RESET ROLE;',rawSelectDenied);
+  const realIncident=source.indexOf("pg_temp.ctrl008_expect_stale_writer('guard incident'",resetRole);
+  const rollback=source.indexOf('ROLLBACK TO SAVEPOINT ctrl008_guard_stale_fixture;',realIncident);
+  const rollbackCount=source.indexOf(exactGuardPolicyRollbackCount,rollback);
+  const commit=source.indexOf('COMMIT;',rollbackCount);
+  const ordered=[before,begin,savepoint,insert,count,setRole,ownerBoolean,rawSelectDenied,
+    resetRole,realIncident,rollback,rollbackCount,commit];
+  if(ordered.some(index=>index<0)||ordered.some((index,position)=>position&&index<=ordered[position-1]))
+    throw Error('CTRL008 stale guard-policy fixture ordering or containment mismatch');
+  const insertion=source.slice(insert,count);
+  if(/\bSELECT\b[\s\S]*\bFROM\s+build_execution\.guard_policies\b/i.test(insertion)
+    ||/jsonb_populate_record[\s\S]*guard_policies/i.test(insertion))
+    throw Error('CTRL008 stale guard-policy fixture must not depend on ambient guard-policy rows');
+  return true;
+}
 const requireExactProceduralSealingContext=source=>{
   if(source.split(exactProceduralSealingBlock).length!==2
     ||source.split(exactProceduralSealingContext).length!==2)
@@ -492,6 +567,56 @@ const psqlTopLevelExecutableSource=source=>{
   if(depth!==0)throw Error('unterminated psql conditional');
   return result;
 };
+
+// The terminal verification file is itself the final runtime oracle.  psql
+// continues after SQL failures unless ON_ERROR_STOP is enabled, so an
+// unchanged assertion can otherwise fail while the final success marker is
+// still printed.  Inspect only backslash commands that PostgreSQL's lexer
+// leaves executable; comment, string, identifier, and dollar-body text is
+// deliberately masked by postgresqlExecutableMask().
+export function validateTerminalPsqlFailFast(source){
+  const mask=postgresqlExecutableMask(source);
+  const first=mask.search(/\S/);
+  if(first<0)throw Error('CTRL008 terminal verification is empty');
+  const firstLineEnd=mask.indexOf('\n',first);
+  const firstLine=mask.slice(first,firstLineEnd<0?mask.length:firstLineEnd).trim();
+  if(!/^\\set\s+ON_ERROR_STOP\s+on\s*$/i.test(firstLine))
+    throw Error('CTRL008 terminal verification must enable ON_ERROR_STOP before executable proof');
+
+  const command=/\\(set|unset)\b/ig;
+  for(let match;(match=command.exec(mask));){
+    const end=mask.slice(match.index).search(/[\r\n]/);
+    const raw=source.slice(match.index,end<0?source.length:match.index+end).trim();
+    const executable=mask.slice(match.index,end<0?mask.length:match.index+end).trim();
+    const parsed=executable.match(/^\\(set|unset)\s+(\S+)(?:\s+([\s\S]*?))?\s*$/i);
+    if(!parsed)throw Error('CTRL008 terminal verification has an unparseable psql setting command');
+    const [,operation,variable,value='']=parsed;
+    // A computed first argument can resolve to ON_ERROR_STOP even when its
+    // source spelling does not.  Fail closed rather than evaluate psql's
+    // interpolation and shell-expansion language.
+    if(variable.includes(':')||variable.includes('`'))
+      throw Error('CTRL008 terminal verification cannot compute a psql setting name');
+    const targetsFailFast=variable.toLowerCase()==='on_error_stop';
+    if(!targetsFailFast){
+      if(/on_error_stop/i.test(raw))
+        throw Error('CTRL008 terminal verification cannot indirectly mutate ON_ERROR_STOP');
+      continue;
+    }
+    if(operation.toLowerCase()==='unset')
+      throw Error('CTRL008 terminal verification cannot unset ON_ERROR_STOP');
+    if(!/^(?:on|true|yes|1)$/i.test(value.trim()))
+      throw Error('CTRL008 terminal verification must keep ON_ERROR_STOP enabled');
+  }
+
+  const success="SELECT 'ctrl008-terminal-verify-ok';";
+  const topLevel=psqlTopLevelExecutableSource(source);
+  if(topLevel.split(success).length!==2)
+    throw Error('CTRL008 terminal success must be one unconditional executable statement');
+  const successAt=source.indexOf(success);
+  if(stripComments(source.slice(successAt+success.length)).trim())
+    throw Error('CTRL008 terminal success must be the final executable proof');
+  return true;
+}
 
 // The PostgreSQL runner is frozen, so its required phases must remain complete,
 // unconditional statements in main().  Preserve offsets while distinguishing
@@ -1688,11 +1813,15 @@ export function validateSource(root){
     throw Error('psql contender branch compares SQL text instead of a bound Boolean');
   assertNoPsqlVariablesInDollarQuotedBodies(contender);
   const verify=fs.readFileSync(path.join(root,'db/tests/ctrl008_terminal_verify.sql'),'utf8');
+  validateTerminalPsqlFailFast(verify);
   validateTerminalWaveReadback(verify);
+  validateTerminalGuardPolicyFixture(verify);
   required(verify,['ctrl008-stale-writers-ok all-five','build_control.coordinator_leases','build_action.decisions',
     'build_execution.execution_attempts','build_execution.recovery_cases','build_execution.guard_incidents',
     'SET ROLE veroxa_terminal_guardian','build_execution.ctrl008_guard_policy_terminal_denied',
     "NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT')",
+    'stale guard-policy fixture must insert exactly one self-contained row',
+    'stale guard-policy fixture rollback must leave no durable mutation',
     "message<>'terminal revocation denies new same-wave or same-epoch work'",
     'before_state IS DISTINCT FROM pg_temp.ctrl008_fenced_counts()',
     'ctrl008_expect_forbidden_callback','ctrl008_expect_forbidden_receipt',

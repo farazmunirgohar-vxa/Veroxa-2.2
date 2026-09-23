@@ -126,15 +126,25 @@ SELECT pg_temp.ctrl008_expect_stale_writer('recovery case',format($sql$
   SELECT (jsonb_populate_record(NULL::build_execution.recovery_cases,jsonb_build_object(
     'recovery_case_id','RECOVERY-CASE-CTRL008-STALE','prior_lease_id',%L))).*
 $sql$,:'ctrl008_sealed_lease_id'));
+SELECT count(*) ctrl008_guard_policy_count_before FROM build_execution.guard_policies \gset
 BEGIN;
 SAVEPOINT ctrl008_guard_stale_fixture;
-INSERT INTO build_execution.guard_policies
-SELECT (jsonb_populate_record(NULL::build_execution.guard_policies,to_jsonb(p)||jsonb_build_object(
-  'policy_id','GUARD-POLICY-'||repeat('9',64),'task_id','CTRL-008','task_version',1,
-  'attempt_id','ATTEMPT-CTRL008-TERMINAL','lease_id',:'ctrl008_sealed_lease_id',
-  'runtime_generation',1,'fence_token',1,'lock_set_sha256',repeat('0',64),
-  'idempotency_key','guard-policy:ctrl008-stale','request_sha256',repeat('9',64)))).*
-FROM build_execution.guard_policies p ORDER BY admitted_at LIMIT 1;
+INSERT INTO build_execution.guard_policies(
+  policy_id,project_id,task_id,task_version,attempt_id,lease_id,runtime_generation,
+  fence_token,lock_set_sha256,worker_principal_id,successor_task_id,
+  successor_task_version,planned_successor_head_sha256,handoff_outbox_id,
+  capacity_revision_id,capacity_units,heartbeat_expected_seconds,
+  heartbeat_missing_seconds,successor_start_seconds,recovery_seconds,
+  no_progress_seconds,source_evidence_sha256,idempotency_key,request_sha256)
+VALUES(
+  'GUARD-POLICY-'||repeat('9',64),'VEROXA-2.2','CTRL-008',1,
+  'ATTEMPT-CTRL008-TERMINAL',:'ctrl008_sealed_lease_id',1,1,repeat('0',64),
+  'PRINCIPAL-CTRL008-STALE','CTRL-008',1,repeat('1',64),'NONE',
+  'CAPACITY-REVISION-'||repeat('2',64),1,60,180,60,300,1800,repeat('3',64),
+  'guard-policy:ctrl008-stale',repeat('9',64));
+SELECT pg_temp.assert_true((SELECT count(*) FROM build_execution.guard_policies
+    WHERE policy_id='GUARD-POLICY-'||repeat('9',64))=1,
+  'stale guard-policy fixture must insert exactly one self-contained row');
 SET ROLE veroxa_terminal_guardian;
 SELECT pg_temp.assert_true(build_execution.ctrl008_guard_policy_terminal_denied(
     'GUARD-POLICY-'||repeat('9',64)),
@@ -148,6 +158,9 @@ SELECT pg_temp.ctrl008_expect_stale_writer('guard incident',$sql$
     'incident_id','GUARD-INCIDENT-'||repeat('9',64),'policy_id','GUARD-POLICY-'||repeat('9',64)))).*
 $sql$);
 ROLLBACK TO SAVEPOINT ctrl008_guard_stale_fixture;
+SELECT pg_temp.assert_true((SELECT count(*) FROM build_execution.guard_policies)
+    =:'ctrl008_guard_policy_count_before'::bigint,
+  'stale guard-policy fixture rollback must leave no durable mutation');
 COMMIT;
 SELECT 'ctrl008-stale-writers-ok all-five';
 
