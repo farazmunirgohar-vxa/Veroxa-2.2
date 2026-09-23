@@ -5,7 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ADMITTED_PATHS,BASELINE,EXECUTION_GUARDIAN_WAVE_READBACK,TERMINAL_GUARDIAN_WAVE_READBACK,assertNoPsqlVariablesInDollarQuotedBodies,inventory,validateMigration,validateRunner,validateSource,validateTerminalGuardPolicyFixture,validateTerminalIdentityFixture,validateTerminalPsqlFailFast,validateTerminalWaveReadback} from './ctrl008-source-contract.mjs';
-import {assertInjectedBootstrapFailure,assertSessionHelperImports,assertUnknownContenderFailure} from '../../scripts/test-ctrl008-postgres.mjs';
+import {ACL_ORDER_FIXTURE_SQL,SEMANTIC_FINGERPRINT_COMPONENTS,SEMANTIC_FINGERPRINT_SQL,
+  assertAclOrderFixtureQuery,assertInjectedBootstrapFailure,assertSemanticFingerprintQuery,
+  assertSessionHelperImports,assertUnknownContenderFailure,fingerprintMismatchDiagnostic,
+  parseSemanticFingerprint} from '../../scripts/test-ctrl008-postgres.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const migration=fs.readFileSync(path.join(root,'db/migrations/008_build_control_terminal_control.sql'),'utf8');
@@ -71,6 +74,105 @@ test('positive authority fixtures cannot bypass authenticated APIs',()=>{
 test('runtime runner requires real dump restore and exact comparison',()=>{
   for(const marker of ['pg_dump','pg_restore','--exit-on-error','restoreFingerprint','restoredFingerprint!==originalFingerprint'])
     assert.ok(runner.includes(marker),`backup/restore runner marker missing: ${marker}`);
+});
+test('Repair47 active fingerprint uses semantic ACL tuples instead of raw ACL array text',()=>{
+  assert.ok(assertSemanticFingerprintQuery());
+  assert.doesNotMatch(SEMANTIC_FINGERPRINT_SQL,/relacl\s*::\s*text|proacl\s*::\s*text/i);
+  assert.doesNotMatch(runner,/psql\(url,'db\/tests\/ctrl008_fingerprint\.sql'\)/);
+});
+test('Repair47 semantic ACL tuples cover every protected object class and complete privilege identity',()=>{
+  for(const marker of ["acldefault('n'","acldefault('r'","acldefault('s'","acldefault('f'",
+    "'schemas'","'tables'","'sequences'","'routines'",'grantor','grantee','privilege','grantable','object'])
+    assert.ok(SEMANTIC_FINGERPRINT_SQL.includes(marker),`semantic fingerprint marker missing: ${marker}`);
+  assert.ok((SEMANTIC_FINGERPRINT_SQL.match(/FROM aclexplode\(/g)??[]).length>=5);
+});
+test('Repair47 rejects raw ACL text and incomplete semantic tuple implementations',()=>{
+  for(const changed of [
+    SEMANTIC_FINGERPRINT_SQL+' SELECT relacl::text;',
+    SEMANTIC_FINGERPRINT_SQL+' SELECT proacl :: text;',
+    mutate(SEMANTIC_FINGERPRINT_SQL,"'grantor'","'issuer'"),
+    mutate(SEMANTIC_FINGERPRINT_SQL,"'grantee'","'recipient'"),
+    mutate(SEMANTIC_FINGERPRINT_SQL,"'privilege'","'permission'"),
+    mutate(SEMANTIC_FINGERPRINT_SQL,"'grantable'","'delegable'"),
+    mutate(SEMANTIC_FINGERPRINT_SQL,"'object'","'subject'"),
+    mutate(SEMANTIC_FINGERPRINT_SQL,"acldefault('s'","acldefault('r'")
+  ])assert.throws(()=>assertSemanticFingerprintQuery(changed));
+});
+test('Repair48 requires PostgreSQL sequence defaults and rejects foreign-server defaults',()=>{
+  const sequenceStart=SEMANTIC_FINGERPRINT_SQL.indexOf('sequences AS (');
+  const sequenceEnd=SEMANTIC_FINGERPRINT_SQL.indexOf('\ncolumns AS (',sequenceStart);
+  assert.ok(sequenceStart>=0&&sequenceEnd>sequenceStart);
+  const sequenceCte=SEMANTIC_FINGERPRINT_SQL.slice(sequenceStart,sequenceEnd);
+  assert.match(sequenceCte,/acldefault\('s',c\.relowner\)/);
+  assert.match(sequenceCte,/c\.relkind='S'/);
+  assert.doesNotMatch(SEMANTIC_FINGERPRINT_SQL,/acldefault\('S'/);
+  assert.throws(()=>assertSemanticFingerprintQuery(
+    mutate(SEMANTIC_FINGERPRINT_SQL,"acldefault('s'","acldefault('S'")),
+  /FOREIGN SERVER/);
+  const tableStart=SEMANTIC_FINGERPRINT_SQL.indexOf('tables AS (');
+  const tableEnd=SEMANTIC_FINGERPRINT_SQL.indexOf('\nsequences AS (',tableStart);
+  assert.ok(tableStart>=0&&tableEnd>tableStart);
+  const tableCte=SEMANTIC_FINGERPRINT_SQL.slice(tableStart,tableEnd);
+  assert.match(tableCte,/c\.relkind IN \('r','p'\)/);
+  assert.match(tableCte,/acldefault\('r',c\.relowner\)/);
+  assert.doesNotMatch(tableCte,/CASE WHEN c\.relkind='S'/);
+});
+test('Repair47 rejects missing aclexplode coverage and semantic tuple ordering',()=>{
+  const explode=SEMANTIC_FINGERPRINT_SQL.indexOf('FROM aclexplode(');
+  assert.ok(explode>=0);
+  assert.throws(()=>assertSemanticFingerprintQuery(
+    SEMANTIC_FINGERPRINT_SQL.slice(0,explode)+'FROM unnest('+SEMANTIC_FINGERPRINT_SQL.slice(explode+'FROM aclexplode('.length)));
+  const order=SEMANTIC_FINGERPRINT_SQL.indexOf('ORDER BY pg_get_userbyid(a.grantor)');
+  assert.ok(order>=0);
+  assert.throws(()=>assertSemanticFingerprintQuery(
+    SEMANTIC_FINGERPRINT_SQL.slice(0,order)+'ORDER BY a.privilege_type'+
+      SEMANTIC_FINGERPRINT_SQL.slice(order+'ORDER BY pg_get_userbyid(a.grantor)'.length)));
+});
+test('Repair47 preserves NULL/default versus explicit-empty ACL semantics',()=>{
+  assert.match(SEMANTIC_FINGERPRINT_SQL,/acl_source[\s\S]*?IS NULL THEN 'default' ELSE 'explicit'/);
+  assert.match(SEMANTIC_FINGERPRINT_SQL,/aclexplode\(coalesce\(n\.nspacl,acldefault\('n'/);
+  assert.match(SEMANTIC_FINGERPRINT_SQL,/aclexplode\(coalesce\(p\.proacl,acldefault\('f'/);
+  assert.match(SEMANTIC_FINGERPRINT_SQL,/coalesce\(\(SELECT jsonb_agg[\s\S]*?'\[\]'::jsonb\)/);
+});
+test('Repair47 executable reversed-order fixture proves raw difference and normalized equality',()=>{
+  assert.ok(assertAclOrderFixtureQuery());
+  assert.match(ACL_ORDER_FIXTURE_SQL,/forward_acl\.acl::text<>reverse_acl\.acl::text/);
+  assert.match(ACL_ORDER_FIXTURE_SQL,/label='forward'[\s\S]*?label='reverse'/);
+  assert.match(ACL_ORDER_FIXTURE_SQL,/CROSS JOIN LATERAL aclexplode\(inputs\.acl\)/);
+});
+test('Repair47 rejects a fixture without opposite raw ACL order or normalized explosion',()=>{
+  assert.throws(()=>assertAclOrderFixtureQuery(mutate(ACL_ORDER_FIXTURE_SQL,
+    'forward_acl.acl::text<>reverse_acl.acl::text','forward_acl.acl::text=reverse_acl.acl::text')));
+  assert.throws(()=>assertAclOrderFixtureQuery(mutate(ACL_ORDER_FIXTURE_SQL,
+    'CROSS JOIN LATERAL aclexplode(inputs.acl)','CROSS JOIN LATERAL unnest(inputs.acl)')));
+});
+test('Repair47 executes reversed-order fixture before the complete CTRL008 bootstrap proof',()=>{
+  const fixture="marker(psqlCommand(url,ACL_ORDER_FIXTURE_SQL),'ctrl008-acl-order-fixture-ok');";
+  const bootstrap="psql(url,'db/bootstrap/bootstrap_ctrl001.psql',{migration_sha256:vars.ctrl001_migration_sha256});";
+  assert.ok(runner.indexOf(fixture)>=0&&runner.indexOf(fixture)<runner.indexOf(bootstrap));
+});
+test('Repair47 parser fails closed on malformed or incomplete fingerprint evidence',()=>{
+  const digest='a'.repeat(64);
+  const components=Object.fromEntries(SEMANTIC_FINGERPRINT_COMPONENTS.map(name=>[name,{sha256:digest,items:0,bytes:2}]));
+  const valid='CTRL008_FINGERPRINT_V2 '+JSON.stringify({version:2,aggregate:digest,components})+'\n';
+  assert.deepEqual(parseSemanticFingerprint(valid).components,components);
+  assert.throws(()=>parseSemanticFingerprint('CTRL008_FINGERPRINT_V2 {bad json}'));
+  assert.throws(()=>parseSemanticFingerprint('CTRL008_FINGERPRINT_V2 '+JSON.stringify({version:2,aggregate:digest,components:{}})));
+  assert.throws(()=>parseSemanticFingerprint('CTRL008_FINGERPRINT_V2 '+JSON.stringify({version:2,aggregate:'short',components})));
+});
+test('Repair47 mismatch diagnostics are component-localized and bounded without preimages',()=>{
+  const digest='a'.repeat(64),changed='b'.repeat(64);
+  const source={components:Object.fromEntries(SEMANTIC_FINGERPRINT_COMPONENTS.map(name=>[name,{sha256:digest,items:1,bytes:64}]))};
+  const restored=structuredClone(source);restored.components.routines={sha256:changed,items:2,bytes:96};
+  const detail=fingerprintMismatchDiagnostic(source,restored);
+  assert.match(detail,/count=1 routines:aaaaaaaaaaaa\/1\/64->bbbbbbbbbbbb\/2\/96/);
+  assert.ok(detail.length<=2048);assert.doesNotMatch(detail,/CREATE|GRANT|definition|preimage/i);
+});
+test('Repair47 comparison remains fail-closed and emits bounded evidence first',()=>{
+  const diagnostic="if(restoredFingerprint!==originalFingerprint)process.stderr.write(";
+  const rejection='if(restoredFingerprint!==originalFingerprint)throw Error(`CTRL008 backup/restore fingerprint mismatch ${originalFingerprint} ${restoredFingerprint}`);';
+  assert.ok(runner.indexOf(diagnostic)>=0&&runner.indexOf(diagnostic)<runner.indexOf(rejection));
+  assert.equal(runner.split(rejection).length,2);
 });
 test('runtime runner requires accepted CTRL005 race fixture before CTRL003F and CTRL006',()=>assert.ok(validateRunner(runner)));
 test('each separate CTRL008 psql session imports its helpers exactly once',()=>assert.ok(assertSessionHelperImports()));
