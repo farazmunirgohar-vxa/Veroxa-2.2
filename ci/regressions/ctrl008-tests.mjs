@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ADMITTED_PATHS,BASELINE,assertNoPsqlVariablesInDollarQuotedBodies,inventory,validateMigration,validateRunner,validateSource,validateTerminalIdentityFixture} from './ctrl008-source-contract.mjs';
+import {ADMITTED_PATHS,BASELINE,EXECUTION_GUARDIAN_WAVE_READBACK,TERMINAL_GUARDIAN_WAVE_READBACK,assertNoPsqlVariablesInDollarQuotedBodies,inventory,validateMigration,validateRunner,validateSource,validateTerminalIdentityFixture,validateTerminalWaveReadback} from './ctrl008-source-contract.mjs';
 import {assertInjectedBootstrapFailure,assertSessionHelperImports,assertUnknownContenderFailure} from '../../scripts/test-ctrl008-postgres.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
@@ -122,9 +122,297 @@ test('every CTRL008 wave projection invoker can execute its program adapter',()=
     "has_function_privilege('veroxa_coordinator_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
     "has_function_privilege('veroxa_terminal_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
     "has_function_privilege('veroxa_execution_guardian','build_execution.ctrl008_terminal_program(text,text)','EXECUTE')",
-    'terminal guardian cannot execute the wave projection program adapter',
-    'execution guardian cannot execute the wave projection program adapter'])
+    "has_table_privilege('veroxa_terminal_guardian','build_control.ctrl008_wave_source','SELECT')",
+    "has_table_privilege('veroxa_execution_guardian','build_control.ctrl008_wave_source','SELECT')"])
     assert.ok(catalogReadback.includes(marker),`wave projection executable readback missing: ${marker}`);
+  for(const marker of [
+    'terminal guardian must observe exactly one exact CTRL008 wave mapping',
+    'execution guardian must observe exactly one exact CTRL008 wave mapping'])
+    assert.ok(terminalVerify.includes(marker),`post-fixture wave mapping readback missing: ${marker}`);
+});
+test('Repair32 shared catalog readback remains fixture-free',()=>{
+  assert.doesNotMatch(catalogReadback,/\bFROM\s+build_control\.ctrl008_wave_source\b/i);
+  assert.match(catalogReadback,/has_table_privilege\('veroxa_terminal_guardian','build_control\.ctrl008_wave_source','SELECT'\)/);
+  assert.match(catalogReadback,/has_table_privilege\('veroxa_execution_guardian','build_control\.ctrl008_wave_source','SELECT'\)/);
+});
+test('Repair32 post-fixture wave mapping readback is exact and ordered',()=>{
+  assert.ok(validateTerminalWaveReadback(terminalVerify));
+  assert.ok(terminalVerify.indexOf(TERMINAL_GUARDIAN_WAVE_READBACK)
+    <terminalVerify.indexOf(EXECUTION_GUARDIAN_WAVE_READBACK));
+});
+test('Repair32 runner rejects terminal verification before fixture setup',()=>{
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  const verify="marker(psql(url,'db/tests/ctrl008_terminal_verify.sql'),'ctrl008-terminal-verify-ok');";
+  const placeholder='/* repair32-phase-placeholder */';
+  const reordered=runner.replace(setup,placeholder).replace(verify,setup).replace(placeholder,verify);
+  assert.throws(()=>validateRunner(reordered),/after terminal fixture setup/);
+});
+test('Repair32 rejects deletion of either post-fixture role proof',()=>{
+  assert.throws(()=>validateTerminalWaveReadback(terminalVerify.replace(TERMINAL_GUARDIAN_WAVE_READBACK,'')),/terminal guardian/);
+  assert.throws(()=>validateTerminalWaveReadback(terminalVerify.replace(EXECUTION_GUARDIAN_WAVE_READBACK,'')),/execution guardian/);
+});
+test('Repair32 rejects default-role substitution and exact-role swaps',()=>{
+  assert.throws(()=>validateTerminalWaveReadback(mutate(terminalVerify,
+    'SET ROLE veroxa_execution_guardian;','SELECT current_user;')),/execution guardian/);
+  assert.throws(()=>validateTerminalWaveReadback(mutate(terminalVerify,
+    'SET ROLE veroxa_execution_guardian;','SET ROLE veroxa_terminal_guardian;')),/execution guardian/);
+});
+test('Repair32 rejects zero-row and multiple-row tolerance',()=>{
+  assert.throws(()=>validateTerminalWaveReadback(mutate(terminalVerify,
+    'ctrl008_task_mapping_count IS DISTINCT FROM 1','ctrl008_task_mapping_count >= 0')),/wave mapping readback/);
+  assert.throws(()=>validateTerminalWaveReadback(mutate(terminalVerify,
+    'ctrl008_exact_mapping_count IS DISTINCT FROM 1','ctrl008_exact_mapping_count > 0')),/wave mapping readback/);
+});
+test('Repair32 rejects wrong program coordinator gate or task mapping',()=>{
+  for(const [from,to] of [
+    ["s.program_id IS NOT DISTINCT FROM 'VEROXA-2.2'","s.program_id IS NOT DISTINCT FROM 'PROGRAM-A'"],
+    ["s.coordinator_program_id IS NOT DISTINCT FROM 'PROGRAM-A'","s.coordinator_program_id IS NOT DISTINCT FROM 'VEROXA-2.2'"],
+    ["s.gate_id IS NOT DISTINCT FROM 'GATE-001'","s.gate_id IS NOT DISTINCT FROM 'GATE-999'"],
+    ["s.task_id IS NOT DISTINCT FROM 'CTRL-008'","s.task_id IS NOT DISTINCT FROM 'CTRL-007'"]])
+    assert.throws(()=>validateTerminalWaveReadback(mutate(terminalVerify,from,to)),/wave mapping readback/);
+});
+test('Repair33 rejects a terminal wave proof preserved only in a SQL block comment',()=>{
+  assert.throws(()=>validateTerminalWaveReadback(terminalVerify.replace(
+    TERMINAL_GUARDIAN_WAVE_READBACK,`/*${TERMINAL_GUARDIAN_WAVE_READBACK}*/`)),/terminal guardian/);
+});
+test('Repair33 rejects an execution wave proof skipped by a psql conditional',()=>{
+  assert.throws(()=>validateTerminalWaveReadback(terminalVerify.replace(
+    EXECUTION_GUARDIAN_WAVE_READBACK,`\\if false\n${EXECUTION_GUARDIAN_WAVE_READBACK}\n\\endif`)));
+});
+test('Repair33 rejects a catalog handoff skipped by a psql conditional',()=>{
+  assert.throws(()=>validateTerminalWaveReadback(terminalVerify.replace(
+    '\\ir ctrl008_catalog_readback.sql','\\if false\n\\ir ctrl008_catalog_readback.sql\n\\endif')),
+  /catalog handoff/);
+});
+test('Repair33 rejects guardian role re-entry after the execution proof reset',()=>{
+  assert.throws(()=>validateTerminalWaveReadback(terminalVerify.replace(
+    EXECUTION_GUARDIAN_WAVE_READBACK,
+    `${EXECUTION_GUARDIAN_WAVE_READBACK}\nSET ROLE veroxa_execution_guardian;`)));
+});
+test('Repair33 requires both runtime session-role reset assertions',()=>{
+  for(const marker of [
+    'terminal guardian wave readback did not restore the session role',
+    'execution guardian wave readback did not restore the session role'])
+    assert.match(terminalVerify,new RegExp(marker));
+  assert.throws(()=>validateTerminalWaveReadback(terminalVerify.replace(
+    "OR current_user IN ('veroxa_terminal_guardian','veroxa_execution_guardian')",'OR false')),
+  /terminal guardian/);
+});
+test('Repair33 rejects terminal setup moved beneath a JavaScript false branch',()=>{
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  assert.throws(()=>validateRunner(mutate(runner,setup,`if(false){${setup}}`)),/direct executable main statement/);
+});
+test('Repair33 rejects terminal verification preserved only in a JavaScript comment',()=>{
+  const verify="marker(psql(url,'db/tests/ctrl008_terminal_verify.sql'),'ctrl008-terminal-verify-ok');";
+  assert.throws(()=>validateRunner(mutate(runner,verify,`/*${verify}*/`)),/executable JavaScript/);
+});
+test('Repair33 rejects PUBLIC SELECT on the wave projection',()=>{
+  assert.throws(()=>validateMigration(`${migration}\nGRANT SELECT ON build_control.ctrl008_wave_source TO PUBLIC;\n`),
+    /exact two-guardian set/);
+});
+test('Repair33 catalog readback proves PUBLIC has no wave projection SELECT',()=>{
+  assert.match(catalogReadback,/acl\.grantee=0 AND acl\.privilege_type='SELECT'/);
+  assert.match(catalogReadback,/c\.relname='ctrl008_wave_source'/);
+});
+test('Repair34 rejects short-circuited mandatory runner phases',()=>{
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  const verify="marker(psql(url,'db/tests/ctrl008_terminal_verify.sql'),'ctrl008-terminal-verify-ok');";
+  assert.throws(()=>validateRunner(mutate(runner,setup,`false&&${setup}`)),/direct executable main statement/);
+  assert.throws(()=>validateRunner(mutate(runner,verify,`true||${verify}`)),/direct executable main statement/);
+  assert.throws(()=>validateRunner(mutate(runner,setup,`false&&\n${setup}`)),/direct executable main statement/);
+});
+test('Repair34 rejects mandatory runner phases preserved only as strings or templates',()=>{
+  const catalog="marker(psql(url,'db/tests/ctrl008_catalog_readback.sql'),'ctrl008-catalog-readback-ok');";
+  const verify="marker(psql(url,'db/tests/ctrl008_terminal_verify.sql'),'ctrl008-terminal-verify-ok');";
+  assert.throws(()=>validateRunner(mutate(runner,catalog,`${JSON.stringify(catalog)};`)),/executable JavaScript/);
+  assert.throws(()=>validateRunner(mutate(runner,verify,`\`${verify}\`;`)),/executable JavaScript/);
+});
+test('Repair34 rejects an early return before catalog fingerprint restore and final success',()=>{
+  const catalog="marker(psql(url,'db/tests/ctrl008_catalog_readback.sql'),'ctrl008-catalog-readback-ok');";
+  assert.throws(()=>validateRunner(mutate(runner,catalog,`return;\n  ${catalog}`)),/reachable before final success/);
+});
+test('Repair34 rejects ternary comma and label phase contexts',()=>{
+  const catalog="marker(psql(url,'db/tests/ctrl008_catalog_readback.sql'),'ctrl008-catalog-readback-ok');";
+  const call=catalog.slice(0,-1);
+  assert.throws(()=>validateRunner(mutate(runner,catalog,`true?${call}:void 0;`)),/executable JavaScript/);
+  assert.throws(()=>validateRunner(mutate(runner,catalog,`${call},void 0;`)),/executable JavaScript/);
+  assert.throws(()=>validateRunner(mutate(runner,catalog,`catalogPhase:${catalog}`)),/direct executable main statement/);
+});
+test('Repair34 binds fingerprint restore comparison and final success as ordered direct main phases',()=>{
+  const fingerprint='const originalFingerprint=fingerprint(url);';
+  const restore='const restoredFingerprint=restoreFingerprint(url,restoreUrl);';
+  const success="process.stdout.write('ctrl008-matrix-ok revoke,drain,hold,seal,replay,terminal-vs-action,terminal-vs-terminal,stale-writers,crash,predecessors,backup-restore\\nctrl008-concurrency-ok no-deadlock\\nctrl008-restore-ok fingerprint='+originalFingerprint+'\\nctrl008-cleanup-ok processes=0\\nctrl008-postgres-ok\\n');";
+  assert.throws(()=>validateRunner(mutate(runner,fingerprint,`false&&(${fingerprint.slice(6,-1)});`)));
+  assert.throws(()=>validateRunner(mutate(runner,restore,`restorePhase:${restore}`)));
+  assert.throws(()=>validateRunner(mutate(runner,success,`true||${success}`)));
+});
+test('Repair34 accepts unrelated adjacent JavaScript lexical and expression forms',()=>{
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  const adjacent=`void \`${setup}\`;\n  false&&void 0;\n  true?void 0:void 0;\n  void 0,void 0;\n  adjacentPhase:{break adjacentPhase;}\n  ${setup}`;
+  assert.doesNotThrow(()=>validateRunner(mutate(runner,setup,adjacent)));
+  assert.doesNotThrow(()=>validateRunner(`const adjacentHelper=()=>{return;};\n${runner}`));
+});
+test('Repair34 rejects a catalog handoff preserved only inside PostgreSQL strings',()=>{
+  const handoff='\\ir ctrl008_catalog_readback.sql';
+  for(const quoted of [
+    `SELECT $hold$\n${handoff}\n$hold$;`,
+    `SELECT '\n${handoff}\n';`,
+    `SELECT E'\n${handoff}\n';`,
+    `SELECT U&'\n${handoff}\n';`
+  ])assert.throws(()=>validateTerminalWaveReadback(mutate(terminalVerify,handoff,quoted)),/catalog handoff/);
+});
+test('Repair34 ignores inert string handoffs while accepting the one executable handoff',()=>{
+  const handoff='\\ir ctrl008_catalog_readback.sql';
+  for(const quoted of [
+    `SELECT $hold$\n${handoff}\n$hold$;`,
+    `SELECT '\n${handoff}\n';`,
+    `SELECT E'\n${handoff}\n';`,
+    `SELECT U&'\n${handoff}\n';`
+  ])assert.doesNotThrow(()=>validateTerminalWaveReadback(mutate(terminalVerify,handoff,`${quoted}\n${handoff}`)));
+});
+test('Repair35 rejects unconditional abrupt and statically nonterminating direct-main predecessors',()=>{
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  const catalog="marker(psql(url,'db/tests/ctrl008_catalog_readback.sql'),'ctrl008-catalog-readback-ok');";
+  assert.throws(()=>validateRunner(mutate(runner,setup,`throw Error('unreachable setup');\n  ${setup}`)),/reachable before mandatory phase/);
+  assert.throws(()=>validateRunner(mutate(runner,setup,`while(true){}\n  ${setup}`)),/reachable before mandatory phase/);
+  assert.throws(()=>validateRunner(mutate(runner,catalog,`for(;;);\n  ${catalog}`)),/reachable before mandatory phase/);
+});
+test('Repair35 preserves conditional throws before mandatory phases',()=>{
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  assert.doesNotThrow(()=>validateRunner(mutate(runner,setup,
+    `if(process.env.CTRL008_REPAIR35_PROBE)throw Error('conditional probe');\n  ${setup}`)));
+  assert.doesNotThrow(()=>validateRunner(runner));
+});
+test('Repair35 full-tree unconditional-throw mutant fails source validation',()=>{const temp=copyTree();try{
+  const target=path.join(temp,'scripts/test-ctrl008-postgres.mjs');
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  fs.writeFileSync(target,mutate(fs.readFileSync(target,'utf8'),setup,`throw Error('unreachable setup');\n  ${setup}`));
+  assert.throws(()=>validateSource(temp),/reachable before mandatory phase/);
+}finally{fs.rmSync(temp,{recursive:true,force:true});}});
+test('Repair36 rejects behavioral constant-truthy loops before every mandatory runner phase',()=>{
+  const phases=[
+    "marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');",
+    "marker(psql(url,'db/tests/ctrl008_terminal_verify.sql'),'ctrl008-terminal-verify-ok');",
+    "marker(psql(url,'db/tests/ctrl008_catalog_readback.sql'),'ctrl008-catalog-readback-ok');",
+    'const originalFingerprint=fingerprint(url);',
+    'const restoredFingerprint=restoreFingerprint(url,restoreUrl);',
+    'if(restoredFingerprint!==originalFingerprint)throw Error(`CTRL008 backup/restore fingerprint mismatch ${originalFingerprint} ${restoredFingerprint}`);',
+    "process.stdout.write('ctrl008-matrix-ok revoke,drain,hold,seal,replay,terminal-vs-action,terminal-vs-terminal,stale-writers,crash,predecessors,backup-restore\\nctrl008-concurrency-ok no-deadlock\\nctrl008-restore-ok fingerprint='+originalFingerprint+'\\nctrl008-cleanup-ok processes=0\\nctrl008-postgres-ok\\n');"
+  ];
+  for(const phase of phases){
+    assert.throws(()=>validateRunner(mutate(runner,phase,`while(1){}\n  ${phase}`)),/reachable before mandatory phase/);
+    assert.throws(()=>validateRunner(mutate(runner,phase,`for(;true;){}\n  ${phase}`)),/reachable before mandatory phase/);
+  }
+  const setup=phases[0];
+  for(const loop of [`while(1.0){}`,`while(0x1){}`,`while(-1){}`,`while('truthy'){}`,`while(!0){}`])
+    assert.throws(()=>validateRunner(mutate(runner,setup,`${loop}\n  ${setup}`)),/reachable before mandatory phase/);
+});
+test('Repair36 accepts terminating and false constant loop controls',()=>{
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  for(const loop of [
+    'while(true){break;}',
+    'for(;;){break;}',
+    'while(false){}',
+    'while(0){}',
+    'for(let i=0;i<1;i++){}',
+    "while(''){}",
+    'while(true){if(process.env.CTRL008_REPAIR36_PROBE)break;}',
+    'outer:while(true){break outer;}'
+  ])assert.doesNotThrow(()=>validateRunner(mutate(runner,setup,`${loop}\n  ${setup}`)),loop);
+});
+test('Repair36 counts only reachable breaks that exit the classified loop',()=>{
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  for(const loop of [
+    'while(true){while(true){break;}}',
+    'while(true){for(;;){break;}}',
+    'while(true){switch(1){case 1:break;}}',
+    'while(true){escape:{break escape;}}',
+    'while(true){if(false){break;}}',
+    "while(true){throw Error('stop');break;}"
+  ])assert.throws(()=>validateRunner(mutate(runner,setup,`${loop}\n  ${setup}`)),/reachable before mandatory phase/,loop);
+});
+test('Repair37 applies behavioral truthiness and reachable loop exits to the recovered 21-case matrix',()=>{
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  const rejectedLoops=[
+    'while(-1n){}',
+    'while(0x1n){}',
+    'while(1.){}',
+    'while([ ]){}',
+    'while({ value: 0 }){}',
+    'while(true){while(true){} break;}',
+    'while(true){for(;;){} break;}',
+    'while(true){do{}while(true); break;}',
+    'outer:while(true){while(false){break outer;}}',
+    'outer:while(true){for(;false;){break outer;}}',
+    'while(true){block:{throw Error("stop");} break;}',
+    'while(true){switch(1){case 1:throw Error("stop");} break;}',
+    'while(true){if(-0n){break;}}'
+  ];
+  const acceptedLoops=[
+    'while(+0x0){}',
+    "while('\\\n'){}",
+    'outer:while(true){while(true){break outer;}}',
+    'outer:while(true){switch(1){case 1:break outer;}}',
+    'outer:while(true){switch(1){default:break outer;}}',
+    'while(true){while(true){break;} break;}',
+    'while(true){if(true){break;}}',
+    'while(true){if(false){throw Error("no");}else{break;}}'
+  ];
+  assert.equal(rejectedLoops.length+acceptedLoops.length,21);
+  for(const loop of rejectedLoops)
+    assert.throws(()=>validateRunner(mutate(runner,setup,`${loop}\n  ${setup}`)),/reachable before mandatory phase/,loop);
+  for(const loop of acceptedLoops)
+    assert.doesNotThrow(()=>validateRunner(mutate(runner,setup,`${loop}\n  ${setup}`)),loop);
+});
+test('Repair38 preserves abrupt constants, switch evaluation order and do-loop continue completion',()=>{
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  const rejectedLoops=[
+    'while(+0n){}',
+    'while(+(0n)){}',
+    'while(+0x0n){}',
+    'while(!(+1n)){}',
+    'outer:while(true){switch(1){case +0n:break;default:break outer;}}',
+    'outer:while(true){switch(2){case 1:break;case +(1n):break;default:break outer;}}',
+    'outer:while(true){switch(1){default:break outer;case +0n:break;}}',
+    'while(true){do{continue;}while(true);break;}',
+    'outer:while(true){inner:do{continue inner;}while(true);break outer;}',
+    'while(true){do{continue;}while(+0n);break;}'
+  ];
+  const acceptedLoops=[
+    'while(true){do{continue;}while(false);break;}',
+    'outer:while(true){inner:do{continue inner;}while(false);break outer;}',
+    'while(true){do{if(true)continue;}while(0);break;}',
+    'outer:while(true){inner:do{if(false)throw Error("no");else continue inner;}while(0n);break outer;}',
+    'outer:while(true){switch(1){case 1:break outer;case +0n:break;}}'
+  ];
+  for(const loop of rejectedLoops)
+    assert.throws(()=>validateRunner(mutate(runner,setup,`${loop}\n  ${setup}`)),/reachable before mandatory phase/,loop);
+  for(const loop of acceptedLoops)
+    assert.doesNotThrow(()=>validateRunner(mutate(runner,setup,`${loop}\n  ${setup}`)),loop);
+});
+test('Repair36 full-tree while-one mutant fails source validation',()=>{const temp=copyTree();try{
+  const target=path.join(temp,'scripts/test-ctrl008-postgres.mjs');
+  const setup="marker(psql(url,'db/tests/ctrl008_terminal_setup.sql'),'ctrl008-terminal-setup-ok');";
+  fs.writeFileSync(target,mutate(fs.readFileSync(target,'utf8'),setup,`while(1){}\n  ${setup}`));
+  assert.throws(()=>validateSource(temp),/reachable before mandatory phase/);
+}finally{fs.rmSync(temp,{recursive:true,force:true});}});
+test('Repair35 distinguishes PostgreSQL string escapes while masking inert catalog handoffs',()=>{
+  const handoff='\\ir ctrl008_catalog_readback.sql';
+  const inert=[
+    String.raw`SELECT 'ordinary\';`,
+    String.raw`SELECT E'escape\\';`,
+    String.raw`SELECT U&'unicode\' UESCAPE '!';`,
+    `SELECT $hold$${handoff}$hold$;`,
+    `SELECT 1 AS "${handoff}";`,
+    `-- ${handoff}\nSELECT 1;`,
+    `/* ${handoff} */ SELECT 1;`
+  ];
+  for(const sql of inert){
+    assert.throws(()=>validateTerminalWaveReadback(mutate(terminalVerify,handoff,sql)),/catalog handoff/);
+    assert.doesNotThrow(()=>validateTerminalWaveReadback(mutate(terminalVerify,handoff,`${sql}\n${handoff}`)));
+  }
+  assert.throws(()=>validateTerminalWaveReadback(mutate(terminalVerify,handoff,
+    `SET standard_conforming_strings=off;\n${handoff}`)),/fixed standard string configuration/);
 });
 rejected('wave projection grant cannot omit its direct terminal selector',
   'veroxa_coordinator_guardian,veroxa_terminal_guardian,veroxa_execution_guardian',
