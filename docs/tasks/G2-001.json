@@ -1,0 +1,37 @@
+{
+  "schema": "VEROXA_PRODUCT_SOURCE_TASK/v1",
+  "task": "G2-001",
+  "contract": "ARCH-IDENTITY",
+  "status": "SOURCE_CANDIDATE_AWAITING_INDEPENDENT_REVIEW",
+  "dependency": null,
+  "outcome": "Canonical dependency-free Product identity records and deterministic fail-closed authority derivation without scope binding.",
+  "authority": {
+    "issue": 126,
+    "operations_manual_sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c",
+    "governing_amendment": "issue-9-2026-09-13"
+  },
+  "activation_limits": {
+    "owner_logins": 1,
+    "future_locations": 1,
+    "multi_membership": false,
+    "multi_location": false
+  },
+  "acceptance_coverage": [
+    "separate identity membership role service session authority records",
+    "closed versioned kinds and strict malformed-input denial",
+    "authenticated immutable evidence only",
+    "dependency-free generic identity with no scope assignment",
+    "Product and Build principal separation",
+    "single-owner and single-future-location disabled expansion flags",
+    "complete session binding",
+    "idempotent exact replay and denied changed replay",
+    "privacy-bounded errors inputs and projections",
+    "no external effect path",
+    "positive and adversarial synthetic regressions including lexical lookalikes",
+    "two clean exact-candidate rounds before independent review"
+  ],
+  "publication": "LOCKED",
+  "runtime": "LOCAL_SYNTHETIC_ONLY",
+  "acceptance": "PENDING_FRESH_INDEPENDENT_REVIEW"
+}
+
