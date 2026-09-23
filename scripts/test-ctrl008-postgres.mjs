@@ -96,15 +96,14 @@ export const SEMANTIC_FINGERPRINT_COMPONENTS=Object.freeze([
 
 // Catalog ACL arrays have no semantic ordering guarantee across dump/restore.
 // Expand every protected object ACL into role-name-based tuples, sort those
-// tuples by their complete meaning, and hash only the normalized JSON payload.
-// acl_source distinguishes NULL/default privileges from an explicit empty ACL;
-// acldefault() ensures NULL is never incorrectly treated as no privileges.
+// tuples by their complete meaning, and hash only the effective normalized ACL.
+// A NULL ACL and the same explicit default ACL are therefore equivalent, while
+// an explicit empty ACL remains distinct because its effective tuple set is empty.
 export const SEMANTIC_FINGERPRINT_SQL=String.raw`
 WITH
 schemas AS (
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'identity',format('%I',n.nspname),'owner',pg_get_userbyid(n.nspowner),
-    'acl_source',CASE WHEN n.nspacl IS NULL THEN 'default' ELSE 'explicit' END,
     'acl_tuples',coalesce((SELECT jsonb_agg(jsonb_build_object(
       'object',format('%I',n.nspname),'grantor',pg_get_userbyid(a.grantor),
       'grantee',CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
@@ -120,7 +119,6 @@ tables AS (
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'identity',format('%I.%I',n.nspname,c.relname),'kind',c.relkind,
     'owner',pg_get_userbyid(c.relowner),'rls',c.relrowsecurity,
-    'acl_source',CASE WHEN c.relacl IS NULL THEN 'default' ELSE 'explicit' END,
     'acl_tuples',coalesce((SELECT jsonb_agg(jsonb_build_object(
       'object',format('%I.%I',n.nspname,c.relname),'grantor',pg_get_userbyid(a.grantor),
       'grantee',CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
@@ -136,7 +134,6 @@ tables AS (
 sequences AS (
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'identity',format('%I.%I',n.nspname,c.relname),'owner',pg_get_userbyid(c.relowner),
-    'acl_source',CASE WHEN c.relacl IS NULL THEN 'default' ELSE 'explicit' END,
     'acl_tuples',coalesce((SELECT jsonb_agg(jsonb_build_object(
       'object',format('%I.%I',n.nspname,c.relname),'grantor',pg_get_userbyid(a.grantor),
       'grantee',CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
@@ -171,7 +168,6 @@ routines AS (
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'identity',format('%I.%I(%s)',n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),
     'owner',pg_get_userbyid(p.proowner),'security_definer',p.prosecdef,'volatility',p.provolatile,
-    'acl_source',CASE WHEN p.proacl IS NULL THEN 'default' ELSE 'explicit' END,
     'acl_tuples',coalesce((SELECT jsonb_agg(jsonb_build_object(
       'object',format('%I.%I(%s)',n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),
       'grantor',pg_get_userbyid(a.grantor),
@@ -189,7 +185,6 @@ routines AS (
 views AS (
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'identity',format('%I.%I',n.nspname,c.relname),'owner',pg_get_userbyid(c.relowner),
-    'acl_source',CASE WHEN c.relacl IS NULL THEN 'default' ELSE 'explicit' END,
     'acl_tuples',coalesce((SELECT jsonb_agg(jsonb_build_object(
       'object',format('%I.%I',n.nspname,c.relname),'grantor',pg_get_userbyid(a.grantor),
       'grantee',CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
@@ -226,7 +221,17 @@ component_stats AS (
   SELECT jsonb_object_agg(component.key,jsonb_build_object(
     'sha256',encode(sha256(convert_to(component.component_value::text,'UTF8')),'hex'),
     'items',jsonb_array_length(component.component_value),
-    'bytes',octet_length(component.component_value::text)) ORDER BY component.key) value
+    'bytes',octet_length(component.component_value::text)) ||
+    CASE WHEN component.key IN ('tables','views') THEN jsonb_build_object(
+      'rows',coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'identity',row.value->>'identity',
+        'sha256',encode(sha256(convert_to(row.value::text,'UTF8')),'hex'),
+        'fields',(SELECT jsonb_object_agg(field.key,
+          encode(sha256(convert_to(field.value::text,'UTF8')),'hex') ORDER BY field.key)
+          FROM jsonb_each(row.value) field(key,value)))
+        ORDER BY row.value->>'identity')
+        FROM jsonb_array_elements(component.component_value) row(value)),'[]'::jsonb))
+    ELSE '{}'::jsonb END ORDER BY component.key) value
   FROM payload CROSS JOIN LATERAL jsonb_each(payload.value) component(key,component_value)
 )
 SELECT 'CTRL008_FINGERPRINT_V2 '||jsonb_build_object(
@@ -234,43 +239,89 @@ SELECT 'CTRL008_FINGERPRINT_V2 '||jsonb_build_object(
   'components',component_stats.value)::text
 FROM payload,component_stats;`;
 
-// This fixture executes in PostgreSQL before any CTRL-008 migration. Its two
-// ACL arrays contain exactly the same semantic grants in opposite raw order.
-// The raw arrays must differ while normalized, sorted aclexplode tuples hash
-// identically. Static source checks alone cannot satisfy this assertion.
-export const ACL_ORDER_FIXTURE_SQL=String.raw`
+// The persistent fixture is created only in the disposable source database and
+// is carried through the same pg_dump/pg_restore as the CTRL-008 candidate.
+// It proves that a NULL/default ACL and an explicit copy of that default are
+// semantically equal, while an explicit empty ACL remains different.
+export const ACL_SEMANTICS_FIXTURE_SETUP_SQL=String.raw`
+DROP SCHEMA IF EXISTS ctrl008_acl_fixture CASCADE;
+CREATE SCHEMA ctrl008_acl_fixture;
+CREATE TABLE ctrl008_acl_fixture.null_default(id integer);
+CREATE TABLE ctrl008_acl_fixture.explicit_default(id integer);
+REVOKE SELECT ON ctrl008_acl_fixture.explicit_default FROM CURRENT_USER;
+GRANT SELECT ON ctrl008_acl_fixture.explicit_default TO CURRENT_USER;
+CREATE TABLE ctrl008_acl_fixture.explicit_empty(id integer);
+REVOKE ALL ON ctrl008_acl_fixture.explicit_empty FROM CURRENT_USER;
+REVOKE ALL ON ctrl008_acl_fixture.explicit_empty FROM PUBLIC;`;
+
+export const ACL_SEMANTICS_FIXTURE_SQL=String.raw`
 WITH owner AS (SELECT oid FROM pg_roles WHERE rolname=current_user),
+catalog_inputs AS (
+  SELECT c.relname label,c.relacl acl,c.relowner owner_oid
+  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='ctrl008_acl_fixture'
+    AND c.relname IN ('null_default','explicit_default','explicit_empty')
+),
+catalog_shape AS (
+  SELECT bool_and(CASE label
+    WHEN 'null_default' THEN acl IS NULL
+    WHEN 'explicit_default' THEN acl IS NOT NULL
+    WHEN 'explicit_empty' THEN acl IS NOT NULL AND cardinality(acl)=0 END) valid
+  FROM catalog_inputs
+),
 forward_acl AS (SELECT ARRAY[
   makeaclitem(0::oid,owner.oid,'SELECT',false),
   makeaclitem(owner.oid,owner.oid,'UPDATE',true)] acl FROM owner),
 reverse_acl AS (SELECT ARRAY[
   makeaclitem(owner.oid,owner.oid,'UPDATE',true),
   makeaclitem(0::oid,owner.oid,'SELECT',false)] acl FROM owner),
-raw_check AS (SELECT forward_acl.acl::text<>reverse_acl.acl::text differs FROM forward_acl,reverse_acl),
+inputs AS (
+  SELECT label,acl,owner_oid FROM catalog_inputs
+  UNION ALL SELECT 'forward',acl,(SELECT oid FROM owner) FROM forward_acl
+  UNION ALL SELECT 'reverse',acl,(SELECT oid FROM owner) FROM reverse_acl
+),
 normalized AS (
-  SELECT label,encode(sha256(convert_to(coalesce(jsonb_agg(jsonb_build_object(
+  SELECT label,coalesce(jsonb_agg(jsonb_build_object(
     'object','fixture.object','grantor',pg_get_userbyid(a.grantor),
     'grantee',CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
     'privilege',a.privilege_type,'grantable',a.is_grantable)
     ORDER BY pg_get_userbyid(a.grantor),
       CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
-      a.privilege_type,a.is_grantable),'[]'::jsonb)::text,'UTF8')),'hex') digest
-  FROM (SELECT 'forward' label,acl FROM forward_acl UNION ALL
-        SELECT 'reverse' label,acl FROM reverse_acl) inputs
-  CROSS JOIN LATERAL aclexplode(inputs.acl) a GROUP BY label
+      a.privilege_type,a.is_grantable) FILTER (WHERE a.grantor IS NOT NULL),'[]'::jsonb) value
+  FROM inputs LEFT JOIN LATERAL
+    aclexplode(coalesce(inputs.acl,acldefault('r',inputs.owner_oid))) a ON true
+  GROUP BY label
+),
+checks AS (
+  SELECT (SELECT valid FROM catalog_shape) catalog_shape,
+    (SELECT value FROM normalized WHERE label='null_default')
+      =(SELECT value FROM normalized WHERE label='explicit_default') default_equivalent,
+    (SELECT value FROM normalized WHERE label='null_default')
+      <>(SELECT value FROM normalized WHERE label='explicit_empty') empty_distinct,
+    (SELECT acl::text FROM forward_acl)<>(SELECT acl::text FROM reverse_acl) raw_order_differs,
+    (SELECT value FROM normalized WHERE label='forward')
+      =(SELECT value FROM normalized WHERE label='reverse') order_normalized
+),
+evidence AS (
+  SELECT jsonb_build_object('default_equivalent',default_equivalent,'empty_distinct',empty_distinct,
+    'raw_order_differs',raw_order_differs,'order_normalized',order_normalized,
+    'normalized',(SELECT jsonb_object_agg(label,
+      encode(sha256(convert_to(value::text,'UTF8')),'hex') ORDER BY label)
+      FROM normalized WHERE label IN ('null_default','explicit_default','explicit_empty','forward','reverse'))) value
+  FROM checks
 )
-SELECT CASE WHEN (SELECT differs FROM raw_check)
-  AND (SELECT digest FROM normalized WHERE label='forward')
-    =(SELECT digest FROM normalized WHERE label='reverse')
-  THEN 'ctrl008-acl-order-fixture-ok' ELSE 'ctrl008-acl-order-fixture-failed' END;`;
+SELECT 'CTRL008_ACL_SEMANTICS_V1 '||jsonb_build_object(
+  'version',1,'digest',encode(sha256(convert_to(evidence.value::text,'UTF8')),'hex'),
+  'checks',evidence.value||jsonb_build_object('catalog_shape',(SELECT catalog_shape FROM checks)))::text
+FROM evidence;`;
 
 export function assertSemanticFingerprintQuery(source=SEMANTIC_FINGERPRINT_SQL){
-  for(const forbidden of [/relacl\s*::\s*text/i,/proacl\s*::\s*text/i])
+  for(const forbidden of [/relacl\s*::\s*text/i,/proacl\s*::\s*text/i,/acl_source/i])
     if(forbidden.test(source))throw Error('raw order-sensitive ACL text is forbidden');
   if(source.includes("acldefault('S'"))
     throw Error('uppercase S means FOREIGN SERVER, not SEQUENCE');
   for(const marker of ["acldefault('n'","acldefault('r'","acldefault('s'","acldefault('f'",
-    'aclexplode','acl_source',
+    'aclexplode',"component.key IN ('tables','views')",'jsonb_array_elements','jsonb_each(row.value)',
     "'schemas'","'tables'","'sequences'","'routines'",'component_stats',
     'octet_length(component.component_value::text)'])
     if(!source.includes(marker))throw Error('semantic fingerprint marker absent: '+marker);
@@ -283,13 +334,39 @@ export function assertSemanticFingerprintQuery(source=SEMANTIC_FINGERPRINT_SQL){
   return true;
 }
 
-export function assertAclOrderFixtureQuery(source=ACL_ORDER_FIXTURE_SQL){
-  for(const marker of ['forward_acl','reverse_acl','raw_check','aclexplode','ORDER BY pg_get_userbyid(a.grantor)',
-    'ctrl008-acl-order-fixture-ok','ctrl008-acl-order-fixture-failed'])
-    if(!source.includes(marker))throw Error('ACL-order fixture marker absent: '+marker);
-  if(!/forward_acl\.acl::text\s*<>\s*reverse_acl\.acl::text/.test(source))
-    throw Error('ACL-order fixture must prove opposite raw ordering');
+export function assertAclSemanticsFixtureQuery(source=ACL_SEMANTICS_FIXTURE_SQL){
+  for(const marker of ['catalog_inputs','null_default','explicit_default','explicit_empty',
+    "acldefault('r'",'forward_acl','reverse_acl','aclexplode','ORDER BY pg_get_userbyid(a.grantor)',
+    'default_equivalent','empty_distinct','raw_order_differs','order_normalized',
+    'CTRL008_ACL_SEMANTICS_V1'])
+    if(!source.includes(marker))throw Error('ACL-semantics fixture marker absent: '+marker);
+  if(!/SELECT acl::text FROM forward_acl\)<>\(SELECT acl::text FROM reverse_acl/.test(source))
+    throw Error('ACL-semantics fixture must prove opposite raw ordering');
+  if(!/acl IS NOT NULL AND cardinality\(acl\)=0/.test(source))
+    throw Error('ACL-semantics fixture must prove explicit-empty catalog shape');
   return true;
+}
+
+export function parseAclSemanticsFixture(output,{requireCatalogShape=true}={}){
+  const line=output.split(/\r?\n/).map(value=>value.trim())
+    .find(value=>value.startsWith('CTRL008_ACL_SEMANTICS_V1 '));
+  if(!line)throw Error('CTRL008 ACL-semantics fixture absent');
+  let parsed;try{parsed=JSON.parse(line.slice('CTRL008_ACL_SEMANTICS_V1 '.length));}
+  catch{throw Error('CTRL008 ACL-semantics fixture malformed');}
+  if(parsed?.version!==1||!/^[0-9a-f]{64}$/.test(parsed.digest??''))
+    throw Error('CTRL008 ACL-semantics fixture identity invalid');
+  const expected=['catalog_shape','default_equivalent','empty_distinct','raw_order_differs','order_normalized','normalized'];
+  const booleans=expected.filter(name=>!['normalized','catalog_shape'].includes(name));
+  const normalized=parsed.checks?.normalized;
+  if(JSON.stringify(Object.keys(parsed.checks??{}).sort())!==JSON.stringify(expected.sort())
+    ||booleans.some(name=>parsed.checks[name]!==true)
+    ||typeof parsed.checks.catalog_shape!=='boolean'
+    ||(requireCatalogShape&&parsed.checks.catalog_shape!==true)
+    ||JSON.stringify(Object.keys(normalized??{}).sort())!==JSON.stringify(
+      ['explicit_default','explicit_empty','forward','null_default','reverse'])
+    ||Object.values(normalized??{}).some(digest=>!/^[0-9a-f]{64}$/.test(digest)))
+    throw Error('CTRL008 ACL-semantics fixture failed');
+  return parsed;
 }
 
 export function parseSemanticFingerprint(output){
@@ -308,16 +385,40 @@ export function parseSemanticFingerprint(output){
     if(!/^[0-9a-f]{64}$/.test(item?.sha256??'')||!Number.isSafeInteger(item?.items)||item.items<0
       ||!Number.isSafeInteger(item?.bytes)||item.bytes<2)
       throw Error('CTRL008 semantic fingerprint component invalid: '+name);
+    if(name==='tables'||name==='views'){
+      if(!Array.isArray(item.rows)||item.rows.length!==item.items)
+        throw Error('CTRL008 semantic fingerprint row evidence invalid: '+name);
+      const identities=new Set();
+      for(const row of item.rows){
+        if(typeof row?.identity!=='string'||row.identity.length<1||row.identity.length>256
+          ||identities.has(row.identity)||!/^[0-9a-f]{64}$/.test(row.sha256??'')
+          ||!row.fields||Array.isArray(row.fields)||typeof row.fields!=='object')
+          throw Error('CTRL008 semantic fingerprint row invalid: '+name);
+        identities.add(row.identity);
+        const fields=Object.entries(row.fields);
+        if(fields.length<1||fields.length>32||fields.some(([field,digest])=>
+          !/^[a-z_]{1,32}$/.test(field)||!/^[0-9a-f]{64}$/.test(digest)))
+          throw Error('CTRL008 semantic fingerprint field invalid: '+name);
+      }
+    }else if('rows' in item)throw Error('CTRL008 semantic fingerprint unexpected row evidence: '+name);
   }
   return parsed;
 }
 
 const fingerprintEvidence=new Map();
+const aclFixtureEvidence=new Map();
 const fingerprint=(url)=>{
   assertSemanticFingerprintQuery();
   const parsed=parseSemanticFingerprint(psqlCommand(url,SEMANTIC_FINGERPRINT_SQL).stdout);
   fingerprintEvidence.set(url,parsed);
   return parsed.aggregate;
+};
+
+const verifyAclSemanticsFixture=(url,{requireCatalogShape=true}={})=>{
+  assertAclSemanticsFixtureQuery();
+  const parsed=parseAclSemanticsFixture(psqlCommand(url,ACL_SEMANTICS_FIXTURE_SQL).stdout,{requireCatalogShape});
+  aclFixtureEvidence.set(url,parsed);
+  return parsed.digest;
 };
 
 export function fingerprintMismatchDiagnostic(sourceEvidence,restoredEvidence){
@@ -327,7 +428,26 @@ export function fingerprintMismatchDiagnostic(sourceEvidence,restoredEvidence){
   const bounded=differences.slice(0,SEMANTIC_FINGERPRINT_COMPONENTS.length).map(name=>{
     const before=sourceEvidence?.components?.[name]??missing;
     const after=restoredEvidence?.components?.[name]??missing;
-    return `${name}:${before.sha256.slice(0,12)}/${before.items}/${before.bytes}->${after.sha256.slice(0,12)}/${after.items}/${after.bytes}`;
+    let detail=`${name}:${before.sha256.slice(0,12)}/${before.items}/${before.bytes}->${after.sha256.slice(0,12)}/${after.items}/${after.bytes}`;
+    if(name==='tables'||name==='views'){
+      const sourceRows=new Map((before.rows??[]).map(row=>[row.identity,row]));
+      const restoredRows=new Map((after.rows??[]).map(row=>[row.identity,row]));
+      const identities=[...new Set([...sourceRows.keys(),...restoredRows.keys()])].sort();
+      const rows=[];
+      for(const identity of identities){
+        const sourceRow=sourceRows.get(identity),restoredRow=restoredRows.get(identity);
+        if(sourceRow?.sha256===restoredRow?.sha256)continue;
+        const safeIdentity=identity.replace(/[^A-Za-z0-9_.]/g,'?').slice(0,256);
+        const fieldNames=[...new Set([
+          ...Object.keys(sourceRow?.fields??{}),...Object.keys(restoredRow?.fields??{})])].sort();
+        const fields=fieldNames.filter(field=>sourceRow?.fields?.[field]!==restoredRow?.fields?.[field])
+          .slice(0,32).map(field=>`${field}:${(sourceRow?.fields?.[field]??'missing').slice(0,12)}->${(restoredRow?.fields?.[field]??'missing').slice(0,12)}`);
+        rows.push(`${safeIdentity}{${fields.join('|')}}`);
+        if(rows.length>=16)break;
+      }
+      if(rows.length)detail+=` rows=${rows.join(';')}`;
+    }
+    return detail;
   }).join(',');
   return `CTRL008_FINGERPRINT_COMPONENT_MISMATCH count=${differences.length} ${bounded}`.slice(0,2048);
 }
@@ -352,6 +472,10 @@ const restoreFingerprint=(sourceUrl,restoreUrl)=>{
     run('psql',['-X','--set','ON_ERROR_STOP=1','--dbname',maintenance.toString(),'--command',
       `CREATE DATABASE "${database}"`]);
     run('pg_restore',['--exit-on-error','--dbname',restoreUrl,dump]);
+    const restoredAclFixture=verifyAclSemanticsFixture(restoreUrl,{requireCatalogShape:false});
+    const sourceAclFixture=aclFixtureEvidence.get(sourceUrl)?.digest;
+    if(!sourceAclFixture||restoredAclFixture!==sourceAclFixture)
+      throw Error(`CTRL008 ACL-semantics dump/restore mismatch ${sourceAclFixture??'missing'} ${restoredAclFixture}`);
     return fingerprint(restoreUrl);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 };
@@ -360,8 +484,9 @@ export async function main(){
   assertSessionHelperImports();
   const url=assertSafeTarget(process.env.TEST_DATABASE_URL??'',process.env);
   const restoreUrl=assertSafeAuxiliaryTarget(process.env.PREDECESSOR_TEST_DATABASE_URL??'',url,process.env);
-  assertAclOrderFixtureQuery();
-  marker(psqlCommand(url,ACL_ORDER_FIXTURE_SQL),'ctrl008-acl-order-fixture-ok');
+  assertAclSemanticsFixtureQuery();
+  psqlCommand(url,ACL_SEMANTICS_FIXTURE_SETUP_SQL);
+  verifyAclSemanticsFixture(url);
   const files={
     ctrl001:'db/migrations/001_build_control_ctrl001.sql',ctrl002:'db/migrations/002_build_control_program_dag.sql',
     ctrl003:'db/migrations/003_build_control_coordinator_safety.sql',ctrl004:'db/migrations/004_build_control_action_authority.sql',
