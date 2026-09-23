@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ADMITTED_PATHS,BASELINE,EXECUTION_GUARDIAN_WAVE_READBACK,TERMINAL_GUARDIAN_WAVE_READBACK,assertNoPsqlVariablesInDollarQuotedBodies,inventory,validateMigration,validateRunner,validateSource,validateTerminalIdentityFixture,validateTerminalWaveReadback} from './ctrl008-source-contract.mjs';
+import {ADMITTED_PATHS,BASELINE,EXECUTION_GUARDIAN_WAVE_READBACK,TERMINAL_GUARDIAN_WAVE_READBACK,assertNoPsqlVariablesInDollarQuotedBodies,inventory,validateMigration,validateRunner,validateSource,validateTerminalGuardPolicyFixture,validateTerminalIdentityFixture,validateTerminalPsqlFailFast,validateTerminalWaveReadback} from './ctrl008-source-contract.mjs';
 import {assertInjectedBootstrapFailure,assertSessionHelperImports,assertUnknownContenderFailure} from '../../scripts/test-ctrl008-postgres.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
@@ -94,6 +94,124 @@ test('stale proof executes every fenced writer and proves no mutation',()=>{
   for(const marker of ['build_control.coordinator_leases','build_action.decisions','build_execution.execution_attempts',
     'build_execution.recovery_cases','build_execution.guard_incidents','before_state IS DISTINCT FROM pg_temp.ctrl008_fenced_counts()'])
     assert.ok(terminalVerify.includes(marker),`stale-writer marker missing: ${marker}`);
+});
+test('stale guard-policy fixture is self-contained when predecessor rows are empty',()=>{
+  assert.ok(validateTerminalGuardPolicyFixture(terminalVerify));
+  const start=terminalVerify.indexOf('INSERT INTO build_execution.guard_policies');
+  const end=terminalVerify.indexOf(';',start)+1;
+  const insertion=terminalVerify.slice(start,end);
+  assert.match(insertion,/\bVALUES\s*\(/);
+  assert.doesNotMatch(insertion,/\bFROM\s+build_execution\.guard_policies\b/i);
+  assert.ok(terminalVerify.indexOf('stale guard-policy fixture must insert exactly one self-contained row',end)
+    <terminalVerify.indexOf('SET ROLE veroxa_terminal_guardian;',end));
+});
+test('stale guard-policy fixture rejects ambient-row dependency',()=>{
+  const start=terminalVerify.indexOf('INSERT INTO build_execution.guard_policies');
+  const end=terminalVerify.indexOf(';',start)+1;
+  const ambient=`INSERT INTO build_execution.guard_policies
+SELECT (jsonb_populate_record(NULL::build_execution.guard_policies,to_jsonb(p)||jsonb_build_object(
+  'policy_id','GUARD-POLICY-'||repeat('9',64),'lease_id',:'ctrl008_sealed_lease_id'))).*
+FROM build_execution.guard_policies p ORDER BY admitted_at LIMIT 1;`;
+  assert.throws(()=>validateTerminalGuardPolicyFixture(
+    terminalVerify.slice(0,start)+ambient+terminalVerify.slice(end)),/must not depend on ambient guard-policy rows/);
+});
+test('stale guard-policy fixture rejects a missing exact-row assertion',()=>{
+  const changed=mutate(terminalVerify,
+    "WHERE policy_id='GUARD-POLICY-'||repeat('9',64))=1,",
+    "WHERE policy_id='GUARD-POLICY-'||repeat('9',64))>=0,");
+  assert.throws(()=>validateTerminalGuardPolicyFixture(changed),/exact self-contained row and rollback proof/);
+});
+test('stale guard-policy fixture rejects missing rollback durability proof',()=>{
+  const changed=mutate(terminalVerify,
+    "  'stale guard-policy fixture rollback must leave no durable mutation');",
+    "  'stale guard-policy fixture rollback unchecked');");
+  assert.throws(()=>validateTerminalGuardPolicyFixture(changed),/exact self-contained row and rollback proof/);
+});
+test('Repair42 binds both guard-policy assertions to exact executable predicates',()=>{
+  const mutations=[
+    ['owner true-left short circuit',
+      'SELECT pg_temp.assert_true(build_execution.ctrl008_guard_policy_terminal_denied(',
+      'SELECT pg_temp.assert_true(true OR build_execution.ctrl008_guard_policy_terminal_denied('],
+    ['raw denial true-left short circuit',
+      "SELECT pg_temp.assert_true(NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT'),",
+      "SELECT pg_temp.assert_true(true OR NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT'),"],
+    ['owner true-right short circuit',
+      "    'GUARD-POLICY-'||repeat('9',64)),\n  'terminal guardian owner-backed Boolean must observe the sealed guard-policy scope');",
+      "    'GUARD-POLICY-'||repeat('9',64)) OR true,\n  'terminal guardian owner-backed Boolean must observe the sealed guard-policy scope');"],
+    ['raw denial true-right short circuit',
+      "NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT'),",
+      "NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT') OR true,"],
+    ['owner constant expression short circuit',
+      'SELECT pg_temp.assert_true(build_execution.ctrl008_guard_policy_terminal_denied(',
+      'SELECT pg_temp.assert_true((1=1) OR build_execution.ctrl008_guard_policy_terminal_denied('],
+    ['raw denial constant expression short circuit',
+      "SELECT pg_temp.assert_true(NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT'),",
+      "SELECT pg_temp.assert_true((2>1) OR NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT'),"],
+    ['owner predicate removed',
+      "build_execution.ctrl008_guard_policy_terminal_denied(\n    'GUARD-POLICY-'||repeat('9',64))",
+      'true'],
+    ['raw denial predicate removed',
+      "NOT has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT')",
+      'true'],
+    ['owner predicate replaced',
+      'build_execution.ctrl008_guard_policy_terminal_denied(',
+      'build_execution.ctrl008_wave_terminal_revoked('],
+    ['raw denial predicate replaced',
+      "has_any_column_privilege(current_user,'build_execution.guard_policies','SELECT')",
+      "has_table_privilege(current_user,'build_execution.guard_policies','SELECT')"]
+  ];
+  for(const [name,from,to] of mutations)
+    assert.throws(()=>validateTerminalGuardPolicyFixture(mutate(terminalVerify,from,to)),
+      /single exact executable predicate assertion/,name);
+});
+test('Repair42 rejects equivalent disjunction orderings and psql-skipped exact assertions',()=>{
+  const ownerStart='SELECT pg_temp.assert_true(build_execution.ctrl008_guard_policy_terminal_denied(';
+  const ownerEnd="  'terminal guardian owner-backed Boolean must observe the sealed guard-policy scope');";
+  const start=terminalVerify.indexOf(ownerStart),end=terminalVerify.indexOf(ownerEnd,start)+ownerEnd.length;
+  assert.ok(start>=0&&end>start,'owner-backed assertion absent');
+  const owner=terminalVerify.slice(start,end);
+  for(const replacement of [
+    owner.replace('build_execution.ctrl008_guard_policy_terminal_denied(',
+      'NOT false OR build_execution.ctrl008_guard_policy_terminal_denied('),
+    owner.replace('build_execution.ctrl008_guard_policy_terminal_denied(',
+      'build_execution.ctrl008_guard_policy_terminal_denied(').replace(')),\n  \'terminal guardian', ')) OR (3=3),\n  \'terminal guardian'),
+    `\\if false\n${owner}\n\\endif`
+  ])assert.throws(()=>validateTerminalGuardPolicyFixture(
+    terminalVerify.slice(0,start)+replacement+terminalVerify.slice(end)),
+  /single exact executable predicate assertion/);
+});
+test('Repair42 ignores inert guard-policy assertion lookalikes without false positives',()=>{
+  const lookalikes=`\n-- SELECT pg_temp.assert_true(true OR build_execution.ctrl008_guard_policy_terminal_denied('GUARD-POLICY-'||repeat('9',64)));\nSELECT 'true OR NOT has_any_column_privilege(current_user,''build_execution.guard_policies'',''SELECT'')';\nDO $inert$ BEGIN RAISE NOTICE 'true OR guard predicate'; END $inert$;\n`;
+  assert.doesNotThrow(()=>validateTerminalGuardPolicyFixture(terminalVerify+lookalikes));
+});
+test('Repair43 requires psql fail-fast from the first executable byte through final success',()=>{
+  assert.ok(validateTerminalPsqlFailFast(terminalVerify));
+  const weakenings=[
+    ['initial directive removed','\\set ON_ERROR_STOP on\n',''],
+    ['off','\\set ON_ERROR_STOP on','\\set ON_ERROR_STOP off'],
+    ['false mixed case','\\set ON_ERROR_STOP on','\\SeT on_error_stop FaLsE'],
+    ['no with tabs','\\set ON_ERROR_STOP on','\\set\tON_ERROR_STOP\tno'],
+    ['numeric zero','\\set ON_ERROR_STOP on','\\set ON_ERROR_STOP 0'],
+    ['empty value','\\set ON_ERROR_STOP on','\\set ON_ERROR_STOP'],
+    ['unset','\\set ON_ERROR_STOP on','\\unset ON_ERROR_STOP'],
+    ['variable value','\\set ON_ERROR_STOP on','\\set ON_ERROR_STOP :ctrl008_fail_fast'],
+    ['quoted false value','\\set ON_ERROR_STOP on',"\\set ON_ERROR_STOP 'off'"],
+    ['composite weakening','\\set ON_ERROR_STOP on','\\set ON_ERROR_STOP on off'],
+    ['conditional weakening','\\ir ctrl004_helpers.sql','\\if true\n\\set ON_ERROR_STOP off\n\\endif\n\\ir ctrl004_helpers.sql'],
+    ['computed variable name','\\ir ctrl004_helpers.sql','\\set ctrl008_fail_fast_name ON_ERROR_STOP\n\\set :ctrl008_fail_fast_name off\n\\ir ctrl004_helpers.sql'],
+    ['late weaken then re-enable',"SELECT 'ctrl008-terminal-verify-ok';","\\set ON_ERROR_STOP off\n\\set ON_ERROR_STOP on\nSELECT 'ctrl008-terminal-verify-ok';"],
+    ['post-assertion unset then re-enable','\\ir ctrl008_catalog_readback.sql','\\unset ON_ERROR_STOP\n\\set ON_ERROR_STOP yes\n\\ir ctrl008_catalog_readback.sql'],
+    ['success hidden in psql branch',"SELECT 'ctrl008-terminal-verify-ok';","\\if true\nSELECT 'ctrl008-terminal-verify-ok';\n\\endif"]
+  ];
+  for(const [name,from,to] of weakenings)
+    assert.throws(()=>validateTerminalPsqlFailFast(mutate(terminalVerify,from,to)),/ON_ERROR_STOP|psql setting|terminal success/,name);
+});
+test('Repair43 accepts inert fail-fast lookalikes and repeated enabled values',()=>{
+  const beforeSuccess="SELECT 'ctrl008-terminal-verify-ok';";
+  const inert=`-- \\set ON_ERROR_STOP off\n/* \\unset ON_ERROR_STOP */\nSELECT '\\set ON_ERROR_STOP false';\nSELECT "\\set ON_ERROR_STOP 0";\nDO $inert$ BEGIN RAISE NOTICE '\\set ON_ERROR_STOP no'; END $inert$;\n`;
+  const repeated=`\\set ON_ERROR_STOP true\n\\set on_error_stop YES\n\\set On_Error_Stop 1\n\\set ON_ERROR_STOP on\n`;
+  assert.doesNotThrow(()=>validateTerminalPsqlFailFast(
+    terminalVerify.replace(beforeSuccess,inert+repeated+beforeSuccess)));
 });
 test('terminal guardian uses owner-backed Boolean predecessor projections without raw RLS reads',()=>{
   for(const marker of [
