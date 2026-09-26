@@ -1,6 +1,6 @@
 # ARCH-IDENTITY — canonical Product identity
 
-Status: source candidate; independent acceptance pending.
+Artifact status: implemented source contract. Live publication, review, acceptance, and successor state are deliberately not projected into this file; [GitHub issue #126](https://github.com/farazmunirgohar-vxa/Veroxa-2.2/issues/126) is the authoritative lifecycle record.
 
 ## Contract
 
@@ -20,3 +20,8 @@ Errors expose only stable bounded codes. Authority projections contain hashed pr
 
 The implementation uses only the Node.js cryptographic hash primitive. Authentication proof is delegated to the constructor-injected trusted verifier so this layer does not hold signing material or connect to an external system. Tests use synthetic identifiers and a deterministic verifier.
 
+## Publication evidence and effect fence
+
+Draft PR #127 published the reviewed source at commit `1a32e332b01acaac462ccfd95fc4808b23b3493d` and tree `593587b9b6764398fa7f83342c4c0c35a5b2e52e`. That pull-request event created installed-app check run `107371517666` (`Supabase Preview`), completed with conclusion `skipped`; its summary records that preview branch creation is disabled. Actions runs and commit statuses were both zero. The skipped check is an external metadata write, not evidence that a database or preview runtime ran. It is preserved as consumed evidence.
+
+The narrow transport fence for a reviewed metadata repair is a new private branch-only commit with no pull-request event and no installed-app configuration change. Readback must cover the Checks API, Actions, commit statuses, branch, commit, tree, parent, and every file identity. Any provider check or any uncertain effect blocks acceptance. This fence addresses the observed PR #127 effect and does not broaden publication, runtime, database, deployment, merge, credential, customer, production, spending, or configuration authority.

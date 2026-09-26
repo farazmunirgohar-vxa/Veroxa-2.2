@@ -2,11 +2,13 @@
   "schema": "VEROXA_PRODUCT_SOURCE_TASK/v1",
   "task": "G2-001",
   "contract": "ARCH-IDENTITY",
-  "status": "SOURCE_CANDIDATE_AWAITING_INDEPENDENT_REVIEW",
+  "artifact_status": "IMPLEMENTED_SOURCE_CONTRACT",
   "dependency": null,
   "outcome": "Canonical dependency-free Product identity records and deterministic fail-closed authority derivation without scope binding.",
   "authority": {
     "issue": 126,
+    "issue_url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/issues/126",
+    "live_lifecycle_authority": "GITHUB_ISSUE",
     "operations_manual_sha256": "09f712cda4e8886da05777f76507a8460cf0c8af9e88bf40b6e4532a821ca97c",
     "governing_amendment": "issue-9-2026-09-13"
   },
@@ -30,8 +32,48 @@
     "positive and adversarial synthetic regressions including lexical lookalikes",
     "two clean exact-candidate rounds before independent review"
   ],
-  "publication": "LOCKED",
-  "runtime": "LOCAL_SYNTHETIC_ONLY",
-  "acceptance": "PENDING_FRESH_INDEPENDENT_REVIEW"
+  "execution_boundary": {
+    "runtime": "LOCAL_SYNTHETIC_REFERENCE",
+    "implementation_external_writes": "NOT_EXPOSED"
+  },
+  "publication_evidence": {
+    "transport": "DRAFT_PULL_REQUEST",
+    "pull_request": 127,
+    "source_commit": "1a32e332b01acaac462ccfd95fc4808b23b3493d",
+    "source_tree": "593587b9b6764398fa7f83342c4c0c35a5b2e52e",
+    "observed_check_run": {
+      "id": 107371517666,
+      "name": "Supabase Preview",
+      "status": "completed",
+      "conclusion": "skipped",
+      "completed_at": "2026-09-23T20:37:01Z",
+      "summary": "Preview branch creation is disabled.",
+      "classification": "INSTALLED_APP_CHECK_WRITE_WITHOUT_DATABASE_OR_PREVIEW_RUNTIME"
+    },
+    "observation_scope": "PR_127_POST_PUBLICATION_ACCEPTANCE_REVIEW",
+    "actions_runs_at_review": 0,
+    "commit_statuses_at_review": 0,
+    "effect_statement": "The skipped installed-app check is a recorded external metadata write; it is not evidence of a database or preview runtime."
+  },
+  "publication_fence": {
+    "reason": "PR #127 demonstrated that a pull-request event can create an installed-app check.",
+    "transport": "PRIVATE_BRANCH_ONLY_COMMIT_NO_PR_EVENT",
+    "update_or_open_pull_request": false,
+    "alter_installed_app_configuration": false,
+    "required_readback": [
+      "checks_api",
+      "actions",
+      "commit_statuses",
+      "branch",
+      "commit",
+      "tree",
+      "parent",
+      "all_files"
+    ],
+    "blocking_conditions": [
+      "ANY_PROVIDER_CHECK",
+      "ANY_UNCERTAIN_EFFECT"
+    ]
+  },
+  "repository_metadata_policy": "Only stable source facts and policies are stored here; issue #126 is authoritative for live lifecycle state."
 }
-
