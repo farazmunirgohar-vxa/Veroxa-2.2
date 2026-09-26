@@ -12,7 +12,8 @@ import {
 } from '../../product-os/identity/index.mjs';
 import {
   ADMITTED_PATHS, PREDECESSOR, inventory, validateInventory,
-  validateContractMetadata, validateExecutableSurface, validateGenericity, validateSource, validateTaskRecord
+  matchesConditionalAmendmentCheck, matchesObservedSkippedCheckException, validateContractMetadata, validateExecutableSurface,
+  validateGenericity, validateSource, validateTaskRecord
 } from './g2-001-source-contract.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -198,13 +199,104 @@ test('task metadata enforces the narrow branch-only publication and effect fence
   assert.equal(task.publication_fence.transport, 'PRIVATE_BRANCH_ONLY_COMMIT_NO_PR_EVENT');
   assert.equal(task.publication_fence.update_or_open_pull_request, false);
   assert.equal(task.publication_fence.alter_installed_app_configuration, false);
-  assert.deepEqual(task.publication_fence.blocking_conditions, ['ANY_PROVIDER_CHECK', 'ANY_UNCERTAIN_EFFECT']);
+  assert.deepEqual(task.publication_fence.blocking_conditions, ['ANY_PROVIDER_CHECK_EXCEPT_EXACT_OBSERVED_OR_ONE_CONDITIONAL_SKIPPED_RUN', 'ANY_UNCERTAIN_EFFECT']);
   assert.deepEqual(task.publication_fence.required_readback, [
-    'checks_api', 'actions', 'commit_statuses', 'branch', 'commit', 'tree', 'parent', 'all_files'
+    'checks_api', 'actions', 'commit_statuses', 'branch', 'commit', 'tree', 'parent', 'all_files', 'supabase_branches'
   ]);
   const weakened = clone(task);
   weakened.publication_fence.blocking_conditions = ['ANY_UNCERTAIN_EFFECT'];
   assert.throws(() => validateTaskRecord(weakened), /G2_TASK_PUBLICATION_FENCE/);
+});
+
+test('Repair35 exception matches only the observed skipped metadata check readback', () => {
+  const task = taskRecord();
+  const readback = {
+    commit: 'c7fad6486e432b64251bdc5bc76526fd3fbcb491',
+    checks: [{id: 108470246511, name: 'Supabase Preview', app_id: 330661,
+      status: 'completed', conclusion: 'skipped', suite_id: 98207332058,
+      summary: 'This git branch is not associated with any Supabase Branch. You can open a PR to create a new branch.'}],
+    actions_runs: 0, commit_statuses: 0, supabase_project_id: 'deahvxuvootrnqjgggvu',
+    associated_preview_branch: false, preview_project_status: 'INACTIVE', uncertain_effect: false
+  };
+  assert.equal(matchesObservedSkippedCheckException(task, readback), true);
+  const changes = [
+    value => { value.commit = '1a32e332b01acaac462ccfd95fc4808b23b3493d'; },
+    value => { value.checks = []; },
+    value => { value.checks.push({...value.checks[0], id: 108470246512}); },
+    value => { value.checks[0].id = 107371517666; },
+    value => { value.checks[0].status = 'in_progress'; },
+    value => { value.checks[0].conclusion = 'success'; },
+    value => { value.checks[0].conclusion = 'failure'; },
+    value => { value.checks[0].conclusion = null; },
+    value => { value.checks[0].app_id = 0; },
+    value => { value.checks[0].summary = 'Preview database created.'; },
+    value => { value.actions_runs = 1; },
+    value => { value.commit_statuses = 1; },
+    value => { value.associated_preview_branch = true; },
+    value => { value.preview_project_status = 'ACTIVE'; },
+    value => { value.uncertain_effect = true; },
+    value => { delete value.uncertain_effect; }
+  ];
+  for (const mutate of changes) {
+    const altered = clone(readback);
+    mutate(altered);
+    assert.equal(matchesObservedSkippedCheckException(task, altered), false);
+  }
+  for (const mutate of [
+    value => { value.check_run_id++; },
+    value => { value.status = 'pending'; },
+    value => { value.conclusion = 'success'; },
+    value => { value.associated_preview_branch = true; },
+    value => { value.governing_decision = 'issue-9'; }
+  ]) {
+    rejectsTaskMutation(value => mutate(value.publication_fence.observed_skipped_check_exception), /G2_TASK_PUBLICATION_FENCE/);
+  }
+});
+
+test('one branch-only child commit conditionally permits no check or one completed skipped metadata check', () => {
+  const task = taskRecord();
+  const readback = {
+    branch: 'source/g2-001-repair35-20260926',
+    parent: 'c7fad6486e432b64251bdc5bc76526fd3fbcb491',
+    commit: 'a'.repeat(40),
+    checks: [{id: 108470246512, name: 'Supabase Preview', app_id: 330661,
+      status: 'completed', conclusion: 'skipped',
+      summary: 'This git branch is not associated with any Supabase Branch. You can open a PR to create a new branch.'}],
+    actions_runs: 0, commit_statuses: 0, supabase_project_id: 'deahvxuvootrnqjgggvu',
+    associated_preview_branch: false, preview_project_status: 'INACTIVE',
+    preview_runtime: false, migration: false, uncertain_effect: false
+  };
+  assert.equal(matchesConditionalAmendmentCheck(task, readback), true);
+  assert.equal(matchesConditionalAmendmentCheck(task, {...readback, checks: []}), true);
+  const changes = [
+    value => { value.branch = 'main'; },
+    value => { value.parent = 'b'.repeat(40); },
+    value => { value.commit = value.parent; },
+    value => { value.checks.push({...value.checks[0], id: 108470246513}); },
+    value => { value.checks[0].id = 108470246511; },
+    value => { value.checks[0].name = 'Other check'; },
+    value => { value.checks[0].app_id = 0; },
+    value => { value.checks[0].status = 'in_progress'; },
+    value => { value.checks[0].conclusion = 'success'; },
+    value => { value.checks[0].conclusion = 'failure'; },
+    value => { value.checks[0].summary = 'Preview branch created'; },
+    value => { value.actions_runs = 1; },
+    value => { value.commit_statuses = 1; },
+    value => { value.associated_preview_branch = true; },
+    value => { value.preview_project_status = 'ACTIVE'; },
+    value => { value.preview_runtime = true; },
+    value => { value.migration = true; },
+    value => { value.uncertain_effect = true; },
+    value => { delete value.uncertain_effect; }
+  ];
+  for (const mutate of changes) {
+    const altered = clone(readback);
+    mutate(altered);
+    assert.equal(matchesConditionalAmendmentCheck(task, altered), false);
+  }
+  rejectsTaskMutation(value => {
+    value.publication_fence.conditional_amendment_check_exception.maximum_new_checks = 2;
+  }, /G2_TASK_PUBLICATION_FENCE/);
 });
 
 test('task metadata rejects a contradicted published source tree', () => {

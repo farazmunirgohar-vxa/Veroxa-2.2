@@ -68,12 +68,43 @@
       "commit",
       "tree",
       "parent",
-      "all_files"
+      "all_files",
+      "supabase_branches"
     ],
     "blocking_conditions": [
-      "ANY_PROVIDER_CHECK",
+      "ANY_PROVIDER_CHECK_EXCEPT_EXACT_OBSERVED_OR_ONE_CONDITIONAL_SKIPPED_RUN",
       "ANY_UNCERTAIN_EFFECT"
-    ]
+    ],
+    "conditional_amendment_check_exception": {
+      "base_commit": "c7fad6486e432b64251bdc5bc76526fd3fbcb491",
+      "branch": "source/g2-001-repair35-20260926",
+      "maximum_new_checks": 1,
+      "check_name": "Supabase Preview",
+      "app_id": 330661,
+      "status": "completed",
+      "conclusion": "skipped",
+      "summary": "This git branch is not associated with any Supabase Branch. You can open a PR to create a new branch.",
+      "supabase_project_id": "deahvxuvootrnqjgggvu",
+      "governing_decision": "issue-126-comment-5850153264",
+      "condition": "One branch-only child commit of base_commit; exact GitHub and Supabase readback, zero Actions/statuses, no associated preview branch or provider runtime/migration, no uncertain effect, and fresh independent review. Any different or additional check blocks."
+    },
+    "observed_skipped_check_exception": {
+      "source_commit": "c7fad6486e432b64251bdc5bc76526fd3fbcb491",
+      "check_run_id": 108470246511,
+      "check_name": "Supabase Preview",
+      "app_id": 330661,
+      "status": "completed",
+      "conclusion": "skipped",
+      "check_suite_id": 98207332058,
+      "summary": "This git branch is not associated with any Supabase Branch. You can open a PR to create a new branch.",
+      "actions_runs": 0,
+      "commit_statuses": 0,
+      "supabase_project_id": "deahvxuvootrnqjgggvu",
+      "associated_preview_branch": false,
+      "preview_project_status": "INACTIVE",
+      "governing_decision": "issue-126-comment-5849840811",
+      "condition": "Exact GitHub and Supabase readback plus fresh independent review; any new or uncertain effect blocks. This records one installed-app metadata write and does not establish absence of every internal provider effect."
+    }
   },
   "repository_metadata_policy": "Only stable source facts and policies are stored here; issue #126 is authoritative for live lifecycle state."
 }

@@ -3509,8 +3509,81 @@ const ACCEPTANCE_COVERAGE = Object.freeze([
 ]);
 
 const REQUIRED_READBACK = Object.freeze([
-  'checks_api', 'actions', 'commit_statuses', 'branch', 'commit', 'tree', 'parent', 'all_files'
+  'checks_api', 'actions', 'commit_statuses', 'branch', 'commit', 'tree', 'parent', 'all_files', 'supabase_branches'
 ]);
+
+const OBSERVED_SKIPPED_CHECK_EXCEPTION = Object.freeze({
+  source_commit: 'c7fad6486e432b64251bdc5bc76526fd3fbcb491',
+  check_run_id: 108470246511,
+  check_name: 'Supabase Preview',
+  app_id: 330661,
+  status: 'completed',
+  conclusion: 'skipped',
+  check_suite_id: 98207332058,
+  summary: 'This git branch is not associated with any Supabase Branch. You can open a PR to create a new branch.',
+  actions_runs: 0,
+  commit_statuses: 0,
+  supabase_project_id: 'deahvxuvootrnqjgggvu',
+  associated_preview_branch: false,
+  preview_project_status: 'INACTIVE',
+  governing_decision: 'issue-126-comment-5849840811',
+  condition: 'Exact GitHub and Supabase readback plus fresh independent review; any new or uncertain effect blocks. This records one installed-app metadata write and does not establish absence of every internal provider effect.'
+});
+
+const CONDITIONAL_AMENDMENT_CHECK_EXCEPTION = Object.freeze({
+  base_commit: 'c7fad6486e432b64251bdc5bc76526fd3fbcb491',
+  branch: 'source/g2-001-repair35-20260926',
+  maximum_new_checks: 1,
+  check_name: 'Supabase Preview',
+  app_id: 330661,
+  status: 'completed',
+  conclusion: 'skipped',
+  summary: 'This git branch is not associated with any Supabase Branch. You can open a PR to create a new branch.',
+  supabase_project_id: 'deahvxuvootrnqjgggvu',
+  governing_decision: 'issue-126-comment-5850153264',
+  condition: 'One branch-only child commit of base_commit; exact GitHub and Supabase readback, zero Actions/statuses, no associated preview branch or provider runtime/migration, no uncertain effect, and fresh independent review. Any different or additional check blocks.'
+});
+
+// Classifies supplied facts only. An independent reviewer must establish their provenance.
+export function matchesConditionalAmendmentCheck(task, readback) {
+  validateTaskRecord(task);
+  const expected = task.publication_fence.conditional_amendment_check_exception;
+  const checks = readback?.checks;
+  if (readback?.branch !== expected.branch || readback.parent !== expected.base_commit
+    || typeof readback.commit !== 'string' || !/^[a-f0-9]{40}$/.test(readback.commit)
+    || readback.commit === expected.base_commit || !Array.isArray(checks)
+    || checks.length > expected.maximum_new_checks
+    || readback.actions_runs !== 0 || readback.commit_statuses !== 0
+    || readback.supabase_project_id !== expected.supabase_project_id
+    || readback.associated_preview_branch !== false
+    || readback.preview_project_status !== 'INACTIVE'
+    || readback.preview_runtime !== false || readback.migration !== false
+    || readback.uncertain_effect !== false) return false;
+  if (checks.length === 0) return true;
+  const check = checks[0];
+  return Number.isSafeInteger(check?.id) && check.id !== 108470246511
+    && check.name === expected.check_name && check.app_id === expected.app_id
+    && check.status === expected.status && check.conclusion === expected.conclusion
+    && check.summary === expected.summary;
+}
+
+// This classifies supplied readback facts only; independent review must verify their provenance.
+export function matchesObservedSkippedCheckException(task, readback) {
+  validateTaskRecord(task);
+  const expected = task.publication_fence.observed_skipped_check_exception;
+  const checks = readback?.checks;
+  if (readback?.commit !== expected.source_commit || !Array.isArray(checks) || checks.length !== 1
+    || readback.actions_runs !== 0 || readback.commit_statuses !== 0
+    || readback.supabase_project_id !== expected.supabase_project_id
+    || readback.associated_preview_branch !== false
+    || readback.preview_project_status !== 'INACTIVE'
+    || readback.uncertain_effect !== false) return false;
+  const check = checks[0];
+  return check?.id === expected.check_run_id && check?.name === expected.check_name
+    && check?.app_id === expected.app_id && check?.status === expected.status
+    && check?.conclusion === expected.conclusion && check?.suite_id === expected.check_suite_id
+    && check?.summary === expected.summary;
+}
 
 const exactArray = (actual, expected, code) => {
   if (!Array.isArray(actual) || actual.length !== expected.length
@@ -3577,13 +3650,20 @@ export function validateTaskRecord(task) {
   const fence = task.publication_fence;
   exactKeys(fence, [
     'reason', 'transport', 'update_or_open_pull_request', 'alter_installed_app_configuration',
-    'required_readback', 'blocking_conditions'
+    'required_readback', 'blocking_conditions', 'observed_skipped_check_exception',
+    'conditional_amendment_check_exception'
   ], 'G2_TASK_PUBLICATION_FENCE_KEYS');
+  exactKeys(fence?.observed_skipped_check_exception,
+    Object.keys(OBSERVED_SKIPPED_CHECK_EXCEPTION), 'G2_TASK_SKIPPED_CHECK_EXCEPTION_KEYS');
+  exactKeys(fence?.conditional_amendment_check_exception,
+    Object.keys(CONDITIONAL_AMENDMENT_CHECK_EXCEPTION), 'G2_TASK_CONDITIONAL_CHECK_EXCEPTION_KEYS');
   if (fence?.transport !== 'PRIVATE_BRANCH_ONLY_COMMIT_NO_PR_EVENT'
     || fence?.reason !== 'PR #127 demonstrated that a pull-request event can create an installed-app check.'
     || fence?.update_or_open_pull_request !== false || fence?.alter_installed_app_configuration !== false
     || JSON.stringify(fence?.required_readback) !== JSON.stringify(REQUIRED_READBACK)
-    || JSON.stringify(fence?.blocking_conditions) !== JSON.stringify(['ANY_PROVIDER_CHECK', 'ANY_UNCERTAIN_EFFECT'])) {
+    || JSON.stringify(fence?.blocking_conditions) !== JSON.stringify(['ANY_PROVIDER_CHECK_EXCEPT_EXACT_OBSERVED_OR_ONE_CONDITIONAL_SKIPPED_RUN', 'ANY_UNCERTAIN_EFFECT'])
+    || JSON.stringify(fence?.observed_skipped_check_exception) !== JSON.stringify(OBSERVED_SKIPPED_CHECK_EXCEPTION)
+    || JSON.stringify(fence?.conditional_amendment_check_exception) !== JSON.stringify(CONDITIONAL_AMENDMENT_CHECK_EXCEPTION)) {
     throw Error('G2_TASK_PUBLICATION_FENCE');
   }
   if (task.repository_metadata_policy !== 'Only stable source facts and policies are stored here; issue #126 is authoritative for live lifecycle state.') {
@@ -3602,9 +3682,12 @@ export function validateContractMetadata(source) {
     /preview branch creation is disabled/,
     /external metadata write, not evidence that a database or preview runtime ran/,
     /preserved as consumed evidence/,
-    /new private branch-only commit with no pull-request event and no installed-app configuration change/,
-    /Readback must cover the Checks API, Actions, commit statuses, branch, commit, tree, parent, and every file identity/,
-    /Any provider check or any uncertain effect blocks acceptance/
+    /one new private branch-only child commit of `c7fad6486e432b64251bdc5bc76526fd3fbcb491` on `source\/g2-001-repair35-20260926`, with no pull-request event and no installed-app configuration change/,
+    /Readback must cover the Checks API, Actions, commit statuses, branch, commit, tree, parent, every file identity, and Supabase branches/,
+    /Any provider check or any uncertain effect blocks acceptance, except the already observed `Supabase Preview` check run `108470246511` on Repair35 commit `c7fad6486e432b64251bdc5bc76526fd3fbcb491`/,
+    /exact GitHub and Supabase readback and fresh independent review confirm its `completed\/skipped` conclusion/,
+    /Issue #126 comment `5850153264` also conditionally permits at most one new `Supabase Preview` check on that single child commit/,
+    /A pending, successful, failed, unknown, different, or additional provider check blocks/
   ];
   if (requirements.some(pattern => !pattern.test(source))) throw Error('G2_CONTRACT_METADATA');
   const competingAuthority = /(?:issue|record)\s*#?\s*(\d+)[^\n.]{0,100}\bis\s+(?:the\s+)?authoritative(?:\s+live)?\s+lifecycle/ig;
