@@ -1,0 +1,14 @@
+{
+  "schema": "VEROXA_PRODUCT_SOURCE_TASK/v1",
+  "task": "G2-002",
+  "contract": "ARCH-TENANT",
+  "phase": "SOURCE_REFERENCE",
+  "authoritative_issue": 128,
+  "predecessor_commit": "9794d5e09c1fa6d4f17aebf2896d141aa073c2e2",
+  "predecessor_tree": "c8aec1e059a9fd61bec9a59ab9d6bbeb69624be5",
+  "predecessor_files": 421,
+  "external_effects": "NONE",
+  "acceptance": "SOURCE_ONLY_NOT_RUNTIME",
+  "runtime_evidence": "NOT_RUN",
+  "next_gate": "SEPARATELY_AUTHORIZED_DISPOSABLE_RLS_GRANT_FUNCTION_STORAGE_API_PROOF"
+}
