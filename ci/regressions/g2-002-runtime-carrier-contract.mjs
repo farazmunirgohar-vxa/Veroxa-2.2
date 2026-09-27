@@ -1,0 +1,113 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {inventory,treeFor} from './g2-002-source-contract.mjs';
+import {candidateManifestJsonl} from './g2-002-runtime-source-contract.mjs';
+
+export const BASE_FILES = 440;
+export const BASE_TREE = 'c4b78e55aae69109ddda744502882efa8918285f';
+export const BASE_MANIFEST = '64928ebc094f5adc84ce157846b620233c504b3f754c74ebe025c54c24c40679';
+export const EXPECTED_FILES = 446;
+export const ACTIVATION_PATH = '.g2-002-runtime-activation.json';
+export const CARRIER_PATHS = Object.freeze([
+  '.github/workflows/g2-002-runtime.yml',
+  'ci/regressions/g2-002-runtime-carrier-contract.mjs',
+  'ci/regressions/g2-002-runtime-carrier-tests.mjs',
+  'docs/contracts/G2-002-RUNTIME-CARRIER.md',
+  'scripts/test-g2-002-postgres-live.mjs',
+  'supabase/bootstrap/g2_002_disposable_bootstrap.sql'
+].sort((a,b)=>Buffer.compare(Buffer.from(a),Buffer.from(b))));
+
+const EXACT_FILE_SHA256 = Object.freeze({
+  '.github/workflows/g2-002-runtime.yml':'34d9bbb8b20314ae05413840a19b849ba9b3286132a1066fb56c644d38e63850',
+  'ci/regressions/g2-002-runtime-carrier-tests.mjs':'60f23039a4754ecb12fb08a406ad70217bbc013f92facb70ed7e5fca15c1ffe2',
+  'docs/contracts/G2-002-RUNTIME-CARRIER.md':'2e2b7da25190458c7165a47f375be068e8e9cdcb604b8a5b5f18abe0f8a22d1a',
+  'scripts/test-g2-002-postgres-live.mjs':'c34fd05af1f0e41e36635806ef38be8241aa16aa74fdb52467fdae7a229c72aa',
+  'supabase/bootstrap/g2_002_disposable_bootstrap.sql':'be2215b0338d8fe8dc14fa5c86cc7c490a40c183ba534eec3efbc32ac15ac6cd'
+});
+export const SELF_CANONICAL_SHA256 = '875a7971c1c4e60e97dc24a976ac47afbe84f9daab55abb316c057670e01ce58';
+
+const sha256=value=>crypto.createHash('sha256').update(value).digest('hex');
+const canonicalSelf=source=>source
+  .replace(/const EXACT_FILE_SHA256 = Object\.freeze\(\{[\s\S]*?\n\}\);/,"const EXACT_FILE_SHA256 = Object.freeze({NORMALIZED:true});")
+  .replace(/export const SELF_CANONICAL_SHA256 = '[0-9a-f]{64}';/,"export const SELF_CANONICAL_SHA256 = 'NORMALIZED';");
+const requireText=(value,need,code)=>{for(const item of need)if(!value.includes(item))throw Error(`${code}:${item}`);};
+const rejectText=(value,bad,code)=>{for(const item of bad)if(value.includes(item))throw Error(`${code}:${item}`);};
+
+function validateWorkflow(source){
+  requireText(source,[
+    "branches:\n      - runtime/g2-002-disposable-proof-20260927",
+    "paths:\n      - .g2-002-runtime-activation.json",
+    "contents: read\n  issues: read\n  actions: read",
+    'group: g2-002-disposable-runtime-proof-20260927','cancel-in-progress: false',
+    "github.run_attempt == 1",'runs-on: ubuntu-24.04','timeout-minutes: 12',
+    'postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4',
+    'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683','persist-credentials: false','fetch-depth: 2',
+    'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020','node-version: 24.19.0',
+    'G2_002_SERVICE_CONTAINER_ID: ${{ job.services.postgres.id }}','GITHUB_TOKEN: ${{ github.token }}',
+    'run: node scripts/test-g2-002-postgres-live.mjs'
+  ],'G2_002_WORKFLOW_REQUIRED');
+  rejectText(source,['workflow_dispatch:','pull_request:','schedule:','workflow_call:','secrets.','write','upload-artifact','continue-on-error: true'],'G2_002_WORKFLOW_FORBIDDEN');
+  if((source.match(/^  push:$/gm)||[]).length!==1||(source.match(/^jobs:$/gm)||[]).length!==1)throw Error('G2_002_WORKFLOW_SHAPE');
+}
+
+function validateBootstrap(source){
+  requireText(source,[
+    'g2_002_disposable_destination_occupied','create role anon','create role authenticated',
+    'nologin nosuperuser nocreatedb nocreaterole noinherit noreplication nobypassrls',
+    'create schema storage authorization postgres','create table storage.buckets','create table storage.objects',
+    'alter table storage.objects owner to postgres','enable row level security','force row level security',
+    'revoke all on storage.objects from public, anon','grant select, insert, update, delete on storage.objects to authenticated'
+  ],'G2_002_BOOTSTRAP_REQUIRED');
+  rejectText(source,[' superuser',' createrole',' createdb',' login ','grant all','authorization authenticated'],'G2_002_BOOTSTRAP_FORBIDDEN');
+  if(!source.startsWith('\\set ON_ERROR_STOP on\nbegin;')||!source.trimEnd().endsWith('commit;'))throw Error('G2_002_BOOTSTRAP_TRANSACTION');
+}
+
+function validateRunner(source){
+  requireText(source,[
+    "ACTIVATION_PATH = '.g2-002-runtime-activation.json'",'GITHUB_RUN_ATTEMPT',
+    "'/node/24.19.0/x64/bin/node'",'NODE_BYTES = 125989464','NODE_SHA256 =',
+    'validateCommentReadback','validateRunList','total_count !== 1',"run.status !== 'in_progress'",'run.run_attempt !== 1',
+    '/issues/comments/${commentId}','/actions/workflows/g2-002-runtime.yml/runs?head_sha=${head}&per_page=100',
+    "evidence.github_reads!==2",'/usr/bin/docker',"'/usr/local/bin/psql'","'--no-psqlrc'","'ON_ERROR_STOP=1'",
+    "sql(container,'fresh-instance'", "sql(container,'bootstrap'", "sql(container,'migration'", "sql(container,'proof'",
+    "sql(container,'post-proof-catalog-role-rls-readback'", "sql(container,'cleanup'",'SOURCE_ONLY_SERVER_IDENTITY_REQUIRED'
+  ],'G2_002_RUNNER_REQUIRED');
+  rejectText(source,['process.env.PGHOST','console.log(process.env)','execSync(','shell:true','curl ','fetch('],'G2_002_RUNNER_FORBIDDEN');
+  if((source.match(/await httpsJson\(/g)||[]).length!==2)throw Error('G2_002_RUNNER_NETWORK_CALLS');
+}
+
+function validateDocumentation(source){
+  requireText(source,['Status: inert reviewed source only','SQL execution proof','has not run SQL','published a branch','activated a workflow',
+    'helper-generated `GITHUB_COMMENT_READBACK/v2`','must not contain any digest of its own','No artifacts','G2-002 acceptance'],'G2_002_DOC_REQUIRED');
+}
+
+export function validateCarrierSource(root,options={}){
+  const all=inventory(root);
+  const activation=all.find(row=>row.path===ACTIVATION_PATH);
+  if(Boolean(activation)!==Boolean(options.activation))throw Error('G2_002_ACTIVATION_PRESENCE');
+  if(activation&&activation.mode!=='644')throw Error('G2_002_ACTIVATION_MODE');
+  const rows=all.filter(row=>row.path!==ACTIVATION_PATH);
+  if(rows.length!==EXPECTED_FILES||new Set(rows.map(row=>row.path)).size!==EXPECTED_FILES)throw Error('G2_002_CARRIER_FILE_COUNT');
+  const additions=rows.filter(row=>CARRIER_PATHS.includes(row.path));
+  if(additions.length!==CARRIER_PATHS.length||additions.some(row=>row.mode!=='644'))throw Error('G2_002_CARRIER_SCOPE');
+  const base=rows.filter(row=>!CARRIER_PATHS.includes(row.path));
+  const baseJsonl=candidateManifestJsonl(base);
+  if(base.length!==BASE_FILES||treeFor(base)!==BASE_TREE||sha256(baseJsonl)!==BASE_MANIFEST)throw Error('G2_002_BASE_DRIFT');
+  for(const [name,digest] of Object.entries(EXACT_FILE_SHA256)){
+    const row=additions.find(item=>item.path===name);if(!row||row.sha256!==digest)throw Error(`G2_002_CARRIER_IDENTITY:${name}`);
+  }
+  const contractPath=path.join(root,'ci/regressions/g2-002-runtime-carrier-contract.mjs');
+  const contract=fs.readFileSync(contractPath,'utf8');
+  if(sha256(canonicalSelf(contract))!==SELF_CANONICAL_SHA256)throw Error('G2_002_CARRIER_CONTRACT_IDENTITY');
+  const read=name=>fs.readFileSync(path.join(root,name),'utf8');
+  validateWorkflow(read('.github/workflows/g2-002-runtime.yml'));
+  validateBootstrap(read('supabase/bootstrap/g2_002_disposable_bootstrap.sql'));
+  validateRunner(read('scripts/test-g2-002-postgres-live.mjs'));
+  validateDocumentation(read('docs/contracts/G2-002-RUNTIME-CARRIER.md'));
+  requireText(read('ci/regressions/g2-002-runtime-carrier-tests.mjs'),['mutation cases','publication without marker is inert','marker is necessary but not sufficient'],'G2_002_TEST_REQUIRED');
+  const jsonl=candidateManifestJsonl(rows);
+  return Object.freeze({base:{files:base.length,tree:treeFor(base),manifest_sha256:sha256(baseJsonl)},
+    candidate:{files:rows.length,tree:treeFor(rows),manifest_sha256:sha256(jsonl),manifest_jsonl:jsonl},
+    additions:additions.map(({path,mode,bytes,sha256,blob})=>({path,mode,bytes,sha256,blob}))});
+}
