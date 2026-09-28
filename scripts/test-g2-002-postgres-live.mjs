@@ -9,7 +9,7 @@ export const REPOSITORY = 'farazmunirgohar-vxa/Veroxa-2.2';
 export const REPOSITORY_ID = 1353041974;
 export const ACTIVATION_PATH = '.g2-002-runtime-activation.json';
 export const WORKFLOW_PATH = '.github/workflows/g2-002-runtime.yml';
-export const BRANCH = 'runtime/g2-002-disposable-proof7-20260928';
+export const BRANCH = 'runtime/g2-002-disposable-proof8-20260928';
 export const REF = `refs/heads/${BRANCH}`;
 export const IMAGE = 'postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4';
 export const CHECKOUT_SHA = '11bd71901bbe5b1630ceea73d27597364c9af683';
@@ -449,7 +449,7 @@ export function executeAssertionSemanticsPreflight(container, executor=dockerExe
 
 const freshGuard = Buffer.from(`\\set ON_ERROR_STOP on\n${assertionBlock('fresh-instance',"to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))")}`);
 const postProof = Buffer.from(`\\set ON_ERROR_STOP on\n${assertionBlock('post-proof-server-version',"current_setting('server_version') like '17.11%'")}${assertionBlock('post-proof-exact-roles',"(select count(*) from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime')) = 3")}${assertionBlock('post-proof-forced-rls',"(select relrowsecurity and relforcerowsecurity from pg_class where oid='storage.objects'::regclass) is true")}${assertionBlock('post-proof-policy-count',"(select count(*) from pg_policies where schemaname in ('storage','veroxa_tenant')) >= 9")}`);
-const cleanup = Buffer.from(`\\set ON_ERROR_STOP on\ndrop schema if exists veroxa_tenant cascade;\ndrop schema if exists storage cascade;\ndrop role if exists veroxa_product_runtime;\ndrop role if exists authenticated;\ndrop role if exists anon;\n${assertionBlock('cleanup',"to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))")}`);
+const cleanup = Buffer.from(`\\set ON_ERROR_STOP on\nset client_min_messages = warning;\ndrop schema if exists veroxa_tenant cascade;\ndrop schema if exists storage cascade;\ndrop role if exists veroxa_product_runtime;\ndrop role if exists authenticated;\ndrop role if exists anon;\n${assertionBlock('cleanup',"to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))")}`);
 
 const FAILURE_ONLY_EVIDENCE_FIELDS=Object.freeze(['failed_group','cleanup_failed_group','error','cleanup_error']);
 

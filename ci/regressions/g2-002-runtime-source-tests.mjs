@@ -221,7 +221,7 @@ test('exact 430-file source plus ten admitted runtime files',()=>{
   assert.equal(result.source.manifest,'14a31016b927b0fd39e55af58b989709641e7fc0c26209105eb34146e0c48a89');
 });
 
-test('Repair15 proof7 route is singular and all earlier proof routes remain consumed',()=>{
+test('proof8 route is singular and all earlier proof routes remain consumed',()=>{
   const workflow=read('.github/workflows/g2-002-runtime.yml');
   const runner=read('scripts/test-g2-002-postgres-live.mjs');
   assert(workflow.includes(`branches:\n      - ${FUTURE_PROOF_ROUTE}`));
@@ -398,6 +398,25 @@ test('Repair15 UUID owner assignments stay typed while session GUC casts remain 
   reject('proof',source=>source.replace("set_config('request.jwt.claim.sub',principal::text,true)","set_config('request.jwt.claim.sub',principal,true)"));
   for(const needle of ['g2_002_storage_cross_insert_changed_state','g2_002_storage_owner_mismatch_changed_state','g2_002_storage_path_changed_state'])
     reject('proof',source=>source.replace(needle,`${needle}_weakened`));
+});
+
+test('proof7 output repair keeps all five transaction-local claims while emitting no SELECT result rows',()=>{
+  assert.equal((original.proof.match(/(?:^|\n)select\s+set_config\s*\(/gi)??[]).length,0);
+  const claims=[
+    ['human_acl_claim','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
+    ['service_acl_claim','cccccccc-cccc-4ccc-8ccc-cccccccccccc'],
+    ['human_claim','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
+    ['service_claim','cccccccc-cccc-4ccc-8ccc-cccccccccccc'],
+    ['stale_claim','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']
+  ];
+  for(const [label,principal] of claims){
+    const exact=`do $${label}$ begin perform set_config('request.jwt.claim.sub','${principal}',true); end $${label}$;`;
+    assert(original.proof.includes(exact),label);
+    reject('proof',source=>source.replace(exact,`select set_config('request.jwt.claim.sub','${principal}',true);`));
+    reject('proof',source=>source.replace(exact,exact.replace(',true)',',false)')));
+  }
+  assert.equal((original.proof.match(/do \$[^$]+\$ begin perform set_config\('request\.jwt\.claim\.sub'/g)??[]).length,5);
+  assert.equal((original.proof.match(/perform set_config\('request\.jwt\.claim\.sub',principal::text,true\)/g)??[]).length,2);
 });
 
 test('Repair12 encoded traversal variants are denied by real RLS DML without state change',()=>{

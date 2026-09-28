@@ -10,19 +10,20 @@ this candidate. Publication of these six carrier files therefore cannot start
 the workflow.
 
 The only eligible carrier route is branch
-`runtime/g2-002-disposable-proof7-20260928`, full ref
-`refs/heads/runtime/g2-002-disposable-proof7-20260928`, and concurrency group
-`g2-002-disposable-runtime-proof7-20260928`. The earlier proof1 route
+`runtime/g2-002-disposable-proof8-20260928`, full ref
+`refs/heads/runtime/g2-002-disposable-proof8-20260928`, and concurrency group
+`g2-002-disposable-runtime-proof8-20260928`. The earlier proof1 route
 `runtime/g2-002-disposable-proof-20260927`, the consumed proof2 route
 `runtime/g2-002-disposable-proof2-20260928`, proof3, the consumed proof4 route
 `runtime/g2-002-disposable-proof4-20260928`, and the consumed proof5 route
 `runtime/g2-002-disposable-proof5-20260928`, and the consumed proof6 route
-`runtime/g2-002-disposable-proof6-20260928`, alternate routes, and wildcards are
+`runtime/g2-002-disposable-proof6-20260928`, and the consumed proof7 route
+`runtime/g2-002-disposable-proof7-20260928`, alternate routes, and wildcards are
 consumed and forbidden. Proof5 failed before governed product SQL when its six
-constant `1/0` CASE failure arms were planned. Proof6 is also consumed. Their
+constant `1/0` CASE failure arms were planned. Proof6 and proof7 are also consumed. Their
 authorities, refs and runs remain immutable consumed history and cannot be
 rerun, edited or replayed. None of the earlier routes can be revived by this
-source. Proof7 is only inert source routing here; it is not authority,
+source. Proof8 is only inert source routing here; it is not authority,
 activation, execution or acceptance.
 
 The source writer has not run SQL, published a branch, activated a workflow,
@@ -33,15 +34,14 @@ is not claimed; the bootstrap is a minimum disposable PostgreSQL fixture.
 ## Frozen source and additive boundary
 
 - Repaired base: 440 files, Git tree
-  `e2ed55bff8b1d17cd7844a67d435df128dbb27a2`, manifest SHA-256
-  `d422feda9c33022b4a5e7809a83cbcbbfc6aa9b365d88461717c47094b704128`.
+  `d5e7964ed082fe2393590752b3c75db2ad946989`, manifest SHA-256
+  `b958b1517a24907134d04dff7f6a9d52926452379946c4a9af8b668a10e6a318`.
 - Stored candidate paths reject every literal percent sign, closing case,
   location, and repeated-encoding ambiguity while preserving the existing
   backslash, dot-segment, doubled-slash, tenant, object, owner, and RLS rules.
 - Exactly six regular mode-0644 carrier additions are permitted.
-- Existing source, migrations, proofs, bootstrap, package metadata and records
-  outside the focused seven-path repair remain byte-for-byte and mode-for-mode
-  frozen.
+- Existing source and package metadata outside this proof repair and exact route
+  update remain byte-for-byte and mode-for-mode frozen.
 - The workflow permits only `contents: read`, one fixed concurrency group,
   attempt 1, and the dedicated branch/path. The proof step receives no
   `GITHUB_TOKEN`, `GH_TOKEN`, API endpoint, secret, or credential input.
@@ -63,6 +63,9 @@ blob/tree/head, or an external envelope. The reviewed run envelope binds those
 values off-marker. The same external preflight must prove the exact authority
 comment, still-absent ref, zero prior runs, exact carrier, singular ownership,
 and unexpired once-only authority immediately before the sole ref write.
+That preflight must also reconfirm available included GitHub Actions capacity,
+an account budget that stops billable Actions usage at $0, and no billable spend;
+any loss of that boundary blocks activation.
 
 At runtime the tokenless runner independently validates native GitHub-hosted
 context, repository, exact ref/event/attempt/head/workflow-ref/workflow-SHA/sole
@@ -134,6 +137,15 @@ remain grouped; `NOT RUN`, failure and pass are never conflated. Passwords,
 tokens, connection strings, API endpoints and arbitrary environment are excluded
 from proof and logs.
 
+The consumed proof7 run exposed five top-level `select set_config(...)` rows in
+the proof group and expected `DROP ... CASCADE` notices in cleanup. This local
+repair uses five `DO` blocks with `PERFORM set_config(...)` to keep the same
+transaction-local claims without result rows. The cleanup session sets
+`client_min_messages = warning` before its drops, suppressing expected notices
+while retaining warnings and errors. Exit, stderr, and byte-exact terminal
+database marker validation remain strict for every group. This source repair
+alone is not a new runtime proof.
+
 The fresh-instance, four post-proof and cleanup predicates use planner-safe
 server-side PL/pgSQL conditional `RAISE EXCEPTION` blocks. Each successful
 predicate completes before its group-specific database-derived marker is
@@ -142,7 +154,8 @@ identity and cannot emit that marker. The carrier contract rejects literal
 division-by-zero, CASE-deliberate-fault, constant math-domain fault and invalid
 constant-cast patterns. Static mutations cover those equivalent
 constant-foldable error families. The local environment has no PostgreSQL
-engine, so SQL has not run here; only the later reviewed proof7 route can supply
+engine, so SQL has not run with this repaired source; only a later separately
+authorized and reviewed proof8 route can supply
 the required real PostgreSQL true/pass, false/fail and full composed evidence.
 
 No artifacts, repository writes, GitHub API writes, comments, statuses,

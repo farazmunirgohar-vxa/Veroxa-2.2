@@ -68,26 +68,28 @@ serial('benign six-file additive carrier validates',()=>{
 serial('publication without marker is inert by construction',()=>{
   assert.equal(fs.existsSync(path.join(sourceRoot,ACTIVATION_PATH)),false);
   const workflow=fs.readFileSync(path.join(sourceRoot,WORKFLOW_PATH),'utf8');
-  assert(workflow.includes('branches:\n      - runtime/g2-002-disposable-proof7-20260928'));
-  assert(workflow.includes("github.ref == 'refs/heads/runtime/g2-002-disposable-proof7-20260928'"));
-  assert(workflow.includes('group: g2-002-disposable-runtime-proof7-20260928'));
+  assert(workflow.includes('branches:\n      - runtime/g2-002-disposable-proof8-20260928'));
+  assert(workflow.includes("github.ref == 'refs/heads/runtime/g2-002-disposable-proof8-20260928'"));
+  assert(workflow.includes('group: g2-002-disposable-runtime-proof8-20260928'));
   for(const forbidden of ['runtime/g2-002-disposable-proof-20260927','runtime/g2-002-disposable-proof2-20260928',
     'runtime/g2-002-disposable-proof3-20260928','runtime/g2-002-disposable-proof4-20260928',
-    'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof6-20260928'])assert.equal(workflow.includes(forbidden),false,forbidden);
+    'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof6-20260928',
+    'runtime/g2-002-disposable-proof7-20260928'])assert.equal(workflow.includes(forbidden),false,forbidden);
   assert(workflow.includes('paths:\n      - .g2-002-runtime-activation.json'));
 });
 
-serial('proof7 workflow runner and concurrency routing are exact and coherent',()=>{
+serial('proof8 workflow runner and concurrency routing are exact and coherent',()=>{
   const workflow=fs.readFileSync(path.join(sourceRoot,WORKFLOW_PATH),'utf8');
   const trigger=workflow.match(/branches:\n\s+- (runtime\/g2-002-disposable-proof[^\n]+)/)?.[1];
   const jobRef=workflow.match(/github\.ref == 'refs\/heads\/(runtime\/g2-002-disposable-proof[^']+)'/)?.[1];
   const group=workflow.match(/group: (g2-002-disposable-runtime-proof[^\n]+)/)?.[1];
-  assert.equal(trigger,'runtime/g2-002-disposable-proof7-20260928');
+  assert.equal(trigger,'runtime/g2-002-disposable-proof8-20260928');
   assert.equal(jobRef,trigger);assert.equal(REF,`refs/heads/${trigger}`);
-  assert.equal(group,'g2-002-disposable-runtime-proof7-20260928');
+  assert.equal(group,'g2-002-disposable-runtime-proof8-20260928');
   for(const route of ['runtime/g2-002-disposable-proof-20260927','runtime/g2-002-disposable-proof2-20260928',
     'runtime/g2-002-disposable-proof3-20260928','runtime/g2-002-disposable-proof4-20260928',
-    'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof6-20260928','runtime/g2-002-disposable-*']){
+    'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof6-20260928',
+    'runtime/g2-002-disposable-proof7-20260928','runtime/g2-002-disposable-*']){
     assert.notEqual(trigger,route);assert.notEqual(jobRef,route);
   }
 });
@@ -100,31 +102,34 @@ serial('later exact marker is necessary but not sufficient',async()=>{
 
 const cases=[
   ['trigger widening',WORKFLOW_PATH,'  push:','  pull_request:\n  push:'],
-  ['branch weakening',WORKFLOW_PATH,'runtime/g2-002-disposable-proof7-20260928','**'],
-  ['proof1 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof7-20260928','runtime/g2-002-disposable-proof-20260927'],
-  ['proof2 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof7-20260928','runtime/g2-002-disposable-proof2-20260928'],
-  ['proof3 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof7-20260928','runtime/g2-002-disposable-proof3-20260928'],
-  ['proof4 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof7-20260928','runtime/g2-002-disposable-proof4-20260928'],
-  ['proof5 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof7-20260928','runtime/g2-002-disposable-proof5-20260928'],
-  ['proof6 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof7-20260928','runtime/g2-002-disposable-proof6-20260928'],
-  ['proof1 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof7-20260928","refs/heads/runtime/g2-002-disposable-proof-20260927"],
-  ['proof2 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof7-20260928","refs/heads/runtime/g2-002-disposable-proof2-20260928"],
-  ['proof3 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof7-20260928","refs/heads/runtime/g2-002-disposable-proof3-20260928"],
-  ['proof4 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof7-20260928","refs/heads/runtime/g2-002-disposable-proof4-20260928"],
-  ['proof5 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof7-20260928","refs/heads/runtime/g2-002-disposable-proof5-20260928"],
-  ['proof6 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof7-20260928","refs/heads/runtime/g2-002-disposable-proof6-20260928"],
-  ['wildcard job ref',WORKFLOW_PATH,"github.ref == 'refs/heads/runtime/g2-002-disposable-proof7-20260928'","github.ref.startsWith('refs/heads/runtime/g2-002-')"],
+  ['branch weakening',WORKFLOW_PATH,'runtime/g2-002-disposable-proof8-20260928','**'],
+  ['proof1 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof8-20260928','runtime/g2-002-disposable-proof-20260927'],
+  ['proof2 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof8-20260928','runtime/g2-002-disposable-proof2-20260928'],
+  ['proof3 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof8-20260928','runtime/g2-002-disposable-proof3-20260928'],
+  ['proof4 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof8-20260928','runtime/g2-002-disposable-proof4-20260928'],
+  ['proof5 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof8-20260928','runtime/g2-002-disposable-proof5-20260928'],
+  ['proof6 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof8-20260928','runtime/g2-002-disposable-proof6-20260928'],
+  ['proof7 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof8-20260928','runtime/g2-002-disposable-proof7-20260928'],
+  ['proof1 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof8-20260928","refs/heads/runtime/g2-002-disposable-proof-20260927"],
+  ['proof2 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof8-20260928","refs/heads/runtime/g2-002-disposable-proof2-20260928"],
+  ['proof3 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof8-20260928","refs/heads/runtime/g2-002-disposable-proof3-20260928"],
+  ['proof4 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof8-20260928","refs/heads/runtime/g2-002-disposable-proof4-20260928"],
+  ['proof5 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof8-20260928","refs/heads/runtime/g2-002-disposable-proof5-20260928"],
+  ['proof6 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof8-20260928","refs/heads/runtime/g2-002-disposable-proof6-20260928"],
+  ['proof7 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof8-20260928","refs/heads/runtime/g2-002-disposable-proof7-20260928"],
+  ['wildcard job ref',WORKFLOW_PATH,"github.ref == 'refs/heads/runtime/g2-002-disposable-proof8-20260928'","github.ref.startsWith('refs/heads/runtime/g2-002-')"],
   ['path weakening',WORKFLOW_PATH,'.g2-002-runtime-activation.json','**'],
   ['permissions widening',WORKFLOW_PATH,'contents: read','contents: write'],
   ['issues permission reintroduced',WORKFLOW_PATH,'permissions:\n  contents: read','permissions:\n  contents: read\n  issues: read'],
   ['actions permission reintroduced',WORKFLOW_PATH,'permissions:\n  contents: read','permissions:\n  contents: read\n  actions: read'],
   ['concurrency weakening',WORKFLOW_PATH,'cancel-in-progress: false','cancel-in-progress: true'],
-  ['proof1 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof7-20260928','group: g2-002-disposable-runtime-proof-20260927'],
-  ['proof2 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof7-20260928','group: g2-002-disposable-runtime-proof2-20260928'],
-  ['proof3 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof7-20260928','group: g2-002-disposable-runtime-proof3-20260928'],
-  ['proof4 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof7-20260928','group: g2-002-disposable-runtime-proof4-20260928'],
-  ['proof5 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof7-20260928','group: g2-002-disposable-runtime-proof5-20260928'],
-  ['proof6 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof7-20260928','group: g2-002-disposable-runtime-proof6-20260928'],
+  ['proof1 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof8-20260928','group: g2-002-disposable-runtime-proof-20260927'],
+  ['proof2 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof8-20260928','group: g2-002-disposable-runtime-proof2-20260928'],
+  ['proof3 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof8-20260928','group: g2-002-disposable-runtime-proof3-20260928'],
+  ['proof4 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof8-20260928','group: g2-002-disposable-runtime-proof4-20260928'],
+  ['proof5 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof8-20260928','group: g2-002-disposable-runtime-proof5-20260928'],
+  ['proof6 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof8-20260928','group: g2-002-disposable-runtime-proof6-20260928'],
+  ['proof7 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof8-20260928','group: g2-002-disposable-runtime-proof7-20260928'],
   ['attempt weakening',WORKFLOW_PATH,'github.run_attempt == 1','github.run_attempt >= 1'],
   ['unpinned checkout',WORKFLOW_PATH,'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683','actions/checkout@v4'],
   ['unpinned setup node',WORKFLOW_PATH,'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020','actions/setup-node@v4'],
@@ -146,13 +151,14 @@ const cases=[
   ['node hash substitution','scripts/test-g2-002-postgres-live.mjs',NODE_SHA256,'0'.repeat(64)],
   ['node path substitution','scripts/test-g2-002-postgres-live.mjs','/node/24.19.0/x64/bin/node','/usr/bin/node'],
   ['activation omission','scripts/test-g2-002-postgres-live.mjs',"ACTIVATION_PATH = '.g2-002-runtime-activation.json'","ACTIVATION_PATH = '.missing'"],
-  ['runner proof1 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof7-20260928'","BRANCH = 'runtime/g2-002-disposable-proof-20260927'"],
-  ['runner proof2 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof7-20260928'","BRANCH = 'runtime/g2-002-disposable-proof2-20260928'"],
-  ['runner proof3 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof7-20260928'","BRANCH = 'runtime/g2-002-disposable-proof3-20260928'"],
-  ['runner proof4 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof7-20260928'","BRANCH = 'runtime/g2-002-disposable-proof4-20260928'"],
-  ['runner proof5 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof7-20260928'","BRANCH = 'runtime/g2-002-disposable-proof5-20260928'"],
-  ['runner proof6 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof7-20260928'","BRANCH = 'runtime/g2-002-disposable-proof6-20260928'"],
-  ['runner wildcard branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof7-20260928'","BRANCH = 'runtime/g2-002-disposable-*'"],
+  ['runner proof1 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof8-20260928'","BRANCH = 'runtime/g2-002-disposable-proof-20260927'"],
+  ['runner proof2 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof8-20260928'","BRANCH = 'runtime/g2-002-disposable-proof2-20260928'"],
+  ['runner proof3 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof8-20260928'","BRANCH = 'runtime/g2-002-disposable-proof3-20260928'"],
+  ['runner proof4 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof8-20260928'","BRANCH = 'runtime/g2-002-disposable-proof4-20260928'"],
+  ['runner proof5 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof8-20260928'","BRANCH = 'runtime/g2-002-disposable-proof5-20260928'"],
+  ['runner proof6 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof8-20260928'","BRANCH = 'runtime/g2-002-disposable-proof6-20260928'"],
+  ['runner proof7 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof8-20260928'","BRANCH = 'runtime/g2-002-disposable-proof7-20260928'"],
+  ['runner wildcard branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof8-20260928'","BRANCH = 'runtime/g2-002-disposable-*'"],
   ['self digest allowance','scripts/test-g2-002-postgres-live.mjs',"'marker_sha256'","'allowed_marker_sha256'"],
   ['authority helper record bypass','scripts/test-g2-002-postgres-live.mjs','validateAuthorityReadback(value.authority.comment_readback);','true;'],
   ['native context bypass','scripts/test-g2-002-postgres-live.mjs','const context=validateNativeRunContext(process.env);',"const context={head:process.env.GITHUB_SHA,run_id:1,container:process.env.G2_002_SERVICE_CONTAINER_ID,sentinel:PRE_SQL_SENTINEL};"],
@@ -263,6 +269,7 @@ serial('activation schema rejects self identities, widened limits and substitute
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof4-20260928',
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof5-20260928',
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof6-20260928',
+    v=>v.ref='refs/heads/runtime/g2-002-disposable-proof7-20260928',
     v=>v.ref='refs/heads/runtime/g2-002-*',
     v=>v.actions.checkout='v4',v=>v.expires_at=new Date(Date.now()-1).toISOString(),v=>v.carrier.additions[0].mode='755'
   ]){const value=structuredClone(good);change(value);assert.throws(()=>validateActivation(value));}
@@ -500,6 +507,45 @@ serial('interactive SQL transport proves exact child stdin and ordered database 
     assert.throws(()=>validateSqlGroupOutput(label,Buffer.from(`${marker(label)}\n\n`)));
     assert.throws(()=>validateSqlGroupOutput(label,Buffer.from(`${marker(label)}`)));
   }
+});
+
+serial('proof7 output repair suppresses only expected cleanup NOTICE and rejects proof rows or cleanup diagnostics',()=>{
+  const marker=label=>`G2_002_DB_MARKER/v1|group=${label}|db=postgres|user=postgres|server=170011`;
+  const sources={bootstrap:Buffer.from('select 1;\n'),migration:Buffer.from('select 2;\n'),
+    proof:fs.readFileSync(path.join(sourceRoot,'supabase/tests/g2_002_tenant_isolation.sql'))};
+  const clean=()=>({schema:'test',outcome:'FAILED_BEFORE_SQL',sql_started:false,groups:[],cleanup:'NOT_ATTEMPTED'});
+  let cleanupInput=null,proofInput=null;
+  const exact=(_container,_args,options)=>{
+    const label=options.input.toString('utf8').match(/group=([^|']+)/)?.[1];
+    if(label==='cleanup')cleanupInput=options.input.toString('utf8');
+    if(label==='proof')proofInput=options.input.toString('utf8');
+    return {status:0,signal:null,stdout:Buffer.from(`${marker(label)}\n`),stderr:Buffer.alloc(0)};
+  };
+  const evidence=executeSqlPlan(clean(),'b'.repeat(64),sources,exact);
+  assert.equal(evidence.outcome,'PASS');
+  assert(proofInput.includes('do $human_acl_claim$ begin perform set_config('));
+  assert.equal((proofInput.match(/(?:^|\n)select\s+set_config\s*\(/gi)??[]).length,0);
+  assert(cleanupInput.startsWith('\\set ON_ERROR_STOP on\nset client_min_messages = warning;\ndrop schema if exists veroxa_tenant cascade;\n'));
+  assert(!cleanupInput.includes('client_min_messages = error'));
+  for(const stderr of ['NOTICE:  drop cascades to 9 other objects\n','WARNING:  cleanup anomaly\n','ERROR:  cleanup failure\n']){
+    const noisy=(_container,_args,options)=>{
+      const label=options.input.toString('utf8').match(/group=([^|']+)/)?.[1];
+      return {status:0,signal:null,stdout:Buffer.from(`${marker(label)}\n`),stderr:Buffer.from(label==='cleanup'?stderr:'')};
+    };
+    const failed=executeSqlPlan(clean(),'b'.repeat(64),sources,noisy);
+    assert.equal(failed.outcome,'FAILED_CLEANUP');
+    assert.equal(failed.cleanup,'FAILED');
+    assert.equal(failed.failed_group.stderr_bytes,Buffer.byteLength(stderr));
+  }
+  const fiveRows=(_container,_args,options)=>{
+    const label=options.input.toString('utf8').match(/group=([^|']+)/)?.[1];
+    const stdout=label==='proof'?`${'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\n'.repeat(3)}${'cccccccc-cccc-4ccc-8ccc-cccccccccccc\n'.repeat(2)}${marker(label)}\n`:`${marker(label)}\n`;
+    return {status:0,signal:null,stdout:Buffer.from(stdout),stderr:Buffer.alloc(0)};
+  };
+  const noisyProof=executeSqlPlan(clean(),'b'.repeat(64),sources,fiveRows);
+  assert.equal(noisyProof.outcome,'FAILED_SQL_GROUP');
+  assert.equal(noisyProof.failed_group.label,'proof');
+  assert.equal(noisyProof.cleanup,'COMPLETE');
 });
 
 serial('SQL failure evidence is bounded, exact, terminal and cleanup truthful; stale success-path state rejects before SQL and terminal PASS is failure-field free',()=>{

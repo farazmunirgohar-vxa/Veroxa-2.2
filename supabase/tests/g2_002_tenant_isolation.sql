@@ -62,14 +62,14 @@ end
 $catalog$;
 
 set local role authenticated;
-select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+do $human_acl_claim$ begin perform set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true); end $human_acl_claim$;
 do $human_acl$ begin
   begin perform veroxa_tenant.can_access_product_service('tenant.alpha','object.main',7,3); raise exception 'g2_002_human_called_service'; exception when insufficient_privilege then null; end;
   begin perform veroxa_tenant.human_access_private('tenant.alpha','data','read','object.main',7,3); raise exception 'g2_002_human_called_private'; exception when insufficient_privilege then null; end;
 end $human_acl$;
 reset role;
 set local role veroxa_product_runtime;
-select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',true);
+do $service_acl_claim$ begin perform set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',true); end $service_acl_claim$;
 do $service_acl$ begin
   begin perform veroxa_tenant.can_access_human('tenant.alpha','data','read','object.main',7,3); raise exception 'g2_002_service_called_human'; exception when insufficient_privilege then null; end;
   begin perform veroxa_tenant.service_access_private('tenant.alpha','object.main',7,3); raise exception 'g2_002_service_called_private'; exception when insufficient_privilege then null; end;
@@ -98,7 +98,7 @@ end
 $matrix$;
 
 set local role authenticated;
-select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+do $human_claim$ begin perform set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true); end $human_claim$;
 do $human$
 declare spec text; before_count bigint;
 begin
@@ -116,7 +116,7 @@ end
 $human$;
 reset role;
 
-select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',true);
+do $service_claim$ begin perform set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',true); end $service_claim$;
 set local role veroxa_product_runtime;
 do $service$ begin
   if not veroxa_tenant.can_access_product_service('tenant.alpha','object.main',7,3) then raise exception 'service_data_read_denied'; end if;
@@ -213,7 +213,7 @@ $storage_actual_rls$;
 
 update veroxa_tenant.memberships set context_version=8 where principal_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 set local role authenticated;
-select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+do $stale_claim$ begin perform set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true); end $stale_claim$;
 do $stale$ begin
   if veroxa_tenant.can_access_human('tenant.alpha','data','read','object.main',7,3) then raise exception 'stale_context_allowed'; end if;
 end $stale$;
