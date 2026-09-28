@@ -6,9 +6,9 @@ import {inventory, treeFor, validateInventory} from './g2-002-source-contract.mj
 export const SOURCE_TREE = '821cec47eea32412a650d19d43ada2f20492808f';
 export const SOURCE_MANIFEST = '14a31016b927b0fd39e55af58b989709641e7fc0c26209105eb34146e0c48a89';
 export const PERMISSION_SOURCE_SHA256 = '4774975654cf3ce9972e97f799a0a8c38bfe7fc9ae9f174f62c97441b6e9cfca';
-export const FUTURE_PROOF_ROUTE = 'runtime/g2-002-disposable-proof8-20260928';
+export const FUTURE_PROOF_ROUTE = 'runtime/g2-002-disposable-proof9-20260928';
 export const FUTURE_PROOF_REF = `refs/heads/${FUTURE_PROOF_ROUTE}`;
-export const FUTURE_PROOF_CONCURRENCY = 'g2-002-disposable-runtime-proof8-20260928';
+export const FUTURE_PROOF_CONCURRENCY = 'g2-002-disposable-runtime-proof9-20260928';
 export const CONSUMED_PROOF_ROUTES = Object.freeze([
   'runtime/g2-002-disposable-proof-20260927',
   'runtime/g2-002-disposable-proof2-20260928',
@@ -16,7 +16,8 @@ export const CONSUMED_PROOF_ROUTES = Object.freeze([
   'runtime/g2-002-disposable-proof4-20260928',
   'runtime/g2-002-disposable-proof5-20260928',
   'runtime/g2-002-disposable-proof6-20260928',
-  'runtime/g2-002-disposable-proof7-20260928'
+  'runtime/g2-002-disposable-proof7-20260928',
+  'runtime/g2-002-disposable-proof8-20260928'
 ]);
 export const RUNTIME_ADDITIONS = Object.freeze([
   'supabase/migrations/20260926235500_g2_002_tenant_isolation.sql',
@@ -33,7 +34,7 @@ export const RUNTIME_ADDITIONS = Object.freeze([
 const CARRIER_ADDITIONS = Object.freeze([
   '.github/workflows/g2-002-runtime.yml','ci/regressions/g2-002-runtime-carrier-contract.mjs',
   'ci/regressions/g2-002-runtime-carrier-tests.mjs','docs/contracts/G2-002-RUNTIME-CARRIER.md',
-  'scripts/test-g2-002-postgres-live.mjs','supabase/bootstrap/g2_002_disposable_bootstrap.sql'
+  'scripts/test-g2-002-postgres-live.mjs','scripts/test-g2-002-api-live.mjs','supabase/bootstrap/g2_002_disposable_bootstrap.sql'
 ].sort((a,b)=>Buffer.compare(Buffer.from(a),Buffer.from(b))));
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');

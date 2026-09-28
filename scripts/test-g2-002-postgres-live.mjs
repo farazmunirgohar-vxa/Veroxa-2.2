@@ -9,7 +9,7 @@ export const REPOSITORY = 'farazmunirgohar-vxa/Veroxa-2.2';
 export const REPOSITORY_ID = 1353041974;
 export const ACTIVATION_PATH = '.g2-002-runtime-activation.json';
 export const WORKFLOW_PATH = '.github/workflows/g2-002-runtime.yml';
-export const BRANCH = 'runtime/g2-002-disposable-proof8-20260928';
+export const BRANCH = 'runtime/g2-002-disposable-proof9-20260928';
 export const REF = `refs/heads/${BRANCH}`;
 export const IMAGE = 'postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4';
 export const CHECKOUT_SHA = '11bd71901bbe5b1630ceea73d27597364c9af683';
@@ -17,8 +17,8 @@ export const SETUP_NODE_SHA = '49933ea5288caeca8642d1e84afbd3f7d6820020';
 export const NODE_VERSION = 'v24.19.0';
 export const NODE_BYTES = 125989464;
 export const NODE_SHA256 = 'bc17c508ffeed0ec622934f9b7fa72f8e78da65350e63c3eceb56fa688aa5e12';
-export const BASE_TREE = 'd5e7964ed082fe2393590752b3c75db2ad946989';
-export const BASE_MANIFEST = 'b958b1517a24907134d04dff7f6a9d52926452379946c4a9af8b668a10e6a318';
+export const BASE_TREE = '2854f0564f7a30447f5a935c744fdf025397d511';
+export const BASE_MANIFEST = '8843caab478951618f53cade045dda5437251f090d74b180f388c7a72a1f1fb4';
 export const SOURCE_ONLY_SERVER_IDENTITY_REQUIRED = 'SOURCE_ONLY_SERVER_IDENTITY_REQUIRED';
 export const PRE_SQL_SENTINEL = 'G2_002_TOKENLESS_OFFLINE_PRE_SQL_READY';
 export const SQL_GROUP_LABELS = Object.freeze([
@@ -195,9 +195,9 @@ export function validateActivation(value, now = Date.now()) {
       || value.node.path_suffix !== '/node/24.19.0/x64/bin/node') throw Error('G2_002_NODE_BINDING');
   exactKeys(value.carrier, ['parent_commit','tree','manifest_sha256','files','base_tree','base_manifest_sha256','base_files','additions'], 'G2_002_CARRIER_KEYS');
   if (!hex(value.carrier.parent_commit,40) || !hex(value.carrier.tree,40) || !hex(value.carrier.manifest_sha256)
-      || value.carrier.files !== 446 || value.carrier.base_tree !== BASE_TREE
+      || value.carrier.files !== 447 || value.carrier.base_tree !== BASE_TREE
       || value.carrier.base_manifest_sha256 !== BASE_MANIFEST || value.carrier.base_files !== 440
-      || !Array.isArray(value.carrier.additions) || value.carrier.additions.length !== 6) throw Error('G2_002_CARRIER_BINDING');
+      || !Array.isArray(value.carrier.additions) || value.carrier.additions.length !== 7) throw Error('G2_002_CARRIER_BINDING');
   if (canonical(value.carrier.additions.map(item=>item.path).sort()) !== canonical([...CARRIER_PATHS].sort())) throw Error('G2_002_CARRIER_PATHS');
   for (const item of value.carrier.additions) {
     exactKeys(item, ['path','mode','bytes','sha256','blob'], 'G2_002_ADDITION_KEYS');
@@ -451,7 +451,39 @@ const freshGuard = Buffer.from(`\\set ON_ERROR_STOP on\n${assertionBlock('fresh-
 const postProof = Buffer.from(`\\set ON_ERROR_STOP on\n${assertionBlock('post-proof-server-version',"current_setting('server_version') like '17.11%'")}${assertionBlock('post-proof-exact-roles',"(select count(*) from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime')) = 3")}${assertionBlock('post-proof-forced-rls',"(select relrowsecurity and relforcerowsecurity from pg_class where oid='storage.objects'::regclass) is true")}${assertionBlock('post-proof-policy-count',"(select count(*) from pg_policies where schemaname in ('storage','veroxa_tenant')) >= 9")}`);
 const cleanup = Buffer.from(`\\set ON_ERROR_STOP on\nset client_min_messages = warning;\ndrop schema if exists veroxa_tenant cascade;\ndrop schema if exists storage cascade;\ndrop role if exists veroxa_product_runtime;\ndrop role if exists authenticated;\ndrop role if exists anon;\n${assertionBlock('cleanup',"to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))")}`);
 
-const FAILURE_ONLY_EVIDENCE_FIELDS=Object.freeze(['failed_group','cleanup_failed_group','error','cleanup_error']);
+const FAILURE_ONLY_EVIDENCE_FIELDS=Object.freeze(['failed_group','cleanup_failed_group','error','cleanup_error','api_failure']);
+
+export function validateApiProofOutput(stdout) {
+  if(!Buffer.isBuffer(stdout)||stdout.length<1||stdout.length>4096)throw Error('G2_002_API_OUTPUT_BOUNDS');
+  const line=stdout.toString('utf8');
+  if(!Buffer.from(line).equals(stdout)||!line.endsWith('\n')||line.indexOf('\n')!==line.length-1)throw Error('G2_002_API_OUTPUT');
+  const value=JSON.parse(line.slice(0,-1));
+  if(JSON.stringify(value)!==line.slice(0,-1))throw Error('G2_002_API_OUTPUT_CANONICAL');
+  exactKeys(value,['schema','outcome','positive','denied','cross_tenant_reads','cross_tenant_writes','resolver_calls',
+    'read_calls','write_calls','state_before_sha256','state_after_sha256'],'G2_002_API_EVIDENCE_KEYS');
+  if(value.schema!=='G2_002_API_LIVE_PROOF/v1'||value.outcome!=='PASS'||value.positive!==16||value.denied!==30
+    ||value.cross_tenant_reads!==10||value.cross_tenant_writes!==20
+    ||!Number.isSafeInteger(value.resolver_calls)||value.resolver_calls!==92
+    ||value.read_calls!==12||value.write_calls!==4||!hex(value.state_before_sha256)
+    ||value.state_before_sha256!==value.state_after_sha256)throw Error('G2_002_API_EVIDENCE');
+  return Object.freeze(value);
+}
+
+export function executeApiLiveProof(container, executor=rawCommand) {
+  if(!hex(container,64))throw Error('G2_002_API_CONTAINER');
+  const source=fs.readFileSync(path.join(root,'scripts/test-g2-002-api-live.mjs'));
+  const result=snapshotProcessResult(executor(process.execPath,[path.join(root,'scripts/test-g2-002-api-live.mjs'),container],
+    {timeout:180000,maxBuffer:64*1024,env:{PATH:'/usr/bin:/bin'}}),'API_LIVE',64*1024);
+  if(result.error!==null||result.status!==0||result.signal!==null||result.stderr.length!==0){
+    const error=Error('G2_002_API_PROCESS');
+    error.apiFailure=Object.freeze({schema:'G2_002_API_FAILURE/v1',exit:result.status,signal:result.signal,
+      stdout_bytes:result.stdout.length,stdout_sha256:sha256(result.stdout),
+      stderr_bytes:result.stderr.length,stderr_sha256:sha256(result.stderr)});
+    throw error;
+  }
+  return Object.freeze({status:'PASS',source_sha256:sha256(source),stdout_sha256:sha256(result.stdout),
+    stdout_bytes:result.stdout.length,proof:validateApiProofOutput(result.stdout)});
+}
 
 function validateSqlPlanEntry(evidence) {
   const record=plainOwnRecord(evidence,'G2_002_SQL_PLAN_ENTRY');
@@ -470,6 +502,7 @@ function validateSqlPlanEntry(evidence) {
 function finalizeRuntimeOutcome(evidence) {
   if(evidence.outcome==='PASS_BEFORE_CLEANUP'&&evidence.cleanup==='COMPLETE'){
     if(FAILURE_ONLY_EVIDENCE_FIELDS.some(field=>Object.getOwnPropertyDescriptor(evidence,field)!==undefined)
+        ||(evidence.api_required===true&&(evidence.api?.status!=='PASS'||evidence.api.proof?.outcome!=='PASS'))
         ||!Array.isArray(evidence.groups)||Object.getPrototypeOf(evidence.groups)!==Array.prototype
         ||canonical(evidence.groups.map((group,index)=>ownData(plainOwnRecord(group,`G2_002_TERMINAL_GROUP_${index}`),'label',`G2_002_TERMINAL_GROUP_${index}_LABEL`)))!==canonical(SQL_GROUP_LABELS)){
       throw Error('G2_002_TERMINAL_PASS_INVARIANT');
@@ -479,7 +512,7 @@ function finalizeRuntimeOutcome(evidence) {
   return evidence;
 }
 
-export function executeSqlPlan(evidence, verifiedContainer, sources, executor=dockerExec) {
+export function executeSqlPlan(evidence, verifiedContainer, sources, executor=dockerExec, apiExecutor=executeApiLiveProof) {
   validateSqlPlanEntry(evidence);
   const plan=[
     ['fresh-instance',freshGuard],['bootstrap',sources.bootstrap],['migration',sources.migration],
@@ -488,8 +521,17 @@ export function executeSqlPlan(evidence, verifiedContainer, sources, executor=do
   evidence.sql_started=true;evidence.outcome='SQL_RUNNING';
   try{
     for(const [label,source] of plan)evidence.groups.push(executeSqlGroup(verifiedContainer,label,source,executor));
+    if(evidence.api_required===true){
+      evidence.api='RUNNING';
+      evidence.api=apiExecutor(verifiedContainer);
+      if(evidence.api?.status!=='PASS'||evidence.api.proof?.outcome!=='PASS')throw Error('G2_002_API_NOT_PASS');
+    }
     evidence.outcome='PASS_BEFORE_CLEANUP';
-  }catch(error){settleRuntimeFailure(evidence,error,'FAILED_AFTER_SQL');}
+  }catch(error){
+    if(evidence.api_required===true&&evidence.api==='RUNNING')evidence.api='FAILED';
+    if(error.apiFailure)evidence.api_failure=error.apiFailure;
+    settleRuntimeFailure(evidence,error,'FAILED_AFTER_SQL');
+  }
   try{evidence.groups.push(executeSqlGroup(verifiedContainer,'cleanup',cleanup,executor));evidence.cleanup='COMPLETE';}
   catch(error){evidence.cleanup='FAILED';evidence.cleanup_error=boundedError(error);settleRuntimeFailure(evidence,error,'FAILED_CLEANUP');}
   return finalizeRuntimeOutcome(evidence);
@@ -498,7 +540,7 @@ export function executeSqlPlan(evidence, verifiedContainer, sources, executor=do
 async function main() {
   const evidence={schema:'G2_002_DISPOSABLE_RUNTIME_EVIDENCE/v1',outcome:'FAILED_BEFORE_SQL',sql_started:false,
     repository:REPOSITORY,ref:REF,groups:[],in_job_github_api_reads:0,network_authority:'NONE',
-    external_preflight:'REQUIRED_BEFORE_REF_CREATION',external_post_run_readback:'REQUIRED',assertion_semantics_preflight:'NOT_RUN',cleanup:'NOT_ATTEMPTED'};
+    external_preflight:'REQUIRED_BEFORE_REF_CREATION',external_post_run_readback:'REQUIRED',assertion_semantics_preflight:'NOT_RUN',cleanup:'NOT_ATTEMPTED',api_required:true,api:'NOT_RUN'};
   let container=null,cleanupEligible=null;
   try {
     const context=validateNativeRunContext(process.env);

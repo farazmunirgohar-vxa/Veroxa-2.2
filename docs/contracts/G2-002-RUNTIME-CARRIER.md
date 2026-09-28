@@ -1,45 +1,46 @@
 # G2-002 disposable-runtime carrier contract
 
-Status: inert reviewed source only.
+Status: inert source candidate awaiting independent review.
 
 This additive carrier describes one later, separately reviewed, one-run GitHub
 Actions proof against a job-local PostgreSQL 17.11 service. The carrier branch
 is inert because its only trigger also requires a changed
 `.g2-002-runtime-activation.json`, and that marker is deliberately absent from
-this candidate. Publication of these six carrier files therefore cannot start
+this candidate. Publication of these seven carrier files therefore cannot start
 the workflow.
 
 The only eligible carrier route is branch
-`runtime/g2-002-disposable-proof8-20260928`, full ref
-`refs/heads/runtime/g2-002-disposable-proof8-20260928`, and concurrency group
-`g2-002-disposable-runtime-proof8-20260928`. The earlier proof1 route
+`runtime/g2-002-disposable-proof9-20260928`, full ref
+`refs/heads/runtime/g2-002-disposable-proof9-20260928`, and concurrency group
+`g2-002-disposable-runtime-proof9-20260928`. The earlier proof1 route
 `runtime/g2-002-disposable-proof-20260927`, the consumed proof2 route
 `runtime/g2-002-disposable-proof2-20260928`, proof3, the consumed proof4 route
 `runtime/g2-002-disposable-proof4-20260928`, and the consumed proof5 route
 `runtime/g2-002-disposable-proof5-20260928`, and the consumed proof6 route
 `runtime/g2-002-disposable-proof6-20260928`, and the consumed proof7 route
-`runtime/g2-002-disposable-proof7-20260928`, alternate routes, and wildcards are
+`runtime/g2-002-disposable-proof7-20260928`, and the consumed proof8 route
+`runtime/g2-002-disposable-proof8-20260928`, alternate routes, and wildcards are
 consumed and forbidden. Proof5 failed before governed product SQL when its six
 constant `1/0` CASE failure arms were planned. Proof6 and proof7 are also consumed. Their
 authorities, refs and runs remain immutable consumed history and cannot be
 rerun, edited or replayed. None of the earlier routes can be revived by this
-source. Proof8 is only inert source routing here; it is not authority,
-activation, execution or acceptance.
+source. Proof8 executed SQL and storage checks, but did not exercise the live
+identity-to-Postgres-to-API path; it does not establish G2-002 acceptance.
 
-The source writer has not run SQL, published a branch, activated a workflow,
+This proof9 source writer has not run SQL, published a branch, activated a workflow,
 contacted a database or provider, used a credential, or accepted G2-002. Static
-and source-only checks are not SQL execution proof. Hosted Supabase compatibility
+and source-only checks are not the new API execution proof. Hosted Supabase compatibility
 is not claimed; the bootstrap is a minimum disposable PostgreSQL fixture.
 
 ## Frozen source and additive boundary
 
 - Repaired base: 440 files, Git tree
-  `d5e7964ed082fe2393590752b3c75db2ad946989`, manifest SHA-256
-  `b958b1517a24907134d04dff7f6a9d52926452379946c4a9af8b668a10e6a318`.
+  `2854f0564f7a30447f5a935c744fdf025397d511`, manifest SHA-256
+  `8843caab478951618f53cade045dda5437251f090d74b180f388c7a72a1f1fb4`.
 - Stored candidate paths reject every literal percent sign, closing case,
   location, and repeated-encoding ambiguity while preserving the existing
   backslash, dot-segment, doubled-slash, tenant, object, owner, and RLS rules.
-- Exactly six regular mode-0644 carrier additions are permitted.
+- Exactly seven regular mode-0644 carrier additions are permitted.
 - Existing source and package metadata outside this proof repair and exact route
   update remain byte-for-byte and mode-for-mode frozen.
 - The workflow permits only `contents: read`, one fixed concurrency group,
@@ -49,7 +50,7 @@ is not claimed; the bootstrap is a minimum disposable PostgreSQL fixture.
 ## Later activation envelope
 
 A later Controller must first publish and independently review the exact sealed
-446-file carrier. It must then create one dedicated issue #128 authority comment
+447-file carrier. It must then create one dedicated issue #128 authority comment
 that binds the carrier parent/tree/manifest, unique nonce, exact image/action/
 Node identities, expiry, and one-run/attempt-1 limit. That comment must not
 predict marker bytes, marker digest, blob, tree, activation head, or external
@@ -153,10 +154,18 @@ appended; each false predicate fails closed with its own unambiguous assertion
 identity and cannot emit that marker. The carrier contract rejects literal
 division-by-zero, CASE-deliberate-fault, constant math-domain fault and invalid
 constant-cast patterns. Static mutations cover those equivalent
-constant-foldable error families. The local environment has no PostgreSQL
-engine, so SQL has not run with this repaired source; only a later separately
-authorized and reviewed proof8 route can supply
-the required real PostgreSQL true/pass, false/fail and full composed evidence.
+constant-foldable error families. Proof8 has already supplied a disposable SQL/storage run. The proof9 source adds
+an API phase after the rolled-back SQL proof and before cleanup. It commits only
+synthetic alpha/beta fixture rows in that disposable service. A tokenless child
+uses the verified container ID and fixed `docker exec`/`psql` transport under
+the authenticated database role. The actual identity deriver, PostgreSQL
+context/ownership resolvers and API guard perform 16 own-tenant operations and
+30 cross-tenant read/create/update denials across all five families in both
+directions. It checks that rejected calls never reach read/write callbacks and
+that database state hashes before and after the denials match. The runner
+requires exact child evidence and still executes cleanup on API failure.
+The local environment has no PostgreSQL engine, so this new composed API path
+still requires a separate reviewed one-run proof9 activation and readback.
 
 No artifacts, repository writes, GitHub API writes, comments, statuses,
 provider resources, deployment, retained database, production/staging/customer

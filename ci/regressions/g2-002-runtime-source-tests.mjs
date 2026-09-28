@@ -221,7 +221,7 @@ test('exact 430-file source plus ten admitted runtime files',()=>{
   assert.equal(result.source.manifest,'14a31016b927b0fd39e55af58b989709641e7fc0c26209105eb34146e0c48a89');
 });
 
-test('proof8 route is singular and all earlier proof routes remain consumed',()=>{
+test('proof9 route is singular and all earlier proof routes remain consumed',()=>{
   const workflow=read('.github/workflows/g2-002-runtime.yml');
   const runner=read('scripts/test-g2-002-postgres-live.mjs');
   assert(workflow.includes(`branches:\n      - ${FUTURE_PROOF_ROUTE}`));
