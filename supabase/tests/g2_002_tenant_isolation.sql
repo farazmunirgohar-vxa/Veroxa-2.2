@@ -196,12 +196,15 @@ begin
     if not blocked or after_state<>before_state then raise exception 'g2_002_storage_owner_mismatch_changed_state:%',source_tenant; end if;
 
     foreach bad in array array[source_tenant||'/object.main',source_tenant||'/object.main/',source_tenant||'//x.jpg',
-      source_tenant||'/object.main/../x.jpg',source_tenant||'/object.main/%2e%2e/x.jpg',source_tenant||'/object.main\\x.jpg'] loop
-      select coalesce(jsonb_agg(to_jsonb(o) order by o.id::text),'[]'::jsonb) into before_state from storage.objects o where bucket_id='veroxa-media';
+      source_tenant||'/object.main/../x.jpg',source_tenant||'/object.main/%2e%2e/x.jpg',
+      source_tenant||'/object.main/%2E%2E/x.jpg',source_tenant||'/object.main/.%2e/x.jpg',
+      source_tenant||'/object.main/x%2f../secret.jpg',source_tenant||'/object.main/x%5C../secret.jpg',
+      source_tenant||'/object.main/%252e%252e/secret.jpg',source_tenant||'/object.main\\x.jpg'] loop
+      select coalesce(jsonb_agg(to_jsonb(o) order by o.id::text),'[]'::jsonb) into before_state from storage.objects o;
       blocked:=false; execute 'set local role authenticated';
       begin insert into storage.objects(bucket_id,name,owner_id,metadata) values('veroxa-media',bad,principal::text,'{}');
       exception when insufficient_privilege or check_violation then blocked:=true; end; execute 'reset role';
-      select coalesce(jsonb_agg(to_jsonb(o) order by o.id::text),'[]'::jsonb) into after_state from storage.objects o where bucket_id='veroxa-media';
+      select coalesce(jsonb_agg(to_jsonb(o) order by o.id::text),'[]'::jsonb) into after_state from storage.objects o;
       if not blocked or after_state<>before_state then raise exception 'g2_002_storage_path_changed_state:%:%',source_tenant,bad; end if;
     end loop;
   end loop;

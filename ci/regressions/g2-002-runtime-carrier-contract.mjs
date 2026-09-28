@@ -5,8 +5,8 @@ import {inventory,treeFor} from './g2-002-source-contract.mjs';
 import {candidateManifestJsonl} from './g2-002-runtime-source-contract.mjs';
 
 export const BASE_FILES = 440;
-export const BASE_TREE = 'c4b78e55aae69109ddda744502882efa8918285f';
-export const BASE_MANIFEST = '64928ebc094f5adc84ce157846b620233c504b3f754c74ebe025c54c24c40679';
+export const BASE_TREE = '80ca54847b0c5869d0ecb749388eb1c243947358';
+export const BASE_MANIFEST = '07eef8d7d4da3373c517f28c839cd4ecf24e59ad82f34f36e9ad5275910531da';
 export const EXPECTED_FILES = 446;
 export const ACTIVATION_PATH = '.g2-002-runtime-activation.json';
 export const CARRIER_PATHS = Object.freeze([
@@ -20,12 +20,12 @@ export const CARRIER_PATHS = Object.freeze([
 
 const EXACT_FILE_SHA256 = Object.freeze({
   '.github/workflows/g2-002-runtime.yml':'34d9bbb8b20314ae05413840a19b849ba9b3286132a1066fb56c644d38e63850',
-  'ci/regressions/g2-002-runtime-carrier-tests.mjs':'60f23039a4754ecb12fb08a406ad70217bbc013f92facb70ed7e5fca15c1ffe2',
-  'docs/contracts/G2-002-RUNTIME-CARRIER.md':'2e2b7da25190458c7165a47f375be068e8e9cdcb604b8a5b5f18abe0f8a22d1a',
-  'scripts/test-g2-002-postgres-live.mjs':'c34fd05af1f0e41e36635806ef38be8241aa16aa74fdb52467fdae7a229c72aa',
+  'ci/regressions/g2-002-runtime-carrier-tests.mjs':'1487f3edd13886b074bc639612569b0eca9a396de01dbc6cad0a64d6fbc69f0c',
+  'docs/contracts/G2-002-RUNTIME-CARRIER.md':'6fac9727b74e0d4a8caff8276b3e69a666db51415e5b31a3a85714cfeb2d3dba',
+  'scripts/test-g2-002-postgres-live.mjs':'17c587b963400e50cf23980ac45a07db34d662ccebb80aa85cc0433bca97b881',
   'supabase/bootstrap/g2_002_disposable_bootstrap.sql':'be2215b0338d8fe8dc14fa5c86cc7c490a40c183ba534eec3efbc32ac15ac6cd'
 });
-export const SELF_CANONICAL_SHA256 = '875a7971c1c4e60e97dc24a976ac47afbe84f9daab55abb316c057670e01ce58';
+export const SELF_CANONICAL_SHA256 = 'f896584f92cc886ba02603d7125f2468ef65ad27ec66a6a71008e607444e873b';
 
 const sha256=value=>crypto.createHash('sha256').update(value).digest('hex');
 const canonicalSelf=source=>source

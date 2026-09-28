@@ -13,11 +13,15 @@ if(!bound||!path.isAbsolute(bound))throw Error('G2_002_TEST_TMP_REQUIRED');
 fs.mkdirSync(bound,{recursive:true,mode:0o700});
 const realBound=fs.realpathSync(bound);
 if(realBound==='/'||realBound==='/tmp'||realBound==='/workspace')throw Error('G2_002_TEST_TMP_SCOPE');
+if(realBound===sourceRoot||realBound.startsWith(`${sourceRoot}${path.sep}`))throw Error('G2_002_TEST_TMP_SOURCE_SCOPE');
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 const canonical=value=>Array.isArray(value)?`[${value.map(canonical).join(',')}]`:value&&typeof value==='object'
   ?`{${Object.keys(value).sort().map(k=>`${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`:JSON.stringify(value);
 const copy=()=>{const p=fs.mkdtempSync(path.join(realBound,'carrier-case-'));fs.chmodSync(p,0o700);fs.cpSync(sourceRoot,p,{recursive:true,filter:name=>!name.includes(`${path.sep}.git${path.sep}`)});return p;};
-const mutate=(spec)=>{const p=copy();try{const f=path.join(p,spec.file);const raw=fs.readFileSync(f,'utf8');assert(raw.includes(spec.from),`missing mutation needle ${spec.name}`);fs.writeFileSync(f,raw.replace(spec.from,spec.to));assert.throws(()=>validateCarrierSource(p),spec.name);}finally{fs.rmSync(p,{recursive:true,force:true});}};
+const residue=()=>fs.readdirSync(realBound).filter(name=>name.startsWith('carrier-case-')).sort();
+const cleanup=p=>{fs.rmSync(p,{recursive:true,force:true});assert.equal(fs.existsSync(p),false,`carrier case cleanup failed: ${path.basename(p)}`);};
+const assertClean=()=>assert.deepEqual(residue(),[],'carrier case residue remained after test lifecycle');
+const mutate=(spec)=>{const p=copy();try{const f=path.join(p,spec.file);const raw=fs.readFileSync(f,'utf8');assert(raw.includes(spec.from),`missing mutation needle ${spec.name}`);fs.writeFileSync(f,raw.replace(spec.from,spec.to));assert.throws(()=>validateCarrierSource(p),spec.name);}finally{cleanup(p);}};
 
 test('benign six-file additive carrier validates',()=>{
   const result=validateCarrierSource(sourceRoot);assert.equal(result.base.files,440);assert.equal(result.candidate.files,446);
@@ -33,7 +37,7 @@ test('publication without marker is inert by construction',()=>{
 
 test('later exact marker is necessary but not sufficient',()=>{
   const p=copy();try{fs.writeFileSync(path.join(p,ACTIVATION_PATH),'{}');assert.doesNotThrow(()=>validateCarrierSource(p,{activation:true}));assert.throws(()=>validateActivation({}));}
-  finally{fs.rmSync(p,{recursive:true,force:true});}
+  finally{cleanup(p);}
 });
 
 const cases=[
@@ -92,7 +96,7 @@ test('accepted-base drift, extra path, missing path and mode drift reject',()=>{
     p=>fs.writeFileSync(path.join(p,'unexpected.txt'),'x'),
     p=>fs.rmSync(path.join(p,CARRIER_PATHS[0])),
     p=>fs.chmodSync(path.join(p,CARRIER_PATHS[0]),0o755)
-  ]){const p=copy();try{action(p);assert.throws(()=>validateCarrierSource(p));}finally{fs.rmSync(p,{recursive:true,force:true});}}
+  ]){const p=copy();try{action(p);assert.throws(()=>validateCarrierSource(p));}finally{cleanup(p);}}
 });
 
 function marker(additions){return {schema:'G2_002_DISPOSABLE_ACTIVATION/v1',repository:REPOSITORY,workflow:WORKFLOW_PATH,ref:REF,
@@ -126,6 +130,14 @@ test('run-history fence denies absent, prior, duplicate, queued, other, complete
     {total_count:1,workflow_runs:[{...run,status:'completed',conclusion:'success'}]},
     {total_count:1,workflow_runs:[{...run,run_attempt:2}]},{total_count:1,workflow_runs:[{...run,head_sha:'b'.repeat(40)}]}
   ])assert.throws(()=>validateRunList(payload,42,run.head_sha));
+});
+
+test('carrier test lifecycle cleanup leaves zero residue',()=>assertClean());
+
+test.after(async()=>{
+  assertClean();
+  await new Promise(resolve=>setTimeout(resolve,500));
+  assertClean();
 });
 
 process.on('exit',()=>{try{if(fs.readdirSync(realBound).some(name=>name.startsWith('carrier-case-')))process.exitCode=1;}catch{process.exitCode=1;}});

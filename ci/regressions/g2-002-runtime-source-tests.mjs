@@ -219,6 +219,24 @@ test('Repair11 semantic validator rejects all four defect regressions and accept
   assert.doesNotThrow(()=>validateSemanticFiles({...original,proof:`-- benign Repair11 note\n${original.proof}\n/* benign */\n`}));
 });
 
+test('Repair12 encoded traversal variants are denied by real RLS DML without state change',()=>{
+  assert(original.migration.includes("and candidate !~ '%'"));
+  assert(!original.migration.includes("and candidate !~ '(^|/)(%2e|%2f|%5c)' collate \"C\""));
+  const specimens=[
+    "/object.main/%2e%2e/x.jpg","/object.main/%2E%2E/x.jpg","/object.main/.%2e/x.jpg",
+    "/object.main/x%2f../secret.jpg","/object.main/x%5C../secret.jpg","/object.main/%252e%252e/secret.jpg"
+  ];
+  for(const specimen of specimens)assert(original.proof.includes(`source_tenant||'${specimen}'`),specimen);
+  const proof=original.proof.match(/foreach bad in array array[\s\S]*?end loop;/)?.[0] ?? '';
+  assert.equal((proof.match(/insert into storage\.objects/g)??[]).length,1);
+  assert.equal((proof.match(/jsonb_agg\(to_jsonb\(o\)/g)??[]).length,2);
+  assert.equal(proof.includes("from storage.objects o where bucket_id='veroxa-media'"),false);
+  assert(proof.includes("execute 'set local role authenticated'"));
+  assert(proof.includes('after_state<>before_state'));
+  reject('migration',s=>s.replace("and candidate !~ '%'","and candidate ~ '%'"));
+  for(const specimen of specimens)reject('proof',s=>s.replace(`source_tenant||'${specimen}'`,'source_tenant'));
+});
+
 test('source-only marker and no credential disclosure are normative',()=>{
   assert(original.postgres_harness.includes('SOURCE_ONLY_SERVER_IDENTITY_REQUIRED'));
   assert(original.contract.includes('Credentials remain memory-only'));

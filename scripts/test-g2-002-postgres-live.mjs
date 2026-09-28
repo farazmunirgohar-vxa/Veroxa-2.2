@@ -18,8 +18,8 @@ export const SETUP_NODE_SHA = '49933ea5288caeca8642d1e84afbd3f7d6820020';
 export const NODE_VERSION = 'v24.19.0';
 export const NODE_BYTES = 125989464;
 export const NODE_SHA256 = 'bc17c508ffeed0ec622934f9b7fa72f8e78da65350e63c3eceb56fa688aa5e12';
-export const BASE_TREE = 'c4b78e55aae69109ddda744502882efa8918285f';
-export const BASE_MANIFEST = '64928ebc094f5adc84ce157846b620233c504b3f754c74ebe025c54c24c40679';
+export const BASE_TREE = '80ca54847b0c5869d0ecb749388eb1c243947358';
+export const BASE_MANIFEST = '07eef8d7d4da3373c517f28c839cd4ecf24e59ad82f34f36e9ad5275910531da';
 export const SOURCE_ONLY_SERVER_IDENTITY_REQUIRED = 'SOURCE_ONLY_SERVER_IDENTITY_REQUIRED';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -88,8 +88,8 @@ export function validateActivation(value, now = Date.now()) {
       || value.node.path_suffix !== '/node/24.19.0/x64/bin/node') throw Error('G2_002_NODE_BINDING');
   exactKeys(value.carrier, ['parent_commit','tree','manifest_sha256','files','base_tree','base_manifest_sha256','base_files','additions'], 'G2_002_CARRIER_KEYS');
   if (!hex(value.carrier.parent_commit,40) || !hex(value.carrier.tree,40) || !hex(value.carrier.manifest_sha256)
-      || value.carrier.files !== 446 || value.carrier.base_tree !== BASE_TREE
-      || value.carrier.base_manifest_sha256 !== BASE_MANIFEST || value.carrier.base_files !== 440
+      || value.carrier.files !== 446 || !hex(value.carrier.base_tree,40)
+      || !hex(value.carrier.base_manifest_sha256) || value.carrier.base_files !== 440
       || !Array.isArray(value.carrier.additions) || value.carrier.additions.length !== 6) throw Error('G2_002_CARRIER_BINDING');
   if (canonical(value.carrier.additions.map(item=>item.path).sort()) !== canonical([...CARRIER_PATHS].sort())) throw Error('G2_002_CARRIER_PATHS');
   for (const item of value.carrier.additions) {
@@ -185,6 +185,7 @@ async function main() {
     if(delta.length!==1||delta[0]!==`A\t${ACTIVATION_PATH}`)throw Error('G2_002_ACTIVATION_DELTA');
     const carrier=validateCarrierSource(root,{activation:true});
     if(carrier.candidate.tree!==activation.carrier.tree||carrier.candidate.manifest_sha256!==activation.carrier.manifest_sha256
+      ||carrier.base.tree!==activation.carrier.base_tree||carrier.base.manifest_sha256!==activation.carrier.base_manifest_sha256
       || canonical(carrier.additions)!==canonical([...activation.carrier.additions].sort((a,b)=>Buffer.compare(Buffer.from(a.path),Buffer.from(b.path)))))throw Error('G2_002_CARRIER_RUNTIME');
     const parentTree=textCommand('/usr/bin/git',['rev-parse',`${parents[0]}^{tree}`]);
     if(parentTree!==activation.carrier.tree)throw Error('G2_002_PARENT_TREE');

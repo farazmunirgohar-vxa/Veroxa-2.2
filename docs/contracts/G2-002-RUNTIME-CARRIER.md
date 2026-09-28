@@ -16,12 +16,16 @@ is not claimed; the bootstrap is a minimum disposable PostgreSQL fixture.
 
 ## Frozen source and additive boundary
 
-- Accepted base: 440 files, Git tree
-  `c4b78e55aae69109ddda744502882efa8918285f`, manifest SHA-256
-  `64928ebc094f5adc84ce157846b620233c504b3f754c74ebe025c54c24c40679`.
+- Repaired base: 440 files, Git tree
+  `80ca54847b0c5869d0ecb749388eb1c243947358`, manifest SHA-256
+  `07eef8d7d4da3373c517f28c839cd4ecf24e59ad82f34f36e9ad5275910531da`.
+- Stored candidate paths reject every literal percent sign, closing case,
+  location, and repeated-encoding ambiguity while preserving the existing
+  backslash, dot-segment, doubled-slash, tenant, object, owner, and RLS rules.
 - Exactly six regular mode-0644 carrier additions are permitted.
 - Existing source, migrations, proofs, package metadata, records and workflows
-  remain byte-for-byte and mode-for-mode frozen.
+  outside the focused seven-path repair remain byte-for-byte and mode-for-mode
+  frozen.
 - The workflow permits only `contents: read`, `issues: read`, and `actions:
   read`, one fixed concurrency group, attempt 1, and the dedicated branch/path.
 

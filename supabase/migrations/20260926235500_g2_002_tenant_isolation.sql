@@ -146,7 +146,7 @@ set search_path = pg_catalog
 as $fn$
   select candidate !~ E'[\\\\]'
     and candidate !~ '(^|/)(\.|\.\.)($|/)'
-    and candidate !~ '(^|/)(%2e|%2f|%5c)' collate "C"
+    and candidate !~ '%'
     and candidate !~ '//'
     and candidate ~ '^[a-z][a-z0-9._:-]{2,63}/[a-z][a-z0-9._:-]{2,63}/[^/].*$'
 $fn$;

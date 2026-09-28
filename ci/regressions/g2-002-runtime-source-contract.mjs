@@ -21,8 +21,8 @@ export const RUNTIME_ADDITIONS = Object.freeze([
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 const EXACT = Object.freeze({
-  migration_tokens: 'f0894e493b90946cc8b3d509046980d704be7a16feca56c9b63902190d27806f',
-  proof_tokens: 'c28789751ce75281e0bc59520690c4140cf78375e51a940ae8fee004c95320cf',
+  migration_tokens: 'b082ce3b7642d6b68ef6f32042ab1942e94f185a6dd34e1b516a8d3cc3fbd7b0',
+  proof_tokens: '2806cb27f7b9d635c64ef38d3380426715814b8f67c653cd245bcc57a42d7860',
   api: 'ebc6a01063b1ccbc61336a9698e255c8c611d0a149c08f0984b745e477b02d80',
   resolvers: 'ac91c5afa78d835ffb9cc028940ef1fa2dab622ff74dd552e7fab302e7971280',
   postgres_harness: 'dd7f93e27bff2e53aa39cf8153639a2246ede4f2bcfcf0e3ccdb45703643b5eb',
