@@ -1,0 +1,15 @@
+{
+  "schema": "VEROXA_PRODUCT_SOURCE_TASK/v1",
+  "task": "G2-003",
+  "contract": "ARCH-TRUTH",
+  "phase": "SOURCE_REFERENCE",
+  "authoritative_issue": 129,
+  "predecessor_commit": "b0dc882236d5b1e70f743952dda73515e7425d15",
+  "predecessor_tree": "49b7be2cbf79cda178682df679e584714cf1309c",
+  "predecessor_files": 447,
+  "predecessor_manifest_sha256": "a93b3fd7235d94ac0c4854033809c36a05c4faf51332dd05ca85f22824dd7ed9",
+  "external_effects": "NONE",
+  "acceptance": "SOURCE_ONLY_NOT_RUNTIME",
+  "runtime_evidence": "NOT_RUN",
+  "next_gate": "SEPARATELY_AUTHORIZED_DISPOSABLE_TRUTH_WORKFLOW_PROOF"
+}
