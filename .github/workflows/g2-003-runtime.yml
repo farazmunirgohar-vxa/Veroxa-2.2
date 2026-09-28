@@ -1,0 +1,50 @@
+name: G2-003 disposable PostgreSQL proof
+
+on:
+  push:
+    branches:
+      - runtime/g2-003-disposable-proof1-20260928
+    paths:
+      - .g2-003-runtime-activation.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: g2-003-disposable-runtime-proof1-20260928
+  cancel-in-progress: false
+
+jobs:
+  disposable-proof:
+    if: >-
+      github.repository == 'farazmunirgohar-vxa/Veroxa-2.2' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/runtime/g2-003-disposable-proof1-20260928' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 15
+    steps:
+      - name: Checkout exact activation head
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install exact control Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.19.0
+      - name: Verify envelope and execute disposable proof
+        env:
+          G2_003_SERVICE_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: node scripts/test-g2-003-postgres-live.mjs
