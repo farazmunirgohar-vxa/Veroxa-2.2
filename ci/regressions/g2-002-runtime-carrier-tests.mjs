@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {validateCarrierSource,ACTIVATION_PATH,CARRIER_PATHS} from './g2-002-runtime-carrier-contract.mjs';
+import {validateCarrierSource,validatePlannerSafeAssertions,ACTIVATION_PATH,CARRIER_PATHS} from './g2-002-runtime-carrier-contract.mjs';
 import {validateActivation,validateAuthorityReadback,validateNativeRunContext,validateRuntimeImageIdentity,verifiedCleanupIdentity,
-  sqlStdinFor,validateSqlGroupOutput,executeSqlGroup,SQL_GROUP_LABELS,PRE_SQL_SENTINEL,
+  sqlStdinFor,validateSqlGroupOutput,executeSqlGroup,executeAssertionSemanticsPreflight,SQL_GROUP_LABELS,PRE_SQL_SENTINEL,
   REPOSITORY,REF,WORKFLOW_PATH,IMAGE,CHECKOUT_SHA,SETUP_NODE_SHA,NODE_SHA256} from '../../scripts/test-g2-002-postgres-live.mjs';
 
 const sourceRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
@@ -68,11 +68,12 @@ serial('benign six-file additive carrier validates',()=>{
 serial('publication without marker is inert by construction',()=>{
   assert.equal(fs.existsSync(path.join(sourceRoot,ACTIVATION_PATH)),false);
   const workflow=fs.readFileSync(path.join(sourceRoot,WORKFLOW_PATH),'utf8');
-  assert(workflow.includes('branches:\n      - runtime/g2-002-disposable-proof5-20260928'));
-  assert(workflow.includes("github.ref == 'refs/heads/runtime/g2-002-disposable-proof5-20260928'"));
-  assert(workflow.includes('group: g2-002-disposable-runtime-proof5-20260928'));
+  assert(workflow.includes('branches:\n      - runtime/g2-002-disposable-proof6-20260928'));
+  assert(workflow.includes("github.ref == 'refs/heads/runtime/g2-002-disposable-proof6-20260928'"));
+  assert(workflow.includes('group: g2-002-disposable-runtime-proof6-20260928'));
   for(const forbidden of ['runtime/g2-002-disposable-proof-20260927','runtime/g2-002-disposable-proof2-20260928',
-    'runtime/g2-002-disposable-proof3-20260928','runtime/g2-002-disposable-proof4-20260928'])assert.equal(workflow.includes(forbidden),false,forbidden);
+    'runtime/g2-002-disposable-proof3-20260928','runtime/g2-002-disposable-proof4-20260928',
+    'runtime/g2-002-disposable-proof5-20260928'])assert.equal(workflow.includes(forbidden),false,forbidden);
   assert(workflow.includes('paths:\n      - .g2-002-runtime-activation.json'));
 });
 
@@ -84,25 +85,28 @@ serial('later exact marker is necessary but not sufficient',async()=>{
 
 const cases=[
   ['trigger widening',WORKFLOW_PATH,'  push:','  pull_request:\n  push:'],
-  ['branch weakening',WORKFLOW_PATH,'runtime/g2-002-disposable-proof5-20260928','**'],
-  ['proof1 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof-20260927'],
-  ['proof2 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof2-20260928'],
-  ['proof3 forbidden trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof3-20260928'],
-  ['proof4 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof4-20260928'],
-  ['proof1 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof5-20260928","refs/heads/runtime/g2-002-disposable-proof-20260927"],
-  ['proof2 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof5-20260928","refs/heads/runtime/g2-002-disposable-proof2-20260928"],
-  ['proof3 forbidden job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof5-20260928","refs/heads/runtime/g2-002-disposable-proof3-20260928"],
-  ['proof4 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof5-20260928","refs/heads/runtime/g2-002-disposable-proof4-20260928"],
-  ['wildcard job ref',WORKFLOW_PATH,"github.ref == 'refs/heads/runtime/g2-002-disposable-proof5-20260928'","github.ref.startsWith('refs/heads/runtime/g2-002-')"],
+  ['branch weakening',WORKFLOW_PATH,'runtime/g2-002-disposable-proof6-20260928','**'],
+  ['proof1 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof6-20260928','runtime/g2-002-disposable-proof-20260927'],
+  ['proof2 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof6-20260928','runtime/g2-002-disposable-proof2-20260928'],
+  ['proof3 forbidden trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof6-20260928','runtime/g2-002-disposable-proof3-20260928'],
+  ['proof4 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof6-20260928','runtime/g2-002-disposable-proof4-20260928'],
+  ['proof5 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof6-20260928','runtime/g2-002-disposable-proof5-20260928'],
+  ['proof1 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof6-20260928","refs/heads/runtime/g2-002-disposable-proof-20260927"],
+  ['proof2 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof6-20260928","refs/heads/runtime/g2-002-disposable-proof2-20260928"],
+  ['proof3 forbidden job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof6-20260928","refs/heads/runtime/g2-002-disposable-proof3-20260928"],
+  ['proof4 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof6-20260928","refs/heads/runtime/g2-002-disposable-proof4-20260928"],
+  ['proof5 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof6-20260928","refs/heads/runtime/g2-002-disposable-proof5-20260928"],
+  ['wildcard job ref',WORKFLOW_PATH,"github.ref == 'refs/heads/runtime/g2-002-disposable-proof6-20260928'","github.ref.startsWith('refs/heads/runtime/g2-002-')"],
   ['path weakening',WORKFLOW_PATH,'.g2-002-runtime-activation.json','**'],
   ['permissions widening',WORKFLOW_PATH,'contents: read','contents: write'],
   ['issues permission reintroduced',WORKFLOW_PATH,'permissions:\n  contents: read','permissions:\n  contents: read\n  issues: read'],
   ['actions permission reintroduced',WORKFLOW_PATH,'permissions:\n  contents: read','permissions:\n  contents: read\n  actions: read'],
   ['concurrency weakening',WORKFLOW_PATH,'cancel-in-progress: false','cancel-in-progress: true'],
-  ['proof1 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof5-20260928','group: g2-002-disposable-runtime-proof-20260927'],
-  ['proof2 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof5-20260928','group: g2-002-disposable-runtime-proof2-20260928'],
-  ['proof3 forbidden concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof5-20260928','group: g2-002-disposable-runtime-proof3-20260928'],
-  ['proof4 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof5-20260928','group: g2-002-disposable-runtime-proof4-20260928'],
+  ['proof1 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof6-20260928','group: g2-002-disposable-runtime-proof-20260927'],
+  ['proof2 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof6-20260928','group: g2-002-disposable-runtime-proof2-20260928'],
+  ['proof3 forbidden concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof6-20260928','group: g2-002-disposable-runtime-proof3-20260928'],
+  ['proof4 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof6-20260928','group: g2-002-disposable-runtime-proof4-20260928'],
+  ['proof5 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof6-20260928','group: g2-002-disposable-runtime-proof5-20260928'],
   ['attempt weakening',WORKFLOW_PATH,'github.run_attempt == 1','github.run_attempt >= 1'],
   ['unpinned checkout',WORKFLOW_PATH,'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683','actions/checkout@v4'],
   ['unpinned setup node',WORKFLOW_PATH,'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020','actions/setup-node@v4'],
@@ -124,11 +128,12 @@ const cases=[
   ['node hash substitution','scripts/test-g2-002-postgres-live.mjs',NODE_SHA256,'0'.repeat(64)],
   ['node path substitution','scripts/test-g2-002-postgres-live.mjs','/node/24.19.0/x64/bin/node','/usr/bin/node'],
   ['activation omission','scripts/test-g2-002-postgres-live.mjs',"ACTIVATION_PATH = '.g2-002-runtime-activation.json'","ACTIVATION_PATH = '.missing'"],
-  ['runner proof1 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof5-20260928'","BRANCH = 'runtime/g2-002-disposable-proof-20260927'"],
-  ['runner proof2 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof5-20260928'","BRANCH = 'runtime/g2-002-disposable-proof2-20260928'"],
-  ['runner proof3 forbidden branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof5-20260928'","BRANCH = 'runtime/g2-002-disposable-proof3-20260928'"],
-  ['runner proof4 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof5-20260928'","BRANCH = 'runtime/g2-002-disposable-proof4-20260928'"],
-  ['runner wildcard branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof5-20260928'","BRANCH = 'runtime/g2-002-disposable-*'"],
+  ['runner proof1 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof6-20260928'","BRANCH = 'runtime/g2-002-disposable-proof-20260927'"],
+  ['runner proof2 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof6-20260928'","BRANCH = 'runtime/g2-002-disposable-proof2-20260928'"],
+  ['runner proof3 forbidden branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof6-20260928'","BRANCH = 'runtime/g2-002-disposable-proof3-20260928'"],
+  ['runner proof4 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof6-20260928'","BRANCH = 'runtime/g2-002-disposable-proof4-20260928'"],
+  ['runner proof5 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof6-20260928'","BRANCH = 'runtime/g2-002-disposable-proof5-20260928'"],
+  ['runner wildcard branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof6-20260928'","BRANCH = 'runtime/g2-002-disposable-*'"],
   ['self digest allowance','scripts/test-g2-002-postgres-live.mjs',"'marker_sha256'","'allowed_marker_sha256'"],
   ['authority helper record bypass','scripts/test-g2-002-postgres-live.mjs','validateAuthorityReadback(value.authority.comment_readback);','true;'],
   ['native context bypass','scripts/test-g2-002-postgres-live.mjs','const context=validateNativeRunContext(process.env);',"const context={head:process.env.GITHUB_SHA,run_id:1,container:process.env.G2_002_SERVICE_CONTAINER_ID,sentinel:PRE_SQL_SENTINEL};"],
@@ -159,6 +164,27 @@ const cases=[
   ['bypass database marker','scripts/test-g2-002-postgres-live.mjs','const databaseMarker=validateSqlGroupOutput(label,result.stdout);',"const databaseMarker='spoofed';"],
   ['accept marker out of order','scripts/test-g2-002-postgres-live.mjs',"lines.at(-1)!==expected","false"],
   ['output bound widening','scripts/test-g2-002-postgres-live.mjs','maxBuffer:256*1024','maxBuffer:256*1024*1024'],
+  ['constant division fault','scripts/test-g2-002-postgres-live.mjs',"assertionBlock('fresh-instance'","1/0; assertionBlock('fresh-instance'"],
+  ['constant zero division fault','scripts/test-g2-002-postgres-live.mjs',"assertionBlock('fresh-instance'","0/0; assertionBlock('fresh-instance'"],
+  ['constant CASE fault','scripts/test-g2-002-postgres-live.mjs',"assertionBlock('fresh-instance'","case when true then 1 else 1/0 end; assertionBlock('fresh-instance'"],
+  ['constant sqrt domain fault','scripts/test-g2-002-postgres-live.mjs',"assertionBlock('fresh-instance'","sqrt(-1); assertionBlock('fresh-instance'"],
+  ['constant log domain fault','scripts/test-g2-002-postgres-live.mjs',"assertionBlock('fresh-instance'","ln(0); assertionBlock('fresh-instance'"],
+  ['constant power fault','scripts/test-g2-002-postgres-live.mjs',"assertionBlock('fresh-instance'","power(0,-1); assertionBlock('fresh-instance'"],
+  ['constant cast fault','scripts/test-g2-002-postgres-live.mjs',"assertionBlock('fresh-instance'","'x'::integer; assertionBlock('fresh-instance'"],
+  ['constant CAST function fault','scripts/test-g2-002-postgres-live.mjs',"assertionBlock('fresh-instance'","cast('x' as integer); assertionBlock('fresh-instance'"],
+  ['equivalent hidden constant fault','scripts/test-g2-002-postgres-live.mjs',"assertionBlock('fresh-instance'","pg_catalog.int4div(1,0); assertionBlock('fresh-instance'"],
+  ['preflight terse diagnostic omission','scripts/test-g2-002-postgres-live.mjs','\\set VERBOSITY terse','\\set VERBOSITY default'],
+  ['preflight status weakening','scripts/test-g2-002-postgres-live.mjs','const psqlScriptErrorExit=3;','const psqlScriptErrorExit=1;'],
+  ['preflight stream bound widening','scripts/test-g2-002-postgres-live.mjs','const assertionPreflightStreamLimit=4096;','const assertionPreflightStreamLimit=4096*1024;'],
+  ['preflight UTF8 bypass','scripts/test-g2-002-postgres-live.mjs',"if(!Buffer.from(text,'utf8').equals(value))","if(false)"],
+  ['preflight pass stdout weakening','scripts/test-g2-002-postgres-live.mjs','passed.stdoutText!==`${semanticsPassMarker}\\n`','false'],
+  ['preflight pass stderr weakening','scripts/test-g2-002-postgres-live.mjs','passed.stderr.length!==0','false'],
+  ['preflight fail stdout weakening','scripts/test-g2-002-postgres-live.mjs','failed.stdout.length!==0','false'],
+  ['preflight fail diagnostic weakening','scripts/test-g2-002-postgres-live.mjs','failed.stderrText!==semanticsFailDiagnostic','!failed.stderrText.includes(semanticsFailDiagnostic)'],
+  ['preflight failure marker weakening','scripts/test-g2-002-postgres-live.mjs','failObservations.semantics_unexpected_pass_marker_count!==0','false'],
+  ['preflight database marker weakening','scripts/test-g2-002-postgres-live.mjs','failObservations.database_marker_count!==0','false'],
+  ['preflight assertion identity weakening','scripts/test-g2-002-postgres-live.mjs',"canonical(failObservations.assertion_error_identities)!==canonical(['semantics-fail'])",'false'],
+  ['preflight marker evidence hardcode','scripts/test-g2-002-postgres-live.mjs','marker_emitted:failObservations.semantics_unexpected_pass_marker_count>0','marker_emitted:false'],
   ['documentation activation claim','docs/contracts/G2-002-RUNTIME-CARRIER.md','has not run SQL','has run SQL'],
   ['test mutation', 'ci/regressions/g2-002-runtime-carrier-tests.mjs','mutation cases','mutation coverage removed']
 ].map(([name,file,from,to])=>({name,file,from,to}));
@@ -194,6 +220,7 @@ serial('activation schema rejects self identities, widened limits and substitute
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof2-20260928',
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof3-20260928',
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof4-20260928',
+    v=>v.ref='refs/heads/runtime/g2-002-disposable-proof5-20260928',
     v=>v.ref='refs/heads/runtime/g2-002-*',
     v=>v.actions.checkout='v4',v=>v.expires_at=new Date(Date.now()-1).toISOString(),v=>v.carrier.additions[0].mode='755'
   ]){const value=structuredClone(good);change(value);assert.throws(()=>validateActivation(value));}
@@ -207,6 +234,118 @@ serial('authority readback is locally self-authenticating and tamper evident',()
     v=>v.comment_manifest.html_url+='x',v=>v.comment_manifest.comment_id=8,v=>v.comment_manifest.node_id='bad',
     v=>v.comment_manifest_sha256='0'.repeat(64)
   ]){const bad=structuredClone(record);change(bad);assert.throws(()=>validateAuthorityReadback(bad));}
+});
+
+serial('planner-safe assertion source rejects constant-foldable failure expressions',()=>{
+  const runner=fs.readFileSync(path.join(sourceRoot,'scripts/test-g2-002-postgres-live.mjs'),'utf8');
+  assert.doesNotThrow(()=>validatePlannerSafeAssertions(runner));
+  for(const fault of ['1/0','0/0','case when true then 1 else 1/0 end','sqrt(-1)','ln(0)','power(0,-1)',"'x'::integer","cast('x' as integer)"]){
+    assert.throws(()=>validatePlannerSafeAssertions(`${runner}\n${fault};\n`),/G2_002_CONSTANT_FOLDABLE_ASSERTION/,fault);
+  }
+  assert.throws(()=>validatePlannerSafeAssertions(runner.replace("assertionBlock('fresh-instance'","pg_catalog.int4div(1,0); assertionBlock('fresh-instance'")),
+    /G2_002_ASSERTION_CARRIER_IDENTITY|G2_002_CONSTANT_FOLDABLE_ASSERTION/);
+  for(const identity of ['semantics-pass','semantics-fail','fresh-instance','post-proof-server-version','post-proof-exact-roles',
+    'post-proof-forced-rls','post-proof-policy-count','cleanup']){
+    assert(runner.includes(`assertionBlock('${identity}'`),identity);
+  }
+});
+
+serial('PostgreSQL assertion semantics preflight preserves exact interactive stdin',()=>{
+  const container='b'.repeat(64),calls=[];
+  const expectedPass='G2_002_ASSERTION_SEMANTICS/v1|probe=pass|result=pass';
+  const expectedFailDiagnostic='psql:<stdin>:9: ERROR:  G2_002_ASSERTION_FAILED:semantics-fail\n';
+  const validPass={status:0,signal:null,stdout:Buffer.from(`${expectedPass}\n`),stderr:Buffer.alloc(0)};
+  const validFail={status:3,signal:null,stdout:Buffer.alloc(0),stderr:Buffer.from(expectedFailDiagnostic)};
+  const cloneResult=value=>({...value,stdout:Buffer.from(value.stdout),stderr:Buffer.from(value.stderr)});
+  const fake=(_container,args,options)=>{
+    assert.equal(_container,container);assert.equal(options.interactive,true);assert.equal(args.at(-1),'-');
+    assert(Buffer.isBuffer(options.input));calls.push(Buffer.from(options.input));
+    const source=options.input.toString('utf8');
+    if(source.includes("assertionBlock"))throw Error('unrendered assertion source');
+    assert(source.includes('\\set VERBOSITY terse'));
+    if(source.includes('G2_002_ASSERTION_FAILED:semantics-pass'))return cloneResult(validPass);
+    if(source.includes('G2_002_ASSERTION_FAILED:semantics-fail'))return cloneResult(validFail);
+    throw Error('unexpected probe');
+  };
+  const evidence=executeAssertionSemanticsPreflight(container,fake);
+  assert.equal(calls.length,2);assert.equal(evidence.schema,'G2_002_ASSERTION_SEMANTICS_PREFLIGHT/v1');
+  assert.equal(evidence.pass.exit,0);assert.equal(evidence.fail.exit,3);assert.equal(evidence.fail.expected_exit,3);
+  assert.equal(evidence.pass.marker_emitted,true);assert.equal(evidence.fail.marker_emitted,false);assert.equal(evidence.fail.database_marker_emitted,false);
+  assert.equal(evidence.pass.child_stdin_sha256,sha(calls[0]));assert.equal(evidence.fail.child_stdin_sha256,sha(calls[1]));
+  for(const side of ['pass','fail'])for(const channel of ['child_stdin','stdout','stderr']){
+    const value=side==='pass'?evidence.pass:evidence.fail;
+    assert.equal(value[`${channel}_bytes`],Buffer.from(value[`${channel}_base64`],'base64').length);
+    assert.equal(value[`${channel}_sha256`],sha(Buffer.from(value[`${channel}_base64`],'base64')));
+  }
+  assert.deepEqual(evidence.pass.observations,{semantics_pass_marker_count:1,semantics_unexpected_pass_marker_count:0,database_marker_count:0,assertion_error_identities:[]});
+  assert.deepEqual(evidence.fail.observations,{semantics_pass_marker_count:0,semantics_unexpected_pass_marker_count:0,database_marker_count:0,assertion_error_identities:['semantics-fail']});
+
+  const run=(pass,fail)=>executeAssertionSemanticsPreflight(container,(_container,_args,options)=>
+    options.input.toString('utf8').includes('semantics-pass')?pass:fail);
+  const passFaults=[
+    {...validPass,stdout:Buffer.alloc(0)},
+    {...validPass,stdout:Buffer.from(expectedPass)},
+    {...validPass,stdout:Buffer.from(`${expectedPass}\n${expectedPass}\n`)},
+    {...validPass,stdout:Buffer.from(`prefix${expectedPass}\n`)},
+    {...validPass,stderr:Buffer.from('ERROR: unexpected\n')},
+    {...validPass,status:1},
+    {...validPass,signal:'SIGTERM'},
+    {...validPass,error:Error('spawn')},
+    {...validPass,stdout:'not-a-buffer'},
+    {...validPass,stdout:Buffer.from([0xff])},
+    {...validPass,stdout:Buffer.alloc(4097,0x61)}
+  ];
+  for(const fault of passFaults)assert.throws(()=>run(fault,validFail),/G2_002_ASSERTION_PREFLIGHT_/);
+  const inheritedPass=Object.create(validPass);
+  assert.throws(()=>run(inheritedPass,validFail),/G2_002_ASSERTION_PREFLIGHT_PASS_RESULT/);
+  const accessorPass={status:0,signal:null,stderr:Buffer.alloc(0)};
+  Object.defineProperty(accessorPass,'stdout',{enumerable:true,get(){throw Error('getter invoked');}});
+  assert.throws(()=>run(accessorPass,validFail),error=>error.message==='G2_002_ASSERTION_PREFLIGHT_PASS_STDOUT');
+
+  const failFaults=[
+    {...validFail,status:0},
+    {...validFail,status:1},
+    {...validFail,signal:'SIGKILL'},
+    {...validFail,error:Error('spawn')},
+    {...validFail,stdout:Buffer.from(`${expectedPass}\n`)},
+    {...validFail,stdout:Buffer.from('arbitrary output\n')},
+    {...validFail,stdout:Buffer.from('G2_002_ASSERTION_SEMANTICS/v1|probe=fail|result=unexpected-pass\n')},
+    {...validFail,stdout:Buffer.from('G2_002_DB_MARKER/v1|group=fresh-instance\n')},
+    {...validFail,stderr:Buffer.from(`${expectedFailDiagnostic}${expectedFailDiagnostic}`)},
+    {...validFail,stderr:Buffer.from('psql:<stdin>:9: ERROR:  G2_002_ASSERTION_FAILED:semantics-fail-spoof\n')},
+    {...validFail,stderr:Buffer.from('psql:<stdin>:9: ERROR:  G2_002_ASSERTION_FAILED:x-semantics-fail\n')},
+    {...validFail,stderr:Buffer.from(`NOTICE: extra\n${expectedFailDiagnostic}`)},
+    {...validFail,stderr:Buffer.from(`${expectedFailDiagnostic}CONTEXT: extra\n`)},
+    {...validFail,stderr:Buffer.from(expectedFailDiagnostic.replace('\n','\r\n'))},
+    {...validFail,stderr:Buffer.from([0xff])},
+    {...validFail,stderr:Buffer.alloc(4097,0x61)},
+    {...validFail,stderr:'not-a-buffer'}
+  ];
+  for(const fault of failFaults)assert.throws(()=>run(validPass,fault),/G2_002_ASSERTION_PREFLIGHT_/);
+  const inheritedFail=Object.create(validFail);
+  assert.throws(()=>run(validPass,inheritedFail),/G2_002_ASSERTION_PREFLIGHT_FAIL_RESULT/);
+  const accessorFail={status:3,signal:null,stdout:Buffer.alloc(0)};
+  Object.defineProperty(accessorFail,'stderr',{enumerable:true,get(){throw Error('getter invoked');}});
+  assert.throws(()=>run(validPass,accessorFail),error=>error.message==='G2_002_ASSERTION_PREFLIGHT_FAIL_STDERR');
+});
+
+serial('all six governed assertion identities fail closed with bounded evidence',()=>{
+  const container='b'.repeat(64),source=Buffer.from('select 1;\n');
+  for(const [label,identity] of [
+    ['fresh-instance','fresh-instance'],
+    ['post-proof-catalog-role-rls-readback','post-proof-server-version'],
+    ['post-proof-catalog-role-rls-readback','post-proof-exact-roles'],
+    ['post-proof-catalog-role-rls-readback','post-proof-forced-rls'],
+    ['post-proof-catalog-role-rls-readback','post-proof-policy-count'],
+    ['cleanup','cleanup']
+  ]){
+    const executor=()=>{const error=Error('psql failed');error.result={status:3,signal:null,stdout:Buffer.alloc(0),
+      stderr:Buffer.from(`ERROR:  G2_002_ASSERTION_FAILED:${identity}\n`)};throw error;};
+    assert.throws(()=>executeSqlGroup(container,label,source,executor),new RegExp(`G2_002_SQL_ASSERTION:${label}:${identity}`));
+  }
+  const ambiguous=()=>{const error=Error('psql failed');error.result={status:3,signal:null,stdout:Buffer.alloc(0),
+    stderr:Buffer.from('ERROR:  G2_002_ASSERTION_FAILED:fresh-instance\nG2_002_ASSERTION_FAILED:fresh-instance\n')};throw error;};
+  assert.throws(()=>executeSqlGroup(container,'fresh-instance',source,ambiguous),error=>error.message==='psql failed');
 });
 
 serial('interactive SQL transport proves exact child stdin and ordered database markers',()=>{

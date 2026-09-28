@@ -10,13 +10,17 @@ this candidate. Publication of these six carrier files therefore cannot start
 the workflow.
 
 The only eligible carrier route is branch
-`runtime/g2-002-disposable-proof5-20260928`, full ref
-`refs/heads/runtime/g2-002-disposable-proof5-20260928`, and concurrency group
-`g2-002-disposable-runtime-proof5-20260928`. The earlier proof1 route
+`runtime/g2-002-disposable-proof6-20260928`, full ref
+`refs/heads/runtime/g2-002-disposable-proof6-20260928`, and concurrency group
+`g2-002-disposable-runtime-proof6-20260928`. The earlier proof1 route
 `runtime/g2-002-disposable-proof-20260927`, the consumed proof2 route
 `runtime/g2-002-disposable-proof2-20260928`, proof3, the consumed proof4 route
-`runtime/g2-002-disposable-proof4-20260928`, alternate routes, and wildcards are
-consumed and forbidden. They cannot be revived by this source.
+`runtime/g2-002-disposable-proof4-20260928`, and the consumed proof5 route
+`runtime/g2-002-disposable-proof5-20260928`, alternate routes, and wildcards are
+consumed and forbidden. Proof5 failed before governed product SQL when its six
+constant `1/0` CASE failure arms were planned. Its authority, ref and run remain
+immutable consumed history and cannot be rerun, edited or replayed. None of the
+earlier routes can be revived by this source.
 
 The source writer has not run SQL, published a branch, activated a workflow,
 contacted a database or provider, used a credential, or accepted G2-002. Static
@@ -69,6 +73,30 @@ those checks it records the offline pre-SQL sentinel
 guard. API endpoint environment values supplied by GitHub are ignored and
 cannot shape proof.
 
+Before any of the six governed groups, the exact PostgreSQL 17.11 service must
+execute an isolated assertion-semantics preflight through the same
+`docker exec --interactive`, pinned `psql --file -`, bounded-input path. The
+true/pass probe must have process status `0`, null signal, exact UTF-8 stdout
+`G2_002_ASSERTION_SEMANTICS/v1|probe=pass|result=pass\n`, and zero stderr bytes.
+The false/fail probe must have psql script-error status `3`, null signal, zero
+stdout bytes, and one exact UTF-8 stderr line:
+`psql:<stdin>:9: ERROR:  G2_002_ASSERTION_FAILED:semantics-fail\n`. Both scripts
+set `VERBOSITY terse`; with `-X --no-psqlrc -Atq`, `ON_ERROR_STOP=1`, and
+`--file -`, this fixes the PostgreSQL 17.11 diagnostic to the terminating DO
+statement line while deliberately suppressing DETAIL, HINT and CONTEXT. Every
+stream is a Buffer bounded to 4,096 bytes before decoding. Invalid UTF-8,
+alternate exits, signals, duplicate/prefixed/suffixed errors, extra NOTICE or
+CONTEXT lines, CRLF substitution, arbitrary output, success/database markers,
+and pass/fail contradictions reject. These probes exercise the mechanism only;
+they do not substitute for any governed group or prove product SQL.
+
+Preflight evidence records the exact stdin, stdout and stderr bytes as base64,
+their byte counts and SHA-256 digests, exact exit/signal, and marker/error
+observations derived from the observed streams. `marker_emitted` is never a
+hard-coded claim. The valid fail stream observes exactly one assertion identity
+`semantics-fail`, while observing no semantics success marker, unexpected-pass
+marker, or governed database marker.
+
 One-run semantics are split deliberately: the external preflight proves zero
 prior target-ref runs before the once-only ref creation; the job locally
 requires the exact ref/head/workflow SHA and run attempt 1; and a fresh external
@@ -92,6 +120,17 @@ frozen proof, catalog/session/RLS/readback checks, and cleanup in order. Outcome
 remain grouped; `NOT RUN`, failure and pass are never conflated. Passwords,
 tokens, connection strings, API endpoints and arbitrary environment are excluded
 from proof and logs.
+
+The fresh-instance, four post-proof and cleanup predicates use planner-safe
+server-side PL/pgSQL conditional `RAISE EXCEPTION` blocks. Each successful
+predicate completes before its group-specific database-derived marker is
+appended; each false predicate fails closed with its own unambiguous assertion
+identity and cannot emit that marker. The carrier contract rejects literal
+division-by-zero, CASE-deliberate-fault, constant math-domain fault and invalid
+constant-cast patterns. Static mutations cover those equivalent
+constant-foldable error families. The local environment has no PostgreSQL
+engine, so SQL has not run here; only the later reviewed proof6 route can supply
+the required real PostgreSQL true/pass, false/fail and full composed evidence.
 
 No artifacts, repository writes, GitHub API writes, comments, statuses,
 provider resources, deployment, retained database, production/staging/customer

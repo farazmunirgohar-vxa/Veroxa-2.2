@@ -9,7 +9,7 @@ export const REPOSITORY = 'farazmunirgohar-vxa/Veroxa-2.2';
 export const REPOSITORY_ID = 1353041974;
 export const ACTIVATION_PATH = '.g2-002-runtime-activation.json';
 export const WORKFLOW_PATH = '.github/workflows/g2-002-runtime.yml';
-export const BRANCH = 'runtime/g2-002-disposable-proof5-20260928';
+export const BRANCH = 'runtime/g2-002-disposable-proof6-20260928';
 export const REF = `refs/heads/${BRANCH}`;
 export const IMAGE = 'postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4';
 export const CHECKOUT_SHA = '11bd71901bbe5b1630ceea73d27597364c9af683';
@@ -29,6 +29,11 @@ export const SQL_GROUP_LABELS = Object.freeze([
   'post-proof-catalog-role-rls-readback',
   'cleanup'
 ]);
+const ASSERTIONS_BY_GROUP = Object.freeze({
+  'fresh-instance':Object.freeze(['fresh-instance']),
+  'post-proof-catalog-role-rls-readback':Object.freeze(['post-proof-server-version','post-proof-exact-roles','post-proof-forced-rls','post-proof-policy-count']),
+  cleanup:Object.freeze(['cleanup'])
+});
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -211,10 +216,14 @@ export function validateActivation(value, now = Date.now()) {
   return true;
 }
 
-function command(binary, args, options={}) {
+function rawCommand(binary, args, options={}) {
   const clean = {PATH:'/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',LANG:'C',LC_ALL:'C',TZ:'UTC'};
-  const result = spawnSync(binary, args, {cwd:root, env:clean, encoding:null, timeout:options.timeout ?? 15000,
+  return spawnSync(binary, args, {cwd:root, env:clean, encoding:null, timeout:options.timeout ?? 15000,
     maxBuffer:options.maxBuffer ?? 1024*1024, input:options.input});
+}
+
+function command(binary, args, options={}) {
+  const result = rawCommand(binary,args,options);
   if (result.error || result.signal || result.status !== 0) {
     const error = Error(`G2_002_COMMAND:${path.basename(binary)}:${result.status}:${result.signal ?? 'none'}`);
     error.result = result; throw error;
@@ -232,6 +241,11 @@ function resultEvidence(label, result) {
 function dockerExec(container, args, options={}) {
   const {interactive=false,...commandOptions}=options;
   return command('/usr/bin/docker',['exec',...(interactive?['--interactive']:[]),'--env','PGHOST=/var/run/postgresql','--env','PGPORT=5432','--env','PGDATABASE=postgres','--env','PGUSER=postgres',container,...args],commandOptions);
+}
+
+function dockerExecRaw(container, args, options={}) {
+  const {interactive=false,...commandOptions}=options;
+  return rawCommand('/usr/bin/docker',['exec',...(interactive?['--interactive']:[]),'--env','PGHOST=/var/run/postgresql','--env','PGPORT=5432','--env','PGDATABASE=postgres','--env','PGUSER=postgres',container,...args],commandOptions);
 }
 
 const markerFor = label => `G2_002_DB_MARKER/v1|group=${label}|db=postgres|user=postgres|server=170011`;
@@ -258,21 +272,99 @@ export function validateSqlGroupOutput(label, stdout) {
 
 export function executeSqlGroup(container, label, bytes, executor=dockerExec) {
   const input=sqlStdinFor(label,bytes);
-  const result=executor(container,['/usr/local/bin/psql','-X','--no-psqlrc','-Atq','--set','ON_ERROR_STOP=1','--username','postgres','--dbname','postgres','--file','-'],
-    {interactive:true,input,timeout:90000,maxBuffer:256*1024});
+  let result;
+  try{
+    result=executor(container,['/usr/local/bin/psql','-X','--no-psqlrc','-Atq','--set','ON_ERROR_STOP=1','--username','postgres','--dbname','postgres','--file','-'],
+      {interactive:true,input,timeout:90000,maxBuffer:256*1024});
+  }catch(error){
+    const stderr=error?.result?.stderr;
+    const matches=Buffer.isBuffer(stderr)?[...stderr.toString('utf8').matchAll(/G2_002_ASSERTION_FAILED:([a-z0-9-]+)/g)].map(match=>match[1]):[];
+    const allowed=ASSERTIONS_BY_GROUP[label]??[];
+    if(matches.length===1&&allowed.includes(matches[0])){
+      const assertionError=Error(`G2_002_SQL_ASSERTION:${label}:${matches[0]}`);assertionError.result=error.result;throw assertionError;
+    }
+    throw error;
+  }
   const databaseMarker=validateSqlGroupOutput(label,result.stdout);
   return {...resultEvidence(label,result),source_input_bytes:bytes.length,source_input_sha256:sha256(bytes),
     child_stdin_bytes:input.length,child_stdin_sha256:sha256(input),database_marker:databaseMarker};
 }
 
-const freshGuard = Buffer.from("\\set ON_ERROR_STOP on\nselect case when to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime')) then 1 else 1/0 end as fresh;\n");
-const postProof = Buffer.from("\\set ON_ERROR_STOP on\nselect case when current_setting('server_version') like '17.11%' then 1 else 1/0 end;\nselect case when (select count(*) from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))=3 then 1 else 1/0 end;\nselect case when (select relrowsecurity and relforcerowsecurity from pg_class where oid='storage.objects'::regclass) then 1 else 1/0 end;\nselect case when (select count(*) from pg_policies where schemaname in ('storage','veroxa_tenant'))>=9 then 1 else 1/0 end;\n");
-const cleanup = Buffer.from("\\set ON_ERROR_STOP on\ndrop schema if exists veroxa_tenant cascade;\ndrop schema if exists storage cascade;\ndrop role if exists veroxa_product_runtime;\ndrop role if exists authenticated;\ndrop role if exists anon;\nselect case when to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime')) then 1 else 1/0 end as cleaned;\n");
+const assertionBlock = (identity, predicate) => `do $g2_002_assert$\nbegin\n  if not (${predicate}) then\n    raise exception using errcode = 'P0001', message = 'G2_002_ASSERTION_FAILED:${identity}';\n  end if;\nend\n$g2_002_assert$;\n`;
+const psqlArgs=['/usr/local/bin/psql','-X','--no-psqlrc','-Atq','--set','ON_ERROR_STOP=1','--username','postgres','--dbname','postgres','--file','-'];
+const semanticsPassMarker='G2_002_ASSERTION_SEMANTICS/v1|probe=pass|result=pass';
+const semanticsFailMarker='G2_002_ASSERTION_SEMANTICS/v1|probe=fail|result=unexpected-pass';
+const semanticsPass=Buffer.from(`\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n${assertionBlock('semantics-pass','true')}select '${semanticsPassMarker}';\n`);
+const semanticsFail=Buffer.from(`\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\n${assertionBlock('semantics-fail','false')}select '${semanticsFailMarker}';\n`);
+const semanticsFailDiagnostic='psql:<stdin>:9: ERROR:  G2_002_ASSERTION_FAILED:semantics-fail\n';
+const assertionPreflightStreamLimit=4096;
+const psqlScriptErrorExit=3;
+
+function strictProbeStream(value, label) {
+  if(!Buffer.isBuffer(value)||value.length>assertionPreflightStreamLimit)throw Error(`G2_002_ASSERTION_PREFLIGHT_${label}_BOUNDS`);
+  const text=value.toString('utf8');
+  if(!Buffer.from(text,'utf8').equals(value))throw Error(`G2_002_ASSERTION_PREFLIGHT_${label}_UTF8`);
+  return text;
+}
+
+function probeResult(result, label) {
+  const record=plainOwnRecord(result,`G2_002_ASSERTION_PREFLIGHT_${label}_RESULT`);
+  const errorDescriptor=Object.getOwnPropertyDescriptor(record,'error');
+  if(errorDescriptor&&!Object.prototype.hasOwnProperty.call(errorDescriptor,'value'))throw Error(`G2_002_ASSERTION_PREFLIGHT_${label}_ERROR`);
+  const error=errorDescriptor?.value;
+  const status=ownData(record,'status',`G2_002_ASSERTION_PREFLIGHT_${label}_STATUS`);
+  const signal=ownData(record,'signal',`G2_002_ASSERTION_PREFLIGHT_${label}_SIGNAL`);
+  const stdout=ownData(record,'stdout',`G2_002_ASSERTION_PREFLIGHT_${label}_STDOUT`);
+  const stderr=ownData(record,'stderr',`G2_002_ASSERTION_PREFLIGHT_${label}_STDERR`);
+  if(error!==undefined&&error!==null)throw Error(`G2_002_ASSERTION_PREFLIGHT_${label}_ERROR`);
+  if(!Number.isInteger(status)||signal!==null)throw Error(`G2_002_ASSERTION_PREFLIGHT_${label}_PROCESS`);
+  return Object.freeze({status,signal,stdout,stderr,stdoutText:strictProbeStream(stdout,`${label}_STDOUT`),stderrText:strictProbeStream(stderr,`${label}_STDERR`)});
+}
+
+const occurrences=(text,needle)=>text.split(needle).length-1;
+function probeObservations(stdoutText, stderrText) {
+  const combined=`${stdoutText}${stderrText}`;
+  return Object.freeze({
+    semantics_pass_marker_count:occurrences(combined,semanticsPassMarker),
+    semantics_unexpected_pass_marker_count:occurrences(combined,semanticsFailMarker),
+    database_marker_count:(combined.match(/G2_002_DB_MARKER\/v1/g)??[]).length,
+    assertion_error_identities:[...combined.matchAll(/G2_002_ASSERTION_FAILED:([^\s]+)/g)].map(match=>match[1])
+  });
+}
+
+function exactProbeEvidence(label, result, input, observations) {
+  return Object.freeze({...resultEvidence(label,result),child_stdin_bytes:input.length,child_stdin_sha256:sha256(input),
+    child_stdin_base64:input.toString('base64'),stdout_base64:result.stdout.toString('base64'),stderr_base64:result.stderr.toString('base64'),observations});
+}
+
+export function executeAssertionSemanticsPreflight(container, executor=dockerExecRaw) {
+  const invoke=input=>executor(container,psqlArgs,{interactive:true,input,timeout:30000,maxBuffer:64*1024});
+  const passedRaw=invoke(semanticsPass),passed=probeResult(passedRaw,'PASS');
+  const passObservations=probeObservations(passed.stdoutText,passed.stderrText);
+  if(passed.status!==0||passed.stdoutText!==`${semanticsPassMarker}\n`||passed.stderr.length!==0
+      ||passObservations.semantics_pass_marker_count!==1||passObservations.semantics_unexpected_pass_marker_count!==0
+      ||passObservations.database_marker_count!==0||passObservations.assertion_error_identities.length!==0)throw Error('G2_002_ASSERTION_PREFLIGHT_PASS_MARKER');
+  const failedRaw=invoke(semanticsFail),failed=probeResult(failedRaw,'FAIL');
+  const failObservations=probeObservations(failed.stdoutText,failed.stderrText);
+  if(failed.status!==psqlScriptErrorExit||failed.stdout.length!==0||failed.stderrText!==semanticsFailDiagnostic
+      ||failObservations.semantics_pass_marker_count!==0||failObservations.semantics_unexpected_pass_marker_count!==0
+      ||failObservations.database_marker_count!==0
+      ||canonical(failObservations.assertion_error_identities)!==canonical(['semantics-fail']))throw Error('G2_002_ASSERTION_PREFLIGHT_FAIL_CLOSED');
+  return Object.freeze({schema:'G2_002_ASSERTION_SEMANTICS_PREFLIGHT/v1',postgres:'17.11',
+    pass:{...exactProbeEvidence('assertion-semantics-pass',passedRaw,semanticsPass,passObservations),marker:semanticsPassMarker,marker_emitted:passObservations.semantics_pass_marker_count===1},
+    fail:{...exactProbeEvidence('assertion-semantics-fail',failedRaw,semanticsFail,failObservations),expected_exit:psqlScriptErrorExit,
+      expected_error:'G2_002_ASSERTION_FAILED:semantics-fail',expected_diagnostic:semanticsFailDiagnostic,
+      marker_emitted:failObservations.semantics_unexpected_pass_marker_count>0,database_marker_emitted:failObservations.database_marker_count>0}});
+}
+
+const freshGuard = Buffer.from(`\\set ON_ERROR_STOP on\n${assertionBlock('fresh-instance',"to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))")}`);
+const postProof = Buffer.from(`\\set ON_ERROR_STOP on\n${assertionBlock('post-proof-server-version',"current_setting('server_version') like '17.11%'")}${assertionBlock('post-proof-exact-roles',"(select count(*) from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime')) = 3")}${assertionBlock('post-proof-forced-rls',"(select relrowsecurity and relforcerowsecurity from pg_class where oid='storage.objects'::regclass) is true")}${assertionBlock('post-proof-policy-count',"(select count(*) from pg_policies where schemaname in ('storage','veroxa_tenant')) >= 9")}`);
+const cleanup = Buffer.from(`\\set ON_ERROR_STOP on\ndrop schema if exists veroxa_tenant cascade;\ndrop schema if exists storage cascade;\ndrop role if exists veroxa_product_runtime;\ndrop role if exists authenticated;\ndrop role if exists anon;\n${assertionBlock('cleanup',"to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))")}`);
 
 async function main() {
   const evidence={schema:'G2_002_DISPOSABLE_RUNTIME_EVIDENCE/v1',outcome:'FAILED_BEFORE_SQL',sql_started:false,
     repository:REPOSITORY,ref:REF,groups:[],in_job_github_api_reads:0,network_authority:'NONE',
-    external_preflight:'REQUIRED_BEFORE_REF_CREATION',external_post_run_readback:'REQUIRED',cleanup:'NOT_ATTEMPTED'};
+    external_preflight:'REQUIRED_BEFORE_REF_CREATION',external_post_run_readback:'REQUIRED',assertion_semantics_preflight:'NOT_RUN',cleanup:'NOT_ATTEMPTED'};
   let container=null,cleanupEligible=null;
   try {
     const context=validateNativeRunContext(process.env);
@@ -317,6 +409,7 @@ async function main() {
     if (context.sentinel!==PRE_SQL_SENTINEL || runId<1) throw Error('G2_002_PRE_SQL_SENTINEL');
     evidence.pre_sql_sentinel=PRE_SQL_SENTINEL;
 
+    evidence.assertion_semantics_preflight=executeAssertionSemanticsPreflight(container);
     evidence.groups.push(executeSqlGroup(container,'fresh-instance',freshGuard));evidence.sql_started=true;
     evidence.outcome='SQL_RUNNING';
     evidence.groups.push(executeSqlGroup(container,'bootstrap',fs.readFileSync(path.join(root,'supabase/bootstrap/g2_002_disposable_bootstrap.sql'))));
