@@ -18,8 +18,8 @@ export const SETUP_NODE_SHA = '49933ea5288caeca8642d1e84afbd3f7d6820020';
 export const NODE_VERSION = 'v24.19.0';
 export const NODE_BYTES = 125989464;
 export const NODE_SHA256 = 'bc17c508ffeed0ec622934f9b7fa72f8e78da65350e63c3eceb56fa688aa5e12';
-export const BASE_TREE = '80ca54847b0c5869d0ecb749388eb1c243947358';
-export const BASE_MANIFEST = '07eef8d7d4da3373c517f28c839cd4ecf24e59ad82f34f36e9ad5275910531da';
+export const BASE_TREE = '9ffc1b3dc5eb2fc7d9d657e91cfaa583ccc6418c';
+export const BASE_MANIFEST = '82856e09151e91f985f022d548a981880ef6682508a67004eba828d9d6af7c0a';
 export const SOURCE_ONLY_SERVER_IDENTITY_REQUIRED = 'SOURCE_ONLY_SERVER_IDENTITY_REQUIRED';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,6 +36,90 @@ const exactKeys = (value, keys, code) => {
       || canonical(Object.keys(value).sort()) !== canonical([...keys].sort())) throw Error(code);
 };
 const hex = (value, count=64) => typeof value === 'string' && new RegExp(`^[0-9a-f]{${count}}$`).test(value);
+
+// Docker inspect data reaches this boundary through JSON.parse. These checks reject
+// reproducible non-JSON records (custom prototypes and accessors) without invoking
+// accessors. JavaScript cannot reliably identify a transparent Proxy whose traps
+// faithfully mirror a plain record, so proxy rejection is deliberately not claimed.
+const plainOwnRecord = (value, code) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(code);
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) throw Error(code);
+  return value;
+};
+
+const ownData = (record, key, code) => {
+  const descriptor = Object.getOwnPropertyDescriptor(record, key);
+  if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, 'value')) throw Error(code);
+  return descriptor.value;
+};
+
+const plainOwnArray = (value, code) => {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) throw Error(code);
+  const length = ownData(value, 'length', code);
+  if (!Number.isSafeInteger(length) || length < 0) throw Error(code);
+  return length;
+};
+
+const POSTGRES_REPOSITORY_ALIASES = Object.freeze(new Set([
+  'postgres',
+  'library/postgres',
+  'docker.io/library/postgres',
+  'index.docker.io/library/postgres'
+]));
+
+function parseDigest(value, code) {
+  if (typeof value !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(value)) throw Error(code);
+  return value;
+}
+
+function parseExpectedPostgresImage(value) {
+  if (typeof value !== 'string' || (value.match(/@/g) ?? []).length !== 1) throw Error('G2_002_IMAGE_REFERENCE');
+  const [nameTag, digestValue] = value.split('@');
+  const separator = nameTag.lastIndexOf(':');
+  if (separator < 1 || separator === nameTag.length - 1) throw Error('G2_002_IMAGE_REFERENCE');
+  const repository = nameTag.slice(0, separator), tag = nameTag.slice(separator + 1);
+  if (!POSTGRES_REPOSITORY_ALIASES.has(repository) || !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(tag)) {
+    throw Error('G2_002_IMAGE_REFERENCE');
+  }
+  return Object.freeze({digest:parseDigest(digestValue, 'G2_002_IMAGE_DIGEST'), repository:'postgres', tag});
+}
+
+function parsePostgresRepoDigest(value) {
+  if (typeof value !== 'string' || (value.match(/@/g) ?? []).length !== 1) throw Error('G2_002_REPO_DIGEST');
+  const [repository, digestValue] = value.split('@');
+  if (!POSTGRES_REPOSITORY_ALIASES.has(repository)) throw Error('G2_002_REPO_DIGEST_REPOSITORY');
+  return Object.freeze({digest:parseDigest(digestValue, 'G2_002_REPO_DIGEST_VALUE'), repository:'postgres'});
+}
+
+export function validateRuntimeImageIdentity(expectedContainerId, containerRecord, imageRecords) {
+  if (!hex(expectedContainerId)) throw Error('G2_002_CONTAINER_STATE');
+  const container = plainOwnRecord(containerRecord, 'G2_002_CONTAINER_STATE');
+  const containerId = ownData(container, 'Id', 'G2_002_CONTAINER_STATE');
+  const config = plainOwnRecord(ownData(container, 'Config', 'G2_002_CONTAINER_STATE'), 'G2_002_CONTAINER_STATE');
+  const state = plainOwnRecord(ownData(container, 'State', 'G2_002_CONTAINER_STATE'), 'G2_002_CONTAINER_STATE');
+  const health = plainOwnRecord(ownData(state, 'Health', 'G2_002_CONTAINER_STATE'), 'G2_002_CONTAINER_STATE');
+  if (containerId !== expectedContainerId
+      || ownData(config, 'Image', 'G2_002_CONTAINER_STATE') !== IMAGE
+      || ownData(state, 'Running', 'G2_002_CONTAINER_STATE') !== true
+      || ownData(health, 'Status', 'G2_002_CONTAINER_STATE') !== 'healthy') throw Error('G2_002_CONTAINER_STATE');
+
+  if (plainOwnArray(imageRecords, 'G2_002_IMAGE_IDENTITY') !== 1) throw Error('G2_002_IMAGE_IDENTITY');
+  const imageRecord = plainOwnRecord(ownData(imageRecords, '0', 'G2_002_IMAGE_IDENTITY'), 'G2_002_IMAGE_IDENTITY');
+  const containerImage = ownData(container, 'Image', 'G2_002_IMAGE_IDENTITY');
+  if (!/^sha256:[0-9a-f]{64}$/.test(containerImage)
+      || ownData(imageRecord, 'Id', 'G2_002_IMAGE_IDENTITY') !== containerImage) throw Error('G2_002_IMAGE_IDENTITY');
+
+  const expected = parseExpectedPostgresImage(IMAGE);
+  const repoDigests = ownData(imageRecord, 'RepoDigests', 'G2_002_REPO_DIGESTS');
+  const digestCount = plainOwnArray(repoDigests, 'G2_002_REPO_DIGESTS');
+  if (digestCount < 1) throw Error('G2_002_REPO_DIGESTS');
+  for (let index = 0; index < digestCount; index += 1) {
+    const actual = parsePostgresRepoDigest(ownData(repoDigests, String(index), 'G2_002_REPO_DIGESTS'));
+    if (actual.repository !== expected.repository || actual.digest !== expected.digest) throw Error('G2_002_REPO_DIGEST_MISMATCH');
+  }
+  return true;
+}
 
 export function validateCommentReadback(record, comment) {
   exactKeys(record, ['schema','comment_manifest','comment_manifest_sha256'], 'G2_002_COMMENT_RECORD_KEYS');
@@ -193,9 +277,8 @@ async function main() {
     const inspect=JSON.parse(textCommand('/usr/bin/docker',['inspect',container]));
     if(!Array.isArray(inspect)||inspect.length!==1)throw Error('G2_002_CONTAINER_INSPECT');
     const c=inspect[0];
-    if(c.Id!==container||c.Config?.Image!==IMAGE||!c.State?.Running||c.State?.Health?.Status!=='healthy')throw Error('G2_002_CONTAINER_STATE');
     const image=JSON.parse(textCommand('/usr/bin/docker',['image','inspect',IMAGE]));
-    if(!Array.isArray(image)||image.length!==1||image[0].Id!==c.Image||!image[0].RepoDigests?.includes(IMAGE))throw Error('G2_002_IMAGE_IDENTITY');
+    validateRuntimeImageIdentity(container,c,image);
     if(!textCommand('/usr/bin/docker',['top',container,'-eo','pid,args']).includes('postgres'))throw Error('G2_002_PROCESS');
     const psqlReal=textCommand('/usr/bin/docker',['exec',container,'readlink','-f','/usr/local/bin/psql']);
     if(psqlReal!=='/usr/local/bin/psql')throw Error('G2_002_PSQL_PATH');

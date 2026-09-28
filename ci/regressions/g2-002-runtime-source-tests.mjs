@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {HUMAN_PERMISSIONS,SERVICE_PERMISSIONS} from '../../product-os/tenant/schema.mjs';
 import {CONTEXT_SCHEMA,OWNERSHIP_SCHEMA,FEATURE_FLAGS} from '../../product-os/tenant/schema.mjs';
 import {createTenantApiGuard,createPostgresTenantApiGuard} from '../../product-os/tenant/api-guard.mjs';
@@ -14,6 +14,8 @@ import {canonicalSqlHash,validateSemanticFiles,validateRuntimeSource} from './g2
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
+const liveRunnerPath=path.join(root,'scripts/test-g2-002-postgres-live.mjs');
+const liveRunner=fs.existsSync(liveRunnerPath)?await import(`${pathToFileURL(liveRunnerPath).href}?image-guard-tests=1`):null;
 const original=Object.freeze({
   migration:read('supabase/migrations/20260926235500_g2_002_tenant_isolation.sql'),
   proof:read('supabase/tests/g2_002_tenant_isolation.sql'),
@@ -35,6 +37,123 @@ function identityEvidence(tenant='restaurant.alpha') {
     session:{schema_version:SCHEMA_VERSIONS.sessionEvidence,kind:'session_evidence',issuer:'issuer.synthetic',subject,audience:'product.identity',issued_at:NOW-10,expires_at:NOW+300,session_id:`session.${tenant}`,session_version:1,authentication_class:'owner_login',revocation_state:'active',role_evidence_version:1,nonce:`nonce.${tenant}`}
   };
   return {...core,session:{...core.session,evidence_digest:computeEvidenceDigest(core)}};
+}
+
+if(liveRunner){
+  const {IMAGE,validateRuntimeImageIdentity}=liveRunner;
+  const digest=IMAGE.split('@')[1],containerId='a'.repeat(64),imageId=`sha256:${'b'.repeat(64)}`;
+  const container=()=>({Id:containerId,Config:{Image:IMAGE},State:{Running:true,Health:{Status:'healthy'}},Image:imageId});
+  const images=repoDigests=>[{Id:imageId,RepoDigests:repoDigests}];
+  const copy=value=>structuredClone(value);
+
+  test('Repair13/14 image guard accepts official JSON forms and bounds transparent proxies',()=>{
+    const aliases=['postgres','library/postgres','docker.io/library/postgres','index.docker.io/library/postgres'];
+    for(const alias of aliases)assert.equal(validateRuntimeImageIdentity(containerId,container(),images([`${alias}@${digest}`])),true);
+    assert.equal(validateRuntimeImageIdentity(containerId,container(),images(aliases.map(alias=>`${alias}@${digest}`))),true);
+    const nullRecord=value=>Object.assign(Object.create(null),value);
+    const nullContainer=nullRecord({Id:containerId,Config:nullRecord({Image:IMAGE}),State:nullRecord({Running:true,Health:nullRecord({Status:'healthy'})}),Image:imageId});
+    assert.equal(validateRuntimeImageIdentity(containerId,nullContainer,[nullRecord({Id:imageId,RepoDigests:[`postgres@${digest}`]})]),true);
+    // A transparent Proxy can mirror all prototype/descriptor operations. This is an
+    // explicit JavaScript limitation, not evidence or a claim that proxies are rejected.
+    assert.equal(validateRuntimeImageIdentity(containerId,new Proxy(container(),{}),[new Proxy(images([`postgres@${digest}`])[0],{})]),true);
+  });
+
+  test('Repair13/14 image guard rejects malformed, ambiguous, wrong or weakened RepoDigests',()=>{
+    const wrongDigest=`sha256:${'0'.repeat(64)}`;
+    const rejected=[
+      undefined,null,{},'',[],['postgres'],['postgres@'],[`postgres@sha256:${'a'.repeat(63)}`],
+      [`postgres@sha256:${'A'.repeat(64)}`],[`postgres@sha512:${'a'.repeat(64)}`],
+      [`postgres:17.11-alpine3.24@${digest}`],[`postgres@@${digest}`],[`postgres@${digest}@extra`],
+      [`evil/postgres@${digest}`],[`postgres.evil@${digest}`],[`evilpostgres@${digest}`],
+      [`docker.io/library/postgres.evil@${digest}`],[`docker.io/library/postgres/extra@${digest}`],
+      [`postgres@${wrongDigest}`],[`postgres@${digest}`,`evil/postgres@${digest}`],
+      [`postgres@${digest}`,`library/postgres@${wrongDigest}`]
+    ];
+    for(const repoDigests of rejected)assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),images(repoDigests)));
+    for(const expected of [
+      'postgres:17.11-alpine3.24',`postgres@${digest}`,`evil/postgres:17.11-alpine3.24@${digest}`,
+      `postgres:17.11-alpine3.24@@${digest}`,`postgres:17.11-alpine3.24@sha256:${'A'.repeat(64)}`,
+      `postgres:17.11-alpine3.24@sha256:${'a'.repeat(63)}`
+    ]){
+      const value=container();value.Config.Image=expected;
+      assert.throws(()=>validateRuntimeImageIdentity(containerId,value,images([`postgres@${digest}`])));
+    }
+  });
+
+  test('Repair13/14 image guard binds own plain container, nested state and image data',()=>{
+    const valid=()=>images([`postgres@${digest}`]);
+    assert.throws(()=>validateRuntimeImageIdentity('c'.repeat(64),container(),valid()));
+    for(const mutate of [
+      value=>{value.Id='c'.repeat(64);},value=>{value.Config.Image=`postgres:other@${digest}`;},
+      value=>{value.State.Running=false;},value=>{value.State.Health.Status='starting';},
+      value=>{value.Image=`sha256:${'c'.repeat(64)}`;},value=>{value.Image='b'.repeat(64);}
+    ]){
+      const value=container();mutate(value);assert.throws(()=>validateRuntimeImageIdentity(containerId,value,valid()));
+    }
+    for(const mutate of [
+      value=>{value[0].Id=`sha256:${'c'.repeat(64)}`;},value=>value.push(copy(value[0])),
+      value=>{value[0].Id='b'.repeat(64);}
+    ]){
+      const value=valid();mutate(value);assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),value));
+    }
+    for(const value of [undefined,null,{},[]])assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),value));
+
+    const inherited=[
+      ()=>Object.create(container()),
+      ()=>{const value=container();value.Config=Object.create(value.Config);return value;},
+      ()=>{const value=container();value.State=Object.create(value.State);return value;},
+      ()=>{const value=container();value.State.Health=Object.create(value.State.Health);return value;}
+    ];
+    for(const make of inherited)assert.throws(()=>validateRuntimeImageIdentity(containerId,make(),valid()));
+    const inheritedImage=Object.create(valid()[0]);
+    assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),[inheritedImage]));
+
+    class ContainerRecord {constructor(){Object.assign(this,container());}}
+    class ImageRecord {constructor(){Object.assign(this,valid()[0]);}}
+    assert.throws(()=>validateRuntimeImageIdentity(containerId,new ContainerRecord(),valid()));
+    assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),[new ImageRecord()]));
+
+    for(const make of [
+      ()=>{const value=container();Object.setPrototypeOf(value.Config,{custom:true});return [value,valid()];},
+      ()=>{const value=container();Object.setPrototypeOf(value.State,{custom:true});return [value,valid()];},
+      ()=>{const value=container();Object.setPrototypeOf(value.State.Health,{custom:true});return [value,valid()];},
+      ()=>{const value=valid();Object.setPrototypeOf(value[0],{custom:true});return [container(),value];}
+    ]){const [record,image]=make();assert.throws(()=>validateRuntimeImageIdentity(containerId,record,image));}
+
+    const accessorCases=[
+      [()=>container(),value=>value,'Id'],[()=>container(),value=>value,'Config'],
+      [()=>container(),value=>value,'State'],[()=>container(),value=>value.State,'Health'],
+      [()=>container(),value=>value.State,'Running'],[()=>container(),value=>value.State.Health,'Status'],
+      [()=>container(),value=>value.Config,'Image'],[()=>container(),value=>value,'Image']
+    ];
+    for(const [make,select,key] of accessorCases){
+      const value=make(),target=select(value),prior=Object.getOwnPropertyDescriptor(target,key).value;let calls=0;
+      Object.defineProperty(target,key,{configurable:true,enumerable:true,get(){calls++;return prior;},set(){calls++;}});
+      assert.throws(()=>validateRuntimeImageIdentity(containerId,value,valid()));assert.equal(calls,0);
+    }
+    for(const key of ['Id','RepoDigests']){
+      const value=valid(),target=value[0],prior=Object.getOwnPropertyDescriptor(target,key).value;let calls=0;
+      Object.defineProperty(target,key,{configurable:true,enumerable:true,get(){calls++;return prior;},set(){calls++;}});
+      assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),value));assert.equal(calls,0);
+    }
+
+    class DigestArray extends Array {}
+    class ImageArray extends Array {}
+    assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),[{
+      Id:imageId,RepoDigests:DigestArray.from([`postgres@${digest}`])
+    }]));
+    assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),ImageArray.from(valid())));
+    const customImages=valid();Object.setPrototypeOf(customImages,{custom:true});
+    assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),customImages));
+    const customDigests=[`postgres@${digest}`];Object.setPrototypeOf(customDigests,{custom:true});
+    assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),images(customDigests)));
+    const accessorDigests=[`postgres@${digest}`];let digestCalls=0;
+    Object.defineProperty(accessorDigests,'0',{configurable:true,enumerable:true,get(){digestCalls++;return `postgres@${digest}`;},set(){digestCalls++;}});
+    assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),images(accessorDigests)));assert.equal(digestCalls,0);
+    const accessorImages=valid();const first=accessorImages[0];let imageCalls=0;
+    Object.defineProperty(accessorImages,'0',{configurable:true,enumerable:true,get(){imageCalls++;return first;},set(){imageCalls++;}});
+    assert.throws(()=>validateRuntimeImageIdentity(containerId,container(),accessorImages));assert.equal(imageCalls,0);
+  });
 }
 
 function postgresIntegration() {
