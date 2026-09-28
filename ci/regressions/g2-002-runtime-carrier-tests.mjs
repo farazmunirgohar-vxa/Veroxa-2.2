@@ -5,7 +5,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {validateCarrierSource,ACTIVATION_PATH,CARRIER_PATHS} from './g2-002-runtime-carrier-contract.mjs';
-import {validateActivation,validateAuthorityReadback,validateNativeRunContext,validateRuntimeImageIdentity,verifiedCleanupIdentity,PRE_SQL_SENTINEL,
+import {validateActivation,validateAuthorityReadback,validateNativeRunContext,validateRuntimeImageIdentity,verifiedCleanupIdentity,
+  sqlStdinFor,validateSqlGroupOutput,executeSqlGroup,SQL_GROUP_LABELS,PRE_SQL_SENTINEL,
   REPOSITORY,REF,WORKFLOW_PATH,IMAGE,CHECKOUT_SHA,SETUP_NODE_SHA,NODE_SHA256} from '../../scripts/test-g2-002-postgres-live.mjs';
 
 const sourceRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
@@ -47,7 +48,7 @@ const cleanup=async(p,pending=[])=>{
 };
 const assertClean=()=>assert.deepEqual(residue(),[],'carrier case residue remained after test lifecycle');
 const assertStableClean=async()=>{
-  for(const milliseconds of [0,25,100,250,500]){
+  for(const milliseconds of [0,50,200,500,1000]){
     await pause(milliseconds);
     for(const name of residue())await fs.promises.rm(path.join(realBound,name),{recursive:true,force:true,maxRetries:5,retryDelay:20});
     assertClean();
@@ -67,11 +68,11 @@ serial('benign six-file additive carrier validates',()=>{
 serial('publication without marker is inert by construction',()=>{
   assert.equal(fs.existsSync(path.join(sourceRoot,ACTIVATION_PATH)),false);
   const workflow=fs.readFileSync(path.join(sourceRoot,WORKFLOW_PATH),'utf8');
-  assert(workflow.includes('branches:\n      - runtime/g2-002-disposable-proof4-20260928'));
-  assert(workflow.includes("github.ref == 'refs/heads/runtime/g2-002-disposable-proof4-20260928'"));
-  assert(workflow.includes('group: g2-002-disposable-runtime-proof4-20260928'));
+  assert(workflow.includes('branches:\n      - runtime/g2-002-disposable-proof5-20260928'));
+  assert(workflow.includes("github.ref == 'refs/heads/runtime/g2-002-disposable-proof5-20260928'"));
+  assert(workflow.includes('group: g2-002-disposable-runtime-proof5-20260928'));
   for(const forbidden of ['runtime/g2-002-disposable-proof-20260927','runtime/g2-002-disposable-proof2-20260928',
-    'runtime/g2-002-disposable-proof3-20260928'])assert.equal(workflow.includes(forbidden),false,forbidden);
+    'runtime/g2-002-disposable-proof3-20260928','runtime/g2-002-disposable-proof4-20260928'])assert.equal(workflow.includes(forbidden),false,forbidden);
   assert(workflow.includes('paths:\n      - .g2-002-runtime-activation.json'));
 });
 
@@ -83,25 +84,25 @@ serial('later exact marker is necessary but not sufficient',async()=>{
 
 const cases=[
   ['trigger widening',WORKFLOW_PATH,'  push:','  pull_request:\n  push:'],
-  ['branch weakening',WORKFLOW_PATH,'runtime/g2-002-disposable-proof4-20260928','**'],
-  ['proof1 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof4-20260928','runtime/g2-002-disposable-proof-20260927'],
-  ['proof2 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof4-20260928','runtime/g2-002-disposable-proof2-20260928'],
-  ['proof3 forbidden trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof4-20260928','runtime/g2-002-disposable-proof3-20260928'],
-  ['alternate proof5 trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof4-20260928','runtime/g2-002-disposable-proof5-20260928'],
-  ['proof1 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof4-20260928","refs/heads/runtime/g2-002-disposable-proof-20260927"],
-  ['proof2 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof4-20260928","refs/heads/runtime/g2-002-disposable-proof2-20260928"],
-  ['proof3 forbidden job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof4-20260928","refs/heads/runtime/g2-002-disposable-proof3-20260928"],
-  ['alternate proof5 job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof4-20260928","refs/heads/runtime/g2-002-disposable-proof5-20260928"],
-  ['wildcard job ref',WORKFLOW_PATH,"github.ref == 'refs/heads/runtime/g2-002-disposable-proof4-20260928'","github.ref.startsWith('refs/heads/runtime/g2-002-')"],
+  ['branch weakening',WORKFLOW_PATH,'runtime/g2-002-disposable-proof5-20260928','**'],
+  ['proof1 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof-20260927'],
+  ['proof2 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof2-20260928'],
+  ['proof3 forbidden trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof3-20260928'],
+  ['proof4 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof5-20260928','runtime/g2-002-disposable-proof4-20260928'],
+  ['proof1 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof5-20260928","refs/heads/runtime/g2-002-disposable-proof-20260927"],
+  ['proof2 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof5-20260928","refs/heads/runtime/g2-002-disposable-proof2-20260928"],
+  ['proof3 forbidden job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof5-20260928","refs/heads/runtime/g2-002-disposable-proof3-20260928"],
+  ['proof4 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof5-20260928","refs/heads/runtime/g2-002-disposable-proof4-20260928"],
+  ['wildcard job ref',WORKFLOW_PATH,"github.ref == 'refs/heads/runtime/g2-002-disposable-proof5-20260928'","github.ref.startsWith('refs/heads/runtime/g2-002-')"],
   ['path weakening',WORKFLOW_PATH,'.g2-002-runtime-activation.json','**'],
   ['permissions widening',WORKFLOW_PATH,'contents: read','contents: write'],
   ['issues permission reintroduced',WORKFLOW_PATH,'permissions:\n  contents: read','permissions:\n  contents: read\n  issues: read'],
   ['actions permission reintroduced',WORKFLOW_PATH,'permissions:\n  contents: read','permissions:\n  contents: read\n  actions: read'],
   ['concurrency weakening',WORKFLOW_PATH,'cancel-in-progress: false','cancel-in-progress: true'],
-  ['proof1 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof4-20260928','group: g2-002-disposable-runtime-proof-20260927'],
-  ['proof2 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof4-20260928','group: g2-002-disposable-runtime-proof2-20260928'],
-  ['proof3 forbidden concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof4-20260928','group: g2-002-disposable-runtime-proof3-20260928'],
-  ['alternate concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof4-20260928','group: g2-002-disposable-runtime-proof5-20260928'],
+  ['proof1 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof5-20260928','group: g2-002-disposable-runtime-proof-20260927'],
+  ['proof2 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof5-20260928','group: g2-002-disposable-runtime-proof2-20260928'],
+  ['proof3 forbidden concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof5-20260928','group: g2-002-disposable-runtime-proof3-20260928'],
+  ['proof4 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof5-20260928','group: g2-002-disposable-runtime-proof4-20260928'],
   ['attempt weakening',WORKFLOW_PATH,'github.run_attempt == 1','github.run_attempt >= 1'],
   ['unpinned checkout',WORKFLOW_PATH,'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683','actions/checkout@v4'],
   ['unpinned setup node',WORKFLOW_PATH,'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020','actions/setup-node@v4'],
@@ -123,11 +124,11 @@ const cases=[
   ['node hash substitution','scripts/test-g2-002-postgres-live.mjs',NODE_SHA256,'0'.repeat(64)],
   ['node path substitution','scripts/test-g2-002-postgres-live.mjs','/node/24.19.0/x64/bin/node','/usr/bin/node'],
   ['activation omission','scripts/test-g2-002-postgres-live.mjs',"ACTIVATION_PATH = '.g2-002-runtime-activation.json'","ACTIVATION_PATH = '.missing'"],
-  ['runner proof1 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof4-20260928'","BRANCH = 'runtime/g2-002-disposable-proof-20260927'"],
-  ['runner proof2 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof4-20260928'","BRANCH = 'runtime/g2-002-disposable-proof2-20260928'"],
-  ['runner proof3 forbidden branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof4-20260928'","BRANCH = 'runtime/g2-002-disposable-proof3-20260928'"],
-  ['runner alternate branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof4-20260928'","BRANCH = 'runtime/g2-002-disposable-proof5-20260928'"],
-  ['runner wildcard branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof4-20260928'","BRANCH = 'runtime/g2-002-disposable-*'"],
+  ['runner proof1 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof5-20260928'","BRANCH = 'runtime/g2-002-disposable-proof-20260927'"],
+  ['runner proof2 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof5-20260928'","BRANCH = 'runtime/g2-002-disposable-proof2-20260928'"],
+  ['runner proof3 forbidden branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof5-20260928'","BRANCH = 'runtime/g2-002-disposable-proof3-20260928'"],
+  ['runner proof4 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof5-20260928'","BRANCH = 'runtime/g2-002-disposable-proof4-20260928'"],
+  ['runner wildcard branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof5-20260928'","BRANCH = 'runtime/g2-002-disposable-*'"],
   ['self digest allowance','scripts/test-g2-002-postgres-live.mjs',"'marker_sha256'","'allowed_marker_sha256'"],
   ['authority helper record bypass','scripts/test-g2-002-postgres-live.mjs','validateAuthorityReadback(value.authority.comment_readback);','true;'],
   ['native context bypass','scripts/test-g2-002-postgres-live.mjs','const context=validateNativeRunContext(process.env);',"const context={head:process.env.GITHUB_SHA,run_id:1,container:process.env.G2_002_SERVICE_CONTAINER_ID,sentinel:PRE_SQL_SENTINEL};"],
@@ -148,11 +149,15 @@ const cases=[
   ['client bypass','scripts/test-g2-002-postgres-live.mjs',"throw Error('G2_002_PSQL_VERSION')","void 0"],
   ['server bypass','scripts/test-g2-002-postgres-live.mjs',"throw Error('G2_002_SERVER_VERSION')","void 0"],
   ['cleanup eligibility bypass','scripts/test-g2-002-postgres-live.mjs','cleanupEligible=verifiedCleanupIdentity(container,c,image);','cleanupEligible=container;'],
-  ['cleanup raw container fallback','scripts/test-g2-002-postgres-live.mjs',"sql(cleanupEligible,'cleanup'","sql(container,'cleanup'"],
+  ['cleanup raw container fallback','scripts/test-g2-002-postgres-live.mjs',"executeSqlGroup(cleanupEligible,'cleanup'","executeSqlGroup(container,'cleanup'"],
   ['cleanup hex-shape fallback','scripts/test-g2-002-postgres-live.mjs','if(cleanupEligible!==null){','if(container&&hex(container,64)){'],
   ['shell interpolation','scripts/test-g2-002-postgres-live.mjs','spawnSync(binary, args, {cwd:root','spawnSync(binary, args, {shell:true,cwd:root'],
-  ['SQL order omission','scripts/test-g2-002-postgres-live.mjs',"evidence.groups.push(sql(container,'migration'","// omitted migration\nevidence.groups.push(sql(container,'migration-omitted'"],
-  ['cleanup omission','scripts/test-g2-002-postgres-live.mjs',"sql(cleanupEligible,'cleanup'","sql(cleanupEligible,'cleanup-removed'"],
+  ['SQL order omission','scripts/test-g2-002-postgres-live.mjs',"evidence.groups.push(executeSqlGroup(container,'migration'","// omitted migration\nevidence.groups.push(executeSqlGroup(container,'migration-omitted'"],
+  ['cleanup omission','scripts/test-g2-002-postgres-live.mjs',"executeSqlGroup(cleanupEligible,'cleanup'","executeSqlGroup(cleanupEligible,'cleanup-removed'"],
+  ['remove interactive stdin','scripts/test-g2-002-postgres-live.mjs','{interactive:true,input,timeout:90000','{interactive:false,input,timeout:90000'],
+  ['drop child stdin','scripts/test-g2-002-postgres-live.mjs','{interactive:true,input,timeout:90000','{interactive:true,input:Buffer.alloc(0),timeout:90000'],
+  ['bypass database marker','scripts/test-g2-002-postgres-live.mjs','const databaseMarker=validateSqlGroupOutput(label,result.stdout);',"const databaseMarker='spoofed';"],
+  ['accept marker out of order','scripts/test-g2-002-postgres-live.mjs',"lines.at(-1)!==expected","false"],
   ['output bound widening','scripts/test-g2-002-postgres-live.mjs','maxBuffer:256*1024','maxBuffer:256*1024*1024'],
   ['documentation activation claim','docs/contracts/G2-002-RUNTIME-CARRIER.md','has not run SQL','has run SQL'],
   ['test mutation', 'ci/regressions/g2-002-runtime-carrier-tests.mjs','mutation cases','mutation coverage removed']
@@ -188,7 +193,7 @@ serial('activation schema rejects self identities, widened limits and substitute
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof-20260927',
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof2-20260928',
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof3-20260928',
-    v=>v.ref='refs/heads/runtime/g2-002-disposable-proof5-20260928',
+    v=>v.ref='refs/heads/runtime/g2-002-disposable-proof4-20260928',
     v=>v.ref='refs/heads/runtime/g2-002-*',
     v=>v.actions.checkout='v4',v=>v.expires_at=new Date(Date.now()-1).toISOString(),v=>v.carrier.additions[0].mode='755'
   ]){const value=structuredClone(good);change(value);assert.throws(()=>validateActivation(value));}
@@ -202,6 +207,54 @@ serial('authority readback is locally self-authenticating and tamper evident',()
     v=>v.comment_manifest.html_url+='x',v=>v.comment_manifest.comment_id=8,v=>v.comment_manifest.node_id='bad',
     v=>v.comment_manifest_sha256='0'.repeat(64)
   ]){const bad=structuredClone(record);change(bad);assert.throws(()=>validateAuthorityReadback(bad));}
+});
+
+serial('interactive SQL transport proves exact child stdin and ordered database markers',()=>{
+  const container='b'.repeat(64);
+  const source=Buffer.from("select current_database();\n");
+  const marker=label=>`G2_002_DB_MARKER/v1|group=${label}|db=postgres|user=postgres|server=170011`;
+  for(const label of SQL_GROUP_LABELS){
+    const exactInput=sqlStdinFor(label,source);
+    assert(exactInput.subarray(0,source.length).equals(source),`${label}: source prefix changed`);
+    let calls=0;
+    const strictFake=(actualContainer,args,options)=>{
+      calls+=1;
+      assert.equal(actualContainer,container);
+      assert.equal(options.interactive,true,`${label}: docker exec stdin was not attached`);
+      assert.equal(args.at(-1),'-');
+      assert(args.includes('--file'));
+      assert(Buffer.isBuffer(options.input));
+      assert(options.input.equals(exactInput),`${label}: child stdin bytes changed`);
+      return {status:0,signal:null,stdout:Buffer.from(`${marker(label)}\n`),stderr:Buffer.alloc(0)};
+    };
+    const evidence=executeSqlGroup(container,label,source,strictFake);
+    assert.equal(calls,1);
+    assert.equal(evidence.source_input_sha256,sha(source));
+    assert.equal(evidence.child_stdin_sha256,sha(exactInput));
+    assert.equal(evidence.database_marker,marker(label));
+
+    const noInteractive=(_container,_args,options)=>{
+      if(options.interactive!==true)throw Error('FAKE_DOCKER_INTERACTIVE_REQUIRED');
+      return {status:0,signal:null,stdout:Buffer.alloc(0),stderr:Buffer.alloc(0)};
+    };
+    assert.throws(()=>noInteractive(container,[],{interactive:false,input:exactInput}),/INTERACTIVE_REQUIRED/);
+    const exactBytes=(_container,_args,options)=>{
+      if(!Buffer.isBuffer(options.input)||!options.input.equals(exactInput))throw Error('FAKE_DOCKER_STDIN_MISMATCH');
+      return {status:0,signal:null,stdout:Buffer.from(`${marker(label)}\n`),stderr:Buffer.alloc(0)};
+    };
+    assert.throws(()=>exactBytes(container,[],{interactive:true,input:Buffer.alloc(0)}),/STDIN_MISMATCH/);
+    assert.throws(()=>exactBytes(container,[],{interactive:true,input:exactInput.subarray(0,-1)}),/STDIN_MISMATCH/);
+    const altered=Buffer.from(exactInput);altered[0]^=1;
+    assert.throws(()=>exactBytes(container,[],{interactive:true,input:altered}),/STDIN_MISMATCH/);
+
+    // Published proof4 behavior: docker exec omitted -i, psql read EOF, and exited 0 with no output.
+    const proof4Noop=()=>({status:0,signal:null,stdout:Buffer.alloc(0),stderr:Buffer.alloc(0)});
+    assert.throws(()=>executeSqlGroup(container,label,source,proof4Noop),new RegExp(`G2_002_SQL_OUTPUT_BOUNDS:${label}`));
+    assert.throws(()=>validateSqlGroupOutput(label,Buffer.from('')));
+    assert.throws(()=>validateSqlGroupOutput(label,Buffer.from('G2_002_DB_MARKER/v1|group=spoofed|db=postgres|user=postgres|server=170011\n')));
+    assert.throws(()=>validateSqlGroupOutput(label,Buffer.from(`${marker(label)}\ntrailing-spoof\n`)));
+    assert.throws(()=>validateSqlGroupOutput(label,Buffer.from(`${marker(label)}\n${marker(label)}\n`)));
+  }
 });
 
 serial('tokenless offline pre-SQL harness preserves local marker commit ref and run fences',()=>{

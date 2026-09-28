@@ -10,12 +10,13 @@ this candidate. Publication of these six carrier files therefore cannot start
 the workflow.
 
 The only eligible carrier route is branch
-`runtime/g2-002-disposable-proof4-20260928`, full ref
-`refs/heads/runtime/g2-002-disposable-proof4-20260928`, and concurrency group
-`g2-002-disposable-runtime-proof4-20260928`. The earlier proof1 route
+`runtime/g2-002-disposable-proof5-20260928`, full ref
+`refs/heads/runtime/g2-002-disposable-proof5-20260928`, and concurrency group
+`g2-002-disposable-runtime-proof5-20260928`. The earlier proof1 route
 `runtime/g2-002-disposable-proof-20260927`, the consumed proof2 route
-`runtime/g2-002-disposable-proof2-20260928`, proof3, alternate routes, and
-wildcards are consumed and forbidden. They cannot be revived by this source.
+`runtime/g2-002-disposable-proof2-20260928`, proof3, the consumed proof4 route
+`runtime/g2-002-disposable-proof4-20260928`, alternate routes, and wildcards are
+consumed and forbidden. They cannot be revived by this source.
 
 The source writer has not run SQL, published a branch, activated a workflow,
 contacted a database or provider, used a credential, or accepted G2-002. Static
@@ -77,13 +78,20 @@ readback is performed by or delegated to the SQL runner.
 
 ## Disposable SQL and evidence boundary
 
-The runner uses only `docker exec` and the container-pinned `psql` with `-X`,
-`ON_ERROR_STOP`, explicit database/user, sanitized environment, bounded input,
-output, and time. It performs fresh-instance guard, bootstrap, frozen migration,
+The runner uses only `docker exec --interactive` and the container-pinned `psql`
+with `--file -`, `-X`, `ON_ERROR_STOP`, explicit database/user, sanitized
+environment, bounded input, output, and time. Each ordered SQL group appends one
+group-specific `SELECT` that derives a terminal marker from PostgreSQL's current
+database, session user, and server-version setting. The runner requires exactly
+one expected marker as the final nonempty output line; exit zero with empty,
+missing, duplicate, spoofed, or out-of-order marker output is failure. Local fake-
+Docker regressions require the interactive flag and exact child-stdin bytes, and
+reproduce the consumed proof4 defect where `psql --file -` read EOF and returned
+zero output. It performs fresh-instance guard, bootstrap, frozen migration,
 frozen proof, catalog/session/RLS/readback checks, and cleanup in order. Outcomes
 remain grouped; `NOT RUN`, failure and pass are never conflated. Passwords,
-tokens, connection strings, API endpoints and arbitrary environment are
-excluded from proof and logs.
+tokens, connection strings, API endpoints and arbitrary environment are excluded
+from proof and logs.
 
 No artifacts, repository writes, GitHub API writes, comments, statuses,
 provider resources, deployment, retained database, production/staging/customer

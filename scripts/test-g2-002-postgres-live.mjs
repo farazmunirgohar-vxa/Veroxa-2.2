@@ -9,7 +9,7 @@ export const REPOSITORY = 'farazmunirgohar-vxa/Veroxa-2.2';
 export const REPOSITORY_ID = 1353041974;
 export const ACTIVATION_PATH = '.g2-002-runtime-activation.json';
 export const WORKFLOW_PATH = '.github/workflows/g2-002-runtime.yml';
-export const BRANCH = 'runtime/g2-002-disposable-proof4-20260928';
+export const BRANCH = 'runtime/g2-002-disposable-proof5-20260928';
 export const REF = `refs/heads/${BRANCH}`;
 export const IMAGE = 'postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4';
 export const CHECKOUT_SHA = '11bd71901bbe5b1630ceea73d27597364c9af683';
@@ -21,6 +21,14 @@ export const BASE_TREE = '9ffc1b3dc5eb2fc7d9d657e91cfaa583ccc6418c';
 export const BASE_MANIFEST = '82856e09151e91f985f022d548a981880ef6682508a67004eba828d9d6af7c0a';
 export const SOURCE_ONLY_SERVER_IDENTITY_REQUIRED = 'SOURCE_ONLY_SERVER_IDENTITY_REQUIRED';
 export const PRE_SQL_SENTINEL = 'G2_002_TOKENLESS_OFFLINE_PRE_SQL_READY';
+export const SQL_GROUP_LABELS = Object.freeze([
+  'fresh-instance',
+  'bootstrap',
+  'migration',
+  'proof',
+  'post-proof-catalog-role-rls-readback',
+  'cleanup'
+]);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -222,14 +230,39 @@ function resultEvidence(label, result) {
 }
 
 function dockerExec(container, args, options={}) {
-  return command('/usr/bin/docker',['exec','--env','PGHOST=/var/run/postgresql','--env','PGPORT=5432','--env','PGDATABASE=postgres','--env','PGUSER=postgres',container,...args],options);
+  const {interactive=false,...commandOptions}=options;
+  return command('/usr/bin/docker',['exec',...(interactive?['--interactive']:[]),'--env','PGHOST=/var/run/postgresql','--env','PGPORT=5432','--env','PGDATABASE=postgres','--env','PGUSER=postgres',container,...args],commandOptions);
 }
 
-function sql(container, label, bytes) {
+const markerFor = label => `G2_002_DB_MARKER/v1|group=${label}|db=postgres|user=postgres|server=170011`;
+
+export function sqlStdinFor(label, bytes) {
+  if (!SQL_GROUP_LABELS.includes(label)) throw Error(`G2_002_SQL_GROUP:${label}`);
   if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > 1024*1024) throw Error(`G2_002_SQL_BOUNDS:${label}`);
-  const result=dockerExec(container,['/usr/local/bin/psql','-X','--no-psqlrc','--set','ON_ERROR_STOP=1','--username','postgres','--dbname','postgres','--file','-'],
-    {input:bytes,timeout:90000,maxBuffer:256*1024});
-  return {...resultEvidence(label,result),input_bytes:bytes.length,input_sha256:sha256(bytes)};
+  const separator=bytes.at(-1)===0x0a?Buffer.alloc(0):Buffer.from('\n');
+  const markerSql=Buffer.from(`select 'G2_002_DB_MARKER/v1|group=${label}|db=' || current_database() || '|user=' || session_user || '|server=' || current_setting('server_version_num');\n`);
+  return Buffer.concat([bytes,separator,markerSql]);
+}
+
+export function validateSqlGroupOutput(label, stdout) {
+  if (!SQL_GROUP_LABELS.includes(label)) throw Error(`G2_002_SQL_GROUP:${label}`);
+  if (!Buffer.isBuffer(stdout) || stdout.length < 1 || stdout.length > 256*1024) throw Error(`G2_002_SQL_OUTPUT_BOUNDS:${label}`);
+  const text=stdout.toString('utf8');
+  if (Buffer.from(text,'utf8').compare(stdout)!==0) throw Error(`G2_002_SQL_OUTPUT_UTF8:${label}`);
+  const lines=text.split('\n').map(line=>line.trim()).filter(Boolean);
+  const expected=markerFor(label);
+  const markerLines=lines.filter(line=>line.startsWith('G2_002_DB_MARKER/'));
+  if (markerLines.length!==1 || markerLines[0]!==expected || lines.at(-1)!==expected) throw Error(`G2_002_SQL_MARKER:${label}`);
+  return expected;
+}
+
+export function executeSqlGroup(container, label, bytes, executor=dockerExec) {
+  const input=sqlStdinFor(label,bytes);
+  const result=executor(container,['/usr/local/bin/psql','-X','--no-psqlrc','-Atq','--set','ON_ERROR_STOP=1','--username','postgres','--dbname','postgres','--file','-'],
+    {interactive:true,input,timeout:90000,maxBuffer:256*1024});
+  const databaseMarker=validateSqlGroupOutput(label,result.stdout);
+  return {...resultEvidence(label,result),source_input_bytes:bytes.length,source_input_sha256:sha256(bytes),
+    child_stdin_bytes:input.length,child_stdin_sha256:sha256(input),database_marker:databaseMarker};
 }
 
 const freshGuard = Buffer.from("\\set ON_ERROR_STOP on\nselect case when to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime')) then 1 else 1/0 end as fresh;\n");
@@ -284,18 +317,18 @@ async function main() {
     if (context.sentinel!==PRE_SQL_SENTINEL || runId<1) throw Error('G2_002_PRE_SQL_SENTINEL');
     evidence.pre_sql_sentinel=PRE_SQL_SENTINEL;
 
-    evidence.groups.push(sql(container,'fresh-instance',freshGuard));evidence.sql_started=true;
+    evidence.groups.push(executeSqlGroup(container,'fresh-instance',freshGuard));evidence.sql_started=true;
     evidence.outcome='SQL_RUNNING';
-    evidence.groups.push(sql(container,'bootstrap',fs.readFileSync(path.join(root,'supabase/bootstrap/g2_002_disposable_bootstrap.sql'))));
-    evidence.groups.push(sql(container,'migration',fs.readFileSync(path.join(root,'supabase/migrations/20260926235500_g2_002_tenant_isolation.sql'))));
-    evidence.groups.push(sql(container,'proof',fs.readFileSync(path.join(root,'supabase/tests/g2_002_tenant_isolation.sql'))));
-    evidence.groups.push(sql(container,'post-proof-catalog-role-rls-readback',postProof));
+    evidence.groups.push(executeSqlGroup(container,'bootstrap',fs.readFileSync(path.join(root,'supabase/bootstrap/g2_002_disposable_bootstrap.sql'))));
+    evidence.groups.push(executeSqlGroup(container,'migration',fs.readFileSync(path.join(root,'supabase/migrations/20260926235500_g2_002_tenant_isolation.sql'))));
+    evidence.groups.push(executeSqlGroup(container,'proof',fs.readFileSync(path.join(root,'supabase/tests/g2_002_tenant_isolation.sql'))));
+    evidence.groups.push(executeSqlGroup(container,'post-proof-catalog-role-rls-readback',postProof));
     evidence.outcome='PASS_BEFORE_CLEANUP';
   } catch(error) {
     evidence.error=String(error?.message ?? error).slice(0,512);
   } finally {
     if(cleanupEligible!==null){
-      try{evidence.groups.push(sql(cleanupEligible,'cleanup',cleanup));evidence.cleanup='COMPLETE';}
+      try{evidence.groups.push(executeSqlGroup(cleanupEligible,'cleanup',cleanup));evidence.cleanup='COMPLETE';}
       catch(error){evidence.cleanup='FAILED';evidence.cleanup_error=String(error?.message??error).slice(0,256);}
     }
     if(evidence.outcome==='PASS_BEFORE_CLEANUP'&&evidence.cleanup==='COMPLETE')evidence.outcome='PASS';

@@ -3,7 +3,7 @@ name: G2-002 disposable PostgreSQL proof
 on:
   push:
     branches:
-      - runtime/g2-002-disposable-proof4-20260928
+      - runtime/g2-002-disposable-proof5-20260928
     paths:
       - .g2-002-runtime-activation.json
 
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: g2-002-disposable-runtime-proof4-20260928
+  group: g2-002-disposable-runtime-proof5-20260928
   cancel-in-progress: false
 
 jobs:
@@ -19,7 +19,7 @@ jobs:
     if: >-
       github.repository == 'farazmunirgohar-vxa/Veroxa-2.2' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/runtime/g2-002-disposable-proof4-20260928' &&
+      github.ref == 'refs/heads/runtime/g2-002-disposable-proof5-20260928' &&
       github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 12
