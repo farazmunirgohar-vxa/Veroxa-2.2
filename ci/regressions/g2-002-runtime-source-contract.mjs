@@ -6,6 +6,17 @@ import {inventory, treeFor, validateInventory} from './g2-002-source-contract.mj
 export const SOURCE_TREE = '821cec47eea32412a650d19d43ada2f20492808f';
 export const SOURCE_MANIFEST = '14a31016b927b0fd39e55af58b989709641e7fc0c26209105eb34146e0c48a89';
 export const PERMISSION_SOURCE_SHA256 = '4774975654cf3ce9972e97f799a0a8c38bfe7fc9ae9f174f62c97441b6e9cfca';
+export const FUTURE_PROOF_ROUTE = 'runtime/g2-002-disposable-proof7-20260928';
+export const FUTURE_PROOF_REF = `refs/heads/${FUTURE_PROOF_ROUTE}`;
+export const FUTURE_PROOF_CONCURRENCY = 'g2-002-disposable-runtime-proof7-20260928';
+export const CONSUMED_PROOF_ROUTES = Object.freeze([
+  'runtime/g2-002-disposable-proof-20260927',
+  'runtime/g2-002-disposable-proof2-20260928',
+  'runtime/g2-002-disposable-proof3-20260928',
+  'runtime/g2-002-disposable-proof4-20260928',
+  'runtime/g2-002-disposable-proof5-20260928',
+  'runtime/g2-002-disposable-proof6-20260928'
+]);
 export const RUNTIME_ADDITIONS = Object.freeze([
   'supabase/migrations/20260926235500_g2_002_tenant_isolation.sql',
   'supabase/tests/g2_002_tenant_isolation.sql',
@@ -18,11 +29,16 @@ export const RUNTIME_ADDITIONS = Object.freeze([
   'scripts/validate-g2-002-runtime.mjs',
   'docs/contracts/ARCH-TENANT-RUNTIME.md'
 ].sort((a,b)=>Buffer.compare(Buffer.from(a),Buffer.from(b))));
+const CARRIER_ADDITIONS = Object.freeze([
+  '.github/workflows/g2-002-runtime.yml','ci/regressions/g2-002-runtime-carrier-contract.mjs',
+  'ci/regressions/g2-002-runtime-carrier-tests.mjs','docs/contracts/G2-002-RUNTIME-CARRIER.md',
+  'scripts/test-g2-002-postgres-live.mjs','supabase/bootstrap/g2_002_disposable_bootstrap.sql'
+].sort((a,b)=>Buffer.compare(Buffer.from(a),Buffer.from(b))));
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 const EXACT = Object.freeze({
   migration_tokens: 'b082ce3b7642d6b68ef6f32042ab1942e94f185a6dd34e1b516a8d3cc3fbd7b0',
-  proof_tokens: '2806cb27f7b9d635c64ef38d3380426715814b8f67c653cd245bcc57a42d7860',
+  proof_tokens: 'b0364b0bf79443925ddf6cb22430c6f5fcf6ba92efb39fd3e605b17758378051',
   api: 'ebc6a01063b1ccbc61336a9698e255c8c611d0a149c08f0984b745e477b02d80',
   resolvers: 'ac91c5afa78d835ffb9cc028940ef1fa2dab622ff74dd552e7fab302e7971280',
   postgres_harness: 'dd7f93e27bff2e53aa39cf8153639a2246ede4f2bcfcf0e3ccdb45703643b5eb',
@@ -111,7 +127,31 @@ export function candidateManifestJsonl(rows) {
 }
 
 export function validateRuntimeSource(root) {
-  const rows = inventory(root);
+  const all = inventory(root);
+  const carrier = all.filter(row=>CARRIER_ADDITIONS.includes(row.path));
+  if(carrier.length!==0&&carrier.length!==CARRIER_ADDITIONS.length)throw Error('G2_002_RUNTIME_CARRIER_PARTIAL');
+  if(carrier.length===CARRIER_ADDITIONS.length&&canonicalSql(CARRIER_ADDITIONS.join('\n'))!==canonicalSql(carrier.map(row=>row.path).sort().join('\n')))throw Error('G2_002_RUNTIME_CARRIER_SCOPE');
+  if(carrier.length===CARRIER_ADDITIONS.length){
+    const workflow=fs.readFileSync(path.join(root,'.github/workflows/g2-002-runtime.yml'),'utf8');
+    const runner=fs.readFileSync(path.join(root,'scripts/test-g2-002-postgres-live.mjs'),'utf8');
+    const carrierTests=fs.readFileSync(path.join(root,'ci/regressions/g2-002-runtime-carrier-tests.mjs'),'utf8');
+    const exact=[`branches:\n      - ${FUTURE_PROOF_ROUTE}`,`github.ref == '${FUTURE_PROOF_REF}'`,
+      `group: ${FUTURE_PROOF_CONCURRENCY}`];
+    if(exact.some(value=>!workflow.includes(value))
+        || !runner.includes(`BRANCH = '${FUTURE_PROOF_ROUTE}'`)
+        || runner.includes("BRANCH = 'runtime/g2-002-disposable-*")
+        || CONSUMED_PROOF_ROUTES.some(route=>workflow.includes(route)))throw Error('G2_002_RUNTIME_ROUTE_COHERENCE');
+    const repairedBoundary=[
+      'PROCESS_SIGNAL_MAX_BYTES=16','SUPPORTED_PROCESS_SIGNALS.has(signal)',
+      "const expectedBytes=Buffer.from(`${expected}\\n`,'utf8')",'if(!stdout.equals(expectedBytes))',
+      'validateSqlPlanEntry(evidence);','G2_002_SQL_PLAN_ENTRY_STALE','G2_002_TERMINAL_PASS_INVARIANT'
+    ];
+    if(repairedBoundary.some(value=>!runner.includes(value))||runner.includes('.map(line=>line.trim())')
+        ||!carrierTests.includes('stale success-path state rejects before SQL and terminal PASS is failure-field free')
+        ||!carrierTests.includes('byte-exact SQL marker rejects whitespace CRLF duplicate prefix suffix alternate newline and extra output')
+        ||!carrierTests.includes('bounded supported process signals reject pseudo-signals without invoking accessors'))throw Error('G2_002_RUNTIME_PROCESS_EVIDENCE_BOUNDARY');
+  }
+  const rows = all.filter(row=>!CARRIER_ADDITIONS.includes(row.path));
   if (rows.length !== 440) throw Error('G2_002_RUNTIME_FILE_COUNT');
   const names = new Set(rows.map(row=>row.path));
   if (names.size !== 440 || RUNTIME_ADDITIONS.some(name=>!names.has(name))) throw Error('G2_002_RUNTIME_SCOPE');

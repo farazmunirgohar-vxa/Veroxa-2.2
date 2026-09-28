@@ -9,7 +9,7 @@ export const REPOSITORY = 'farazmunirgohar-vxa/Veroxa-2.2';
 export const REPOSITORY_ID = 1353041974;
 export const ACTIVATION_PATH = '.g2-002-runtime-activation.json';
 export const WORKFLOW_PATH = '.github/workflows/g2-002-runtime.yml';
-export const BRANCH = 'runtime/g2-002-disposable-proof6-20260928';
+export const BRANCH = 'runtime/g2-002-disposable-proof7-20260928';
 export const REF = `refs/heads/${BRANCH}`;
 export const IMAGE = 'postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4';
 export const CHECKOUT_SHA = '11bd71901bbe5b1630ceea73d27597364c9af683';
@@ -17,8 +17,8 @@ export const SETUP_NODE_SHA = '49933ea5288caeca8642d1e84afbd3f7d6820020';
 export const NODE_VERSION = 'v24.19.0';
 export const NODE_BYTES = 125989464;
 export const NODE_SHA256 = 'bc17c508ffeed0ec622934f9b7fa72f8e78da65350e63c3eceb56fa688aa5e12';
-export const BASE_TREE = '9ffc1b3dc5eb2fc7d9d657e91cfaa583ccc6418c';
-export const BASE_MANIFEST = '82856e09151e91f985f022d548a981880ef6682508a67004eba828d9d6af7c0a';
+export const BASE_TREE = '07b8dc6efbc0a8557748ab712e0ab3857beb7bfd';
+export const BASE_MANIFEST = '686de9eb67ef5094688c6c74fd8e9a82bebfe4c74a63c48888b2589c08369043';
 export const SOURCE_ONLY_SERVER_IDENTITY_REQUIRED = 'SOURCE_ONLY_SERVER_IDENTITY_REQUIRED';
 export const PRE_SQL_SENTINEL = 'G2_002_TOKENLESS_OFFLINE_PRE_SQL_READY';
 export const SQL_GROUP_LABELS = Object.freeze([
@@ -195,8 +195,8 @@ export function validateActivation(value, now = Date.now()) {
       || value.node.path_suffix !== '/node/24.19.0/x64/bin/node') throw Error('G2_002_NODE_BINDING');
   exactKeys(value.carrier, ['parent_commit','tree','manifest_sha256','files','base_tree','base_manifest_sha256','base_files','additions'], 'G2_002_CARRIER_KEYS');
   if (!hex(value.carrier.parent_commit,40) || !hex(value.carrier.tree,40) || !hex(value.carrier.manifest_sha256)
-      || value.carrier.files !== 446 || !hex(value.carrier.base_tree,40)
-      || !hex(value.carrier.base_manifest_sha256) || value.carrier.base_files !== 440
+      || value.carrier.files !== 446 || value.carrier.base_tree !== BASE_TREE
+      || value.carrier.base_manifest_sha256 !== BASE_MANIFEST || value.carrier.base_files !== 440
       || !Array.isArray(value.carrier.additions) || value.carrier.additions.length !== 6) throw Error('G2_002_CARRIER_BINDING');
   if (canonical(value.carrier.additions.map(item=>item.path).sort()) !== canonical([...CARRIER_PATHS].sort())) throw Error('G2_002_CARRIER_PATHS');
   for (const item of value.carrier.additions) {
@@ -218,24 +218,116 @@ export function validateActivation(value, now = Date.now()) {
 
 function rawCommand(binary, args, options={}) {
   const clean = {PATH:'/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',LANG:'C',LC_ALL:'C',TZ:'UTC'};
-  return spawnSync(binary, args, {cwd:root, env:clean, encoding:null, timeout:options.timeout ?? 15000,
-    maxBuffer:options.maxBuffer ?? 1024*1024, input:options.input});
+  const limit=options.maxBuffer ?? 1024*1024;
+  return snapshotProcessResult(spawnSync(binary, args, {cwd:root, env:clean, encoding:null,
+    timeout:options.timeout ?? 15000,maxBuffer:limit,input:options.input}),`COMMAND_${path.basename(binary)}`,limit);
+}
+
+const trustedProcessSnapshots=new WeakSet();
+const trustedFailedSqlGroups=new WeakSet();
+const PROCESS_SIGNAL_MAX_BYTES=16;
+const SUPPORTED_PROCESS_SIGNALS=Object.freeze(new Set([
+  'SIGHUP','SIGINT','SIGQUIT','SIGILL','SIGTRAP','SIGABRT','SIGBUS','SIGFPE',
+  'SIGKILL','SIGUSR1','SIGSEGV','SIGUSR2','SIGPIPE','SIGALRM','SIGTERM','SIGSTKFLT',
+  'SIGCHLD','SIGCONT','SIGSTOP','SIGTSTP','SIGTTIN','SIGTTOU','SIGURG','SIGXCPU',
+  'SIGXFSZ','SIGVTALRM','SIGPROF','SIGWINCH','SIGIO','SIGPWR','SIGSYS'
+]));
+
+export function snapshotProcessResult(value, label='PROCESS', streamLimit=1024*1024) {
+  const code=`G2_002_${label}_RESULT`;
+  const record=plainOwnRecord(value,code);
+  if(!Number.isSafeInteger(streamLimit)||streamLimit<0||streamLimit>1024*1024)throw Error(`${code}_LIMIT`);
+  const status=ownData(record,'status',`${code}_STATUS`);
+  const signal=ownData(record,'signal',`${code}_SIGNAL`);
+  const stdout=ownData(record,'stdout',`${code}_STDOUT`);
+  const stderr=ownData(record,'stderr',`${code}_STDERR`);
+  if(status!==null&&(!Number.isSafeInteger(status)||status<0||status>255))throw Error(`${code}_STATUS_TYPE`);
+  if(signal!==null&&(typeof signal!=='string'||Buffer.byteLength(signal,'utf8')>PROCESS_SIGNAL_MAX_BYTES
+      ||!SUPPORTED_PROCESS_SIGNALS.has(signal)))throw Error(`${code}_SIGNAL_TYPE`);
+  if(!Buffer.isBuffer(stdout)||stdout.length>streamLimit)throw Error(`${code}_STDOUT_BOUNDS`);
+  if(!Buffer.isBuffer(stderr)||stderr.length>streamLimit)throw Error(`${code}_STDERR_BOUNDS`);
+  const errorDescriptor=Object.getOwnPropertyDescriptor(record,'error');
+  if(errorDescriptor&&!Object.prototype.hasOwnProperty.call(errorDescriptor,'value'))throw Error(`${code}_ERROR_DESCRIPTOR`);
+  const processError=errorDescriptor?.value??null;
+  if(processError!==null&&!(processError instanceof Error))throw Error(`${code}_ERROR_TYPE`);
+  const snapshot=Object.freeze({status,signal,stdout:Buffer.from(stdout),stderr:Buffer.from(stderr),error:processError});
+  trustedProcessSnapshots.add(snapshot);
+  return snapshot;
+}
+
+function processFailure(code, snapshot) {
+  const error=Error(code);
+  Object.defineProperty(error,'result',{value:snapshot,enumerable:false,configurable:false,writable:false});
+  return error;
+}
+
+function resultFromThrown(error, label, streamLimit) {
+  if(!error||typeof error!=='object')return null;
+  const descriptor=Object.getOwnPropertyDescriptor(error,'result');
+  if(!descriptor)return null;
+  if(!Object.prototype.hasOwnProperty.call(descriptor,'value'))throw Error(`G2_002_${label}_ERROR_RESULT_DESCRIPTOR`);
+  return trustedProcessSnapshots.has(descriptor.value)?descriptor.value:snapshotProcessResult(descriptor.value,label,streamLimit);
 }
 
 function command(binary, args, options={}) {
   const result = rawCommand(binary,args,options);
   if (result.error || result.signal || result.status !== 0) {
-    const error = Error(`G2_002_COMMAND:${path.basename(binary)}:${result.status}:${result.signal ?? 'none'}`);
-    error.result = result; throw error;
+    throw processFailure(`G2_002_COMMAND:${path.basename(binary)}:${result.status}:${result.signal ?? 'none'}`,result);
   }
   return result;
 }
 const textCommand = (binary,args,options={}) => command(binary,args,options).stdout.toString('utf8').trim();
 
 function resultEvidence(label, result) {
-  const out=result.stdout ?? Buffer.alloc(0), err=result.stderr ?? Buffer.alloc(0);
-  return {label,exit:result.status,signal:result.signal ?? null,stdout_bytes:out.length,stdout_sha256:sha256(out),
-    stderr_bytes:err.length,stderr_sha256:sha256(err)};
+  if(!trustedProcessSnapshots.has(result))throw Error(`G2_002_PROCESS_SNAPSHOT_REQUIRED:${label}`);
+  return {label,exit:result.status,signal:result.signal,stdout_bytes:result.stdout.length,stdout_sha256:sha256(result.stdout),
+    stderr_bytes:result.stderr.length,stderr_sha256:sha256(result.stderr)};
+}
+
+const boundedError = error => {
+  if(typeof error==='string')return error.slice(0,512);
+  if(!error||typeof error!=='object')return String(error).slice(0,512);
+  const descriptor=Object.getOwnPropertyDescriptor(error,'message');
+  return descriptor&&Object.prototype.hasOwnProperty.call(descriptor,'value')&&typeof descriptor.value==='string'
+    ?descriptor.value.slice(0,512):'G2_002_UNREADABLE_ERROR';
+};
+const exactLineOccurrences = (bytes, line) => {
+  if (!Buffer.isBuffer(bytes)) return 0;
+  const text=bytes.toString('utf8');
+  if(!Buffer.from(text,'utf8').equals(bytes))return 0;
+  return text.split('\n').filter(value=>value===line).length;
+};
+
+function failedSqlGroupRecord(label, source, input, result, error) {
+  if(!trustedProcessSnapshots.has(result))throw Error(`G2_002_PROCESS_SNAPSHOT_REQUIRED:${label}`);
+  const expected=markerFor(label),markerCount=exactLineOccurrences(result.stdout,expected);
+  const record=Object.freeze({schema:'G2_002_FAILED_SQL_GROUP/v1',label,
+    source_input_bytes:source.length,source_input_sha256:sha256(source),
+    child_stdin_bytes:input.length,child_stdin_sha256:sha256(input),
+    exit:result.status,signal:result.signal,
+    stdout_bytes:result.stdout.length,stdout_sha256:sha256(result.stdout),stderr_bytes:result.stderr.length,stderr_sha256:sha256(result.stderr),
+    expected_database_marker:expected,database_marker_count:markerCount,database_marker_emitted:markerCount>0,
+    error:boundedError(error)});
+  trustedFailedSqlGroups.add(record);
+  return record;
+}
+
+function attachFailedSqlGroup(error, record) {
+  const failure=error instanceof Error?error:Error(boundedError(error));
+  Object.defineProperty(failure,'g2_002_failed_group',{value:record,enumerable:false,configurable:false,writable:false});
+  return failure;
+}
+
+export function settleRuntimeFailure(evidence, error, fallback='FAILED_BEFORE_SQL') {
+  const descriptor=error&&typeof error==='object'?Object.getOwnPropertyDescriptor(error,'g2_002_failed_group'):undefined;
+  const record=descriptor&&Object.prototype.hasOwnProperty.call(descriptor,'value')?descriptor.value:null;
+  if(record&&trustedFailedSqlGroups.has(record)){
+    if(!evidence.failed_group){evidence.failed_group=record;evidence.outcome=record.label==='cleanup'?fallback:'FAILED_SQL_GROUP';}
+    else{evidence.cleanup_failed_group=record;evidence.outcome='FAILED_SQL_GROUP_AND_CLEANUP';}
+  }else if(evidence.failed_group)evidence.outcome=evidence.cleanup==='FAILED'?'FAILED_SQL_GROUP_AND_CLEANUP':'FAILED_SQL_GROUP';
+  else evidence.outcome=fallback;
+  evidence.error=boundedError(error);
+  return evidence;
 }
 
 function dockerExec(container, args, options={}) {
@@ -263,31 +355,35 @@ export function validateSqlGroupOutput(label, stdout) {
   if (!Buffer.isBuffer(stdout) || stdout.length < 1 || stdout.length > 256*1024) throw Error(`G2_002_SQL_OUTPUT_BOUNDS:${label}`);
   const text=stdout.toString('utf8');
   if (Buffer.from(text,'utf8').compare(stdout)!==0) throw Error(`G2_002_SQL_OUTPUT_UTF8:${label}`);
-  const lines=text.split('\n').map(line=>line.trim()).filter(Boolean);
   const expected=markerFor(label);
-  const markerLines=lines.filter(line=>line.startsWith('G2_002_DB_MARKER/'));
-  if (markerLines.length!==1 || markerLines[0]!==expected || lines.at(-1)!==expected) throw Error(`G2_002_SQL_MARKER:${label}`);
+  const expectedBytes=Buffer.from(`${expected}\n`,'utf8');
+  if(!stdout.equals(expectedBytes))throw Error(`G2_002_SQL_MARKER:${label}`);
   return expected;
 }
 
 export function executeSqlGroup(container, label, bytes, executor=dockerExec) {
   const input=sqlStdinFor(label,bytes);
-  let result;
+  let snapshot=null;
   try{
-    result=executor(container,['/usr/local/bin/psql','-X','--no-psqlrc','-Atq','--set','ON_ERROR_STOP=1','--username','postgres','--dbname','postgres','--file','-'],
-      {interactive:true,input,timeout:90000,maxBuffer:256*1024});
+    snapshot=snapshotProcessResult(executor(container,['/usr/local/bin/psql','-X','--no-psqlrc','-Atq','--set','ON_ERROR_STOP=1','--username','postgres','--dbname','postgres','--file','-'],
+      {interactive:true,input,timeout:90000,maxBuffer:256*1024}),`SQL_${label}`,256*1024);
+    if(snapshot.error!==null||snapshot.signal!==null||snapshot.status!==0||snapshot.stderr.length!==0){
+      throw processFailure(`G2_002_SQL_PROCESS:${label}:${snapshot.status}:${snapshot.signal??'none'}`,snapshot);
+    }
+    const databaseMarker=validateSqlGroupOutput(label,snapshot.stdout);
+    return {...resultEvidence(label,snapshot),source_input_bytes:bytes.length,source_input_sha256:sha256(bytes),
+      child_stdin_bytes:input.length,child_stdin_sha256:sha256(input),database_marker:databaseMarker};
   }catch(error){
-    const stderr=error?.result?.stderr;
-    const matches=Buffer.isBuffer(stderr)?[...stderr.toString('utf8').matchAll(/G2_002_ASSERTION_FAILED:([a-z0-9-]+)/g)].map(match=>match[1]):[];
+    if(snapshot===null)snapshot=resultFromThrown(error,`SQL_${label}`,256*1024);
+    if(snapshot===null)throw error;
+    const matches=[...snapshot.stderr.toString('utf8').matchAll(/G2_002_ASSERTION_FAILED:([a-z0-9-]+)/g)].map(match=>match[1]);
     const allowed=ASSERTIONS_BY_GROUP[label]??[];
     if(matches.length===1&&allowed.includes(matches[0])){
-      const assertionError=Error(`G2_002_SQL_ASSERTION:${label}:${matches[0]}`);assertionError.result=error.result;throw assertionError;
+      const assertionError=processFailure(`G2_002_SQL_ASSERTION:${label}:${matches[0]}`,snapshot);
+      throw attachFailedSqlGroup(assertionError,failedSqlGroupRecord(label,bytes,input,snapshot,assertionError));
     }
-    throw error;
+    throw attachFailedSqlGroup(error,failedSqlGroupRecord(label,bytes,input,snapshot,error));
   }
-  const databaseMarker=validateSqlGroupOutput(label,result.stdout);
-  return {...resultEvidence(label,result),source_input_bytes:bytes.length,source_input_sha256:sha256(bytes),
-    child_stdin_bytes:input.length,child_stdin_sha256:sha256(input),database_marker:databaseMarker};
 }
 
 const assertionBlock = (identity, predicate) => `do $g2_002_assert$\nbegin\n  if not (${predicate}) then\n    raise exception using errcode = 'P0001', message = 'G2_002_ASSERTION_FAILED:${identity}';\n  end if;\nend\n$g2_002_assert$;\n`;
@@ -308,17 +404,11 @@ function strictProbeStream(value, label) {
 }
 
 function probeResult(result, label) {
-  const record=plainOwnRecord(result,`G2_002_ASSERTION_PREFLIGHT_${label}_RESULT`);
-  const errorDescriptor=Object.getOwnPropertyDescriptor(record,'error');
-  if(errorDescriptor&&!Object.prototype.hasOwnProperty.call(errorDescriptor,'value'))throw Error(`G2_002_ASSERTION_PREFLIGHT_${label}_ERROR`);
-  const error=errorDescriptor?.value;
-  const status=ownData(record,'status',`G2_002_ASSERTION_PREFLIGHT_${label}_STATUS`);
-  const signal=ownData(record,'signal',`G2_002_ASSERTION_PREFLIGHT_${label}_SIGNAL`);
-  const stdout=ownData(record,'stdout',`G2_002_ASSERTION_PREFLIGHT_${label}_STDOUT`);
-  const stderr=ownData(record,'stderr',`G2_002_ASSERTION_PREFLIGHT_${label}_STDERR`);
-  if(error!==undefined&&error!==null)throw Error(`G2_002_ASSERTION_PREFLIGHT_${label}_ERROR`);
-  if(!Number.isInteger(status)||signal!==null)throw Error(`G2_002_ASSERTION_PREFLIGHT_${label}_PROCESS`);
-  return Object.freeze({status,signal,stdout,stderr,stdoutText:strictProbeStream(stdout,`${label}_STDOUT`),stderrText:strictProbeStream(stderr,`${label}_STDERR`)});
+  const snapshot=snapshotProcessResult(result,`ASSERTION_PREFLIGHT_${label}`,assertionPreflightStreamLimit);
+  if(snapshot.error!==null||!Number.isInteger(snapshot.status)||snapshot.signal!==null)throw Error(`G2_002_ASSERTION_PREFLIGHT_${label}_PROCESS`);
+  const probe=Object.freeze({...snapshot,stdoutText:strictProbeStream(snapshot.stdout,`${label}_STDOUT`),stderrText:strictProbeStream(snapshot.stderr,`${label}_STDERR`)});
+  trustedProcessSnapshots.add(probe);
+  return probe;
 }
 
 const occurrences=(text,needle)=>text.split(needle).length-1;
@@ -339,20 +429,20 @@ function exactProbeEvidence(label, result, input, observations) {
 
 export function executeAssertionSemanticsPreflight(container, executor=dockerExecRaw) {
   const invoke=input=>executor(container,psqlArgs,{interactive:true,input,timeout:30000,maxBuffer:64*1024});
-  const passedRaw=invoke(semanticsPass),passed=probeResult(passedRaw,'PASS');
+  const passed=probeResult(invoke(semanticsPass),'PASS');
   const passObservations=probeObservations(passed.stdoutText,passed.stderrText);
   if(passed.status!==0||passed.stdoutText!==`${semanticsPassMarker}\n`||passed.stderr.length!==0
       ||passObservations.semantics_pass_marker_count!==1||passObservations.semantics_unexpected_pass_marker_count!==0
       ||passObservations.database_marker_count!==0||passObservations.assertion_error_identities.length!==0)throw Error('G2_002_ASSERTION_PREFLIGHT_PASS_MARKER');
-  const failedRaw=invoke(semanticsFail),failed=probeResult(failedRaw,'FAIL');
+  const failed=probeResult(invoke(semanticsFail),'FAIL');
   const failObservations=probeObservations(failed.stdoutText,failed.stderrText);
   if(failed.status!==psqlScriptErrorExit||failed.stdout.length!==0||failed.stderrText!==semanticsFailDiagnostic
       ||failObservations.semantics_pass_marker_count!==0||failObservations.semantics_unexpected_pass_marker_count!==0
       ||failObservations.database_marker_count!==0
       ||canonical(failObservations.assertion_error_identities)!==canonical(['semantics-fail']))throw Error('G2_002_ASSERTION_PREFLIGHT_FAIL_CLOSED');
   return Object.freeze({schema:'G2_002_ASSERTION_SEMANTICS_PREFLIGHT/v1',postgres:'17.11',
-    pass:{...exactProbeEvidence('assertion-semantics-pass',passedRaw,semanticsPass,passObservations),marker:semanticsPassMarker,marker_emitted:passObservations.semantics_pass_marker_count===1},
-    fail:{...exactProbeEvidence('assertion-semantics-fail',failedRaw,semanticsFail,failObservations),expected_exit:psqlScriptErrorExit,
+    pass:{...exactProbeEvidence('assertion-semantics-pass',passed,semanticsPass,passObservations),marker:semanticsPassMarker,marker_emitted:passObservations.semantics_pass_marker_count===1},
+    fail:{...exactProbeEvidence('assertion-semantics-fail',failed,semanticsFail,failObservations),expected_exit:psqlScriptErrorExit,
       expected_error:'G2_002_ASSERTION_FAILED:semantics-fail',expected_diagnostic:semanticsFailDiagnostic,
       marker_emitted:failObservations.semantics_unexpected_pass_marker_count>0,database_marker_emitted:failObservations.database_marker_count>0}});
 }
@@ -360,6 +450,50 @@ export function executeAssertionSemanticsPreflight(container, executor=dockerExe
 const freshGuard = Buffer.from(`\\set ON_ERROR_STOP on\n${assertionBlock('fresh-instance',"to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))")}`);
 const postProof = Buffer.from(`\\set ON_ERROR_STOP on\n${assertionBlock('post-proof-server-version',"current_setting('server_version') like '17.11%'")}${assertionBlock('post-proof-exact-roles',"(select count(*) from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime')) = 3")}${assertionBlock('post-proof-forced-rls',"(select relrowsecurity and relforcerowsecurity from pg_class where oid='storage.objects'::regclass) is true")}${assertionBlock('post-proof-policy-count',"(select count(*) from pg_policies where schemaname in ('storage','veroxa_tenant')) >= 9")}`);
 const cleanup = Buffer.from(`\\set ON_ERROR_STOP on\ndrop schema if exists veroxa_tenant cascade;\ndrop schema if exists storage cascade;\ndrop role if exists veroxa_product_runtime;\ndrop role if exists authenticated;\ndrop role if exists anon;\n${assertionBlock('cleanup',"to_regnamespace('storage') is null and to_regnamespace('veroxa_tenant') is null and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))")}`);
+
+const FAILURE_ONLY_EVIDENCE_FIELDS=Object.freeze(['failed_group','cleanup_failed_group','error','cleanup_error']);
+
+function validateSqlPlanEntry(evidence) {
+  const record=plainOwnRecord(evidence,'G2_002_SQL_PLAN_ENTRY');
+  if(ownData(record,'outcome','G2_002_SQL_PLAN_ENTRY_OUTCOME')!=='FAILED_BEFORE_SQL'
+      ||ownData(record,'sql_started','G2_002_SQL_PLAN_ENTRY_STARTED')!==false
+      ||ownData(record,'cleanup','G2_002_SQL_PLAN_ENTRY_CLEANUP')!=='NOT_ATTEMPTED')throw Error('G2_002_SQL_PLAN_ENTRY_STATE');
+  const groups=ownData(record,'groups','G2_002_SQL_PLAN_ENTRY_GROUPS');
+  if(plainOwnArray(groups,'G2_002_SQL_PLAN_ENTRY_GROUPS')!==0||Object.keys(groups).length!==0)throw Error('G2_002_SQL_PLAN_ENTRY_GROUPS');
+  for(const field of FAILURE_ONLY_EVIDENCE_FIELDS){
+    if(Object.getOwnPropertyDescriptor(record,field)!==undefined)throw Error(`G2_002_SQL_PLAN_ENTRY_STALE:${field}`);
+  }
+  record.groups=[];
+  return record;
+}
+
+function finalizeRuntimeOutcome(evidence) {
+  if(evidence.outcome==='PASS_BEFORE_CLEANUP'&&evidence.cleanup==='COMPLETE'){
+    if(FAILURE_ONLY_EVIDENCE_FIELDS.some(field=>Object.getOwnPropertyDescriptor(evidence,field)!==undefined)
+        ||!Array.isArray(evidence.groups)||Object.getPrototypeOf(evidence.groups)!==Array.prototype
+        ||canonical(evidence.groups.map((group,index)=>ownData(plainOwnRecord(group,`G2_002_TERMINAL_GROUP_${index}`),'label',`G2_002_TERMINAL_GROUP_${index}_LABEL`)))!==canonical(SQL_GROUP_LABELS)){
+      throw Error('G2_002_TERMINAL_PASS_INVARIANT');
+    }
+    evidence.outcome='PASS';
+  }else if(evidence.outcome==='SQL_RUNNING')evidence.outcome='FAILED_AFTER_SQL';
+  return evidence;
+}
+
+export function executeSqlPlan(evidence, verifiedContainer, sources, executor=dockerExec) {
+  validateSqlPlanEntry(evidence);
+  const plan=[
+    ['fresh-instance',freshGuard],['bootstrap',sources.bootstrap],['migration',sources.migration],
+    ['proof',sources.proof],['post-proof-catalog-role-rls-readback',postProof]
+  ];
+  evidence.sql_started=true;evidence.outcome='SQL_RUNNING';
+  try{
+    for(const [label,source] of plan)evidence.groups.push(executeSqlGroup(verifiedContainer,label,source,executor));
+    evidence.outcome='PASS_BEFORE_CLEANUP';
+  }catch(error){settleRuntimeFailure(evidence,error,'FAILED_AFTER_SQL');}
+  try{evidence.groups.push(executeSqlGroup(verifiedContainer,'cleanup',cleanup,executor));evidence.cleanup='COMPLETE';}
+  catch(error){evidence.cleanup='FAILED';evidence.cleanup_error=boundedError(error);settleRuntimeFailure(evidence,error,'FAILED_CLEANUP');}
+  return finalizeRuntimeOutcome(evidence);
+}
 
 async function main() {
   const evidence={schema:'G2_002_DISPOSABLE_RUNTIME_EVIDENCE/v1',outcome:'FAILED_BEFORE_SQL',sql_started:false,
@@ -410,21 +544,20 @@ async function main() {
     evidence.pre_sql_sentinel=PRE_SQL_SENTINEL;
 
     evidence.assertion_semantics_preflight=executeAssertionSemanticsPreflight(container);
-    evidence.groups.push(executeSqlGroup(container,'fresh-instance',freshGuard));evidence.sql_started=true;
-    evidence.outcome='SQL_RUNNING';
-    evidence.groups.push(executeSqlGroup(container,'bootstrap',fs.readFileSync(path.join(root,'supabase/bootstrap/g2_002_disposable_bootstrap.sql'))));
-    evidence.groups.push(executeSqlGroup(container,'migration',fs.readFileSync(path.join(root,'supabase/migrations/20260926235500_g2_002_tenant_isolation.sql'))));
-    evidence.groups.push(executeSqlGroup(container,'proof',fs.readFileSync(path.join(root,'supabase/tests/g2_002_tenant_isolation.sql'))));
-    evidence.groups.push(executeSqlGroup(container,'post-proof-catalog-role-rls-readback',postProof));
-    evidence.outcome='PASS_BEFORE_CLEANUP';
+    executeSqlPlan(evidence,cleanupEligible,{
+      bootstrap:fs.readFileSync(path.join(root,'supabase/bootstrap/g2_002_disposable_bootstrap.sql')),
+      migration:fs.readFileSync(path.join(root,'supabase/migrations/20260926235500_g2_002_tenant_isolation.sql')),
+      proof:fs.readFileSync(path.join(root,'supabase/tests/g2_002_tenant_isolation.sql'))
+    });
+    cleanupEligible=null;
   } catch(error) {
-    evidence.error=String(error?.message ?? error).slice(0,512);
+    settleRuntimeFailure(evidence,error,evidence.sql_started?'FAILED_AFTER_SQL':'FAILED_BEFORE_SQL');
   } finally {
     if(cleanupEligible!==null){
       try{evidence.groups.push(executeSqlGroup(cleanupEligible,'cleanup',cleanup));evidence.cleanup='COMPLETE';}
-      catch(error){evidence.cleanup='FAILED';evidence.cleanup_error=String(error?.message??error).slice(0,256);}
+      catch(error){evidence.cleanup='FAILED';evidence.cleanup_error=boundedError(error);settleRuntimeFailure(evidence,error,'FAILED_CLEANUP');}
     }
-    if(evidence.outcome==='PASS_BEFORE_CLEANUP'&&evidence.cleanup==='COMPLETE')evidence.outcome='PASS';
+    finalizeRuntimeOutcome(evidence);
     process.stdout.write(`${canonical(evidence)}\n`);
     if(evidence.outcome!=='PASS')process.exitCode=1;
   }

@@ -5,8 +5,8 @@ import {inventory,treeFor} from './g2-002-source-contract.mjs';
 import {candidateManifestJsonl} from './g2-002-runtime-source-contract.mjs';
 
 export const BASE_FILES = 440;
-export const BASE_TREE = '5e5bf96f6a8fd037f914e9af301a97442d6a083f';
-export const BASE_MANIFEST = 'c93344dd04e55c48666ce275564811823040cc0f909db2b10b1c43aeef8edd2f';
+export const BASE_TREE = '07b8dc6efbc0a8557748ab712e0ab3857beb7bfd';
+export const BASE_MANIFEST = '686de9eb67ef5094688c6c74fd8e9a82bebfe4c74a63c48888b2589c08369043';
 export const EXPECTED_FILES = 446;
 export const ACTIVATION_PATH = '.g2-002-runtime-activation.json';
 export const CARRIER_PATHS = Object.freeze([
@@ -19,16 +19,16 @@ export const CARRIER_PATHS = Object.freeze([
 ].sort((a,b)=>Buffer.compare(Buffer.from(a),Buffer.from(b))));
 
 const EXACT_FILE_SHA256 = Object.freeze({
-  '.github/workflows/g2-002-runtime.yml':'4809380e11f7b5eec1bb7e2c22ad3cfea232cf2c18ec0665dad7b2dd120f61d4',
-  'ci/regressions/g2-002-runtime-carrier-tests.mjs':'f6fb3d91a41de146be74afe2e0eabf04d40289493e50b56888b73b64947cf4f3',
-  'docs/contracts/G2-002-RUNTIME-CARRIER.md':'fc0bbed8b5a92709909ec2d709eef07622691991665a8104ec5e75f5d48f2ceb',
-  'scripts/test-g2-002-postgres-live.mjs':'eb766928b8e4174951f6430241f5ceefaea1ee2f2c43554b52f845fcb5c7a838',
+  '.github/workflows/g2-002-runtime.yml':'7f782bac40b93aa575ec3cea74ff5059ca19f2eedcf550d154ffde986cee221c',
+  'ci/regressions/g2-002-runtime-carrier-tests.mjs':'58ac486e0837d2caa01c78402f6147f33fc629391fe0e97241e9609287f95da4',
+  'docs/contracts/G2-002-RUNTIME-CARRIER.md':'42f8b642e1ede187f39957aa4c3946cf2cbe8b4b18b221c84e059d73fbaadce2',
+  'scripts/test-g2-002-postgres-live.mjs':'e779f0861759fee03ff456a8758643695d70cb9d1d8dbafe5bf6484cbba722a5',
   'supabase/bootstrap/g2_002_disposable_bootstrap.sql':'be2215b0338d8fe8dc14fa5c86cc7c490a40c183ba534eec3efbc32ac15ac6cd'
 });
-export const SELF_CANONICAL_SHA256 = '0b0e2c840a60cd5f92cd340d7d9e8122aabdc8a40bfbccf7cfe817a1e0a6930b';
+export const SELF_CANONICAL_SHA256 = '9aa64be34c0a83e082b098e7c54dc3df62935bfe0a9aa11aa847761011e29df1';
 
 const sha256=value=>crypto.createHash('sha256').update(value).digest('hex');
-const ASSERTION_CARRIER_SHA256='933627416a757dbf179ac29ae3235f09ad68d6d3b9905f0b01d471003808fb7e';
+const ASSERTION_CARRIER_SHA256='2d77052e7d1b6d04a8940c45cd58b0e1180e2430b0403a2ee333a976de39e659';
 const canonicalSelf=source=>source
   .replace(/const EXACT_FILE_SHA256 = Object\.freeze\(\{[\s\S]*?\n\}\);/,"const EXACT_FILE_SHA256 = Object.freeze({NORMALIZED:true});")
   .replace(/export const SELF_CANONICAL_SHA256 = '[0-9a-f]{64}';/,"export const SELF_CANONICAL_SHA256 = 'NORMALIZED';");
@@ -37,12 +37,12 @@ const rejectText=(value,bad,code)=>{for(const item of bad)if(value.includes(item
 
 function validateWorkflow(source){
   requireText(source,[
-    "branches:\n      - runtime/g2-002-disposable-proof6-20260928",
+    "branches:\n      - runtime/g2-002-disposable-proof7-20260928",
     "paths:\n      - .g2-002-runtime-activation.json",
     "permissions:\n  contents: read",
-    'group: g2-002-disposable-runtime-proof6-20260928','cancel-in-progress: false',
+    'group: g2-002-disposable-runtime-proof7-20260928','cancel-in-progress: false',
     "github.repository == 'farazmunirgohar-vxa/Veroxa-2.2'","github.event_name == 'push'",
-    "github.ref == 'refs/heads/runtime/g2-002-disposable-proof6-20260928'","github.run_attempt == 1",
+    "github.ref == 'refs/heads/runtime/g2-002-disposable-proof7-20260928'","github.run_attempt == 1",
     'runs-on: ubuntu-24.04','timeout-minutes: 12',
     'postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4',
     'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683','persist-credentials: false','fetch-depth: 2',
@@ -55,6 +55,7 @@ function validateWorkflow(source){
     'runtime/g2-002-disposable-proof3-20260928','refs/heads/runtime/g2-002-disposable-proof3-20260928',
     'runtime/g2-002-disposable-proof4-20260928','refs/heads/runtime/g2-002-disposable-proof4-20260928',
     'runtime/g2-002-disposable-proof5-20260928','refs/heads/runtime/g2-002-disposable-proof5-20260928',
+    'runtime/g2-002-disposable-proof6-20260928','refs/heads/runtime/g2-002-disposable-proof6-20260928',
     'workflow_dispatch:','pull_request:','schedule:','workflow_call:','issues:','actions:','GITHUB_TOKEN','GH_TOKEN','secrets.','write',
     'upload-artifact','continue-on-error: true'],'G2_002_WORKFLOW_FORBIDDEN');
   if((source.match(/^  push:$/gm)||[]).length!==1||(source.match(/^jobs:$/gm)||[]).length!==1)throw Error('G2_002_WORKFLOW_SHAPE');
@@ -104,22 +105,31 @@ export function validatePlannerSafeAssertions(source){
 
 function validateRunner(source){
   requireText(source,[
-    "ACTIVATION_PATH = '.g2-002-runtime-activation.json'","BRANCH = 'runtime/g2-002-disposable-proof6-20260928'",
+    "ACTIVATION_PATH = '.g2-002-runtime-activation.json'","BRANCH = 'runtime/g2-002-disposable-proof7-20260928'",
     'REF = `refs/heads/${BRANCH}`','GITHUB_RUN_ATTEMPT',
     "'/node/24.19.0/x64/bin/node'",'NODE_BYTES = 125989464','NODE_SHA256 =',
     'validateAuthorityReadback','validateNativeRunContext',"RUNNER_ENVIRONMENT:'github-hosted'",'GITHUB_WORKFLOW_REF','GITHUB_WORKFLOW_SHA',
     "['GITHUB_TOKEN','GH_TOKEN']",'G2_002_TOKENLESS_OFFLINE_PRE_SQL_READY','in_job_github_api_reads:0',"network_authority:'NONE'",
     '/usr/bin/docker',"'--interactive'","'/usr/local/bin/psql'","'--no-psqlrc'","'--file','-'","'ON_ERROR_STOP=1'",
-    'sqlStdinFor','validateSqlGroupOutput','executeSqlGroup','executeAssertionSemanticsPreflight','G2_002_SQL_ASSERTION','G2_002_DB_MARKER/v1','current_database()','session_user',"current_setting('server_version_num')",
+    'sqlStdinFor','validateSqlGroupOutput','executeSqlGroup','executeSqlPlan','settleRuntimeFailure','executeAssertionSemanticsPreflight','G2_002_SQL_ASSERTION','G2_002_DB_MARKER/v1','current_database()','session_user',"current_setting('server_version_num')",
     'strictProbeStream','probeResult','probeObservations','exactProbeEvidence','psqlScriptErrorExit=3','assertionPreflightStreamLimit=4096',
+    'snapshotProcessResult','trustedProcessSnapshots','trustedFailedSqlGroups','resultFromThrown','G2_002_PROCESS_SNAPSHOT_REQUIRED',
+    'PROCESS_SIGNAL_MAX_BYTES=16','SUPPORTED_PROCESS_SIGNALS','SIGTERM','SIGKILL','SIGCHLD','SUPPORTED_PROCESS_SIGNALS.has(signal)',
     'verifiedCleanupIdentity','let container=null,cleanupEligible=null;',
     'cleanupEligible=verifiedCleanupIdentity(container,c,image);','if(cleanupEligible!==null){',"executeSqlGroup(cleanupEligible,'cleanup'",
-    "executeSqlGroup(container,'fresh-instance'", "executeSqlGroup(container,'bootstrap'", "executeSqlGroup(container,'migration'", "executeSqlGroup(container,'proof'",
-    "executeSqlGroup(container,'post-proof-catalog-role-rls-readback'",'SOURCE_ONLY_SERVER_IDENTITY_REQUIRED'
+    'G2_002_FAILED_SQL_GROUP/v1','source_input_sha256:sha256(source)','child_stdin_sha256:sha256(input)',
+    'stdout_sha256:sha256(result.stdout)','stderr_sha256:sha256(result.stderr)','expected_database_marker:expected',
+    'exactLineOccurrences',"const expectedBytes=Buffer.from(`${expected}\\n`,'utf8')",'if(!stdout.equals(expectedBytes))',
+    'database_marker_emitted:markerCount>0',"record.label==='cleanup'?fallback:'FAILED_SQL_GROUP'","evidence.outcome='FAILED_SQL_GROUP_AND_CLEANUP'",
+    'FAILURE_ONLY_EVIDENCE_FIELDS','validateSqlPlanEntry','G2_002_SQL_PLAN_ENTRY_STALE','finalizeRuntimeOutcome','G2_002_TERMINAL_PASS_INVARIANT',
+    "['fresh-instance',freshGuard],['bootstrap',sources.bootstrap],['migration',sources.migration]",
+    "['proof',sources.proof],['post-proof-catalog-role-rls-readback',postProof]",
+    'for(const [label,source] of plan)evidence.groups.push(executeSqlGroup(verifiedContainer,label,source,executor))','SOURCE_ONLY_SERVER_IDENTITY_REQUIRED'
   ],'G2_002_RUNNER_REQUIRED');
   rejectText(source,['process.env.PGHOST','process.env.GITHUB_TOKEN','process.env.GH_TOKEN','process.env.GITHUB_API_URL',
     'process.env.GITHUB_GRAPHQL_URL','console.log(process.env)','execSync(','shell:true','curl ','fetch(','node:https','node:http',
-    'node:net','node:tls','node:dns','api.github.com','Authorization:','httpsJson(','/issues/comments/','/actions/workflows/'],
+    'node:net','node:tls','node:dns','api.github.com','Authorization:','httpsJson(','/issues/comments/','/actions/workflows/',
+    ".map(line=>line.trim())"],
   'G2_002_RUNNER_FORBIDDEN');
   rejectText(source,["executeSqlGroup(container,'cleanup'",'if(container&&hex(container,64)){'],'G2_002_CLEANUP_IDENTITY_FORBIDDEN');
   validatePlannerSafeAssertions(source);
@@ -127,10 +137,11 @@ function validateRunner(source){
 
 function validateDocumentation(source){
   requireText(source,['Status: inert reviewed source only','SQL execution proof','has not run SQL','published a branch','activated a workflow',
-    '`runtime/g2-002-disposable-proof6-20260928`','`refs/heads/runtime/g2-002-disposable-proof6-20260928`',
-    '`g2-002-disposable-runtime-proof6-20260928`','`runtime/g2-002-disposable-proof4-20260928`','`runtime/g2-002-disposable-proof5-20260928`','consumed and forbidden',
+    '`runtime/g2-002-disposable-proof7-20260928`','`refs/heads/runtime/g2-002-disposable-proof7-20260928`',
+    '`g2-002-disposable-runtime-proof7-20260928`','`runtime/g2-002-disposable-proof4-20260928`','`runtime/g2-002-disposable-proof5-20260928`','`runtime/g2-002-disposable-proof6-20260928`','consumed and forbidden',
     'helper-generated `GITHUB_COMMENT_READBACK/v2`','must not contain any digest of its own','tokenless','offline pre-SQL sentinel',
     'external preflight','post-run readback','docker exec --interactive','planner-safe','true/pass','false/fail','group-specific `SELECT`','zero output',
+    'plain record','own data properties','immutable','changing getters','spoofed failure records','cannot produce PASS',
     '`VERBOSITY terse`','`psql:<stdin>:9: ERROR:  G2_002_ASSERTION_FAILED:semantics-fail\\n`','4,096 bytes','as base64','hard-coded claim',
     'No artifacts','G2-002 acceptance'],'G2_002_DOC_REQUIRED');
 }
@@ -162,8 +173,12 @@ export function validateCarrierSource(root,options={}){
     'early failure must not clean an unverified target','later failure must clean the exact verified target',
     'spoofed or unverified hex identities must never become cleanup eligible','const activeCases=new Set()','const withOverlay=(entries,fn)=>',
     'interactive SQL transport proves exact child stdin and ordered database markers','PostgreSQL assertion semantics preflight preserves exact interactive stdin','FAKE_DOCKER_INTERACTIVE_REQUIRED','FAKE_DOCKER_STDIN_MISMATCH','Published proof4 behavior',
+    'proof7 workflow runner and concurrency routing are exact and coherent','SQL process result snapshot rejects inherited accessors missing fields mutation and spoofing',
     'expectedFailDiagnostic','passFaults','failFaults','arbitrary output','semantics-fail-spoof','CONTEXT: extra',
     'planner-safe assertion source rejects constant-foldable failure expressions','all six governed assertion identities fail closed with bounded evidence',
+    'SQL failure evidence is bounded, exact, terminal and cleanup truthful','stale success-path state rejects before SQL and terminal PASS is failure-field free',
+    'byte-exact SQL marker rejects whitespace CRLF duplicate prefix suffix alternate newline and extra output',
+    'bounded supported process signals reject pseudo-signals without invoking accessors','FAILED_CLEANUP','FAILED_BEFORE_SQL','SQL_RUNNING',
     'const serial=(name,fn)=>test(name,{concurrency:false},fn)','Object.assign(fs,original)','overlay restoration',
     'await cleanup(p,[lateRecreation])','await assertStableClean()','for(const p of [...activeCases])await cleanup(p)',
     "process.on('exit',()=>{try{for(const name of residue())fs.rmSync("],'G2_002_TEST_REQUIRED');

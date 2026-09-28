@@ -10,7 +10,8 @@ import {createTenantApiGuard,createPostgresTenantApiGuard} from '../../product-o
 import {createPostgresScopeAdapter,SOURCE_ONLY_SERVER_IDENTITY_REQUIRED,requireIndependentServerIdentity} from '../../product-os/tenant/postgres-resolvers.mjs';
 import {SCHEMA_VERSIONS,FEATURE_FLAGS as IDENTITY_FLAGS,computeEvidenceDigest,createAuthorityDeriver} from '../../product-os/identity/index.mjs';
 import {parseBackendFrames} from '../../scripts/test-g2-002-postgres.mjs';
-import {canonicalSqlHash,validateSemanticFiles,validateRuntimeSource} from './g2-002-runtime-source-contract.mjs';
+import {canonicalSqlHash,validateSemanticFiles,validateRuntimeSource,FUTURE_PROOF_ROUTE,FUTURE_PROOF_REF,
+  FUTURE_PROOF_CONCURRENCY,CONSUMED_PROOF_ROUTES} from './g2-002-runtime-source-contract.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
@@ -40,7 +41,7 @@ function identityEvidence(tenant='restaurant.alpha') {
 }
 
 if(liveRunner){
-  const {IMAGE,validateRuntimeImageIdentity}=liveRunner;
+  const {IMAGE,validateRuntimeImageIdentity,snapshotProcessResult,validateSqlGroupOutput,executeSqlPlan,SQL_GROUP_LABELS}=liveRunner;
   const digest=IMAGE.split('@')[1],containerId='a'.repeat(64),imageId=`sha256:${'b'.repeat(64)}`;
   const container=()=>({Id:containerId,Config:{Image:IMAGE},State:{Running:true,Health:{Status:'healthy'}},Image:imageId});
   const images=repoDigests=>[{Id:imageId,RepoDigests:repoDigests}];
@@ -56,6 +57,35 @@ if(liveRunner){
     // A transparent Proxy can mirror all prototype/descriptor operations. This is an
     // explicit JavaScript limitation, not evidence or a claim that proxies are rejected.
     assert.equal(validateRuntimeImageIdentity(containerId,new Proxy(container(),{}),[new Proxy(images([`postgres@${digest}`])[0],{})]),true);
+  });
+
+  test('Repair16 terminal evidence rejects stale PASS marker normalization and pseudo-signals',()=>{
+    const expected='G2_002_DB_MARKER/v1|group=fresh-instance|db=postgres|user=postgres|server=170011';
+    assert.equal(validateSqlGroupOutput('fresh-instance',Buffer.from(`${expected}\n`)),expected);
+    for(const value of [` ${expected}\n`,`${expected} \n`,`\t${expected}\t\n`,`${expected}\r\n`,
+      `${expected}\n${expected}\n`,`prefix${expected}\n`,`${expected}suffix\n`,`${expected}\nextra\n`,`${expected}\n\n`,expected]){
+      assert.throws(()=>validateSqlGroupOutput('fresh-instance',Buffer.from(value)));
+    }
+    const processResult={status:0,signal:null,stdout:Buffer.from(`${expected}\n`),stderr:Buffer.alloc(0)};
+    for(const signal of ['','SIG','sigterm','SIGTHISISNOTAREALSIGNAL','SIG1',`SIG${'A'.repeat(100000)}`]){
+      assert.throws(()=>snapshotProcessResult({...processResult,signal},'REPAIR16',256*1024));
+    }
+    for(const signal of ['SIGTERM','SIGKILL','SIGCHLD'])assert.equal(snapshotProcessResult({...processResult,status:null,signal},'REPAIR16',256*1024).signal,signal);
+
+    const sources={bootstrap:Buffer.from('select 1;\n'),migration:Buffer.from('select 2;\n'),proof:Buffer.from('select 3;\n')};
+    const marker=label=>`G2_002_DB_MARKER/v1|group=${label}|db=postgres|user=postgres|server=170011`;
+    const executor=(_container,_args,options)=>{const label=options.input.toString('utf8').match(/group=([^|']+)/)?.[1];
+      return {status:0,signal:null,stdout:Buffer.from(`${marker(label)}\n`),stderr:Buffer.alloc(0)};};
+    const clean=()=>({schema:'test',outcome:'FAILED_BEFORE_SQL',sql_started:false,groups:[],cleanup:'NOT_ATTEMPTED'});
+    const passed=executeSqlPlan(clean(),'b'.repeat(64),sources,executor);
+    assert.equal(passed.outcome,'PASS');assert.deepEqual(passed.groups.map(group=>group.label),SQL_GROUP_LABELS);
+    for(const field of ['failed_group','cleanup_failed_group','error','cleanup_error'])assert.equal(Object.hasOwn(passed,field),false);
+    for(const field of ['failed_group','cleanup_failed_group','error','cleanup_error']){
+      const stale=clean();stale[field]={label:'proof'};assert.throws(()=>executeSqlPlan(stale,'b'.repeat(64),sources,executor),/G2_002_SQL_PLAN_ENTRY_STALE/);
+    }
+    for(const mutate of [value=>{value.outcome='PASS_BEFORE_CLEANUP';},value=>{value.cleanup='COMPLETE';},value=>{value.groups.push({label:'proof'});}]){
+      const stale=clean();mutate(stale);assert.throws(()=>executeSqlPlan(stale,'b'.repeat(64),sources,executor),/G2_002_SQL_PLAN_ENTRY/);
+    }
   });
 
   test('Repair13/14 image guard rejects malformed, ambiguous, wrong or weakened RepoDigests',()=>{
@@ -189,6 +219,18 @@ test('exact 430-file source plus ten admitted runtime files',()=>{
   const result=validateRuntimeSource(root);assert.equal(result.source.files,430);assert.equal(result.candidate.files,440);
   assert.equal(result.source.tree,'821cec47eea32412a650d19d43ada2f20492808f');
   assert.equal(result.source.manifest,'14a31016b927b0fd39e55af58b989709641e7fc0c26209105eb34146e0c48a89');
+});
+
+test('Repair15 proof7 route is singular and all earlier proof routes remain consumed',()=>{
+  const workflow=read('.github/workflows/g2-002-runtime.yml');
+  const runner=read('scripts/test-g2-002-postgres-live.mjs');
+  assert(workflow.includes(`branches:\n      - ${FUTURE_PROOF_ROUTE}`));
+  assert(workflow.includes(`github.ref == '${FUTURE_PROOF_REF}'`));
+  assert(workflow.includes(`group: ${FUTURE_PROOF_CONCURRENCY}`));
+  assert(runner.includes(`BRANCH = '${FUTURE_PROOF_ROUTE}'`));
+  for(const route of CONSUMED_PROOF_ROUTES)assert.equal(workflow.includes(route),false,route);
+  assert.equal(workflow.includes('runtime/g2-002-disposable-*'),false);
+  assert.doesNotThrow(()=>validateRuntimeSource(root));
 });
 
 test('immutable permission matrix is exact',()=>{
@@ -336,6 +378,26 @@ test('Repair11 semantic validator rejects all four defect regressions and accept
   reject('resolvers',s=>s.replace('await resolvers.resolveServerContext(authority)','resolvers.resolveServerContext(authority)'));
   reject('resolvers',s=>s.replace("exact(copy, ['schema_version'","exact(copy, ['schema_missing'"));
   assert.doesNotThrow(()=>validateSemanticFiles({...original,proof:`-- benign Repair11 note\n${original.proof}\n/* benign */\n`}));
+});
+
+test('Repair15 UUID owner assignments stay typed while session GUC casts remain text',()=>{
+  const ownerAssignments=[
+    "values('veroxa-media',source_tenant||'/object.main/new.jpg',principal,'{}')",
+    "values('veroxa-media',target_tenant||'/object.main/cross.jpg',principal,'{}')",
+    "values('veroxa-media',source_tenant||'/object.main/owner-mismatch.jpg',other_principal,'{}')",
+    "values('veroxa-media',bad,principal,'{}')"
+  ];
+  for(const assignment of ownerAssignments)assert(original.proof.includes(assignment),assignment);
+  assert.equal((original.proof.match(/set_config\('request\.jwt\.claim\.sub',principal::text,true\)/g)??[]).length,2);
+  for(const [typed,textual] of [
+    [ownerAssignments[0],ownerAssignments[0].replace("principal,'{}'","principal::text,'{}'")],
+    [ownerAssignments[1],ownerAssignments[1].replace("principal,'{}'","principal::text,'{}'")],
+    [ownerAssignments[2],ownerAssignments[2].replace("other_principal,'{}'","other_principal::text,'{}'")],
+    [ownerAssignments[3],ownerAssignments[3].replace("principal,'{}'","principal::text,'{}'")]
+  ])reject('proof',source=>source.replace(typed,textual));
+  reject('proof',source=>source.replace("set_config('request.jwt.claim.sub',principal::text,true)","set_config('request.jwt.claim.sub',principal,true)"));
+  for(const needle of ['g2_002_storage_cross_insert_changed_state','g2_002_storage_owner_mismatch_changed_state','g2_002_storage_path_changed_state'])
+    reject('proof',source=>source.replace(needle,`${needle}_weakened`));
 });
 
 test('Repair12 encoded traversal variants are denied by real RLS DML without state change',()=>{

@@ -10,17 +10,20 @@ this candidate. Publication of these six carrier files therefore cannot start
 the workflow.
 
 The only eligible carrier route is branch
-`runtime/g2-002-disposable-proof6-20260928`, full ref
-`refs/heads/runtime/g2-002-disposable-proof6-20260928`, and concurrency group
-`g2-002-disposable-runtime-proof6-20260928`. The earlier proof1 route
+`runtime/g2-002-disposable-proof7-20260928`, full ref
+`refs/heads/runtime/g2-002-disposable-proof7-20260928`, and concurrency group
+`g2-002-disposable-runtime-proof7-20260928`. The earlier proof1 route
 `runtime/g2-002-disposable-proof-20260927`, the consumed proof2 route
 `runtime/g2-002-disposable-proof2-20260928`, proof3, the consumed proof4 route
 `runtime/g2-002-disposable-proof4-20260928`, and the consumed proof5 route
-`runtime/g2-002-disposable-proof5-20260928`, alternate routes, and wildcards are
+`runtime/g2-002-disposable-proof5-20260928`, and the consumed proof6 route
+`runtime/g2-002-disposable-proof6-20260928`, alternate routes, and wildcards are
 consumed and forbidden. Proof5 failed before governed product SQL when its six
-constant `1/0` CASE failure arms were planned. Its authority, ref and run remain
-immutable consumed history and cannot be rerun, edited or replayed. None of the
-earlier routes can be revived by this source.
+constant `1/0` CASE failure arms were planned. Proof6 is also consumed. Their
+authorities, refs and runs remain immutable consumed history and cannot be
+rerun, edited or replayed. None of the earlier routes can be revived by this
+source. Proof7 is only inert source routing here; it is not authority,
+activation, execution or acceptance.
 
 The source writer has not run SQL, published a branch, activated a workflow,
 contacted a database or provider, used a credential, or accepted G2-002. Static
@@ -30,14 +33,14 @@ is not claimed; the bootstrap is a minimum disposable PostgreSQL fixture.
 ## Frozen source and additive boundary
 
 - Repaired base: 440 files, Git tree
-  `5e5bf96f6a8fd037f914e9af301a97442d6a083f`, manifest SHA-256
-  `c93344dd04e55c48666ce275564811823040cc0f909db2b10b1c43aeef8edd2f`.
+  `e2ed55bff8b1d17cd7844a67d435df128dbb27a2`, manifest SHA-256
+  `d422feda9c33022b4a5e7809a83cbcbbfc6aa9b365d88461717c47094b704128`.
 - Stored candidate paths reject every literal percent sign, closing case,
   location, and repeated-encoding ambiguity while preserving the existing
   backslash, dot-segment, doubled-slash, tenant, object, owner, and RLS rules.
 - Exactly six regular mode-0644 carrier additions are permitted.
 - Existing source, migrations, proofs, bootstrap, package metadata and records
-  outside the focused five-path repair remain byte-for-byte and mode-for-mode
+  outside the focused seven-path repair remain byte-for-byte and mode-for-mode
   frozen.
 - The workflow permits only `contents: read`, one fixed concurrency group,
   attempt 1, and the dedicated branch/path. The proof step receives no
@@ -104,6 +107,16 @@ post-run readback must prove the exact single run, complete logs, zero artifacts
 and final cleanup before runtime evidence can be reviewed. Neither external
 readback is performed by or delegated to the SQL runner.
 
+Every process boundary requires a plain record whose `status`, `signal`,
+`stdout`, and `stderr` are own data properties. Status is a bounded integer or
+null, signal is null or a signal name, and both streams are bounded Buffers.
+The boundary copies those fields exactly once; marker validation, success
+evidence, failure evidence and cleanup decisions use only that immutable
+snapshot. Inherited fields, accessors (including changing getters), missing
+fields, non-Buffer or oversized streams, invalid error properties, stale
+outcomes and spoofed failure records reject without invoking getters; they
+cannot produce PASS.
+
 ## Disposable SQL and evidence boundary
 
 The runner uses only `docker exec --interactive` and the container-pinned `psql`
@@ -129,7 +142,7 @@ identity and cannot emit that marker. The carrier contract rejects literal
 division-by-zero, CASE-deliberate-fault, constant math-domain fault and invalid
 constant-cast patterns. Static mutations cover those equivalent
 constant-foldable error families. The local environment has no PostgreSQL
-engine, so SQL has not run here; only the later reviewed proof6 route can supply
+engine, so SQL has not run here; only the later reviewed proof7 route can supply
 the required real PostgreSQL true/pass, false/fail and full composed evidence.
 
 No artifacts, repository writes, GitHub API writes, comments, statuses,
