@@ -31,7 +31,10 @@ test('benign six-file additive carrier validates',()=>{
 test('publication without marker is inert by construction',()=>{
   assert.equal(fs.existsSync(path.join(sourceRoot,ACTIVATION_PATH)),false);
   const workflow=fs.readFileSync(path.join(sourceRoot,WORKFLOW_PATH),'utf8');
-  assert(workflow.includes('branches:\n      - runtime/g2-002-disposable-proof-20260927'));
+  assert(workflow.includes('branches:\n      - runtime/g2-002-disposable-proof2-20260928'));
+  assert(workflow.includes("github.ref == 'refs/heads/runtime/g2-002-disposable-proof2-20260928'"));
+  assert(workflow.includes('group: g2-002-disposable-runtime-proof2-20260928'));
+  assert.equal(workflow.includes('runtime/g2-002-disposable-proof-20260927'),false);
   assert(workflow.includes('paths:\n      - .g2-002-runtime-activation.json'));
 });
 
@@ -42,12 +45,17 @@ test('later exact marker is necessary but not sufficient',()=>{
 
 const cases=[
   ['trigger widening',WORKFLOW_PATH,'  push:','  pull_request:\n  push:'],
-  ['branch weakening',WORKFLOW_PATH,'runtime/g2-002-disposable-proof-20260927','**'],
+  ['branch weakening',WORKFLOW_PATH,'runtime/g2-002-disposable-proof2-20260928','**'],
+  ['consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof2-20260928','runtime/g2-002-disposable-proof-20260927'],
+  ['alternate trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof2-20260928','runtime/g2-002-disposable-proof3-20260928'],
+  ['consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof2-20260928","refs/heads/runtime/g2-002-disposable-proof-20260927"],
+  ['wildcard job ref',WORKFLOW_PATH,"github.ref == 'refs/heads/runtime/g2-002-disposable-proof2-20260928'","github.ref.startsWith('refs/heads/runtime/g2-002-')"],
   ['path weakening',WORKFLOW_PATH,'.g2-002-runtime-activation.json','**'],
   ['permissions widening',WORKFLOW_PATH,'contents: read','contents: write'],
   ['missing issues permission',WORKFLOW_PATH,'issues: read','issues: none'],
   ['missing actions permission',WORKFLOW_PATH,'actions: read','actions: none'],
   ['concurrency weakening',WORKFLOW_PATH,'cancel-in-progress: false','cancel-in-progress: true'],
+  ['wrong concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof2-20260928','group: g2-002-disposable-runtime-proof-20260927'],
   ['attempt weakening',WORKFLOW_PATH,'github.run_attempt == 1','github.run_attempt >= 1'],
   ['unpinned checkout',WORKFLOW_PATH,'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683','actions/checkout@v4'],
   ['unpinned setup node',WORKFLOW_PATH,'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020','actions/setup-node@v4'],
@@ -108,6 +116,9 @@ test('activation schema rejects self identities, widened limits and substituted 
   const additions=validateCarrierSource(sourceRoot).additions;const good=marker(additions);assert.equal(validateActivation(good),true);
   for(const change of [
     v=>v.limits.runs=2,v=>v.limits.attempt=2,v=>v.marker_sha256='0'.repeat(64),v=>v.node.bytes=1,v=>v.image.reference='postgres:latest',
+    v=>v.ref='refs/heads/runtime/g2-002-disposable-proof-20260927',
+    v=>v.ref='refs/heads/runtime/g2-002-disposable-proof3-20260928',
+    v=>v.ref='refs/heads/runtime/g2-002-*',
     v=>v.actions.checkout='v4',v=>v.expires_at=new Date(Date.now()-1).toISOString(),v=>v.carrier.additions[0].mode='755'
   ]){const value=structuredClone(good);change(value);assert.throws(()=>validateActivation(value));}
 });

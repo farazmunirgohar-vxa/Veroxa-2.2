@@ -19,13 +19,13 @@ export const CARRIER_PATHS = Object.freeze([
 ].sort((a,b)=>Buffer.compare(Buffer.from(a),Buffer.from(b))));
 
 const EXACT_FILE_SHA256 = Object.freeze({
-  '.github/workflows/g2-002-runtime.yml':'34d9bbb8b20314ae05413840a19b849ba9b3286132a1066fb56c644d38e63850',
-  'ci/regressions/g2-002-runtime-carrier-tests.mjs':'1487f3edd13886b074bc639612569b0eca9a396de01dbc6cad0a64d6fbc69f0c',
+  '.github/workflows/g2-002-runtime.yml':'07644e707c56e5fd8b1c3847d216d397bce2c8d2dd16b4345a93c8b275b50743',
+  'ci/regressions/g2-002-runtime-carrier-tests.mjs':'08c975495da8b4a5fe76684261aebcbaf98be4414846fdbc64b7842feee95d9b',
   'docs/contracts/G2-002-RUNTIME-CARRIER.md':'6fac9727b74e0d4a8caff8276b3e69a666db51415e5b31a3a85714cfeb2d3dba',
-  'scripts/test-g2-002-postgres-live.mjs':'982e2997346bc5a187aa43aad1367d926db5708c1278db7eeea3c355b4705897',
+  'scripts/test-g2-002-postgres-live.mjs':'8e46f10df23701966f8d1239952216890733b24d44d83e850d21c45c15aeebe3',
   'supabase/bootstrap/g2_002_disposable_bootstrap.sql':'be2215b0338d8fe8dc14fa5c86cc7c490a40c183ba534eec3efbc32ac15ac6cd'
 });
-export const SELF_CANONICAL_SHA256 = '9215cd92563c05f04393c48596f33603492e1d5f84c159a0b2881d19916de991';
+export const SELF_CANONICAL_SHA256 = 'efb1bf362cad11f633c20868de52a0fe752592592dd03f6a4ea5a6bccec94cad';
 
 const sha256=value=>crypto.createHash('sha256').update(value).digest('hex');
 const canonicalSelf=source=>source
@@ -36,18 +36,21 @@ const rejectText=(value,bad,code)=>{for(const item of bad)if(value.includes(item
 
 function validateWorkflow(source){
   requireText(source,[
-    "branches:\n      - runtime/g2-002-disposable-proof-20260927",
+    "branches:\n      - runtime/g2-002-disposable-proof2-20260928",
     "paths:\n      - .g2-002-runtime-activation.json",
     "contents: read\n  issues: read\n  actions: read",
-    'group: g2-002-disposable-runtime-proof-20260927','cancel-in-progress: false',
-    "github.run_attempt == 1",'runs-on: ubuntu-24.04','timeout-minutes: 12',
+    'group: g2-002-disposable-runtime-proof2-20260928','cancel-in-progress: false',
+    "github.repository == 'farazmunirgohar-vxa/Veroxa-2.2'","github.event_name == 'push'",
+    "github.ref == 'refs/heads/runtime/g2-002-disposable-proof2-20260928'","github.run_attempt == 1",
+    'runs-on: ubuntu-24.04','timeout-minutes: 12',
     'postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4',
     'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683','persist-credentials: false','fetch-depth: 2',
     'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020','node-version: 24.19.0',
     'G2_002_SERVICE_CONTAINER_ID: ${{ job.services.postgres.id }}','GITHUB_TOKEN: ${{ github.token }}',
     'run: node scripts/test-g2-002-postgres-live.mjs'
   ],'G2_002_WORKFLOW_REQUIRED');
-  rejectText(source,['workflow_dispatch:','pull_request:','schedule:','workflow_call:','secrets.','write','upload-artifact','continue-on-error: true'],'G2_002_WORKFLOW_FORBIDDEN');
+  rejectText(source,['runtime/g2-002-disposable-proof-20260927','refs/heads/runtime/g2-002-disposable-proof-20260927',
+    'workflow_dispatch:','pull_request:','schedule:','workflow_call:','secrets.','write','upload-artifact','continue-on-error: true'],'G2_002_WORKFLOW_FORBIDDEN');
   if((source.match(/^  push:$/gm)||[]).length!==1||(source.match(/^jobs:$/gm)||[]).length!==1)throw Error('G2_002_WORKFLOW_SHAPE');
 }
 
