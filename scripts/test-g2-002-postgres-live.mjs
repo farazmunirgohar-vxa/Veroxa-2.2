@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import https from 'node:https';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {validateCarrierSource, CARRIER_PATHS} from '../ci/regressions/g2-002-runtime-carrier-contract.mjs';
@@ -10,7 +9,7 @@ export const REPOSITORY = 'farazmunirgohar-vxa/Veroxa-2.2';
 export const REPOSITORY_ID = 1353041974;
 export const ACTIVATION_PATH = '.g2-002-runtime-activation.json';
 export const WORKFLOW_PATH = '.github/workflows/g2-002-runtime.yml';
-export const BRANCH = 'runtime/g2-002-disposable-proof2-20260928';
+export const BRANCH = 'runtime/g2-002-disposable-proof4-20260928';
 export const REF = `refs/heads/${BRANCH}`;
 export const IMAGE = 'postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4';
 export const CHECKOUT_SHA = '11bd71901bbe5b1630ceea73d27597364c9af683';
@@ -21,6 +20,7 @@ export const NODE_SHA256 = 'bc17c508ffeed0ec622934f9b7fa72f8e78da65350e63c3eceb5
 export const BASE_TREE = '9ffc1b3dc5eb2fc7d9d657e91cfaa583ccc6418c';
 export const BASE_MANIFEST = '82856e09151e91f985f022d548a981880ef6682508a67004eba828d9d6af7c0a';
 export const SOURCE_ONLY_SERVER_IDENTITY_REQUIRED = 'SOURCE_ONLY_SERVER_IDENTITY_REQUIRED';
+export const PRE_SQL_SENTINEL = 'G2_002_TOKENLESS_OFFLINE_PRE_SQL_READY';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -121,38 +121,48 @@ export function validateRuntimeImageIdentity(expectedContainerId, containerRecor
   return true;
 }
 
-export function validateCommentReadback(record, comment) {
+export function verifiedCleanupIdentity(expectedContainerId, containerRecord, imageRecords) {
+  validateRuntimeImageIdentity(expectedContainerId, containerRecord, imageRecords);
+  return expectedContainerId;
+}
+
+export function validateAuthorityReadback(record) {
   exactKeys(record, ['schema','comment_manifest','comment_manifest_sha256'], 'G2_002_COMMENT_RECORD_KEYS');
   if (record.schema !== 'GITHUB_COMMENT_READBACK/v2') throw Error('G2_002_COMMENT_SCHEMA');
-  const manifest = {
-    author_id: comment?.user?.id,
-    author_login: comment?.user?.login,
-    body_utf8_bytes: Buffer.byteLength(comment?.body ?? ''),
-    body_utf8_sha256: sha256(comment?.body ?? ''),
-    comment_id: comment?.id,
-    conversation_kind: 'issue',
-    conversation_number: 128,
-    created_at: comment?.created_at,
-    html_url: comment?.html_url,
-    node_id: comment?.node_id,
-    repository_full_name: REPOSITORY,
-    repository_id: REPOSITORY_ID,
-    updated_at: comment?.updated_at
-  };
-  exactKeys(record.comment_manifest, Object.keys(manifest), 'G2_002_COMMENT_MANIFEST_KEYS');
-  if (canonical(record.comment_manifest) !== canonical(manifest)) throw Error('G2_002_COMMENT_MANIFEST_MISMATCH');
+  const manifest = plainOwnRecord(record.comment_manifest, 'G2_002_COMMENT_MANIFEST');
+  exactKeys(manifest, ['author_id','author_login','body_utf8_bytes','body_utf8_sha256','comment_id','conversation_kind',
+    'conversation_number','created_at','html_url','node_id','repository_full_name','repository_id','updated_at'], 'G2_002_COMMENT_MANIFEST_KEYS');
+  if (manifest.author_id !== 287048686 || manifest.author_login !== 'farazmunirgohar-vxa'
+      || !Number.isSafeInteger(manifest.body_utf8_bytes) || manifest.body_utf8_bytes < 1 || manifest.body_utf8_bytes > 128*1024
+      || !hex(manifest.body_utf8_sha256) || !Number.isSafeInteger(manifest.comment_id) || manifest.comment_id < 1
+      || manifest.conversation_kind !== 'issue' || manifest.conversation_number !== 128
+      || manifest.repository_full_name !== REPOSITORY || manifest.repository_id !== REPOSITORY_ID
+      || typeof manifest.node_id !== 'string' || !/^IC_[A-Za-z0-9_-]+$/.test(manifest.node_id)
+      || typeof manifest.created_at !== 'string' || manifest.created_at !== manifest.updated_at
+      || !Number.isSafeInteger(Date.parse(manifest.created_at))
+      || manifest.html_url !== `https://github.com/${REPOSITORY}/issues/128#issuecomment-${manifest.comment_id}`) {
+    throw Error('G2_002_COMMENT_MANIFEST_MISMATCH');
+  }
   if (record.comment_manifest_sha256 !== sha256(canonical(manifest))) throw Error('G2_002_COMMENT_MANIFEST_HASH');
   return manifest;
 }
 
-export function validateRunList(payload, expectedRunId, expectedHead) {
-  if (!payload || !Number.isInteger(payload.total_count) || payload.total_count !== 1
-      || !Array.isArray(payload.workflow_runs) || payload.workflow_runs.length !== 1) throw Error('G2_002_RUN_COUNT');
-  const run = payload.workflow_runs[0];
-  if (run.id !== expectedRunId || run.head_sha !== expectedHead || run.event !== 'push'
-      || run.run_attempt !== 1 || run.status !== 'in_progress' || run.conclusion !== null
-      || run.path !== WORKFLOW_PATH) throw Error('G2_002_RUN_IDENTITY');
-  return true;
+export function validateNativeRunContext(env) {
+  const required = {
+    CI:'true', GITHUB_ACTIONS:'true', RUNNER_ENVIRONMENT:'github-hosted', GITHUB_REPOSITORY:REPOSITORY,
+    GITHUB_REF:REF, GITHUB_EVENT_NAME:'push', GITHUB_RUN_ATTEMPT:'1'
+  };
+  for (const [key,value] of Object.entries(required)) if (ownData(env,key,`G2_002_ENV:${key}`) !== value) throw Error(`G2_002_ENV:${key}`);
+  for (const key of ['GITHUB_TOKEN','GH_TOKEN']) if (Object.hasOwn(env,key)) throw Error(`G2_002_FORBIDDEN_ENV:${key}`);
+  const head = ownData(env,'GITHUB_SHA','G2_002_RUN_ENV');
+  const runIdText = ownData(env,'GITHUB_RUN_ID','G2_002_RUN_ENV');
+  const workflowRef = ownData(env,'GITHUB_WORKFLOW_REF','G2_002_RUN_ENV');
+  const workflowSha = ownData(env,'GITHUB_WORKFLOW_SHA','G2_002_RUN_ENV');
+  if (!hex(head,40) || !/^[1-9][0-9]*$/.test(runIdText) || !Number.isSafeInteger(Number(runIdText))
+      || workflowRef !== `${REPOSITORY}/${WORKFLOW_PATH}@${REF}` || workflowSha !== head) throw Error('G2_002_RUN_ENV');
+  const container = ownData(env,'G2_002_SERVICE_CONTAINER_ID','G2_002_CONTAINER_ID');
+  if (!hex(container,64)) throw Error('G2_002_CONTAINER_ID');
+  return Object.freeze({container,head,run_id:Number(runIdText),sentinel:PRE_SQL_SENTINEL});
 }
 
 export function validateActivation(value, now = Date.now()) {
@@ -181,7 +191,8 @@ export function validateActivation(value, now = Date.now()) {
     if (item.mode !== '644' || !Number.isInteger(item.bytes) || item.bytes < 1 || !hex(item.sha256) || !hex(item.blob,40)) throw Error('G2_002_ADDITION_IDENTITY');
   }
   exactKeys(value.authority, ['issue','comment_readback'], 'G2_002_AUTHORITY_KEYS');
-  if (value.authority.issue !== 128 || value.authority.comment_readback?.schema !== 'GITHUB_COMMENT_READBACK/v2') throw Error('G2_002_AUTHORITY');
+  if (value.authority.issue !== 128) throw Error('G2_002_AUTHORITY');
+  validateAuthorityReadback(value.authority.comment_readback);
   const forbidden = ['marker_sha256','canonical_sha256','activation_head','envelope_sha256','external_envelope_sha256'];
   const visit = (v, key='') => {
     if (forbidden.includes(key)) throw Error('G2_002_SELF_IDENTITY');
@@ -203,19 +214,6 @@ function command(binary, args, options={}) {
   return result;
 }
 const textCommand = (binary,args,options={}) => command(binary,args,options).stdout.toString('utf8').trim();
-
-function httpsJson(url, token) {
-  return new Promise((resolve,reject)=>{
-    const request=https.get(url,{headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',Authorization:`Bearer ${token}`},
-      timeout:10000,agent:false},response=>{
-      if(response.statusCode!==200){response.resume();reject(Error(`G2_002_GITHUB_STATUS:${response.statusCode}`));return;}
-      const chunks=[];let count=0;
-      response.on('data',chunk=>{count+=chunk.length;if(count>2*1024*1024){response.destroy(Error('G2_002_GITHUB_BOUNDS'));return;}chunks.push(chunk);});
-      response.on('end',()=>{try{resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));}catch{reject(Error('G2_002_GITHUB_JSON'));}});
-    });
-    request.on('timeout',()=>request.destroy(Error('G2_002_GITHUB_TIMEOUT')));request.on('error',reject);
-  });
-}
 
 function resultEvidence(label, result) {
   const out=result.stdout ?? Buffer.alloc(0), err=result.stderr ?? Buffer.alloc(0);
@@ -240,22 +238,19 @@ const cleanup = Buffer.from("\\set ON_ERROR_STOP on\ndrop schema if exists verox
 
 async function main() {
   const evidence={schema:'G2_002_DISPOSABLE_RUNTIME_EVIDENCE/v1',outcome:'FAILED_BEFORE_SQL',sql_started:false,
-    repository:REPOSITORY,ref:REF,groups:[],github_reads:0,cleanup:'NOT_ATTEMPTED'};
-  let container=null, token=null;
+    repository:REPOSITORY,ref:REF,groups:[],in_job_github_api_reads:0,network_authority:'NONE',
+    external_preflight:'REQUIRED_BEFORE_REF_CREATION',external_post_run_readback:'REQUIRED',cleanup:'NOT_ATTEMPTED'};
+  let container=null,cleanupEligible=null;
   try {
-    const required={GITHUB_REPOSITORY:REPOSITORY,GITHUB_REF:REF,GITHUB_EVENT_NAME:'push',GITHUB_RUN_ATTEMPT:'1'};
-    for(const [key,value] of Object.entries(required)) if(process.env[key]!==value) throw Error(`G2_002_ENV:${key}`);
-    const head=process.env.GITHUB_SHA,runId=Number(process.env.GITHUB_RUN_ID);
-    if(!hex(head,40)||!Number.isSafeInteger(runId)||runId<1)throw Error('G2_002_RUN_ENV');
+    const context=validateNativeRunContext(process.env);
+    const {head,run_id:runId}=context;
+    container=context.container;
+    delete process.env.G2_002_SERVICE_CONTAINER_ID;
     if(process.version!==NODE_VERSION)throw Error('G2_002_NODE_VERSION');
     const nodeReal=fs.realpathSync(process.execPath),nodeStat=fs.statSync(nodeReal),nodeHash=sha256(fs.readFileSync(nodeReal));
     if(!nodeReal.endsWith('/node/24.19.0/x64/bin/node')||nodeStat.size!==NODE_BYTES||nodeHash!==NODE_SHA256)throw Error('G2_002_NODE_IDENTITY');
     for(const key of ['NODE_OPTIONS','NODE_PATH','LD_PRELOAD','DYLD_INSERT_LIBRARIES','PGHOST','PGPORT','PGDATABASE','PGUSER','PGPASSWORD','PGSERVICE','DATABASE_URL','SUPABASE_URL'])
       if(Object.hasOwn(process.env,key))throw Error(`G2_002_FORBIDDEN_ENV:${key}`);
-    token=process.env.GITHUB_TOKEN;delete process.env.GITHUB_TOKEN;
-    if(typeof token!=='string'||token.length<20)throw Error('G2_002_TOKEN');
-    container=process.env.G2_002_SERVICE_CONTAINER_ID;delete process.env.G2_002_SERVICE_CONTAINER_ID;
-    if(!hex(container,64))throw Error('G2_002_CONTAINER_ID');
 
     const raw=fs.readFileSync(path.join(root,ACTIVATION_PATH));
     if(raw.length>128*1024)throw Error('G2_002_MARKER_BOUNDS');
@@ -278,7 +273,7 @@ async function main() {
     if(!Array.isArray(inspect)||inspect.length!==1)throw Error('G2_002_CONTAINER_INSPECT');
     const c=inspect[0];
     const image=JSON.parse(textCommand('/usr/bin/docker',['image','inspect',IMAGE]));
-    validateRuntimeImageIdentity(container,c,image);
+    cleanupEligible=verifiedCleanupIdentity(container,c,image);
     if(!textCommand('/usr/bin/docker',['top',container,'-eo','pid,args']).includes('postgres'))throw Error('G2_002_PROCESS');
     const psqlReal=textCommand('/usr/bin/docker',['exec',container,'readlink','-f','/usr/local/bin/psql']);
     if(psqlReal!=='/usr/local/bin/psql')throw Error('G2_002_PSQL_PATH');
@@ -286,16 +281,8 @@ async function main() {
     if(!dockerExec(container,['/usr/local/bin/psql','--version']).stdout.toString().includes('17.11'))throw Error('G2_002_PSQL_VERSION');
     const server=dockerExec(container,['/usr/local/bin/psql','-X','--no-psqlrc','-At','-c','show server_version;']).stdout.toString().trim();
     if(!server.startsWith('17.11'))throw Error('G2_002_SERVER_VERSION');
-
-    const commentId=activation.authority.comment_readback.comment_manifest.comment_id;
-    if(!Number.isSafeInteger(commentId)||commentId<1)throw Error('G2_002_COMMENT_ID');
-    const comment=await httpsJson(`https://api.github.com/repos/${REPOSITORY}/issues/comments/${commentId}`,token);evidence.github_reads++;
-    validateCommentReadback(activation.authority.comment_readback,comment);
-    for(const binding of [activation.carrier.parent_commit,activation.carrier.tree,activation.carrier.manifest_sha256,activation.nonce,IMAGE,CHECKOUT_SHA,SETUP_NODE_SHA,NODE_SHA256,activation.expires_at])
-      if(!comment.body.includes(binding))throw Error('G2_002_AUTHORITY_BODY_BINDING');
-    const runs=await httpsJson(`https://api.github.com/repos/${REPOSITORY}/actions/workflows/g2-002-runtime.yml/runs?head_sha=${head}&per_page=100`,token);evidence.github_reads++;
-    validateRunList(runs,runId,head);token=null;
-    if(evidence.github_reads!==2)throw Error('G2_002_GITHUB_READ_COUNT');
+    if (context.sentinel!==PRE_SQL_SENTINEL || runId<1) throw Error('G2_002_PRE_SQL_SENTINEL');
+    evidence.pre_sql_sentinel=PRE_SQL_SENTINEL;
 
     evidence.groups.push(sql(container,'fresh-instance',freshGuard));evidence.sql_started=true;
     evidence.outcome='SQL_RUNNING';
@@ -307,9 +294,8 @@ async function main() {
   } catch(error) {
     evidence.error=String(error?.message ?? error).slice(0,512);
   } finally {
-    token=null;
-    if(container&&hex(container,64)){
-      try{evidence.groups.push(sql(container,'cleanup',cleanup));evidence.cleanup='COMPLETE';}
+    if(cleanupEligible!==null){
+      try{evidence.groups.push(sql(cleanupEligible,'cleanup',cleanup));evidence.cleanup='COMPLETE';}
       catch(error){evidence.cleanup='FAILED';evidence.cleanup_error=String(error?.message??error).slice(0,256);}
     }
     if(evidence.outcome==='PASS_BEFORE_CLEANUP'&&evidence.cleanup==='COMPLETE')evidence.outcome='PASS';

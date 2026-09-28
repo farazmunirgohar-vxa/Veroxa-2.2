@@ -9,6 +9,14 @@ is inert because its only trigger also requires a changed
 this candidate. Publication of these six carrier files therefore cannot start
 the workflow.
 
+The only eligible carrier route is branch
+`runtime/g2-002-disposable-proof4-20260928`, full ref
+`refs/heads/runtime/g2-002-disposable-proof4-20260928`, and concurrency group
+`g2-002-disposable-runtime-proof4-20260928`. The earlier proof1 route
+`runtime/g2-002-disposable-proof-20260927`, the consumed proof2 route
+`runtime/g2-002-disposable-proof2-20260928`, proof3, alternate routes, and
+wildcards are consumed and forbidden. They cannot be revived by this source.
+
 The source writer has not run SQL, published a branch, activated a workflow,
 contacted a database or provider, used a credential, or accepted G2-002. Static
 and source-only checks are not SQL execution proof. Hosted Supabase compatibility
@@ -17,17 +25,18 @@ is not claimed; the bootstrap is a minimum disposable PostgreSQL fixture.
 ## Frozen source and additive boundary
 
 - Repaired base: 440 files, Git tree
-  `80ca54847b0c5869d0ecb749388eb1c243947358`, manifest SHA-256
-  `07eef8d7d4da3373c517f28c839cd4ecf24e59ad82f34f36e9ad5275910531da`.
+  `5e5bf96f6a8fd037f914e9af301a97442d6a083f`, manifest SHA-256
+  `c93344dd04e55c48666ce275564811823040cc0f909db2b10b1c43aeef8edd2f`.
 - Stored candidate paths reject every literal percent sign, closing case,
   location, and repeated-encoding ambiguity while preserving the existing
   backslash, dot-segment, doubled-slash, tenant, object, owner, and RLS rules.
 - Exactly six regular mode-0644 carrier additions are permitted.
-- Existing source, migrations, proofs, package metadata, records and workflows
-  outside the focused seven-path repair remain byte-for-byte and mode-for-mode
+- Existing source, migrations, proofs, bootstrap, package metadata and records
+  outside the focused five-path repair remain byte-for-byte and mode-for-mode
   frozen.
-- The workflow permits only `contents: read`, `issues: read`, and `actions:
-  read`, one fixed concurrency group, attempt 1, and the dedicated branch/path.
+- The workflow permits only `contents: read`, one fixed concurrency group,
+  attempt 1, and the dedicated branch/path. The proof step receives no
+  `GITHUB_TOKEN`, `GH_TOKEN`, API endpoint, secret, or credential input.
 
 ## Later activation envelope
 
@@ -43,15 +52,28 @@ separate activation commit add the sole marker path. The marker embeds the
 complete helper-generated `GITHUB_COMMENT_READBACK/v2` record and the same
 bindings. It must not contain any digest of its own raw/canonical bytes, its Git
 blob/tree/head, or an external envelope. The reviewed run envelope binds those
-values off-marker.
+values off-marker. The same external preflight must prove the exact authority
+comment, still-absent ref, zero prior runs, exact carrier, singular ownership,
+and unexpired once-only authority immediately before the sole ref write.
 
-At runtime the runner independently validates the repository, exact ref/event/
-attempt/head/sole parent, one-path activation delta, marker schema and expiry,
-frozen 440-file projection, exact carrier identities, Node binary, service
-container/image/process/socket/client/server, and checkout cleanliness. Before
-SQL it makes exactly two read-only GitHub calls: immutable authority-comment
-readback and this exact workflow/head run-history readback. An edited comment or
-absent, prior, duplicate, queued, other, completed, or rerun head is denied.
+At runtime the tokenless runner independently validates native GitHub-hosted
+context, repository, exact ref/event/attempt/head/workflow-ref/workflow-SHA/sole
+parent, one-path activation delta, marker schema and expiry, the complete
+helper-generated authority readback record, frozen 440-file projection, exact
+carrier identities, Node binary, service container/image/process/socket/client/
+server, and checkout cleanliness. It rejects any injected job token and has no
+HTTP(S), fetch, DNS, socket, GitHub REST, or endpoint-dependent code path. After
+those checks it records the offline pre-SQL sentinel
+`G2_002_TOKENLESS_OFFLINE_PRE_SQL_READY` before starting the fresh-instance
+guard. API endpoint environment values supplied by GitHub are ignored and
+cannot shape proof.
+
+One-run semantics are split deliberately: the external preflight proves zero
+prior target-ref runs before the once-only ref creation; the job locally
+requires the exact ref/head/workflow SHA and run attempt 1; and a fresh external
+post-run readback must prove the exact single run, complete logs, zero artifacts,
+and final cleanup before runtime evidence can be reviewed. Neither external
+readback is performed by or delegated to the SQL runner.
 
 ## Disposable SQL and evidence boundary
 
@@ -60,7 +82,8 @@ The runner uses only `docker exec` and the container-pinned `psql` with `-X`,
 output, and time. It performs fresh-instance guard, bootstrap, frozen migration,
 frozen proof, catalog/session/RLS/readback checks, and cleanup in order. Outcomes
 remain grouped; `NOT RUN`, failure and pass are never conflated. Passwords,
-tokens, connection strings and arbitrary environment are excluded from logs.
+tokens, connection strings, API endpoints and arbitrary environment are
+excluded from proof and logs.
 
 No artifacts, repository writes, GitHub API writes, comments, statuses,
 provider resources, deployment, retained database, production/staging/customer

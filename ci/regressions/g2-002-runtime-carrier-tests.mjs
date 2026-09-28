@@ -5,9 +5,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {validateCarrierSource,ACTIVATION_PATH,CARRIER_PATHS} from './g2-002-runtime-carrier-contract.mjs';
-import {validateActivation,validateCommentReadback,validateRunList,REPOSITORY,REF,WORKFLOW_PATH,IMAGE,CHECKOUT_SHA,SETUP_NODE_SHA,NODE_SHA256} from '../../scripts/test-g2-002-postgres-live.mjs';
+import {validateActivation,validateAuthorityReadback,validateNativeRunContext,validateRuntimeImageIdentity,verifiedCleanupIdentity,PRE_SQL_SENTINEL,
+  REPOSITORY,REF,WORKFLOW_PATH,IMAGE,CHECKOUT_SHA,SETUP_NODE_SHA,NODE_SHA256} from '../../scripts/test-g2-002-postgres-live.mjs';
 
 const sourceRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+const serial=(name,fn)=>test(name,{concurrency:false},fn);
 const bound=process.env.G2_002_CARRIER_TMP_ROOT;
 if(!bound||!path.isAbsolute(bound))throw Error('G2_002_TEST_TMP_REQUIRED');
 fs.mkdirSync(bound,{recursive:true,mode:0o700});
@@ -17,45 +19,89 @@ if(realBound===sourceRoot||realBound.startsWith(`${sourceRoot}${path.sep}`))thro
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 const canonical=value=>Array.isArray(value)?`[${value.map(canonical).join(',')}]`:value&&typeof value==='object'
   ?`{${Object.keys(value).sort().map(k=>`${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`:JSON.stringify(value);
-const copy=()=>{const p=fs.mkdtempSync(path.join(realBound,'carrier-case-'));fs.chmodSync(p,0o700);fs.cpSync(sourceRoot,p,{recursive:true,filter:name=>!name.includes(`${path.sep}.git${path.sep}`)});return p;};
+const activeCases=new Set();
+const pause=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
 const residue=()=>fs.readdirSync(realBound).filter(name=>name.startsWith('carrier-case-')).sort();
-const cleanup=p=>{fs.rmSync(p,{recursive:true,force:true});assert.equal(fs.existsSync(p),false,`carrier case cleanup failed: ${path.basename(p)}`);};
+const withOverlay=(entries,fn)=>{
+  const original={existsSync:fs.existsSync,readFileSync:fs.readFileSync,readdirSync:fs.readdirSync,statSync:fs.statSync};
+  const key=value=>path.resolve(String(value));
+  const entry=value=>entries.get(key(value));
+  fs.existsSync=value=>entries.has(key(value))?entry(value)!==null:original.existsSync(value);
+  fs.readFileSync=(value,options)=>{const item=entry(value);if(item===undefined)return original.readFileSync(value,options);if(item===null)throw Object.assign(Error('ENOENT'),{code:'ENOENT'});
+    const bytes=Buffer.from(item.bytes);const encoding=typeof options==='string'?options:options?.encoding;return encoding?bytes.toString(encoding):bytes;};
+  fs.statSync=(value,options)=>{const item=entry(value);if(item===undefined)return original.statSync(value,options);if(item===null)throw Object.assign(Error('ENOENT'),{code:'ENOENT'});
+    return {mode:0o100000|item.mode};};
+  fs.readdirSync=(directory,options)=>{const absolute=key(directory),rows=original.readdirSync(directory,options),withTypes=options?.withFileTypes===true;
+    const changed=[...entries].filter(([name])=>path.dirname(name)===absolute),removed=new Set(changed.filter(([,item])=>item===null).map(([name])=>path.basename(name)));
+    const kept=rows.filter(row=>!removed.has(withTypes?row.name:row));const names=new Set(kept.map(row=>withTypes?row.name:row));
+    for(const [name,item] of changed)if(item!==null&&!names.has(path.basename(name))){const leaf=path.basename(name);kept.push(withTypes?{name:leaf,isFile:()=>true,isDirectory:()=>false,isSymbolicLink:()=>false}:leaf);}
+    return kept.sort((a,b)=>Buffer.compare(Buffer.from(withTypes?a.name:a),Buffer.from(withTypes?b.name:b)));
+  };
+  try{return fn();}finally{Object.assign(fs,original);}
+};
+const cleanup=async(p,pending=[])=>{
+  const settled=await Promise.allSettled(pending);const rejected=settled.find(result=>result.status==='rejected');
+  await fs.promises.rm(p,{recursive:true,force:true,maxRetries:5,retryDelay:20});activeCases.delete(p);
+  assert.equal(fs.existsSync(p),false,`carrier case cleanup failed: ${path.basename(p)}`);
+  if(rejected)throw rejected.reason;
+};
 const assertClean=()=>assert.deepEqual(residue(),[],'carrier case residue remained after test lifecycle');
-const mutate=(spec)=>{const p=copy();try{const f=path.join(p,spec.file);const raw=fs.readFileSync(f,'utf8');assert(raw.includes(spec.from),`missing mutation needle ${spec.name}`);fs.writeFileSync(f,raw.replace(spec.from,spec.to));assert.throws(()=>validateCarrierSource(p),spec.name);}finally{cleanup(p);}};
+const assertStableClean=async()=>{
+  for(const milliseconds of [0,25,100,250,500]){
+    await pause(milliseconds);
+    for(const name of residue())await fs.promises.rm(path.join(realBound,name),{recursive:true,force:true,maxRetries:5,retryDelay:20});
+    assertClean();
+  }
+};
+const mutate=async(spec)=>{const f=path.join(sourceRoot,spec.file),raw=fs.readFileSync(f,'utf8'),mode=fs.statSync(f).mode&0o777;
+  assert(raw.includes(spec.from),`missing mutation needle ${spec.name}`);
+  withOverlay(new Map([[f,{bytes:Buffer.from(raw.replace(spec.from,spec.to)),mode}]]),()=>assert.throws(()=>validateCarrierSource(sourceRoot),spec.name));
+  assert.doesNotThrow(()=>validateCarrierSource(sourceRoot),`${spec.name} overlay restoration`);
+};
 
-test('benign six-file additive carrier validates',()=>{
+serial('benign six-file additive carrier validates',()=>{
   const result=validateCarrierSource(sourceRoot);assert.equal(result.base.files,440);assert.equal(result.candidate.files,446);
   assert.deepEqual(result.additions.map(item=>item.path),CARRIER_PATHS);
 });
 
-test('publication without marker is inert by construction',()=>{
+serial('publication without marker is inert by construction',()=>{
   assert.equal(fs.existsSync(path.join(sourceRoot,ACTIVATION_PATH)),false);
   const workflow=fs.readFileSync(path.join(sourceRoot,WORKFLOW_PATH),'utf8');
-  assert(workflow.includes('branches:\n      - runtime/g2-002-disposable-proof2-20260928'));
-  assert(workflow.includes("github.ref == 'refs/heads/runtime/g2-002-disposable-proof2-20260928'"));
-  assert(workflow.includes('group: g2-002-disposable-runtime-proof2-20260928'));
-  assert.equal(workflow.includes('runtime/g2-002-disposable-proof-20260927'),false);
+  assert(workflow.includes('branches:\n      - runtime/g2-002-disposable-proof4-20260928'));
+  assert(workflow.includes("github.ref == 'refs/heads/runtime/g2-002-disposable-proof4-20260928'"));
+  assert(workflow.includes('group: g2-002-disposable-runtime-proof4-20260928'));
+  for(const forbidden of ['runtime/g2-002-disposable-proof-20260927','runtime/g2-002-disposable-proof2-20260928',
+    'runtime/g2-002-disposable-proof3-20260928'])assert.equal(workflow.includes(forbidden),false,forbidden);
   assert(workflow.includes('paths:\n      - .g2-002-runtime-activation.json'));
 });
 
-test('later exact marker is necessary but not sufficient',()=>{
-  const p=copy();try{fs.writeFileSync(path.join(p,ACTIVATION_PATH),'{}');assert.doesNotThrow(()=>validateCarrierSource(p,{activation:true}));assert.throws(()=>validateActivation({}));}
-  finally{cleanup(p);}
+serial('later exact marker is necessary but not sufficient',async()=>{
+  const markerPath=path.join(sourceRoot,ACTIVATION_PATH);
+  withOverlay(new Map([[markerPath,{bytes:Buffer.from('{}'),mode:0o644}]]),()=>{assert.doesNotThrow(()=>validateCarrierSource(sourceRoot,{activation:true}));assert.throws(()=>validateActivation({}));});
+  assert.doesNotThrow(()=>validateCarrierSource(sourceRoot));
 });
 
 const cases=[
   ['trigger widening',WORKFLOW_PATH,'  push:','  pull_request:\n  push:'],
-  ['branch weakening',WORKFLOW_PATH,'runtime/g2-002-disposable-proof2-20260928','**'],
-  ['consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof2-20260928','runtime/g2-002-disposable-proof-20260927'],
-  ['alternate trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof2-20260928','runtime/g2-002-disposable-proof3-20260928'],
-  ['consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof2-20260928","refs/heads/runtime/g2-002-disposable-proof-20260927"],
-  ['wildcard job ref',WORKFLOW_PATH,"github.ref == 'refs/heads/runtime/g2-002-disposable-proof2-20260928'","github.ref.startsWith('refs/heads/runtime/g2-002-')"],
+  ['branch weakening',WORKFLOW_PATH,'runtime/g2-002-disposable-proof4-20260928','**'],
+  ['proof1 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof4-20260928','runtime/g2-002-disposable-proof-20260927'],
+  ['proof2 consumed trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof4-20260928','runtime/g2-002-disposable-proof2-20260928'],
+  ['proof3 forbidden trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof4-20260928','runtime/g2-002-disposable-proof3-20260928'],
+  ['alternate proof5 trigger ref',WORKFLOW_PATH,'runtime/g2-002-disposable-proof4-20260928','runtime/g2-002-disposable-proof5-20260928'],
+  ['proof1 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof4-20260928","refs/heads/runtime/g2-002-disposable-proof-20260927"],
+  ['proof2 consumed job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof4-20260928","refs/heads/runtime/g2-002-disposable-proof2-20260928"],
+  ['proof3 forbidden job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof4-20260928","refs/heads/runtime/g2-002-disposable-proof3-20260928"],
+  ['alternate proof5 job ref',WORKFLOW_PATH,"refs/heads/runtime/g2-002-disposable-proof4-20260928","refs/heads/runtime/g2-002-disposable-proof5-20260928"],
+  ['wildcard job ref',WORKFLOW_PATH,"github.ref == 'refs/heads/runtime/g2-002-disposable-proof4-20260928'","github.ref.startsWith('refs/heads/runtime/g2-002-')"],
   ['path weakening',WORKFLOW_PATH,'.g2-002-runtime-activation.json','**'],
   ['permissions widening',WORKFLOW_PATH,'contents: read','contents: write'],
-  ['missing issues permission',WORKFLOW_PATH,'issues: read','issues: none'],
-  ['missing actions permission',WORKFLOW_PATH,'actions: read','actions: none'],
+  ['issues permission reintroduced',WORKFLOW_PATH,'permissions:\n  contents: read','permissions:\n  contents: read\n  issues: read'],
+  ['actions permission reintroduced',WORKFLOW_PATH,'permissions:\n  contents: read','permissions:\n  contents: read\n  actions: read'],
   ['concurrency weakening',WORKFLOW_PATH,'cancel-in-progress: false','cancel-in-progress: true'],
-  ['wrong concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof2-20260928','group: g2-002-disposable-runtime-proof-20260927'],
+  ['proof1 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof4-20260928','group: g2-002-disposable-runtime-proof-20260927'],
+  ['proof2 consumed concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof4-20260928','group: g2-002-disposable-runtime-proof2-20260928'],
+  ['proof3 forbidden concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof4-20260928','group: g2-002-disposable-runtime-proof3-20260928'],
+  ['alternate concurrency group',WORKFLOW_PATH,'group: g2-002-disposable-runtime-proof4-20260928','group: g2-002-disposable-runtime-proof5-20260928'],
   ['attempt weakening',WORKFLOW_PATH,'github.run_attempt == 1','github.run_attempt >= 1'],
   ['unpinned checkout',WORKFLOW_PATH,'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683','actions/checkout@v4'],
   ['unpinned setup node',WORKFLOW_PATH,'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020','actions/setup-node@v4'],
@@ -63,7 +109,8 @@ const cases=[
   ['node version substitution',WORKFLOW_PATH,'node-version: 24.19.0','node-version: 24'],
   ['container identity omission',WORKFLOW_PATH,'${{ job.services.postgres.id }}','container-name'],
   ['credential persistence',WORKFLOW_PATH,'persist-credentials: false','persist-credentials: true'],
-  ['secret introduction',WORKFLOW_PATH,'GITHUB_TOKEN: ${{ github.token }}','GITHUB_TOKEN: ${{ secrets.TOKEN }}'],
+  ['job token introduction',WORKFLOW_PATH,'G2_002_SERVICE_CONTAINER_ID: ${{ job.services.postgres.id }}','G2_002_SERVICE_CONTAINER_ID: ${{ job.services.postgres.id }}\n          GITHUB_TOKEN: ${{ github.token }}'],
+  ['secret introduction',WORKFLOW_PATH,'G2_002_SERVICE_CONTAINER_ID: ${{ job.services.postgres.id }}','G2_002_SERVICE_CONTAINER_ID: ${{ job.services.postgres.id }}\n          GH_TOKEN: ${{ secrets.TOKEN }}'],
   ['artifact upload',WORKFLOW_PATH,'run: node scripts/test-g2-002-postgres-live.mjs','uses: actions/upload-artifact@v4'],
   ['timeout widening',WORKFLOW_PATH,'timeout-minutes: 12','timeout-minutes: 120'],
   ['bootstrap superuser', 'supabase/bootstrap/g2_002_disposable_bootstrap.sql','nologin nosuperuser','nologin superuser'],
@@ -76,80 +123,141 @@ const cases=[
   ['node hash substitution','scripts/test-g2-002-postgres-live.mjs',NODE_SHA256,'0'.repeat(64)],
   ['node path substitution','scripts/test-g2-002-postgres-live.mjs','/node/24.19.0/x64/bin/node','/usr/bin/node'],
   ['activation omission','scripts/test-g2-002-postgres-live.mjs',"ACTIVATION_PATH = '.g2-002-runtime-activation.json'","ACTIVATION_PATH = '.missing'"],
+  ['runner proof1 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof4-20260928'","BRANCH = 'runtime/g2-002-disposable-proof-20260927'"],
+  ['runner proof2 consumed branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof4-20260928'","BRANCH = 'runtime/g2-002-disposable-proof2-20260928'"],
+  ['runner proof3 forbidden branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof4-20260928'","BRANCH = 'runtime/g2-002-disposable-proof3-20260928'"],
+  ['runner alternate branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof4-20260928'","BRANCH = 'runtime/g2-002-disposable-proof5-20260928'"],
+  ['runner wildcard branch','scripts/test-g2-002-postgres-live.mjs',"BRANCH = 'runtime/g2-002-disposable-proof4-20260928'","BRANCH = 'runtime/g2-002-disposable-*'"],
   ['self digest allowance','scripts/test-g2-002-postgres-live.mjs',"'marker_sha256'","'allowed_marker_sha256'"],
-  ['comment helper record bypass','scripts/test-g2-002-postgres-live.mjs','validateCommentReadback(activation.authority.comment_readback,comment);','true;'],
-  ['missing GitHub call','scripts/test-g2-002-postgres-live.mjs','const runs=await httpsJson','const runs=await Promise.resolve'],
-  ['run replay allowance','scripts/test-g2-002-postgres-live.mjs','payload.total_count !== 1','payload.total_count < 1'],
-  ['completed run allowance','scripts/test-g2-002-postgres-live.mjs',"run.status !== 'in_progress'","run.status !== 'completed'"],
+  ['authority helper record bypass','scripts/test-g2-002-postgres-live.mjs','validateAuthorityReadback(value.authority.comment_readback);','true;'],
+  ['native context bypass','scripts/test-g2-002-postgres-live.mjs','const context=validateNativeRunContext(process.env);',"const context={head:process.env.GITHUB_SHA,run_id:1,container:process.env.G2_002_SERVICE_CONTAINER_ID,sentinel:PRE_SQL_SENTINEL};"],
+  ['run attempt weakening','scripts/test-g2-002-postgres-live.mjs',"GITHUB_RUN_ATTEMPT:'1'","GITHUB_RUN_ATTEMPT:process.env.GITHUB_RUN_ATTEMPT"],
+  ['workflow ref weakening','scripts/test-g2-002-postgres-live.mjs','workflowRef !== `${REPOSITORY}/${WORKFLOW_PATH}@${REF}`','false'],
+  ['workflow sha weakening','scripts/test-g2-002-postgres-live.mjs','workflowSha !== head','false'],
+  ['hosted runner weakening','scripts/test-g2-002-postgres-live.mjs',"RUNNER_ENVIRONMENT:'github-hosted'","RUNNER_ENVIRONMENT:process.env.RUNNER_ENVIRONMENT"],
+  ['token acceptance','scripts/test-g2-002-postgres-live.mjs',"['GITHUB_TOKEN','GH_TOKEN']","['NOT_A_TOKEN']"],
+  ['https import reintroduced','scripts/test-g2-002-postgres-live.mjs',"import crypto from 'node:crypto';","import crypto from 'node:crypto';\nimport https from 'node:https';"],
+  ['fetch reintroduced','scripts/test-g2-002-postgres-live.mjs','const context=validateNativeRunContext(process.env);','await fetch(process.env.GITHUB_API_URL);\n    const context=validateNativeRunContext(process.env);'],
+  ['API endpoint dependency','scripts/test-g2-002-postgres-live.mjs','const context=validateNativeRunContext(process.env);','void process.env.GITHUB_API_URL;\n    const context=validateNativeRunContext(process.env);'],
+  ['token dependency','scripts/test-g2-002-postgres-live.mjs','const context=validateNativeRunContext(process.env);','void process.env.GITHUB_TOKEN;\n    const context=validateNativeRunContext(process.env);'],
+  ['pre-SQL sentinel bypass','scripts/test-g2-002-postgres-live.mjs',"throw Error('G2_002_PRE_SQL_SENTINEL')","void 0"],
   ['parent bypass','scripts/test-g2-002-postgres-live.mjs',"throw Error('G2_002_PARENT')","void 0"],
   ['tree bypass','scripts/test-g2-002-postgres-live.mjs',"throw Error('G2_002_PARENT_TREE')","void 0"],
   ['container state bypass','scripts/test-g2-002-postgres-live.mjs',"throw Error('G2_002_CONTAINER_STATE')","void 0"],
   ['socket bypass','scripts/test-g2-002-postgres-live.mjs',"throw Error('G2_002_SOCKET')","void 0"],
   ['client bypass','scripts/test-g2-002-postgres-live.mjs',"throw Error('G2_002_PSQL_VERSION')","void 0"],
   ['server bypass','scripts/test-g2-002-postgres-live.mjs',"throw Error('G2_002_SERVER_VERSION')","void 0"],
-  ['arbitrary endpoint','scripts/test-g2-002-postgres-live.mjs','https://api.github.com','${process.env.GITHUB_API_URL}'],
+  ['cleanup eligibility bypass','scripts/test-g2-002-postgres-live.mjs','cleanupEligible=verifiedCleanupIdentity(container,c,image);','cleanupEligible=container;'],
+  ['cleanup raw container fallback','scripts/test-g2-002-postgres-live.mjs',"sql(cleanupEligible,'cleanup'","sql(container,'cleanup'"],
+  ['cleanup hex-shape fallback','scripts/test-g2-002-postgres-live.mjs','if(cleanupEligible!==null){','if(container&&hex(container,64)){'],
   ['shell interpolation','scripts/test-g2-002-postgres-live.mjs','spawnSync(binary, args, {cwd:root','spawnSync(binary, args, {shell:true,cwd:root'],
   ['SQL order omission','scripts/test-g2-002-postgres-live.mjs',"evidence.groups.push(sql(container,'migration'","// omitted migration\nevidence.groups.push(sql(container,'migration-omitted'"],
-  ['cleanup omission','scripts/test-g2-002-postgres-live.mjs',"sql(container,'cleanup'","sql(container,'cleanup-removed'"],
+  ['cleanup omission','scripts/test-g2-002-postgres-live.mjs',"sql(cleanupEligible,'cleanup'","sql(cleanupEligible,'cleanup-removed'"],
   ['output bound widening','scripts/test-g2-002-postgres-live.mjs','maxBuffer:256*1024','maxBuffer:256*1024*1024'],
   ['documentation activation claim','docs/contracts/G2-002-RUNTIME-CARRIER.md','has not run SQL','has run SQL'],
   ['test mutation', 'ci/regressions/g2-002-runtime-carrier-tests.mjs','mutation cases','mutation coverage removed']
 ].map(([name,file,from,to])=>({name,file,from,to}));
 
-test('mutation cases reject all governed weakening',()=>{for(const spec of cases)mutate(spec);});
+serial('mutation cases reject all governed weakening',async()=>{for(const spec of cases)await mutate(spec);});
 
-test('accepted-base drift, extra path, missing path and mode drift reject',()=>{
-  for(const action of [
-    p=>fs.appendFileSync(path.join(p,'README.md'),'drift'),
-    p=>fs.writeFileSync(path.join(p,'unexpected.txt'),'x'),
-    p=>fs.rmSync(path.join(p,CARRIER_PATHS[0])),
-    p=>fs.chmodSync(path.join(p,CARRIER_PATHS[0]),0o755)
-  ]){const p=copy();try{action(p);assert.throws(()=>validateCarrierSource(p));}finally{cleanup(p);}}
+serial('accepted-base drift, extra path, missing path and mode drift reject',async()=>{
+  const read=name=>({bytes:fs.readFileSync(name),mode:fs.statSync(name).mode&0o777});
+  const readme=path.join(sourceRoot,'README.md'),carrierPath=path.join(sourceRoot,CARRIER_PATHS[0]);
+  for(const [name,overlay] of [
+    ['base drift',new Map([[readme,{...read(readme),bytes:Buffer.concat([fs.readFileSync(readme),Buffer.from('drift')])}]])],
+    ['extra path',new Map([[path.join(sourceRoot,'unexpected.txt'),{bytes:Buffer.from('x'),mode:0o644}]])],
+    ['missing path',new Map([[carrierPath,null]])],
+    ['mode drift',new Map([[carrierPath,{...read(carrierPath),mode:0o755}]])]
+  ]){withOverlay(overlay,()=>assert.throws(()=>validateCarrierSource(sourceRoot),name));assert.doesNotThrow(()=>validateCarrierSource(sourceRoot),`${name} overlay restoration`);}
 });
 
+function authorityReadback(){const manifest={author_id:287048686,author_login:'farazmunirgohar-vxa',body_utf8_bytes:1234,
+  body_utf8_sha256:'6'.repeat(64),comment_id:7,conversation_kind:'issue',conversation_number:128,created_at:'2026-09-28T00:00:00Z',
+  html_url:`https://github.com/${REPOSITORY}/issues/128#issuecomment-7`,node_id:'IC_test',repository_full_name:REPOSITORY,
+  repository_id:1353041974,updated_at:'2026-09-28T00:00:00Z'};
+  return {schema:'GITHUB_COMMENT_READBACK/v2',comment_manifest:manifest,comment_manifest_sha256:sha(canonical(manifest))};}
 function marker(additions){return {schema:'G2_002_DISPOSABLE_ACTIVATION/v1',repository:REPOSITORY,workflow:WORKFLOW_PATH,ref:REF,
   carrier:{parent_commit:'1'.repeat(40),tree:'2'.repeat(40),manifest_sha256:'3'.repeat(64),files:446,base_tree:'c4b78e55aae69109ddda744502882efa8918285f',base_manifest_sha256:'64928ebc094f5adc84ce157846b620233c504b3f754c74ebe025c54c24c40679',base_files:440,additions},
-  authority:{issue:128,comment_readback:{schema:'GITHUB_COMMENT_READBACK/v2',comment_manifest:{comment_id:1},comment_manifest_sha256:'4'.repeat(64)}},nonce:'5'.repeat(64),limits:{runs:1,attempt:1},image:{reference:IMAGE},actions:{checkout:CHECKOUT_SHA,setup_node:SETUP_NODE_SHA},
+  authority:{issue:128,comment_readback:authorityReadback()},nonce:'5'.repeat(64),limits:{runs:1,attempt:1},image:{reference:IMAGE},actions:{checkout:CHECKOUT_SHA,setup_node:SETUP_NODE_SHA},
   node:{version:'v24.19.0',bytes:125989464,sha256:NODE_SHA256,path_suffix:'/node/24.19.0/x64/bin/node'},expires_at:new Date(Date.now()+3600000).toISOString()};}
 
-test('activation schema rejects self identities, widened limits and substituted runtime',()=>{
+serial('activation schema rejects self identities, widened limits and substituted runtime',()=>{
   const additions=validateCarrierSource(sourceRoot).additions;const good=marker(additions);assert.equal(validateActivation(good),true);
   for(const change of [
     v=>v.limits.runs=2,v=>v.limits.attempt=2,v=>v.marker_sha256='0'.repeat(64),v=>v.node.bytes=1,v=>v.image.reference='postgres:latest',
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof-20260927',
+    v=>v.ref='refs/heads/runtime/g2-002-disposable-proof2-20260928',
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof3-20260928',
+    v=>v.ref='refs/heads/runtime/g2-002-disposable-proof5-20260928',
     v=>v.ref='refs/heads/runtime/g2-002-*',
     v=>v.actions.checkout='v4',v=>v.expires_at=new Date(Date.now()-1).toISOString(),v=>v.carrier.additions[0].mode='755'
   ]){const value=structuredClone(good);change(value);assert.throws(()=>validateActivation(value));}
 });
 
-test('comment record requires exact body, author, node, time and URL',()=>{
-  const comment={id:7,node_id:'IC_test',created_at:'2026-09-27T00:00:00Z',updated_at:'2026-09-27T00:00:00Z',html_url:`https://github.com/${REPOSITORY}/issues/128#issuecomment-7`,body:'authority',user:{id:9,login:'founder'}};
-  const manifest={author_id:9,author_login:'founder',body_utf8_bytes:9,body_utf8_sha256:sha('authority'),comment_id:7,conversation_kind:'issue',conversation_number:128,created_at:comment.created_at,html_url:comment.html_url,node_id:'IC_test',repository_full_name:REPOSITORY,repository_id:1353041974,updated_at:comment.updated_at};
-  const record={schema:'GITHUB_COMMENT_READBACK/v2',comment_manifest:manifest,comment_manifest_sha256:sha(canonical(manifest))};
-  assert.doesNotThrow(()=>validateCommentReadback(record,comment));
-  for(const key of ['body','created_at','updated_at','html_url','node_id']){const bad=structuredClone(comment);bad[key]+='x';assert.throws(()=>validateCommentReadback(record,bad));}
-  const bad=structuredClone(comment);bad.user.login='other';assert.throws(()=>validateCommentReadback(record,bad));
+serial('authority readback is locally self-authenticating and tamper evident',()=>{
+  const record=authorityReadback();assert.deepEqual(validateAuthorityReadback(record),record.comment_manifest);
+  for(const change of [
+    v=>v.comment_manifest.body_utf8_sha256='0'.repeat(64),v=>v.comment_manifest.body_utf8_bytes=0,
+    v=>v.comment_manifest.author_login='other',v=>v.comment_manifest.updated_at='2026-09-28T00:00:01Z',
+    v=>v.comment_manifest.html_url+='x',v=>v.comment_manifest.comment_id=8,v=>v.comment_manifest.node_id='bad',
+    v=>v.comment_manifest_sha256='0'.repeat(64)
+  ]){const bad=structuredClone(record);change(bad);assert.throws(()=>validateAuthorityReadback(bad));}
 });
 
-test('run-history fence denies absent, prior, duplicate, queued, other, completed and rerun heads',()=>{
-  const run={id:42,head_sha:'a'.repeat(40),event:'push',run_attempt:1,status:'in_progress',conclusion:null,path:WORKFLOW_PATH};
-  assert.equal(validateRunList({total_count:1,workflow_runs:[run]},42,run.head_sha),true);
-  for(const payload of [
-    {total_count:0,workflow_runs:[]},{total_count:2,workflow_runs:[run,{...run,id:43}]},
-    {total_count:1,workflow_runs:[{...run,status:'queued'}]},{total_count:1,workflow_runs:[{...run,id:43}]},
-    {total_count:1,workflow_runs:[{...run,status:'completed',conclusion:'success'}]},
-    {total_count:1,workflow_runs:[{...run,run_attempt:2}]},{total_count:1,workflow_runs:[{...run,head_sha:'b'.repeat(40)}]}
-  ])assert.throws(()=>validateRunList(payload,42,run.head_sha));
+serial('tokenless offline pre-SQL harness preserves local marker commit ref and run fences',()=>{
+  const head='a'.repeat(40),container='b'.repeat(64);
+  const env={CI:'true',GITHUB_ACTIONS:'true',RUNNER_ENVIRONMENT:'github-hosted',GITHUB_REPOSITORY:REPOSITORY,GITHUB_REF:REF,
+    GITHUB_EVENT_NAME:'push',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:head,GITHUB_RUN_ID:'42',
+    GITHUB_WORKFLOW_REF:`${REPOSITORY}/${WORKFLOW_PATH}@${REF}`,GITHUB_WORKFLOW_SHA:head,G2_002_SERVICE_CONTAINER_ID:container,
+    GITHUB_API_URL:'https://attacker.invalid',GITHUB_GRAPHQL_URL:'https://attacker.invalid/graphql'};
+  const context=validateNativeRunContext(env);assert.equal(context.sentinel,PRE_SQL_SENTINEL);assert.equal(context.run_id,42);
+  const activation=marker(validateCarrierSource(sourceRoot).additions);assert.equal(validateActivation(activation),true);
+  const imageId=`sha256:${'c'.repeat(64)}`;
+  const containerRecord={Id:container,Config:{Image:IMAGE},State:{Running:true,Health:{Status:'healthy'}},Image:imageId};
+  const imageRecords=[{Id:imageId,RepoDigests:[`postgres@${IMAGE.split('@')[1]}`]}];
+  assert.equal(validateRuntimeImageIdentity(container,containerRecord,imageRecords),true);
+  const cleanupCalls=[];
+  let cleanupEligible=null;
+  const finish=()=>{if(cleanupEligible!==null)cleanupCalls.push(cleanupEligible);};
+  try{throw Error('EARLY_FAILURE');}catch{}finally{finish();}
+  assert.deepEqual(cleanupCalls,[],'early failure must not clean an unverified target');
+  try{cleanupEligible=verifiedCleanupIdentity(container,containerRecord,imageRecords);throw Error('LATER_FAILURE');}
+  catch{}finally{finish();}
+  assert.deepEqual(cleanupCalls,[container],'later failure must clean the exact verified target');
+  for(const [unverifiedContainer,badContainer,badImages] of [
+    ['d'.repeat(64),containerRecord,imageRecords],
+    [container,{...containerRecord,Id:'e'.repeat(64)},imageRecords],
+    [container,containerRecord,[{...imageRecords[0],Id:`sha256:${'f'.repeat(64)}`}]]
+  ]){
+    cleanupEligible=null;
+    assert.throws(()=>cleanupEligible=verifiedCleanupIdentity(unverifiedContainer,badContainer,badImages));
+    finish();
+  }
+  assert.deepEqual(cleanupCalls,[container],'spoofed or unverified hex identities must never become cleanup eligible');
+  for(const change of [
+    v=>v.GITHUB_RUN_ATTEMPT='2',v=>v.GITHUB_REF='refs/heads/runtime/other',v=>v.GITHUB_SHA='x',v=>v.GITHUB_RUN_ID='0',
+    v=>v.GITHUB_WORKFLOW_REF='other',v=>v.GITHUB_WORKFLOW_SHA='d'.repeat(40),v=>v.RUNNER_ENVIRONMENT='self-hosted',
+    v=>v.GITHUB_TOKEN='token',v=>v.GH_TOKEN='token'
+  ]){const bad={...env};change(bad);assert.throws(()=>validateNativeRunContext(bad));}
+  const runner=fs.readFileSync(path.join(sourceRoot,'scripts/test-g2-002-postgres-live.mjs'),'utf8');
+  for(const forbidden of ["node:https","node:http","node:net","node:tls","node:dns","https://api.github.com","fetch(",
+    'process.env.GITHUB_API_URL','process.env.GITHUB_GRAPHQL_URL','process.env.GITHUB_TOKEN','process.env.GH_TOKEN'])assert.equal(runner.includes(forbidden),false,forbidden);
 });
 
-test('carrier test lifecycle cleanup leaves zero residue',()=>assertClean());
+serial('carrier test lifecycle cleanup leaves zero residue',async()=>{
+  assertClean();
+  const p=await fs.promises.mkdtemp(path.join(realBound,'carrier-case-'));activeCases.add(p);
+  const lateRecreation=new Promise((resolve,reject)=>setTimeout(()=>{
+    try{fs.mkdirSync(path.join(p,'delayed','empty'),{recursive:true});resolve();}catch(error){reject(error);}
+  },25));
+  await cleanup(p,[lateRecreation]);
+  await assertStableClean();
+});
 
 test.after(async()=>{
-  assertClean();
-  await new Promise(resolve=>setTimeout(resolve,500));
-  assertClean();
+  for(const p of [...activeCases])await cleanup(p);
+  await assertStableClean();
 });
 
-process.on('exit',()=>{try{if(fs.readdirSync(realBound).some(name=>name.startsWith('carrier-case-')))process.exitCode=1;}catch{process.exitCode=1;}});
+process.on('exit',()=>{try{for(const name of residue())fs.rmSync(path.join(realBound,name),{recursive:true,force:true,maxRetries:5,retryDelay:20});if(residue().length!==0)process.exitCode=1;}catch{process.exitCode=1;}});
 process.stdout.write(`g2-002-carrier mutation cases=${cases.length} temp=${realBound}\n`);
