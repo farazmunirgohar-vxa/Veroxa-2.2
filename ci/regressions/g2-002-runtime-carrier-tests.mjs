@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {validateCarrierSource,validatePlannerSafeAssertions,ACTIVATION_PATH,CARRIER_PATHS} from './g2-002-runtime-carrier-contract.mjs';
+import {validateCarrierSource,validatePlannerSafeAssertions,ACTIVATION_PATH,CARRIER_PATHS,
+  BASE_TREE as CARRIER_BASE_TREE,BASE_MANIFEST as CARRIER_BASE_MANIFEST} from './g2-002-runtime-carrier-contract.mjs';
 import {validateActivation,validateAuthorityReadback,validateNativeRunContext,validateRuntimeImageIdentity,verifiedCleanupIdentity,
   sqlStdinFor,validateSqlGroupOutput,executeSqlGroup,executeSqlPlan,settleRuntimeFailure,executeAssertionSemanticsPreflight,snapshotProcessResult,SQL_GROUP_LABELS,PRE_SQL_SENTINEL,
-  REPOSITORY,REF,WORKFLOW_PATH,IMAGE,CHECKOUT_SHA,SETUP_NODE_SHA,NODE_SHA256} from '../../scripts/test-g2-002-postgres-live.mjs';
+  REPOSITORY,REF,WORKFLOW_PATH,IMAGE,CHECKOUT_SHA,SETUP_NODE_SHA,NODE_SHA256,
+  BASE_TREE as RUNNER_BASE_TREE,BASE_MANIFEST as RUNNER_BASE_MANIFEST} from '../../scripts/test-g2-002-postgres-live.mjs';
 
 const sourceRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const serial=(name,fn)=>test(name,{concurrency:false},fn);
@@ -254,13 +256,29 @@ function authorityReadback(){const manifest={author_id:287048686,author_login:'f
   html_url:`https://github.com/${REPOSITORY}/issues/128#issuecomment-7`,node_id:'IC_test',repository_full_name:REPOSITORY,
   repository_id:1353041974,updated_at:'2026-09-28T00:00:00Z'};
   return {schema:'GITHUB_COMMENT_READBACK/v2',comment_manifest:manifest,comment_manifest_sha256:sha(canonical(manifest))};}
-function marker(additions){return {schema:'G2_002_DISPOSABLE_ACTIVATION/v1',repository:REPOSITORY,workflow:WORKFLOW_PATH,ref:REF,
-  carrier:{parent_commit:'1'.repeat(40),tree:'2'.repeat(40),manifest_sha256:'3'.repeat(64),files:446,base_tree:'07b8dc6efbc0a8557748ab712e0ab3857beb7bfd',base_manifest_sha256:'686de9eb67ef5094688c6c74fd8e9a82bebfe4c74a63c48888b2589c08369043',base_files:440,additions},
+function marker({base,additions}){return {schema:'G2_002_DISPOSABLE_ACTIVATION/v1',repository:REPOSITORY,workflow:WORKFLOW_PATH,ref:REF,
+  carrier:{parent_commit:'1'.repeat(40),tree:'2'.repeat(40),manifest_sha256:'3'.repeat(64),files:446,base_tree:base.tree,base_manifest_sha256:base.manifest_sha256,base_files:base.files,additions},
   authority:{issue:128,comment_readback:authorityReadback()},nonce:'5'.repeat(64),limits:{runs:1,attempt:1},image:{reference:IMAGE},actions:{checkout:CHECKOUT_SHA,setup_node:SETUP_NODE_SHA},
   node:{version:'v24.19.0',bytes:125989464,sha256:NODE_SHA256,path_suffix:'/node/24.19.0/x64/bin/node'},expires_at:new Date(Date.now()+3600000).toISOString()};}
 
+serial('honest proof8 carrier base marker is accepted and stale proof7 base is rejected',()=>{
+  const carrier=validateCarrierSource(sourceRoot);
+  assert.equal(RUNNER_BASE_TREE,CARRIER_BASE_TREE);
+  assert.equal(RUNNER_BASE_MANIFEST,CARRIER_BASE_MANIFEST);
+  assert.equal(carrier.base.tree,RUNNER_BASE_TREE);
+  assert.equal(carrier.base.manifest_sha256,RUNNER_BASE_MANIFEST);
+  assert.equal(carrier.base.files,440);
+  const honest=marker(carrier);
+  assert.equal(validateActivation(honest),true);
+  for(const field of ['base_tree','base_manifest_sha256']){
+    const stale=structuredClone(honest);
+    stale.carrier[field]=field==='base_tree'?'07b8dc6efbc0a8557748ab712e0ab3857beb7bfd':'686de9eb67ef5094688c6c74fd8e9a82bebfe4c74a63c48888b2589c08369043';
+    assert.throws(()=>validateActivation(stale),/G2_002_CARRIER_BINDING/);
+  }
+});
+
 serial('activation schema rejects self identities, widened limits and substituted runtime',()=>{
-  const additions=validateCarrierSource(sourceRoot).additions;const good=marker(additions);assert.equal(validateActivation(good),true);
+  const carrier=validateCarrierSource(sourceRoot),good=marker(carrier);assert.equal(validateActivation(good),true);
   for(const change of [
     v=>v.limits.runs=2,v=>v.limits.attempt=2,v=>v.marker_sha256='0'.repeat(64),v=>v.node.bytes=1,v=>v.image.reference='postgres:latest',
     v=>v.ref='refs/heads/runtime/g2-002-disposable-proof-20260927',
@@ -619,7 +637,7 @@ serial('tokenless offline pre-SQL harness preserves local marker commit ref and 
     GITHUB_WORKFLOW_REF:`${REPOSITORY}/${WORKFLOW_PATH}@${REF}`,GITHUB_WORKFLOW_SHA:head,G2_002_SERVICE_CONTAINER_ID:container,
     GITHUB_API_URL:'https://attacker.invalid',GITHUB_GRAPHQL_URL:'https://attacker.invalid/graphql'};
   const context=validateNativeRunContext(env);assert.equal(context.sentinel,PRE_SQL_SENTINEL);assert.equal(context.run_id,42);
-  const activation=marker(validateCarrierSource(sourceRoot).additions);assert.equal(validateActivation(activation),true);
+  const activation=marker(validateCarrierSource(sourceRoot));assert.equal(validateActivation(activation),true);
   const imageId=`sha256:${'c'.repeat(64)}`;
   const containerRecord={Id:container,Config:{Image:IMAGE},State:{Running:true,Health:{Status:'healthy'}},Image:imageId};
   const imageRecords=[{Id:imageId,RepoDigests:[`postgres@${IMAGE.split('@')[1]}`]}];

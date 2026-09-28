@@ -20,12 +20,12 @@ export const CARRIER_PATHS = Object.freeze([
 
 const EXACT_FILE_SHA256 = Object.freeze({
   '.github/workflows/g2-002-runtime.yml':'77b58c0cc24c5e40da6a263f480f628f442cdcb5de8dc74e7cea344108975885',
-  'ci/regressions/g2-002-runtime-carrier-tests.mjs':'fee112c493aa060216601b908ccf59a3ccabd8f545018b26a4d7c67ebf6c8ae5',
+  'ci/regressions/g2-002-runtime-carrier-tests.mjs':'dea18966330f8cf37d7304f536c4c04b67e0f1388d3f9bc2595745e0930dcef3',
   'docs/contracts/G2-002-RUNTIME-CARRIER.md':'03a1411906d1c4aa5af12a562ab8a60476de04307b98c41ea7221d2a8491377c',
-  'scripts/test-g2-002-postgres-live.mjs':'f02d31889899fb43a4bf2e1c4b9f65fde4c3a488fa0c223fcda912a90167052a',
+  'scripts/test-g2-002-postgres-live.mjs':'5dc3cf483821593f88c6751de07cbf4f9740dea6c196c6a232879863b83bab6b',
   'supabase/bootstrap/g2_002_disposable_bootstrap.sql':'be2215b0338d8fe8dc14fa5c86cc7c490a40c183ba534eec3efbc32ac15ac6cd'
 });
-export const SELF_CANONICAL_SHA256 = 'dba14b9d414d691f680bbd121f3fbd6eaea41248a78f962d468e96f80d7d3fb1';
+export const SELF_CANONICAL_SHA256 = '32e6ba93f5853d458e9a4e8882c01564f60f50dff3a2d46b9fb00d8d913c7708';
 
 const sha256=value=>crypto.createHash('sha256').update(value).digest('hex');
 const ASSERTION_CARRIER_SHA256='e942069326c9933159200661bf6a79e24387e038a30f48e302aa691c7cb8f783';
@@ -107,6 +107,8 @@ export function validatePlannerSafeAssertions(source){
 function validateRunner(source){
   requireText(source,[
     "ACTIVATION_PATH = '.g2-002-runtime-activation.json'","BRANCH = 'runtime/g2-002-disposable-proof8-20260928'",
+    "BASE_TREE = 'd5e7964ed082fe2393590752b3c75db2ad946989'",
+    "BASE_MANIFEST = 'b958b1517a24907134d04dff7f6a9d52926452379946c4a9af8b668a10e6a318'",
     'REF = `refs/heads/${BRANCH}`','GITHUB_RUN_ATTEMPT',
     "'/node/24.19.0/x64/bin/node'",'NODE_BYTES = 125989464','NODE_SHA256 =',
     'validateAuthorityReadback','validateNativeRunContext',"RUNNER_ENVIRONMENT:'github-hosted'",'GITHUB_WORKFLOW_REF','GITHUB_WORKFLOW_SHA',
@@ -181,6 +183,7 @@ export function validateCarrierSource(root,options={}){
     'SQL failure evidence is bounded, exact, terminal and cleanup truthful','stale success-path state rejects before SQL and terminal PASS is failure-field free',
     'byte-exact SQL marker rejects whitespace CRLF duplicate prefix suffix alternate newline and extra output',
     'proof7 output repair suppresses only expected cleanup NOTICE and rejects proof rows or cleanup diagnostics',
+    'honest proof8 carrier base marker is accepted and stale proof7 base is rejected',
     'bounded supported process signals reject pseudo-signals without invoking accessors','FAILED_CLEANUP','FAILED_BEFORE_SQL','SQL_RUNNING',
     'const serial=(name,fn)=>test(name,{concurrency:false},fn)','Object.assign(fs,original)','overlay restoration',
     'await cleanup(p,[lateRecreation])','await assertStableClean()','for(const p of [...activeCases])await cleanup(p)',
