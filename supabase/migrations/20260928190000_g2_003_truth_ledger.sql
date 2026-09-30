@@ -169,7 +169,7 @@ begin
     or v_source.record->>'object_ref_sha256' is distinct from requested_hash
     or v_source.record->>'category' is distinct from requested_category
     or v_source.record->>'wording' is distinct from requested_wording then return; end if;
-  v_now := extract(epoch from statement_timestamp())::bigint;
+  v_now := floor(extract(epoch from statement_timestamp()))::bigint;
   if (v_source.record->>'valid_from')::bigint > requested_valid_from
     or (v_source.record->>'valid_to')::bigint < requested_valid_to
     or (v_source.record->>'observed_at')::bigint > v_now

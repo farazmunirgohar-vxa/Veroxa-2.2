@@ -6,9 +6,9 @@ import {fileURLToPath} from 'node:url';
 import {validateSource} from '../ci/regressions/g2-003-runtime-source-contract.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const BINDING_CONTRACT_NORMALIZED_SHA = '4af1043185d67041e05f173f255e3244286249f70820f6f17313c626feac924d';
-const BINDING_SOURCE_TEST_RAW_SHA = '897ddb10369c8e6861d81be6552e87dfb2f72ccf1f819bb70eb41dc15d34afa6';
-const BINDING_SOURCE_TEST_BYTES = 28306;
+const BINDING_CONTRACT_NORMALIZED_SHA = '097aad570436a0798d16ddf825500dc321f2fa7eabb48888cef36cfa6bc90d51';
+const BINDING_SOURCE_TEST_RAW_SHA = 'de9c4c3895bbbce56b516714d969812c14b30e73684aca426882379b9f5ada13';
+const BINDING_SOURCE_TEST_BYTES = 29073;
 const sha256=value=>crypto.createHash('sha256').update(value).digest('hex');
 const normalizeBindings=source=>source
   .replace(/^(const BINDING_[A-Z0-9_]+_SHA = ')[0-9a-f]{64}(';)$/gm,'$1'+'0'.repeat(64)+'$2')
@@ -58,7 +58,7 @@ try {
   }
   const summary=Object.fromEntries([...child.stdout.matchAll(/^# (tests|pass|fail|cancelled|skipped|todo) (\d+)$/gm)]
     .map(match=>[match[1],Number(match[2])]));
-  if(summary.tests!==27 || summary.pass!==27 || summary.fail!==0 || summary.cancelled!==0
+  if(summary.tests!==28 || summary.pass!==28 || summary.fail!==0 || summary.cancelled!==0
     || summary.skipped!==0 || summary.todo!==0) throw Error('G2_003_API_SUBSTANTIVE_TAP');
   validateSource(root); recheck(tests); recheck(contract);
   process.stdout.write(child.stdout); process.stderr.write(child.stderr);

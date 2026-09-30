@@ -6,14 +6,14 @@ import {SOURCE_ONLY_SERVER_IDENTITY_REQUIRED,requireIndependentServerIdentity} f
 import {validateSource} from '../ci/regressions/g2-003-runtime-source-contract.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const MIGRATION={path:'supabase/migrations/20260928190000_g2_003_truth_ledger.sql',bytes:11425,
-  sha256:'93bb1f08e938b12ceb117222e706541be91a2c88f03b415952ef4ab96f1e52d5'};
+const MIGRATION={path:'supabase/migrations/20260928190000_g2_003_truth_ledger.sql',bytes:11432,
+  sha256:'297196d3603cb304079c2e45fdbc683025fbc26608c291982757c18f6bba2fa2'};
 const PROOF={path:'supabase/tests/g2_003_truth_ledger.sql',bytes:8652,
   sha256:'e56818dcd8f081a36ff25c2e6911002cd103dbd88a32a59296e08be826fafe28'};
-const BINDING_CONTRACT_NORMALIZED_SHA = '4af1043185d67041e05f173f255e3244286249f70820f6f17313c626feac924d';
-const BINDING_SOURCE_TEST_RAW_SHA = '897ddb10369c8e6861d81be6552e87dfb2f72ccf1f819bb70eb41dc15d34afa6';
-const BINDING_API_RAW_SHA = '87dd0813bb1227923dbbe3bcef4a0ad9eda561ddd0cd4bc2402f1bd21067793e';
-const BINDING_SOURCE_TEST_BYTES = 28306;
+const BINDING_CONTRACT_NORMALIZED_SHA = '097aad570436a0798d16ddf825500dc321f2fa7eabb48888cef36cfa6bc90d51';
+const BINDING_SOURCE_TEST_RAW_SHA = 'de9c4c3895bbbce56b516714d969812c14b30e73684aca426882379b9f5ada13';
+const BINDING_API_RAW_SHA = '7300982b531391041ee5c6cd7fb0e990a5eb449829bef7e264d04578daee0ca3';
+const BINDING_SOURCE_TEST_BYTES = 29073;
 const BINDING_API_BYTES = 3931;
 const sha256=value=>crypto.createHash('sha256').update(value).digest('hex');
 const normalizeBindings=source=>source
@@ -61,6 +61,10 @@ export function validateMigrationSemanticsForMutant(source) {
     'create table veroxa_truth.evidence_events','force row level security','security definer',
     'set search_path = pg_catalog, veroxa_truth, veroxa_tenant','owner to postgres','revoke all'])
     if(!source.toLowerCase().includes(term)) throw Error(`G2_003_MIGRATION_SEMANTIC:${term}`);
+  const floorClock='v_now := floor(extract(epoch from statement_timestamp()))::bigint;';
+  const roundedClock='v_now := extract(epoch from statement_timestamp())::bigint;';
+  if(source.split(floorClock).length!==2 || source.includes(roundedClock))
+    throw Error('G2_003_MIGRATION_TEMPORAL_FLOOR');
   return true;
 }
 export function validateProofSemanticsForMutant(source) {
