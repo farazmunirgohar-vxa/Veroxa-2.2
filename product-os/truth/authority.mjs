@@ -3,6 +3,77 @@ import {TruthDeniedError, validateClaim, validateLedger, sha256} from './schema.
 import {decideClaim} from './claims.mjs';
 
 const fail = code => { throw new TruthDeniedError(code); };
+export const REPAIR2_RECONSTRUCTION = 'G2-003_REPAIR2_SEMANTICS_RECONSTRUCTED_NOT_HISTORICAL_BYTES';
+const denial = reason => freeze({schema_version: 'product.truth/decision/v1', decision: 'deny', reason});
+const overlaps = (record, claim) => record.category === claim.category
+  && record.valid_from < claim.valid_to && claim.valid_from < record.valid_to;
+const RESOLUTION = /^resolved-dispute:([0-9a-f]{64})$/;
+
+function factIdentity(record) {
+  // Evidence IDs admit the complete 3-64 character safeId alphabet, including
+  // colons. Parse the one canonical material-version segment without narrowing
+  // either the fact prefix or suffix. Multiple or non-canonical numeric version
+  // segments are ambiguous and must fail closed rather than becoming unrelated
+  // implicit-v1 facts. Keep the version as a decimal string so arbitrarily long
+  // valid digit sequences cannot collapse through Number precision.
+  const parts=record.evidence_id.split(':');
+  const versionSegments=[];
+  for(let index=1;index<parts.length-1;index+=1)
+    if(/^v\d+$/.test(parts[index])) versionSegments.push(index);
+  if(versionSegments.length===0)
+    return {fact_id:record.evidence_id,material_version:'1'};
+  if(versionSegments.length!==1) return null;
+  const index=versionSegments[0], version=parts[index];
+  if(!/^v[1-9]\d*$/.test(version)) return null;
+  const fact_id=parts.slice(0,index).join(':'), suffix=parts.slice(index+1).join(':');
+  if(!fact_id || !suffix) return null;
+  return {fact_id,material_version:version.slice(1)};
+}
+
+// Reconstructed Repair1/2 cumulative boundary. Every record has already passed
+// validateLedger's exact trusted-resolver snapshot and digest check before this runs.
+function cumulativeBoundary(ledger,claim,now) {
+  const identities=new Map();
+  for(const record of ledger.records) {
+    const identity=factIdentity(record);
+    if(!identity) return {denial:denial('disputed')};
+    const prior=identities.get(identity.fact_id)??[];
+    prior.push({record,...identity}); identities.set(identity.fact_id,prior);
+  }
+  for(const versions of identities.values()) {
+    if(versions.length<2) continue;
+    if(new Set(versions.map(item=>item.record.category)).size>1) return {denial:denial('disputed')};
+    if(new Set(versions.map(item=>item.material_version)).size>1) return {denial:denial('stale')};
+  }
+  const relevant=ledger.records.filter(record=>overlaps(record,claim));
+  const resolutions=[];
+  for(const record of relevant) {
+    if(record.provenance.startsWith('resolved-dispute:')) {
+      const match=RESOLUTION.exec(record.provenance);
+      if(!match) return {denial:denial('disputed')};
+      resolutions.push(match[1]);
+    }
+  }
+  const lineages=[...new Set(resolutions)];
+  if(lineages.length>1) return {denial:denial('disputed')};
+  const current=relevant.filter(record=>record.status==='current'
+    && record.observed_at<=now && record.expires_at>now
+    && (record.source_kind==='private_hypothesis' || record.verified_at<=now));
+  const stale=relevant.filter(record=>record.status==='current' && !current.includes(record));
+  const historical=relevant.filter(record=>record.status==='historical');
+  const cumulative=[...current,...stale,...historical];
+  if(new Set(cumulative.map(record=>record.wording)).size>1) return {denial:denial('disputed')};
+  if(current.length && (stale.length || historical.length)) return {denial:denial('stale')};
+  return {lineage:lineages[0]??null};
+}
+
+function decideCumulative(context) {
+  const boundary=cumulativeBoundary(context.ledger,context.claim,context.now);
+  if(boundary.denial) return boundary.denial;
+  const result=decideClaim(context);
+  if(result.decision!=='eligible' || boundary.lineage===null) return result;
+  return freeze({...result,dispute:{state:'resolved',lineage_sha256:boundary.lineage}});
+}
 
 /** Wire only accepted ARCH-TENANT and server-owned atomic evidence storage. */
 export function createTruthAuthority({tenantScopeDeriver, resolveEvidenceLedger, appendOwnerConfirmation, clock}) {
@@ -68,10 +139,12 @@ export function createTruthAuthority({tenantScopeDeriver, resolveEvidenceLedger,
   }
   return Object.freeze({
     assessClaim(input) {
-      return operation(input, 'read', decideClaim);
+      return operation(input, 'read', decideCumulative);
     },
     confirmOwnerFact(input) {
       return operation(input, 'write', ({request, scope, claim, ledger, now}) => {
+        const boundary=cumulativeBoundary(ledger,claim,now);
+        if(boundary.denial) fail(boundary.denial.reason==='stale'?'stale':'unsupported');
         if (scope.principal_kind !== 'human'
           || request.identityEvidence?.roleEvidence?.role !== 'restaurant_owner') fail('role_denied');
         safeId(request.sourceEvidenceId, 'invalid_request');

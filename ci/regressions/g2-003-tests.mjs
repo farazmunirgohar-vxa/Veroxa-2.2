@@ -7,6 +7,7 @@ import {inventory, validateInventory, validateSource} from './g2-003-source-cont
 import {SCHEMA_VERSIONS, FEATURE_FLAGS as ID_FLAGS, computeEvidenceDigest, createAuthorityDeriver} from '../../product-os/identity/index.mjs';
 import {CONTEXT_SCHEMA, OWNERSHIP_SCHEMA, FEATURE_FLAGS, createTenantScopeDeriver} from '../../product-os/tenant/index.mjs';
 import {CLAIM_SCHEMA, TRUTH_SCHEMA, CATEGORIES, evidenceDigest, createTruthAuthority} from '../../product-os/truth/index.mjs';
+import {REPAIR2_RECONSTRUCTION} from '../../product-os/truth/authority.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const NOW = 2_000_000_000;
@@ -150,7 +151,7 @@ test('dispute and conflict cannot be overridden by newer or higher ranked eviden
   assert.equal(h.truth.assessClaim(h.input(proposed)).reason, 'disputed');
   const different = record('restaurant.alpha', claim('hours', 'Closed'), {evidence_id: 'evidence.different'});
   h.setRecords([owner, different], 3);
-  assert.equal(h.truth.assessClaim(h.input(proposed)).reason, 'conflict');
+  assert.equal(h.truth.assessClaim(h.input(proposed)).reason, 'disputed');
   h.setRecords([owner, {...different, status: 'retracted', digest: evidenceDigest({...different, status: 'retracted'})}], 4);
   assert.equal(h.truth.assessClaim(h.input(proposed)).decision, 'eligible');
 });
@@ -275,4 +276,151 @@ test('async tenant, ledger and confirmation adapters never yield eligibility or 
       revision: 1, records: [record('restaurant.alpha')]}),
     appendOwnerConfirmation: () => Promise.resolve({}), clock: () => NOW});
   deny(() => asyncAppend.confirmOwnerFact({...input, sourceEvidenceId: 'evidence.alpha-001'}), 'unavailable');
+});
+
+test('Repair2 reconstruction is explicit and every hypothesis remains resolver-digest bound', () => {
+  assert.equal(REPAIR2_RECONSTRUCTION, 'G2-003_REPAIR2_SEMANTICS_RECONSTRUCTED_NOT_HISTORICAL_BYTES');
+  const current=record('restaurant.alpha',claim(),{evidence_id:'evidence.current'});
+  const hypothesis=record('restaurant.alpha',claim(),{evidence_id:'evidence.hypothesis',
+    source_kind:'private_hypothesis',provenance:'private model output',verified_at:null});
+  const h=harness({records:[current,{...hypothesis,digest:hash('forged hypothesis digest')}]});
+  deny(()=>h.truth.assessClaim(h.input()),'unavailable');
+});
+
+test('stale identical provenance cannot disappear behind a current candidate', () => {
+  const current=record('restaurant.alpha',claim(),{evidence_id:'evidence.current'});
+  const stale=record('restaurant.alpha',claim(),{evidence_id:'evidence.stale',expires_at:NOW});
+  const h=harness({records:[current,stale]});
+  assert.deepEqual(h.truth.assessClaim(h.input()),
+    {schema_version:'product.truth/decision/v1',decision:'deny',reason:'stale'});
+});
+
+test('stale conflicting provenance denies as disputed', () => {
+  const current=record('restaurant.alpha',claim(),{evidence_id:'evidence.current'});
+  const stale=record('restaurant.alpha',claim('hours','Closed'),
+    {evidence_id:'evidence.stale',expires_at:NOW});
+  const h=harness({records:[current,stale]});
+  assert.equal(h.truth.assessClaim(h.input()).reason,'disputed');
+});
+
+test('historical conflicting provenance denies as disputed', () => {
+  const current=record('restaurant.alpha',claim(),{evidence_id:'evidence.current'});
+  const historical=record('restaurant.alpha',claim('hours','Closed'),
+    {evidence_id:'evidence.historical',status:'historical'});
+  const h=harness({records:[current,historical]});
+  assert.equal(h.truth.assessClaim(h.input()).reason,'disputed');
+});
+
+test('one lower-precedence resolved dispute lineage remains visible', () => {
+  const lineage=hash('resolution.lineage');
+  const owner=record('restaurant.alpha',claim(),{evidence_id:'evidence.owner',source_kind:'owner_confirmed',
+    confirmation_principal_sha256:hash('owner'),confirmation_identity_digest:hash('identity'),
+    confirmation_context_version:1});
+  const lower=record('restaurant.alpha',claim(),{evidence_id:'evidence.lower',
+    provenance:`resolved-dispute:${lineage}`});
+  const h=harness({records:[owner,lower]});
+  const result=h.truth.assessClaim(h.input());
+  assert.equal(result.evidence[0].evidence_id,'evidence.owner');
+  assert.deepEqual(result.dispute,{state:'resolved',lineage_sha256:lineage});
+});
+
+test('resolved lineage visibility is independent of candidate order', () => {
+  const lineage=hash('resolution.lineage');
+  const current=record('restaurant.alpha',claim(),{evidence_id:'evidence.current'});
+  const resolved=record('restaurant.alpha',claim(),{evidence_id:'evidence.resolved',
+    source_kind:'verified_first_party',provenance:`resolved-dispute:${lineage}`});
+  for(const records of [[current,resolved],[resolved,current]]) {
+    const h=harness({records});
+    assert.equal(h.truth.assessClaim(h.input()).dispute.lineage_sha256,lineage);
+  }
+});
+
+test('mismatched resolution lineages deny as disputed', () => {
+  const records=[record('restaurant.alpha',claim(),{evidence_id:'evidence.current'}),
+    record('restaurant.alpha',claim(),{evidence_id:'evidence.resolved-a',provenance:`resolved-dispute:${hash('a')}`}),
+    record('restaurant.alpha',claim(),{evidence_id:'evidence.resolved-b',provenance:`resolved-dispute:${hash('b')}`})];
+  const h=harness({records});
+  assert.equal(h.truth.assessClaim(h.input()).reason,'disputed');
+});
+
+test('malformed or multiple resolution lineage cannot self-authorize', () => {
+  const malformed=record('restaurant.alpha',claim(),{evidence_id:'evidence.bad-resolution',
+    provenance:'resolved-dispute:not-a-hash'});
+  const h=harness({records:[record('restaurant.alpha',claim(),{evidence_id:'evidence.current'}),malformed]});
+  assert.equal(h.truth.assessClaim(h.input()).reason,'disputed');
+});
+
+test('divergent claim type for one reconstructed fact identity denies', () => {
+  const hours=record('restaurant.alpha',claim('hours'),{evidence_id:'fact.shared:v1:hours'});
+  const cuisine=record('restaurant.alpha',claim('cuisine','Italian'),{evidence_id:'fact.shared:v1:cuisine'});
+  const h=harness({records:[hours,cuisine]});
+  assert.equal(h.truth.assessClaim(h.input()).reason,'disputed');
+});
+
+test('divergent material revision denies stale in ascending order', () => {
+  const first=record('restaurant.alpha',claim(),{evidence_id:'fact.shared:v1:a'});
+  const second=record('restaurant.alpha',claim(),{evidence_id:'fact.shared:v2:b'});
+  const h=harness({records:[first,second]});
+  assert.equal(h.truth.assessClaim(h.input()).reason,'stale');
+});
+
+test('divergent material revision denies stale in descending order', () => {
+  const first=record('restaurant.alpha',claim(),{evidence_id:'fact.shared:v1:a'});
+  const second=record('restaurant.alpha',claim(),{evidence_id:'fact.shared:v2:b'});
+  const h=harness({records:[second,first]});
+  assert.equal(h.truth.assessClaim(h.input()).reason,'stale');
+});
+
+test('full evidence-ID grammar cannot bypass fact type or material-version denial', () => {
+  const longFact='a'.repeat(50);
+  const cases=[
+    {reason:'stale',confirmation:'stale',records:[
+      record('restaurant.alpha',claim(),{evidence_id:`${longFact}:v1:a`}),
+      record('restaurant.alpha',claim(),{evidence_id:`${longFact}:v2:b`})]},
+    {reason:'disputed',confirmation:'unsupported',records:[
+      record('restaurant.alpha',claim('hours'),{evidence_id:'fact:shared:v1:a'}),
+      record('restaurant.alpha',claim('cuisine','Italian'),{evidence_id:'fact:shared:v1:b'})]}
+  ];
+  for(const item of cases) for(const records of [item.records,[...item.records].reverse()]) {
+    const assessed=harness({records});
+    assert.deepEqual(assessed.truth.assessClaim(assessed.input()),
+      {schema_version:'product.truth/decision/v1',decision:'deny',reason:item.reason});
+    assert.equal(assessed.appends.length,0);
+    const confirmed=harness({records});
+    deny(()=>confirmed.truth.confirmOwnerFact({...confirmed.input(),
+      sourceEvidenceId:records[0].evidence_id}),item.confirmation);
+    assert.equal(confirmed.appends.length,0);
+  }
+  for(const evidence_id of ['fact:v1:part:v2:x','fact:v0:x']) {
+    const h=harness({records:[record('restaurant.alpha',claim(),{evidence_id})]});
+    assert.equal(h.truth.assessClaim(h.input()).reason,'disputed');
+    assert.equal(h.appends.length,0);
+  }
+});
+
+test('same fact identity and material version is a deterministic positive control', () => {
+  const first=record('restaurant.alpha',claim(),{evidence_id:'fact.shared:v1:a'});
+  const second=record('restaurant.alpha',claim(),{evidence_id:'fact.shared:v1:b'});
+  const h=harness({records:[second,first]});
+  assert.equal(h.truth.assessClaim(h.input()).decision,'eligible');
+  assert.equal(h.truth.assessClaim(h.input()).evidence[0].evidence_id,'fact.shared:v1:a');
+});
+
+test('exact claim reference binds claim window, ledger revision and chosen evidence', () => {
+  const h=harness({records:[record('restaurant.alpha')]});
+  const broad=h.truth.assessClaim(h.input());
+  const narrowed=claim('hours','Open 09:00 to 17:00');
+  narrowed.valid_from=NOW-30; narrowed.valid_to=NOW+30;
+  const narrow=h.truth.assessClaim(h.input(narrowed));
+  assert.notEqual(broad.claim_ref_sha256,narrow.claim_ref_sha256);
+  assert.match(broad.claim_ref_sha256,/^[0-9a-f]{64}$/);
+});
+
+test('current and private-hypothesis statement conflict denies without publication', () => {
+  const current=record('restaurant.alpha',claim(),{evidence_id:'evidence.current'});
+  const hypothesis=record('restaurant.alpha',claim('hours','Always open'),{evidence_id:'evidence.hypothesis',
+    source_kind:'private_hypothesis',provenance:'private text hypothesis',verified_at:null});
+  const h=harness({records:[current,hypothesis]});
+  assert.deepEqual(h.truth.assessClaim(h.input()),
+    {schema_version:'product.truth/decision/v1',decision:'deny',reason:'disputed'});
 });
