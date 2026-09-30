@@ -4,35 +4,35 @@ import crypto from 'node:crypto';
 import {inventory, treeFor, manifestJsonl} from './g2-003-source-contract.mjs';
 export {inventory, treeFor, manifestJsonl} from './g2-003-source-contract.mjs';
 
-export const RECONSTRUCTION = 'G2-003_REPAIR12_RECONSTRUCTION';
-export const PUBLISHED_PREDECESSOR_COMMIT = '30841f768dad24978cc242b5ea398d66db302755';
-export const PUBLISHED_PREDECESSOR_TREE = '7699392d96cc62a0690a27f5b4a315c69f100e9b';
+export const RECONSTRUCTION = 'G2-003_REPAIR14_TEMPORAL_FLOOR';
+export const PUBLISHED_PREDECESSOR_COMMIT = 'd45d25a2478439d27656b7f3565239bc763657eb';
+export const PUBLISHED_PREDECESSOR_TREE = 'e0329727a485da4857d9989950e79b918d7a387b';
 export const FROZEN_FILES = 461;
-export const FROZEN_TREE = '217d51bc94721382e8b86cce7483213f97743cb7';
-export const FROZEN_MANIFEST = '1a643abebfdfb394a9f2fa02e7095ecd28474811ca12501e3f0e1ced69e883ed';
+export const FROZEN_TREE = 'e172a849a44cf60d7a5d178ba7ea6ac872fdce38';
+export const FROZEN_MANIFEST = '2220d1c34e6d801fdf84ba0195b389f2b38de708be02ee023c2a1b22ca2755e5';
 export const MUTABLE = Object.freeze([
-  'product-os/truth/authority.mjs',
   'ci/regressions/g2-003-tests.mjs',
   'ci/regressions/g2-003-runtime-source-contract.mjs',
   'ci/regressions/g2-003-runtime-source-tests.mjs',
   'scripts/test-g2-003-api.mjs',
-  'scripts/test-g2-003-postgres.mjs'
+  'scripts/test-g2-003-postgres.mjs',
+  'supabase/migrations/20260928190000_g2_003_truth_ledger.sql'
 ].sort());
 
 const MIGRATION = Object.freeze({path:'supabase/migrations/20260928190000_g2_003_truth_ledger.sql',
-  bytes:11425, sha256:'93bb1f08e938b12ceb117222e706541be91a2c88f03b415952ef4ab96f1e52d5'});
+  bytes:11432, sha256:'297196d3603cb304079c2e45fdbc683025fbc26608c291982757c18f6bba2fa2'});
 const PROOF = Object.freeze({path:'supabase/tests/g2_003_truth_ledger.sql',
   bytes:8652, sha256:'e56818dcd8f081a36ff25c2e6911002cd103dbd88a32a59296e08be826fafe28'});
-const BINDING_CONTRACT_NORMALIZED_SHA = '4af1043185d67041e05f173f255e3244286249f70820f6f17313c626feac924d';
+const BINDING_CONTRACT_NORMALIZED_SHA = '097aad570436a0798d16ddf825500dc321f2fa7eabb48888cef36cfa6bc90d51';
 const BINDING_CORE_AUTHORITY_RAW_SHA = 'debf3dabf9e490ad91b93943c0684de6e41590dde7210849fadeb2f38e689d2a';
-const BINDING_CORE_TEST_RAW_SHA = '67ff6f5f920e10eb212dd9155a4206b4eee7f8333fec7df445fafa784b8e1160';
-const BINDING_SOURCE_TEST_RAW_SHA = '897ddb10369c8e6861d81be6552e87dfb2f72ccf1f819bb70eb41dc15d34afa6';
-const BINDING_DIRECT_RAW_SHA = '1ebb2753a8c5404e77c42dddf1db4b215e6a505fe776a0b97081c445336fa0dc';
-const BINDING_API_RAW_SHA = '87dd0813bb1227923dbbe3bcef4a0ad9eda561ddd0cd4bc2402f1bd21067793e';
+const BINDING_CORE_TEST_RAW_SHA = '066e18e6f92c5d948a513a8bc6669e5ab5bd918d8f563af0a9786f888ba1a06a';
+const BINDING_SOURCE_TEST_RAW_SHA = 'de9c4c3895bbbce56b516714d969812c14b30e73684aca426882379b9f5ada13';
+const BINDING_DIRECT_RAW_SHA = '23540e785f3e87a977d33bebbc540a7bc846e6e720819430583e960324217361';
+const BINDING_API_RAW_SHA = '7300982b531391041ee5c6cd7fb0e990a5eb449829bef7e264d04578daee0ca3';
 const BINDING_CORE_AUTHORITY_BYTES = 11375;
-const BINDING_CORE_TEST_BYTES = 27417;
-const BINDING_SOURCE_TEST_BYTES = 28306;
-const BINDING_DIRECT_BYTES = 7067;
+const BINDING_CORE_TEST_BYTES = 27549;
+const BINDING_SOURCE_TEST_BYTES = 29073;
+const BINDING_DIRECT_BYTES = 7367;
 const BINDING_API_BYTES = 3931;
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -130,7 +130,8 @@ function validateStable(root,beforeFinalCheck) {
     const migration=state.byPath.get(MIGRATION.path).bytes.toString('utf8');
     const proof=state.byPath.get(PROOF.path).bytes.toString('utf8');
     for(const term of ['force row level security','security definer','requested_revision','requested_source_digest',
-      'jwt_subject','human_access_private','for update','revoke all'])
+      'jwt_subject','human_access_private','for update','revoke all',
+      'v_now := floor(extract(epoch from statement_timestamp()))::bigint;'])
       if(!migration.includes(term)) throw Error(`G2_003_RUNTIME_SQL:${term}`);
     for(const term of ['set local role authenticated','alpha_cross_read','beta_cross_read','alpha_cross_append',
       'beta_cross_append','direct_dml_allowed','replay_allowed','source_digest_mismatch_allowed',

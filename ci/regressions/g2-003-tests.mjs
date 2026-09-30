@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {inventory, validateInventory, validateSource} from './g2-003-source-contract.mjs';
+import {inventory, validateInventory, validateSource, RECONSTRUCTION}
+  from './g2-003-runtime-source-contract.mjs';
 import {SCHEMA_VERSIONS, FEATURE_FLAGS as ID_FLAGS, computeEvidenceDigest, createAuthorityDeriver} from '../../product-os/identity/index.mjs';
 import {CONTEXT_SCHEMA, OWNERSHIP_SCHEMA, FEATURE_FLAGS, createTenantScopeDeriver} from '../../product-os/tenant/index.mjs';
 import {CLAIM_SCHEMA, TRUTH_SCHEMA, CATEGORIES, evidenceDigest, createTruthAuthority} from '../../product-os/truth/index.mjs';
@@ -79,18 +80,20 @@ function harness({tenant = 'restaurant.alpha', service = false, now = () => NOW,
   return {truth, principal, input, appends, setRecords(value, version) {current = value; currentRevision = version;}};
 }
 
-test('exact predecessor tree and canonical JSONL manifest; only ten additions mode 0644', () => {
+test('Repair14 exact published predecessor and frozen six-file scope', () => {
   const result = validateSource(ROOT);
-  assert.equal(result.predecessor.files, 447);
-  assert.equal(result.predecessor.tree, '49b7be2cbf79cda178682df679e584714cf1309c');
-  assert.equal(result.predecessor.manifest_sha256, 'a93b3fd7235d94ac0c4854033809c36a05c4faf51332dd05ca85f22824dd7ed9');
-  assert.equal(result.candidate.files, 457);
+  assert.equal(result.reconstruction, RECONSTRUCTION);
+  assert.equal(result.published_predecessor.files, 467);
+  assert.equal(result.published_predecessor.tree, 'e0329727a485da4857d9989950e79b918d7a387b');
+  assert.equal(result.frozen.files, 461);
+  assert.equal(result.frozen.manifest_sha256, '2220d1c34e6d801fdf84ba0195b389f2b38de708be02ee023c2a1b22ca2755e5');
+  assert.equal(result.candidate.files, 467);
   const rows = inventory(ROOT);
   assert.throws(() => validateInventory(rows.map(row => row.path === 'AGENTS.md'
-    ? {...row, blob: '0'.repeat(40)} : row)), /G2_003_PREDECESSOR/);
-  assert.throws(() => validateInventory([...rows, {...rows[0], path: 'unauthorized.txt'}]), /G2_003_SCOPE/);
-  assert.throws(() => validateInventory(rows.map(row => row.path === 'product-os/truth/schema.mjs'
-    ? {...row, mode: '755'} : row)), /G2_003_MODE_SCOPE/);
+    ? {...row, blob: '0'.repeat(40)} : row)), /G2_003_FROZEN_461/);
+  assert.throws(() => validateInventory([...rows, {...rows[0], path: 'unauthorized.txt'}]), /G2_003_RUNTIME_SCOPE/);
+  assert.throws(() => validateInventory(rows.map(row => row.path === 'ci/regressions/g2-003-tests.mjs'
+    ? {...row, mode: '755'} : row)), /G2_003_RUNTIME_MODE/);
 });
 
 test('all listed sensitive categories require exact wording, window and supporting reference', () => {

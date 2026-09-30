@@ -126,7 +126,7 @@ function harness(tenant='restaurant.alpha',opts={}) {
     setAppend(value){finishAppend=value;}};
 }
 
-test('reconstruction preserves exact corrected six-file scope and freezes 461 files',()=>{
+test('Repair14 preserves exact six-file temporal scope and freezes 461 files',()=>{
   const result=validateSource(ROOT);
   assert.equal(result.reconstruction,RECONSTRUCTION);
   assert.equal(result.published_predecessor.tree,PUBLISHED_PREDECESSOR_TREE);
@@ -277,6 +277,18 @@ test('immutable migration and proof oracles admit only the published pristine by
   assert.throws(()=>validateProofSource(`-- prefix\n${proof}`),/IMMUTABLE_ORACLE/);
 });
 
+test('Repair14 rejects the exact published rounding migration and requires the proof3 floor clock',()=>{
+  const repaired=read(ROOT,MIGRATION);
+  const floorClock='v_now := floor(extract(epoch from statement_timestamp()))::bigint;';
+  const roundedClock='v_now := extract(epoch from statement_timestamp())::bigint;';
+  assert.equal(repaired.split(floorClock).length,2);
+  const published=repaired.replace(floorClock,roundedClock);
+  assert.equal(Buffer.byteLength(published),11425);
+  assert.equal(sha(published),'93bb1f08e938b12ceb117222e706541be91a2c88f03b415952ef4ab96f1e52d5');
+  assert.throws(()=>validateMigrationSemanticsForMutant(published),/MIGRATION_TEMPORAL_FLOOR/);
+  assert.equal(validateMigrationSemanticsForMutant(repaired),true);
+});
+
 test('migration oracle closes the accumulated DDL ACL role session and execution matrix',()=>{
   const source=read(ROOT,MIGRATION);
   const hazards=[
@@ -375,21 +387,21 @@ test('source contract exact-binds reconstructed core and all guards without expo
   assert.deepEqual(Object.keys(directModule).filter(name=>/BINDING|MIGRATION|PROOF/.test(name)),[]);
   for(const name of [CORE_AUTHORITY,CORE_TESTS,TESTS,DIRECT,API]) withCopy(`bind-${path.basename(name)}`,root=>{
     fs.appendFileSync(path.join(root,name),'\n// drift\n');
-    assert.throws(()=>validateSource(root),/BINDING/); // The already imported validator cannot use a cached file body.
-    mustFail(run(root,'scripts/validate-g2-003-runtime.mjs'),/BINDING/);
+    assert.throws(()=>validateSource(root),/BINDING|FROZEN_461/); // Frozen authority is rejected before bundle binding.
+    mustFail(run(root,'scripts/validate-g2-003-runtime.mjs'),/BINDING|FROZEN_461/);
   });
 });
 
 test('direct entry independently binds reconstructed core, source tests, API and normalized source contract',()=>{
   for(const name of [CORE_AUTHORITY,CORE_TESTS,TESTS,API,CONTRACT]) withCopy(`direct-bind-${path.basename(name)}`,root=>{
     fs.appendFileSync(path.join(root,name),'\n// drift\n');
-    mustFail(run(root,DIRECT),/ENTRY_(SIZE|DIGEST)|CORE_(AUTHORITY|TEST)_BINDING/);
+    mustFail(run(root,DIRECT),/ENTRY_(SIZE|DIGEST)|CORE_(AUTHORITY|TEST)_BINDING|FROZEN_461/);
   });
 });
 
-test('API rejects an exact-name 26-test no-op semantic forgery before spawn',()=>{
+test('API rejects an exact-name 27-test no-op semantic forgery before spawn',()=>{
   withCopy('noop-forgery',root=>{
-    const names=[...Array(26)].map((_,i)=>`recorded substantive test ${i+1}`);
+    const names=[...Array(27)].map((_,i)=>`recorded substantive test ${i+1}`);
     write(root,TESTS,`import test from 'node:test';\n${names.map(name=>`test(${JSON.stringify(name)},()=>{});\n`).join('')}`);
     mustFail(run(root,API),/SOURCE_TEST_BINDING|API_BINDING/);
   });
@@ -472,15 +484,15 @@ test('direct source-only entry emits exact JSON and rejects ambient database ide
   mustFail(ambient,/SOURCE_ONLY_SERVER_IDENTITY_REQUIRED/);
 });
 
-test('API entry executes exactly 27 substantive bound tests with no skip or recursion',()=>{
+test('API entry executes exactly 28 substantive bound tests with no skip or recursion',()=>{
   if(process.env.G2_003_API_CHILD==='1') {
     assert.equal(validateSource(ROOT).candidate.files,467);
     return;
   }
   const result=run(ROOT,API);
   assert.equal(result.status,0,result.stderr+result.stdout);
-  assert.match(result.stdout,/^# tests 27$/m);
-  assert.match(result.stdout,/^# pass 27$/m);
+  assert.match(result.stdout,/^# tests 28$/m);
+  assert.match(result.stdout,/^# pass 28$/m);
   assert.match(result.stdout,/^# fail 0$/m);
   assert.match(result.stdout,/^# skipped 0$/m);
 });
