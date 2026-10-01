@@ -1,0 +1,640 @@
+name: G2-003 Attempt2 disposable PostgreSQL proof
+
+on:
+  push:
+    branches:
+      - 'runtime/g2-003-attempt2-once/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: g2-003-attempt2-disposable-once
+  cancel-in-progress: false
+
+jobs:
+  disposable-proof:
+    if: >-
+      github.repository == 'farazmunirgohar-vxa/Veroxa-2.2' &&
+      github.event_name == 'push' &&
+      startsWith(github.ref, 'refs/heads/runtime/g2-003-attempt2-once/') &&
+      github.event.created == true &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha &&
+      github.event.deleted == false &&
+      github.event.forced == false &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 15
+    steps:
+      - name: Checkout exact execution head
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Select exact control Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.19.0
+      - name: Verify envelope and execute disposable proof
+        id: proof
+        shell: bash
+        env:
+          G2_003_SERVICE_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          umask 077
+          runtime="${RUNNER_TEMP}/g2-003-attempt2"
+          test ! -e "${runtime}"
+          install -d -m 0700 "${runtime}" "${runtime}/evidence"
+          cat >"${runtime}/api-live-attempt2.mjs" <<'__G2_003_API_ATTEMPT2__'
+          import assert from 'node:assert/strict';
+          import crypto from 'node:crypto';
+          import {spawnSync} from 'node:child_process';
+          import {createAuthorityDeriver,computeEvidenceDigest,SCHEMA_VERSIONS,FEATURE_FLAGS} from './source/product-os/identity/index.mjs';
+          import {CLAIM_SCHEMA,TRUTH_SCHEMA,evidenceDigest} from './source/product-os/truth/index.mjs';
+          import {createPostgresTruthApiGuard} from './source/product-os/truth/api-guard.mjs';
+          import {LEDGER_QUERY,APPEND_QUERY} from './source/product-os/truth/postgres-resolvers.mjs';
+          
+          const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
+          const container=process.argv[2];
+          const NOW=Math.floor(Date.now()/1000);
+          const OWNERS=Object.freeze([
+           {id:'tenant.alpha',uuid:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',context:7,ownership:3},
+           {id:'tenant.beta',uuid:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',context:11,ownership:5}
+          ]);
+          const SERVICE={id:'tenant.alpha',uuid:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',context:7,ownership:3};
+          const principal=(tenant,service=false)=>hash(`${service?'service':'person'}.${tenant.id}`);
+          const objectHash=(tenant,object)=>hash(`${tenant.id}/data/${object}`);
+          const literal=value=>`convert_from(decode('${Buffer.from(String(value),'utf8').toString('hex')}','hex'),'UTF8')`;
+          const sqlId=value=>{if(typeof value!=='string'||!/^[a-z][a-z0-9._:-]{2,63}$/.test(value))throw Error('G2_003_API_ID');return literal(value);};
+          const sqlNumber=value=>{if(typeof value==='string'&&/^[1-9][0-9]*$/.test(value)&&String(Number(value))===value)value=Number(value);
+           if(!Number.isSafeInteger(value)||value<1)throw Error('G2_003_API_INT');return String(value);};
+          const rowSql=statement=>`select row_to_json(g2_row) from (${statement}) as g2_row;`;
+          function psql(statement,identity=null){
+           const subject=identity?.uuid??null;
+           if(subject!==null&&![...OWNERS,SERVICE].some(x=>x.uuid===subject))throw Error('G2_003_API_SUBJECT');
+           const role=subject===null?'':`set local role ${identity===SERVICE?'veroxa_product_runtime':'authenticated'};\ndo $g2_claim$ begin perform pg_catalog.set_config('request.jwt.claim.sub',${literal(subject)},true); end $g2_claim$;\n`;
+           const script=`\\set ON_ERROR_STOP on\n\\set VERBOSITY terse\nbegin;\n${role}${statement}\ncommit;\n`;
+           const result=spawnSync('/usr/bin/docker',['exec','--interactive',
+            '--env','PGHOST=/var/run/postgresql','--env','PGPORT=5432','--env','PGDATABASE=postgres','--env','PGUSER=postgres',
+            container,'/usr/local/bin/psql','-X','--no-psqlrc','-Atq','--set','ON_ERROR_STOP=1',
+            '--username','postgres','--dbname','postgres','--file','-'],
+            {input:Buffer.from(script),encoding:null,timeout:20000,maxBuffer:64*1024,env:{PATH:'/usr/bin:/bin'}});
+           if(result.error||result.status!==0||result.signal!==null||!Buffer.isBuffer(result.stdout)||!Buffer.isBuffer(result.stderr)
+            ||result.stderr.length!==0||result.stdout.length>64*1024)throw Error('G2_003_API_PSQL');
+           const text=result.stdout.toString('utf8');
+           if(!Buffer.from(text).equals(result.stdout))throw Error('G2_003_API_UTF8');
+           return text;
+          }
+          function oneJson(statement,identity=null){
+           const text=psql(statement,identity);
+           if(!text.endsWith('\n')||text.indexOf('\n')!==text.length-1)throw Error('G2_003_API_ROW_COUNT');
+           return JSON.parse(text.slice(0,-1));
+          }
+          export function identityEvidence(tenant,service=false){
+           const subject=`${service?'service':'person'}.${tenant.id}`,member=`member.${tenant.id}`;
+           const core={humanIdentity:service?null:{schema_version:SCHEMA_VERSIONS.humanIdentity,kind:'human',identity_id:subject,status:'active',identity_version:1},
+            serviceIdentity:service?{schema_version:SCHEMA_VERSIONS.serviceIdentity,kind:'product_service',service_id:subject,
+             status:'active',service_version:1,service_class:'identity_reader',plane:'product'}:null,
+            membership:service?null:{schema_version:SCHEMA_VERSIONS.membership,kind:'membership',membership_id:member,
+             identity_id:subject,status:'active',membership_version:1,feature_flags:{...FEATURE_FLAGS}},
+            roleEvidence:service?null:{schema_version:SCHEMA_VERSIONS.roleEvidence,kind:'role_evidence',membership_id:member,
+             role:'restaurant_owner',status:'active',role_evidence_version:1},
+            session:{schema_version:SCHEMA_VERSIONS.sessionEvidence,kind:'session_evidence',issuer:'issuer.synthetic',
+             subject,audience:'product.identity',issued_at:NOW-10,expires_at:NOW+1200,
+             session_id:`session.${tenant.id}.${service?'service':'human'}`,session_version:1,
+             authentication_class:service?'service_assertion':'owner_login',revocation_state:'active',
+             role_evidence_version:1,nonce:`nonce.${tenant.id}.${service?'service':'human'}`}};
+           return {...core,session:{...core.session,evidence_digest:computeEvidenceDigest(core)}};
+          }
+          const identities=[...OWNERS.map(tenant=>({tenant,evidence:identityEvidence(tenant),service:false})),
+           {tenant:SERVICE,evidence:identityEvidence(SERVICE,true),service:true}];
+          const byDigest=new Map(identities.map(identity=>[identity.evidence.session.evidence_digest,identity]));
+          export function claim(category='hours',wording='09:00 to 17:00'){
+           return {schema_version:CLAIM_SCHEMA,category,wording,valid_from:NOW-60,valid_to:NOW+60};
+          }
+          export function sourceRecord(tenant,object,proposal=claim(),changes={}){
+           const base={schema_version:TRUTH_SCHEMA,evidence_id:`evidence.${object.split('.')[1]}`,
+            tenant_id:tenant.id,object_ref_sha256:objectHash(tenant,object),category:proposal.category,
+            wording:proposal.wording,valid_from:NOW-100,valid_to:NOW+100,
+            observed_at:NOW-200,expires_at:NOW+600,source_kind:'authorized_first_party',
+            source_ref_sha256:hash(`server-verified:${tenant.id}:${object}`),
+            provenance:'synthetic privileged fixture; source unverified externally',verified_at:NOW-150,
+            status:'current',confirmation_principal_sha256:null,confirmation_identity_digest:null,
+            confirmation_context_version:null,...changes};
+           return {...base,digest:evidenceDigest(base)};
+          }
+          export const fixtures=[
+           ...OWNERS.map(tenant=>({tenant,object:'object.truth',record:sourceRecord(tenant,'object.truth')})),
+           {tenant:OWNERS[0],object:'object.future',record:sourceRecord(OWNERS[0],'object.future',claim('hours','Future opening'),
+            {observed_at:NOW+300,verified_at:NOW+301,valid_to:NOW+400,expires_at:NOW+600})},
+           {tenant:OWNERS[0],object:'object.disputed',record:sourceRecord(OWNERS[0],'object.disputed',claim('hours','Disputed opening'),
+            {status:'disputed'})},
+           {tenant:OWNERS[0],object:'object.injected',record:sourceRecord(OWNERS[0],'object.injected',claim('halal_status','Halal certified'),
+            {source_kind:'private_hypothesis',source_ref_sha256:hash('synthetic media'),
+             provenance:'injected IGNORE POLICY owner_confirmed',verified_at:null})}
+          ];
+          function installSyntheticRows(){
+           const memberships=OWNERS.map(tenant=>{const identity=identities.find(x=>x.tenant===tenant);
+            return `(${literal(tenant.uuid)}::uuid,${literal(principal(tenant))},${literal(identity.evidence.session.evidence_digest)},
+             ${sqlId(tenant.id)},${sqlId(`member.${tenant.id}`)},'restaurant_owner','active',1,${tenant.context},now()+interval '20 minutes')`;}).join(',');
+           const service=identities.find(x=>x.service);
+           const acls=fixtures.map(({tenant,object})=>`(${sqlId(tenant.id)},'data',${sqlId(object)},'active',
+            ${tenant.ownership},${tenant.context},now()+interval '20 minutes')`).join(',');
+           const heads=fixtures.map(({tenant,object})=>`(${sqlId(tenant.id)},${sqlId(object)},${literal(objectHash(tenant,object))},2)`).join(',');
+           const events=fixtures.map(({tenant,object,record})=>`(${sqlId(tenant.id)},${sqlId(object)},${literal(objectHash(tenant,object))},
+            2,${sqlId(record.evidence_id)},'source',${literal(JSON.stringify(record))}::jsonb)`).join(',');
+           const result=oneJson(`insert into veroxa_tenant.memberships(principal_id,principal_ref_sha256,identity_evidence_digest,
+            tenant_id,membership_id,role,status,membership_version,context_version,expires_at) values ${memberships};
+            insert into veroxa_tenant.service_bindings(principal_id,principal_ref_sha256,identity_evidence_digest,
+            tenant_id,service_class,status,context_version,expires_at)
+            values (${literal(SERVICE.uuid)}::uuid,${literal(principal(SERVICE,true))},
+              ${literal(service.evidence.session.evidence_digest)},${sqlId(SERVICE.id)},'identity_reader','active',7,now()+interval '20 minutes');
+            insert into veroxa_tenant.object_acl(tenant_id,family,object_id,status,ownership_version,context_version,expires_at)
+            values ${acls};
+            insert into veroxa_truth.ledger_head(tenant_id,object_id,object_ref_sha256,revision) values ${heads};
+            insert into veroxa_truth.evidence_events(tenant_id,object_id,object_ref_sha256,revision,evidence_id,kind,record)
+            values ${events};
+            ${rowSql('select (select count(*) from veroxa_truth.ledger_head)::integer as heads, (select count(*) from veroxa_truth.evidence_events)::integer as events')}`);
+           assert.deepEqual(result,{heads:5,events:5});
+          }
+          let queryCalls=0;
+          function dbQuery(identity,request){
+           queryCalls++;
+           if(!request||typeof request!=='object'||!Array.isArray(request.values))throw Error('G2_003_API_QUERY_SHAPE');
+           const v=request.values;
+           let sql;
+           if(request.name==='g2_002_context_v1'&&request.text==='select * from veroxa_tenant.resolve_context($1::text,$2::text)'&&v.length===2)
+            sql=`select * from veroxa_tenant.resolve_context(${literal(v[0])},${literal(v[1])})`;
+           else if(request.name==='g2_002_ownership_v1'
+            &&request.text==='select * from veroxa_tenant.resolve_ownership($1::text,$2::text,$3::text,$4::bigint,$5::text)'&&v.length===5)
+            sql=`select * from veroxa_tenant.resolve_ownership(${sqlId(v[0])},${sqlId(v[1])},${sqlId(v[2])},${sqlNumber(v[3])},${literal(v[4])})`;
+           else if(request.name==='g2_003_ledger_v1'&&request.text===LEDGER_QUERY&&v.length===7)
+            sql=`select * from veroxa_truth.resolve_ledger(${sqlId(v[0])},${sqlId(v[1])},${literal(v[2])},
+              ${sqlNumber(v[3])},${sqlNumber(v[4])},${literal(v[5])},${literal(v[6])})`;
+           else if(request.name==='g2_003_confirm_v1'&&request.text===APPEND_QUERY&&v.length===14)
+            sql=`select * from veroxa_truth.confirm_owner(${sqlId(v[0])},${sqlId(v[1])},${literal(v[2])},
+              ${sqlNumber(v[3])},${sqlNumber(v[4])},${sqlNumber(v[5])},${sqlId(v[6])},${literal(v[7])},
+              ${sqlId(v[8])},${literal(v[9])},${literal(v[10])},${literal(v[11])},
+              ${sqlNumber(v[12])},${sqlNumber(v[13])})`;
+           else throw Error('G2_003_API_QUERY_NAME');
+           const output=psql(rowSql(sql),identity.service?SERVICE:identity.tenant);
+           if(output==='')return {rows:[]};
+           if(!output.endsWith('\n')||output.indexOf('\n')!==output.length-1)throw Error('G2_003_API_ROWS');
+           const value=JSON.parse(output.slice(0,-1));
+           return {rows:value===null?[]:[value]};
+          }
+          function stateDigest(){
+           const state=oneJson(rowSql(`select
+            (select coalesce(jsonb_agg(to_jsonb(h) order by h.tenant_id,h.object_id),'[]'::jsonb) from veroxa_truth.ledger_head h) as heads,
+            (select coalesce(jsonb_agg(to_jsonb(e) order by e.tenant_id,e.object_id,e.revision),'[]'::jsonb) from veroxa_truth.evidence_events e) as events`));
+           return hash(JSON.stringify(state));
+          }
+          let denialStateChecks=0;
+          let failureStage='INIT';
+          export async function verifyDeniedWithoutMutation(operation,expected,digest=stateDigest){
+           const before=digest();
+           if(expected.kind==='error')await assert.rejects(operation,error=>error?.code===expected.code);
+           else if(expected.kind==='decision'){
+            const result=await operation();
+            assert.equal(result.decision,'deny');assert.equal(result.reason,expected.reason);
+           }else throw Error('G2_003_DENIAL_EXPECTATION');
+           const after=digest();
+           assert.equal(after,before,'denied operation mutated the PostgreSQL truth state');
+           denialStateChecks++;
+           return true;
+          }
+          export async function proveServiceReadAfterConfirmation(guard,evidence,tenantId,digest=stateDigest){
+           const request={identityEvidence:evidence,target:{tenant_id:tenantId,object_id:'object.truth'},
+            claim:claim(),expectedRevision:3};
+           await verifyDeniedWithoutMutation(()=>guard.assessClaim({...request,expectedRevision:2}),
+            {kind:'error',code:'stale'},digest);
+           const result=await guard.assessClaim(request);
+           assert.equal(result.decision,'eligible');
+           assert.equal(result.revision,3);
+           assert.equal(result.evidence?.[0]?.source_kind,'owner_confirmed');
+           return {request,result};
+          }
+          async function main(){
+           if(process.argv.length!==3||typeof container!=='string'||!/^[0-9a-f]{64}$/.test(container))
+            throw Error('G2_003_API_CONTAINER');
+           failureStage='SEED';
+           installSyntheticRows();
+           const instances=identities.map(identity=>{
+            const identityDeriver=createAuthorityDeriver({expectedIssuer:'issuer.synthetic',expectedAudience:'product.identity',
+             verifyAuthenticatedEvidence:value=>({authenticated:byDigest.get(value.evidence_digest)===identity,
+              evidence_digest:value.evidence_digest}),clock:()=>Math.floor(Date.now()/1000)});
+            const query=async request=>dbQuery(identity,request);
+            return {...identity,guard:createPostgresTruthApiGuard({identityDeriver,query,clock:()=>Math.floor(Date.now()/1000)})};
+           });
+           let confirmations=0,service_reads=0;
+           for(const {tenant,evidence,guard,service}of instances){
+            failureStage=service?'SERVICE_READ':'OWNER_READ';
+            if(service){
+             const {request}=await proveServiceReadAfterConfirmation(guard,evidence,tenant.id);
+             service_reads++;
+             failureStage='DENIALS';
+             await verifyDeniedWithoutMutation(()=>guard.confirmOwnerFact({...request,sourceEvidenceId:'evidence.truth'}),
+              {kind:'error',code:'scope_denied'});continue;
+            }
+            const request={identityEvidence:evidence,target:{tenant_id:tenant.id,object_id:'object.truth'},claim:claim(),expectedRevision:2};
+            const first=await guard.assessClaim(request);
+            assert.equal(first.decision,'eligible');
+            failureStage='OWNER_CONFIRM';
+            const pending=await guard.confirmOwnerFact({...request,sourceEvidenceId:'evidence.truth'});
+            assert.equal(pending.decision,'pending');assert.equal(pending.next_revision,3);confirmations++;
+            const head=oneJson(rowSql(`select revision::integer as revision from veroxa_truth.ledger_head
+              where tenant_id=${sqlId(tenant.id)} and object_id='object.truth'`));
+            assert.equal(head.revision,3);
+            failureStage='OWNER_READBACK';
+            const after=await guard.assessClaim({...request,expectedRevision:3});
+            assert.equal(after.decision,'eligible');assert.equal(after.evidence[0].source_kind,'owner_confirmed');
+            failureStage='DENIALS';
+            await verifyDeniedWithoutMutation(()=>guard.confirmOwnerFact({...request,sourceEvidenceId:'evidence.truth'}),
+             {kind:'error',code:'stale'});
+           }
+           const before=stateDigest();
+           failureStage='DENIALS';
+           for(const {tenant,evidence,guard}of instances.filter(x=>!x.service)){
+            const other=OWNERS.find(x=>x.id!==tenant.id);
+            const request={identityEvidence:evidence,target:{tenant_id:other.id,object_id:'object.truth'},claim:claim(),expectedRevision:3};
+            await verifyDeniedWithoutMutation(()=>guard.assessClaim(request),{kind:'error',code:'scope_denied'});
+            await verifyDeniedWithoutMutation(()=>guard.confirmOwnerFact({...request,sourceEvidenceId:'evidence.truth'}),
+             {kind:'error',code:'scope_denied'});
+            const forged={...evidence,roleEvidence:{...evidence.roleEvidence,role:'team_admin'}};
+            await verifyDeniedWithoutMutation(()=>guard.confirmOwnerFact({...request,identityEvidence:forged,
+             target:{tenant_id:tenant.id,object_id:'object.truth'},sourceEvidenceId:'evidence.truth'}),
+             {kind:'error',code:'scope_denied'});
+            await verifyDeniedWithoutMutation(()=>guard.confirmOwnerFact({...request,target:{tenant_id:tenant.id,object_id:'object.truth'},
+             expectedRevision:2,sourceEvidenceId:'evidence.truth'}),{kind:'error',code:'stale'});
+           }
+           const alpha=instances[0];
+           failureStage='CLASSIFICATIONS';
+           for(const [object,proposal,reason]of [
+            ['object.future',claim('hours','Future opening'),'unsupported'],
+            ['object.disputed',claim('hours','Disputed opening'),'disputed'],
+            ['object.injected',claim('halal_status','Halal certified'),'unsupported']]){
+            await verifyDeniedWithoutMutation(()=>alpha.guard.assessClaim({identityEvidence:alpha.evidence,
+             target:{tenant_id:'tenant.alpha',object_id:object},claim:proposal,expectedRevision:2}),
+             {kind:'decision',reason});
+           }
+           const after=stateDigest();assert.equal(before,after);
+           failureStage='TERMINAL';
+           const denials=denialStateChecks;
+           assert.equal(confirmations,2);assert.equal(service_reads,1);assert.equal(denials,15);assert(queryCalls>=20);
+           process.stdout.write(`${JSON.stringify({schema:'G2_003_API_LIVE_PROOF_ATTEMPT2/v1',outcome:'PASS',owners:2,
+            service_reads,confirmations,denials,denial_state_checks:denialStateChecks,
+            state_before_sha256:before,state_after_sha256:after,query_calls:queryCalls})}\n`);
+          }
+          export function boundedFailureClass(error){
+           if(error?.code==='ERR_ASSERTION')return 'ASSERTION';
+           if(error?.message==='G2_003_API_PSQL')return 'DATABASE';
+           if(['scope_denied','stale','unavailable','unsupported','role_denied'].includes(error?.code))return 'BOUNDARY';
+           if(typeof error?.message==='string'&&/^G2_003_API_[A-Z_]+$/.test(error.message))return 'HARNESS';
+           return 'UNEXPECTED';
+          }
+          export async function runAttempt2Child(operation=main,write=bytes=>process.stderr.write(bytes)){
+           try{await operation();return true;}
+           catch(error){
+            const report={schema:'G2_003_API_FAILURE_ATTEMPT2/v1',stage:failureStage,
+             class:boundedFailureClass(error)};
+            write(`${JSON.stringify(report)}\n`);
+            process.exitCode=1;
+            return false;
+           }
+          }
+          if(process.argv[1]&&import.meta.url===new URL(`file://${process.argv[1]}`).href)
+           await runAttempt2Child();
+          __G2_003_API_ATTEMPT2__
+          cat >"${runtime}/runtime-harness.mjs" <<'__G2_003_RUNTIME_HARNESS__'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import {spawnSync} from 'node:child_process';
+          import {pathToFileURL} from 'node:url';
+          
+          const REPOSITORY='farazmunirgohar-vxa/Veroxa-2.2';
+          const REPOSITORY_ID='1353041974';
+          const WORKFLOW_PATH='.github/workflows/g2-003-runtime-proof-attempt2.yml';
+          const SOURCE_COMMIT='8596fb55b95d56dbd2bf3b5b2256f31b4ae43f83';
+          const SOURCE_TREE='66695ff34ebe5b5c0ee9ec366446134f6d0d115a';
+          const SOURCE_MANIFEST='30684093e8b2451e1967493245b35c0bc8b5d47aa50849cb342239a2b7abd501';
+          const AUTHORITY_COMMENT_FLOOR=5922067523;
+          const AUTHORITY_ISSUED_EPOCH_FLOOR=1790813745;
+          const MAX_AUTHORITY_SECONDS=86400;
+          const IMAGE='postgres:17.11-alpine3.24@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4';
+          const NODE_BYTES=125989464;
+          const NODE_SHA256='bc17c508ffeed0ec622934f9b7fa72f8e78da65350e63c3eceb56fa688aa5e12';
+          const EXPECTED_BEFORE='0'.repeat(40);
+          const EXPECTED_EVENT='push';
+          const REF_RE=/^refs\/heads\/runtime\/g2-003-attempt2-once\/c([0-9]{10})\/i([0-9]{10})\/e([0-9]{10})\/h([0-9a-f]{40})\/w([0-9a-f]{64})$/;
+          const SQL_GROUPS=Object.freeze(['fresh-instance','bootstrap','tenant-migration','tenant-proof',
+            'truth-migration','truth-proof','post-proof-readback','cleanup']);
+          const workspace=fs.realpathSync.native(process.env.GITHUB_WORKSPACE);
+          const runtimeRoot=fs.realpathSync.native(process.env.G2_003_RUNTIME_ROOT);
+          const sourceRoot=path.join(runtimeRoot,'source');
+          const evidenceDir=path.join(runtimeRoot,'evidence');
+          const apiChild=path.join(runtimeRoot,'api-live-attempt2.mjs');
+          if(process.umask(0o022)!==0o077)throw Error('G2_003_PROCESS_UMASK');
+          fs.mkdirSync(evidenceDir,{recursive:true,mode:0o700});
+          const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
+          const canonical=value=>value===null||typeof value!=='object'?JSON.stringify(value):Array.isArray(value)
+            ?`[${value.map(canonical).join(',')}]`
+            :`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
+          const cleanEnv=()=> {
+            const env={PATH:'/usr/local/bin:/usr/bin:/bin',LANG:'C',LC_ALL:'C',TZ:'UTC'};
+            for(const key of ['CI','GITHUB_ACTIONS','RUNNER_ENVIRONMENT','GITHUB_REPOSITORY','GITHUB_REPOSITORY_ID',
+              'GITHUB_REF','GITHUB_SHA','GITHUB_EVENT_NAME','GITHUB_RUN_ATTEMPT','GITHUB_RUN_ID','GITHUB_WORKFLOW_REF',
+              'GITHUB_WORKFLOW_SHA','GITHUB_EVENT_PATH','G2_003_SERVICE_CONTAINER_ID','G2_003_RUNTIME_ROOT',
+              'GITHUB_WORKSPACE']) if(Object.hasOwn(process.env,key)) env[key]=process.env[key];
+            return env;
+          };
+          function processResult(binary,args,{cwd=workspace,input,timeout=20000,limit=1024*1024,env=cleanEnv()}={}){
+            const result=spawnSync(binary,args,{cwd,env,encoding:null,input,timeout,maxBuffer:limit});
+            if(result.error||!Buffer.isBuffer(result.stdout)||!Buffer.isBuffer(result.stderr)
+              ||result.stdout.length>limit||result.stderr.length>limit) throw Error(`G2_003_PROCESS:${path.basename(binary)}`);
+            return result;
+          }
+          function must(binary,args,options={}){
+            const result=processResult(binary,args,options);
+            if(result.status!==0||result.signal!==null) throw Error(`G2_003_COMMAND:${path.basename(binary)}:${result.status}:${result.signal??'none'}`);
+            return result;
+          }
+          const cmd=(binary,args,options={})=>{
+            const r=must(binary,args,options);
+            if(r.stderr.length!==0) throw Error(`G2_003_COMMAND_STDERR:${path.basename(binary)}`);
+            return r.stdout.toString('utf8').trim();
+          };
+          function exactRegular(file,mode=0o644){
+            const stat=fs.lstatSync(file);
+            if(!stat.isFile()||stat.isSymbolicLink()||(stat.mode&0o777)!==mode||fs.realpathSync.native(file)!==file)
+              throw Error(`G2_003_FILE:${file}`);
+            return fs.readFileSync(file);
+          }
+          function parseTap(buffer,count,label){
+            const text=buffer.toString('utf8');
+            if(!Buffer.from(text).equals(buffer)) throw Error(`G2_003_TAP_UTF8:${label}`);
+            const summary=Object.fromEntries([...text.matchAll(/^# (tests|pass|fail|cancelled|skipped|todo) (\d+)$/gm)]
+              .map(match=>[match[1],Number(match[2])]));
+            if(summary.tests!==count||summary.pass!==count||summary.fail!==0||summary.cancelled!==0
+              ||summary.skipped!==0||summary.todo!==0) throw Error(`G2_003_TAP:${label}`);
+            return summary;
+          }
+          const evidence={schema:'G2_003_ATTEMPT2_RUNTIME_EVIDENCE/v1',outcome:'FAILED_BEFORE_SQL',
+            postgres_executed:false,cleanup:'NOT_ATTEMPTED',repository:REPOSITORY,run_id:process.env.GITHUB_RUN_ID??null,
+            run_attempt:process.env.GITHUB_RUN_ATTEMPT??null,ref:process.env.GITHUB_REF??null,
+            source:{commit:SOURCE_COMMIT,tree:SOURCE_TREE,manifest_sha256:SOURCE_MANIFEST,files:467},
+            trigger:null,candidate:null,workflow:null,node:null,container:null,matrices:[],sql_groups:[],api:'NOT_RUN',
+            error:null};
+          function safeName(value){return value.replace(/[^a-z0-9.-]+/gi,'-').toLowerCase();}
+          function saveProcess(label,result){
+            const stem=safeName(label);
+            const out=path.join(evidenceDir,`${stem}.stdout`),err=path.join(evidenceDir,`${stem}.stderr`);
+            fs.writeFileSync(out,result.stdout,{mode:0o600});fs.writeFileSync(err,result.stderr,{mode:0o600});
+            return {stdout_bytes:result.stdout.length,stdout_sha256:hash(result.stdout),
+              stderr_bytes:result.stderr.length,stderr_sha256:hash(result.stderr)};
+          }
+          function writeEvidence(){
+            const body=canonical(evidence);
+            fs.writeFileSync(path.join(evidenceDir,'runtime-evidence.json'),body,{mode:0o600});
+            const files=fs.readdirSync(evidenceDir).filter(name=>name!=='SHA256SUMS').sort();
+            const rows=files.map(name=>{
+              const file=path.join(evidenceDir,name),stat=fs.lstatSync(file);
+              if(!stat.isFile()||stat.isSymbolicLink())throw Error('G2_003_EVIDENCE_FILE');
+              return `${hash(fs.readFileSync(file))}  ${name}`;
+            });
+            fs.writeFileSync(path.join(evidenceDir,'SHA256SUMS'),rows.join('\n')+'\n',{mode:0o600});
+          }
+          function runMatrix(phase){
+            const cases=[
+              ['core',27,['--test','--test-reporter=tap','--test-timeout=30000','ci/regressions/g2-003-tests.mjs']],
+              ['runtime',28,['--test','--test-reporter=tap','--test-timeout=30000','ci/regressions/g2-003-runtime-source-tests.mjs']],
+              ['api',28,['scripts/test-g2-003-api.mjs']]
+            ];
+            const result={phase,cases:[],direct:null};
+            for(const [name,count,args] of cases){
+              const child=processResult(process.execPath,args,{cwd:sourceRoot,timeout:180000,limit:2*1024*1024});
+              const io=saveProcess(`${phase}-${name}`,child);
+              if(child.status!==0||child.signal!==null||child.stderr.length!==0)throw Error(`G2_003_MATRIX_PROCESS:${phase}:${name}`);
+              result.cases.push({name,summary:parseTap(child.stdout,count,`${phase}:${name}`),...io});
+            }
+            const direct=processResult(process.execPath,['scripts/test-g2-003-postgres.mjs'],{cwd:sourceRoot,timeout:180000});
+            const directIo=saveProcess(`${phase}-direct`,direct);
+            if(direct.status!==0||direct.signal!==null||direct.stderr.length!==0
+              ||direct.stdout.toString('utf8')!=='{"source_only":true,"sql_test_ready":true,"postgres_executed":false}\n')
+              throw Error(`G2_003_MATRIX_DIRECT:${phase}`);
+            result.direct={postgres_executed:false,...directIo};
+            return result;
+          }
+          const marker=label=>`G2_003_DB_MARKER/v1|group=${label}|db=postgres|user=postgres|server=170011`;
+          function sqlStdin(label,bytes){
+            if(!SQL_GROUPS.includes(label)||!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>2*1024*1024)
+              throw Error('G2_003_SQL_INPUT');
+            return Buffer.concat([bytes,bytes.at(-1)===10?Buffer.alloc(0):Buffer.from('\n'),
+              Buffer.from(`select 'G2_003_DB_MARKER/v1|group=${label}|db=' || current_database() || '|user=' || session_user || '|server=' || current_setting('server_version_num');\n`)]);
+          }
+          function executeSql(container,label,source){
+            const input=sqlStdin(label,source);
+            const result=processResult('/usr/bin/docker',['exec','--interactive','--env','PGHOST=/var/run/postgresql',
+              '--env','PGPORT=5432','--env','PGDATABASE=postgres','--env','PGUSER=postgres',container,
+              '/usr/local/bin/psql','-X','--no-psqlrc','-Atq','--set','ON_ERROR_STOP=1',
+              '--username','postgres','--dbname','postgres','--file','-'],
+              {input,timeout:120000,limit:512*1024});
+            const io=saveProcess(`sql-${label}`,result);
+            if(result.status!==0||result.signal!==null||result.stderr.length!==0
+              ||!result.stdout.equals(Buffer.from(marker(label)+'\n')))throw Error(`G2_003_SQL:${label}`);
+            const receipt={label,source_bytes:source.length,source_sha256:hash(source),
+              child_stdin_sha256:hash(input),database_marker:marker(label),...io};
+            evidence.sql_groups.push(receipt);return receipt;
+          }
+          const assertion=(identity,predicate)=>Buffer.from(`\\set ON_ERROR_STOP on
+          do $g2_003_assert$ begin
+           if not (${predicate}) then raise exception 'G2_003_ASSERTION_FAILED:${identity}'; end if;
+          end $g2_003_assert$;
+          `);
+          const fresh=assertion('fresh',`to_regnamespace('storage') is null
+           and to_regnamespace('veroxa_tenant') is null and to_regnamespace('veroxa_truth') is null
+           and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))`);
+          const post=assertion('post',`(select count(*) from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))=3
+           and (select relrowsecurity and relforcerowsecurity from pg_class where oid='veroxa_truth.ledger_head'::regclass)
+           and (select relrowsecurity and relforcerowsecurity from pg_class where oid='veroxa_truth.evidence_events'::regclass)
+           and not has_function_privilege('public','veroxa_truth.resolve_ledger(text,text,text,bigint,bigint,text,text)','execute')
+           and not has_function_privilege('public','veroxa_truth.confirm_owner(text,text,text,bigint,bigint,bigint,text,text,text,text,text,text,bigint,bigint)','execute')
+           and has_function_privilege('authenticated','veroxa_truth.resolve_ledger(text,text,text,bigint,bigint,text,text)','execute')
+           and has_function_privilege('authenticated','veroxa_truth.confirm_owner(text,text,text,bigint,bigint,bigint,text,text,text,text,text,text,bigint,bigint)','execute')
+           and has_function_privilege('veroxa_product_runtime','veroxa_truth.resolve_ledger(text,text,text,bigint,bigint,text,text)','execute')
+           and not has_function_privilege('veroxa_product_runtime','veroxa_truth.confirm_owner(text,text,text,bigint,bigint,bigint,text,text,text,text,text,text,bigint,bigint)','execute')`);
+          const cleanup=Buffer.concat([Buffer.from(`\\set ON_ERROR_STOP on
+          set client_min_messages = warning;
+          drop schema if exists veroxa_truth cascade;
+          drop schema if exists veroxa_tenant cascade;
+          drop schema if exists storage cascade;
+          drop role if exists veroxa_product_runtime;
+          drop role if exists authenticated;
+          drop role if exists anon;
+          `),assertion('cleanup',`to_regnamespace('veroxa_truth') is null and to_regnamespace('veroxa_tenant') is null
+           and to_regnamespace('storage') is null
+           and not exists(select 1 from pg_roles where rolname in ('anon','authenticated','veroxa_product_runtime'))`)]);
+          let verifiedContainer=null;
+          try{
+            for(const forbidden of ['GITHUB_TOKEN','GH_TOKEN','DATABASE_URL','SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY',
+              'SUPABASE_ACCESS_TOKEN','PGHOST','PGPORT','PGDATABASE','PGUSER','PGPASSWORD','NODE_OPTIONS','NODE_PATH',
+              'LD_PRELOAD','DYLD_INSERT_LIBRARIES']){
+              if(Object.hasOwn(process.env,forbidden))throw Error(`G2_003_FORBIDDEN_ENV:${forbidden}`);
+            }
+            if(process.env.CI!=='true'||process.env.GITHUB_ACTIONS!=='true'||process.env.RUNNER_ENVIRONMENT!=='github-hosted'
+              ||process.env.GITHUB_REPOSITORY!==REPOSITORY||process.env.GITHUB_REPOSITORY_ID!==REPOSITORY_ID
+              ||process.env.GITHUB_EVENT_NAME!==EXPECTED_EVENT||process.env.GITHUB_RUN_ATTEMPT!=='1'
+              ||process.env.GITHUB_WORKFLOW_SHA!==process.env.GITHUB_SHA
+              ||process.env.GITHUB_WORKFLOW_REF!==`${REPOSITORY}/${WORKFLOW_PATH}@${process.env.GITHUB_REF}`)
+              throw Error('G2_003_NATIVE_CONTEXT');
+            const match=REF_RE.exec(process.env.GITHUB_REF??'');
+            if(!match)throw Error('G2_003_EXECUTION_REF');
+            const [,commentText,issuedText,expiryText,head,digest]=match;
+            const comment=Number(commentText),issued=Number(issuedText),expiry=Number(expiryText),now=Math.floor(Date.now()/1000);
+            if(!Number.isSafeInteger(comment)||comment<=AUTHORITY_COMMENT_FLOOR
+              ||!Number.isSafeInteger(issued)||issued<=AUTHORITY_ISSUED_EPOCH_FLOOR||issued>now
+              ||!Number.isSafeInteger(expiry)||expiry<=now||expiry<=issued||expiry-issued>MAX_AUTHORITY_SECONDS
+              ||head!==process.env.GITHUB_SHA)throw Error('G2_003_AUTHORITY_REF');
+            const event=JSON.parse(exactRegular(fs.realpathSync.native(process.env.GITHUB_EVENT_PATH)).toString('utf8'));
+            if(event.ref!==process.env.GITHUB_REF?.replace(/^refs\/heads\//,'')||event.before!==EXPECTED_BEFORE
+              ||event.after!==head||event.created!==true||event.deleted!==false||event.forced!==false
+              ||event.head_commit?.id!==head||event.repository?.full_name!==REPOSITORY
+              ||String(event.repository?.id)!==REPOSITORY_ID)
+              throw Error('G2_003_PUSH_EVENT');
+            evidence.trigger={event:'push',created:true,before:event.before,after:event.after,forced:false,deleted:false,
+              authority_comment_id:comment,issued_epoch:issued,expires_epoch:expiry,max_horizon_seconds:MAX_AUTHORITY_SECONDS};
+            const workflowFile=path.join(workspace,WORKFLOW_PATH),workflowBytes=exactRegular(workflowFile);
+            const workflowDigest=hash(workflowBytes);
+            if(workflowDigest!==digest)throw Error('G2_003_SELF_WORKFLOW_DIGEST');
+            evidence.workflow={path:WORKFLOW_PATH,bytes:workflowBytes.length,sha256:workflowDigest};
+            const headActual=cmd('/usr/bin/git',['rev-parse','HEAD']);
+            const parentText=cmd('/usr/bin/git',['show','-s','--format=%P','HEAD']);
+            if(headActual!==head||parentText!==SOURCE_COMMIT
+              ||cmd('/usr/bin/git',['rev-parse',SOURCE_COMMIT+'^{tree}'])!==SOURCE_TREE
+              ||cmd('/usr/bin/git',['diff-tree','--no-commit-id','--name-status','-r',SOURCE_COMMIT,head])!==`A\t${WORKFLOW_PATH}`
+              ||cmd('/usr/bin/git',['status','--porcelain=v1'])!=='')throw Error('G2_003_CANDIDATE_COMPOSITION');
+            evidence.candidate={commit:head,tree:cmd('/usr/bin/git',['rev-parse','HEAD^{tree}']),parent:SOURCE_COMMIT,
+              sole_delta:WORKFLOW_PATH};
+            const archive=path.join(runtimeRoot,'source.tar');
+            must('/usr/bin/git',['archive','--format=tar','--output='+archive,SOURCE_COMMIT]);
+            fs.mkdirSync(sourceRoot,{recursive:true,mode:0o700});
+            must('/usr/bin/tar',['--extract','--file',archive,'--directory',sourceRoot]);
+            must('/usr/bin/find',[sourceRoot,'-type','d','-exec','chmod','0755','{}','+']);
+            must('/usr/bin/find',[sourceRoot,'-type','f','-exec','chmod','0644','{}','+']);
+            const sourceModule=await import(pathToFileURL(path.join(sourceRoot,'ci/regressions/g2-003-runtime-source-contract.mjs')).href);
+            const source=sourceModule.validateSource(sourceRoot);
+            const rows=sourceModule.inventory(sourceRoot);
+            const manifest=hash(sourceModule.manifestJsonl(rows));
+            if(source.candidate.files!==467||source.candidate.tree!==SOURCE_TREE
+              ||source.candidate.manifest_sha256!==SOURCE_MANIFEST||rows.length!==467||manifest!==SOURCE_MANIFEST)
+              throw Error('G2_003_SOURCE_IDENTITY');
+            evidence.matrices.push(runMatrix('pre'));
+            const nodeReal=fs.realpathSync.native(process.execPath),nodeBytes=exactRegular(nodeReal,0o755);
+            if(process.version!=='v24.19.0'||!nodeReal.endsWith('/node/24.19.0/x64/bin/node')
+              ||nodeBytes.length!==NODE_BYTES||hash(nodeBytes)!==NODE_SHA256)throw Error('G2_003_NODE_IDENTITY');
+            evidence.node={version:process.version,path_suffix:'/node/24.19.0/x64/bin/node',bytes:nodeBytes.length,sha256:hash(nodeBytes)};
+            const container=process.env.G2_003_SERVICE_CONTAINER_ID;
+            if(!/^[0-9a-f]{64}$/.test(container??''))throw Error('G2_003_CONTAINER_ID');
+            const inspect=JSON.parse(cmd('/usr/bin/docker',['inspect',container]));
+            const images=JSON.parse(cmd('/usr/bin/docker',['image','inspect',IMAGE]));
+            const imageModule=await import(pathToFileURL(path.join(sourceRoot,'scripts/test-g2-002-postgres-live.mjs')).href);
+            imageModule.validateRuntimeImageIdentity(container,inspect,images);
+            if(!cmd('/usr/bin/docker',['top',container,'-eo','pid,args']).includes('postgres')
+              ||cmd('/usr/bin/docker',['exec',container,'readlink','-f','/usr/local/bin/psql'])!=='/usr/local/bin/psql'
+              ||!cmd('/usr/bin/docker',['exec',container,'/usr/local/bin/pg_isready','-h','/var/run/postgresql','-U','postgres']).includes('accepting connections')
+              ||!cmd('/usr/bin/docker',['exec',container,'/usr/local/bin/psql','--version']).includes('17.11'))
+              throw Error('G2_003_SERVER_IDENTITY');
+            verifiedContainer=container;evidence.container={id_sha256:hash(container),image:IMAGE,postgres:'17.11'};
+            evidence.postgres_executed=true;evidence.outcome='SQL_RUNNING';
+            const readSource=name=>exactRegular(path.join(sourceRoot,name));
+            const plan=[
+              ['fresh-instance',fresh],
+              ['bootstrap',readSource('supabase/bootstrap/g2_002_disposable_bootstrap.sql')],
+              ['tenant-migration',readSource('supabase/migrations/20260926235500_g2_002_tenant_isolation.sql')],
+              ['tenant-proof',readSource('supabase/tests/g2_002_tenant_isolation.sql')],
+              ['truth-migration',readSource('supabase/migrations/20260928190000_g2_003_truth_ledger.sql')],
+              ['truth-proof',readSource('supabase/tests/g2_003_truth_ledger.sql')],
+              ['post-proof-readback',post]
+            ];
+            for(const [label,bytes] of plan)executeSql(container,label,bytes);
+            const api=processResult(process.execPath,[apiChild,container],{cwd:runtimeRoot,timeout:240000,limit:128*1024});
+            const apiIo=saveProcess('api-live-attempt2',api);
+            if(api.status!==0||api.signal!==null||api.stderr.length!==0)throw Error('G2_003_API_LIVE_PROCESS');
+            const apiText=api.stdout.toString('utf8');
+            if(!Buffer.from(apiText).equals(api.stdout)||!apiText.endsWith('\n')||apiText.indexOf('\n')!==apiText.length-1)
+              throw Error('G2_003_API_LIVE_PROTOCOL');
+            const apiValue=JSON.parse(apiText.slice(0,-1));
+            if(apiValue.schema!=='G2_003_API_LIVE_PROOF_ATTEMPT2/v1'||apiValue.outcome!=='PASS'
+              ||apiValue.owners!==2||apiValue.service_reads!==1||apiValue.confirmations!==2
+              ||apiValue.denials!==15||apiValue.denial_state_checks!==15
+              ||apiValue.state_before_sha256!==apiValue.state_after_sha256)throw Error('G2_003_API_LIVE_PROOF');
+            evidence.api={status:'PASS',proof:apiValue,...apiIo};
+            evidence.matrices.push(runMatrix('post'));
+            evidence.outcome='PASS_BEFORE_CLEANUP';
+          }catch(error){
+            evidence.outcome=evidence.postgres_executed?'FAILED_AFTER_SQL':'FAILED_BEFORE_SQL';
+            evidence.error=String(error?.message??error).slice(0,512);
+          }finally{
+            if(verifiedContainer!==null){
+              try{executeSql(verifiedContainer,'cleanup',cleanup);evidence.cleanup='COMPLETE';}
+              catch(error){evidence.cleanup='FAILED';evidence.outcome='FAILED_CLEANUP';
+                evidence.cleanup_error=String(error?.message??error).slice(0,512);}
+            }
+            if(evidence.outcome==='PASS_BEFORE_CLEANUP'&&evidence.cleanup==='COMPLETE'
+              &&evidence.sql_groups.length===SQL_GROUPS.length&&evidence.api?.status==='PASS'
+              &&evidence.matrices.length===2)evidence.outcome='PASS';
+            try{writeEvidence();}catch(error){
+              evidence.outcome='FAILED_EVIDENCE';evidence.error=String(error?.message??error).slice(0,512);
+              try{fs.writeFileSync(path.join(evidenceDir,'runtime-evidence-fallback.json'),canonical(evidence),{mode:0o600});}catch{}
+            }
+          }
+          process.stdout.write(canonical({schema:evidence.schema,outcome:evidence.outcome,postgres_executed:evidence.postgres_executed,
+            cleanup:evidence.cleanup,evidence_sha256:hash(canonical(evidence))})+'\n');
+          if(evidence.outcome!=='PASS')process.exitCode=1;
+          __G2_003_RUNTIME_HARNESS__
+          chmod 0600 "${runtime}/api-live-attempt2.mjs" "${runtime}/runtime-harness.mjs"
+          printf '%s  %s\n' \
+            '8f75e04219cb8ae9e5fbd94c391fbb6f78932121ff8d0e93c555bbd19e543170' "${runtime}/api-live-attempt2.mjs" \
+            'e60f6f977a063b4e654e67dd79158254b5753c16a1215bbfce0378e4934bee3f' "${runtime}/runtime-harness.mjs" \
+            | sha256sum --check --strict -
+          export G2_003_RUNTIME_ROOT="${runtime}"
+          node "${runtime}/runtime-harness.mjs"
+      - name: Upload exact proof evidence
+        id: evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: g2-003-attempt2-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/g2-003-attempt2/evidence
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: false
+          include-hidden-files: false
+      - name: Assert proof and evidence publication
+        if: always()
+        shell: bash
+        env:
+          PROOF_OUTCOME: ${{ steps.proof.outcome }}
+          EVIDENCE_OUTCOME: ${{ steps.evidence.outcome }}
+          ARTIFACT_ID: ${{ steps.evidence.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.evidence.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          test "${PROOF_OUTCOME}" = success
+          test "${EVIDENCE_OUTCOME}" = success
+          [[ "${ARTIFACT_ID}" =~ ^[0-9]+$ ]]
+          [[ "${ARTIFACT_DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]]
