@@ -144,7 +144,6 @@ export function createIntakeService(input) {
     const session = validateSession(store.readSession({session_id: request.session_id}));
     checkSessionAccess(session, {tenantId: request.tenant_id, actor, purpose: request.purpose,
       expectedVersion: request.expected_session_version, now: request.now});
-    if (session.state !== 'PENDING') deny(session.state === 'ACCEPTED' ? 'replay_conflict' : 'session_failed');
     const slot = session.slots.find(item => item.slot === request.slot);
     if (!slot) deny('object_mismatch');
     const payload_digest = digest({tenant_id: request.tenant_id, session_id: request.session_id,
@@ -156,6 +155,7 @@ export function createIntakeService(input) {
       if (prior.state !== 'COMMITTED') deny(prior.state === 'UNKNOWN_EFFECT' ? 'unknown_effect' : 'session_failed');
       return publicResult({decision: 'verified', object: validateVerifiedObject(prior.record), idempotent: true});
     }
+    if (session.state !== 'PENDING') deny(session.state === 'ACCEPTED' ? 'replay_conflict' : 'session_failed');
     let observation;
     try {
       observation = validateObservation(observeObject(freeze({tenant_id: session.tenant_id,

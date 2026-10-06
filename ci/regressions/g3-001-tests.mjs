@@ -42,9 +42,21 @@ function harness(options = {}) {
   const base = options.store ?? createMemoryIntakeStore();
   const state = {
     authority: options.authority ?? 'allow', observation: options.observation ?? 'complete',
-    media: options.media ?? 'allow', rights: options.rights ?? 'allow', ids: 0
+    media: options.media ?? 'allow', rights: options.rights ?? 'allow', ids: 0,
+    verify_operation_state: null
   };
-  const store = options.commitMode ? Object.freeze({...base,
+  const access = {operation_lookups: 0};
+  const tracked = Object.freeze({...base,
+    lookupOperation(input) {
+      access.operation_lookups += 1;
+      if (state.verify_operation_state && input.key.startsWith('verify/')) {
+        return Object.freeze({key: input.key, payload_digest: input.payload_digest,
+          state: state.verify_operation_state, record: null});
+      }
+      return base.lookupOperation(input);
+    }
+  });
+  const store = options.commitMode ? Object.freeze({...tracked,
     commitReceipt(input) {
       if (options.commitMode === 'unknown-before') throw Error('synthetic unknown before commit');
       if (options.commitMode === 'lost-after') {
@@ -53,8 +65,9 @@ function harness(options = {}) {
       }
       return base.commitReceipt(input);
     }
-  }) : base;
+  }) : tracked;
   const observations = new Map();
+  const originals = new Map();
   function normalObservation(input) {
     const row = {
       schema_version: OBSERVATION_SCHEMA,
@@ -110,7 +123,9 @@ function harness(options = {}) {
         byte_length: input.byte_length, media_type: input.media_type,
         ingestion_evidence_ref_sha256: sha256(`ingestion:${input.object_id}`), version: 1,
         recorded_at: NOW};
-      return {...basis, original_ref_sha256: originalDigest(basis)};
+      const original = {...basis, original_ref_sha256: originalDigest(basis)};
+      originals.set(input.object_id, clone(original));
+      return original;
     },
     resolveRightsEligibility(input) {
       if (state.rights === 'throw') throw Error('rights unavailable');
@@ -121,7 +136,21 @@ function harness(options = {}) {
         evaluated_at: input.now, expires_at: state.rights === 'expired' ? input.now : input.now + 100};
     }, store
   });
-  return {service, store: base, state};
+  function fiveFamilySnapshot(session, receipt = null, verifyKey = 'verify-key-0001') {
+    const payload_digest = sha256(canonical({tenant_id: session.tenant_id,
+      session_id: session.session_id, slot: 1, principal_ref_sha256: session.principal_ref_sha256,
+      expected_session_version: session.version}));
+    const operation_key = `verify/${session.tenant_id}/${session.session_id}/1/${verifyKey}`;
+    return clone({
+      session: base.readSession({session_id: session.session_id}),
+      objects: base.readObjects({session_id: session.session_id}),
+      operation: base.lookupOperation({key: operation_key, payload_digest}),
+      receipt: receipt ? base.readReceipt({receipt_id: receipt.receipt_id}) : null,
+      original_media: [...originals.entries()].sort(([a], [b]) => a.localeCompare(b)),
+      counters: base.effectCounters()
+    });
+  }
+  return {service, store: base, state, access, fiveFamilySnapshot};
 }
 
 function prepare(h, issueOverrides = {}) {
@@ -320,6 +349,108 @@ test('committed receipts require fresh session access validation before any idem
   }
   assert.deepEqual(h.store.effectCounters(), beforeAttacks);
   assert.deepEqual(h.store.effectCounters(), {session_writes: 2, object_writes: 1, receipt_writes: 1});
+});
+
+test('post-accept verify replay returns only its exact committed result after fresh access checks', () => {
+  const h = harness();
+  const issued = h.service.issueSession(issueRequest({idempotency_key: 'issue-post-accept-verify'}));
+  const request = verifyRequest(issued.session, {idempotency_key: 'verify-post-accept-0001'});
+  const first = h.service.verifyObject(request);
+  const accepted = h.service.acceptSession(acceptRequest(issued.session,
+    {idempotency_key: 'accept-post-accept-verify'}));
+  const before = h.fiveFamilySnapshot(issued.session, accepted.receipt, 'verify-post-accept-0001');
+  const replay = h.service.verifyObject(request);
+  const after = h.fiveFamilySnapshot(issued.session, accepted.receipt, 'verify-post-accept-0001');
+  assert.equal(replay.idempotent, true);
+  assert.equal(replay.object.verification_ref_sha256, first.object.verification_ref_sha256);
+  assert.deepEqual(after, before);
+
+  const otherActor = Object.freeze({kind: 'human', ref_sha256: sha256('actor:other')});
+  const attacks = [
+    [{tenant_id: 'restaurant.foreign'}, 'cross_tenant_reference'],
+    [{actor: otherActor}, 'principal_mismatch'],
+    [{purpose: 'media.other'}, 'wrong_purpose'],
+    [{expected_session_version: 999}, 'version_mismatch'],
+    [{now: NOW + 601}, 'session_expired']
+  ];
+  for (const [overrides, code] of attacks) {
+    const lookups = h.access.operation_lookups;
+    let denial;
+    try { h.service.verifyObject({...request, ...overrides}); } catch (error) { denial = error; }
+    assert.equal(denial?.code, code);
+    assert.equal(Object.hasOwn(denial, 'object'), false);
+    assert.equal(Object.hasOwn(denial, 'result'), false);
+    assert.equal(Object.hasOwn(denial, 'record'), false);
+    assert.equal(h.access.operation_lookups, lookups);
+    assert.deepEqual(h.fiveFamilySnapshot(issued.session, accepted.receipt,
+      'verify-post-accept-0001'), before);
+  }
+
+  for (const overrides of [
+    {idempotency_key: 'verify-post-accept-changed'},
+    {slot: 2},
+    {expected_session_version: 999}
+  ]) {
+    const snapshot = h.fiveFamilySnapshot(issued.session, accepted.receipt,
+      'verify-post-accept-0001');
+    let denial;
+    try { h.service.verifyObject({...request, ...overrides}); } catch (error) { denial = error; }
+    assert.ok(denial instanceof IntakeDeniedError);
+    assert.equal(Object.hasOwn(denial, 'object'), false);
+    assert.equal(Object.hasOwn(denial, 'result'), false);
+    assert.deepEqual(h.fiveFamilySnapshot(issued.session, accepted.receipt,
+      'verify-post-accept-0001'), snapshot);
+  }
+
+  const noPrior = h.fiveFamilySnapshot(issued.session, accepted.receipt,
+    'verify-post-accept-0001');
+  denyCode(() => h.service.verifyObject({...request,
+    idempotency_key: 'verify-post-accept-no-prior'}), 'replay_conflict');
+  assert.deepEqual(h.fiveFamilySnapshot(issued.session, accepted.receipt,
+    'verify-post-accept-0001'), noPrior);
+});
+
+test('verify operation replay states remain fail-closed without disclosure or mutation', () => {
+  for (const [operationState, code] of [['PENDING', 'session_failed'],
+    ['FAILED', 'session_failed'], ['UNKNOWN_EFFECT', 'unknown_effect']]) {
+    const h = harness();
+    const session = h.service.issueSession(issueRequest(
+      {idempotency_key: `issue-verify-state-${operationState.toLowerCase()}`})).session;
+    const before = h.fiveFamilySnapshot(session);
+    h.state.verify_operation_state = operationState;
+    let denial;
+    try { h.service.verifyObject(verifyRequest(session)); } catch (error) { denial = error; }
+    assert.equal(denial?.code, code);
+    assert.equal(Object.hasOwn(denial, 'object'), false);
+    assert.equal(Object.hasOwn(denial, 'result'), false);
+    h.state.verify_operation_state = null;
+    assert.deepEqual(h.fiveFamilySnapshot(session), before);
+  }
+
+  const pending = harness();
+  const session = pending.service.issueSession(issueRequest(
+    {idempotency_key: 'issue-pre-accept-identical'})).session;
+  const first = pending.service.verifyObject(verifyRequest(session));
+  const before = pending.fiveFamilySnapshot(session);
+  const replay = pending.service.verifyObject(verifyRequest(session));
+  assert.equal(replay.idempotent, true);
+  assert.equal(replay.object.verification_ref_sha256, first.object.verification_ref_sha256);
+  assert.deepEqual(pending.fiveFamilySnapshot(session), before);
+});
+
+test('terminal session access denials win before any committed verify lookup', () => {
+  for (const [state, code] of [['ABORTED', 'session_aborted'], ['FAILED', 'session_failed'],
+    ['UNKNOWN_EFFECT', 'unknown_effect']]) {
+    const h = harness();
+    const session = h.service.issueSession(issueRequest(
+      {idempotency_key: `issue-terminal-${state.toLowerCase()}`})).session;
+    h.service.verifyObject(verifyRequest(session));
+    h.store._syntheticSetSessionState({session_id: session.session_id, state});
+    const lookups = h.access.operation_lookups;
+    denyCode(() => h.service.verifyObject(verifyRequest({...session, version: 2},
+      {expected_session_version: 2})), code);
+    assert.equal(h.access.operation_lookups, lookups);
+  }
 });
 
 test('paired synthetic authority and recovery corpus has zero unauthorized or duplicate effects', () => {
