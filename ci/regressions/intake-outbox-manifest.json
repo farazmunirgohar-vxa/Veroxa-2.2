@@ -1,0 +1,43 @@
+{
+  "baseline_commit": "1ced2c9fce5311ec0f074b48004a4290b82dae1c",
+  "status": "FROZEN_FOR_INDEPENDENT_REVIEW",
+  "files": [
+    {
+      "path": "product-os/intake/index.mjs",
+      "bytes": 21527,
+      "sha256": "d8962af868c491c4c26c4ba8546fe818cb48f5ffb4c6327b89fad1c351dd9ffe"
+    },
+    {
+      "path": "product-os/intake/sqlite-store.mjs",
+      "bytes": 16512,
+      "sha256": "cfbc43d9147af3b3f9cbe6eaf589ddbbbea66dc6b3b7a18ce5c91cbb2956c3f1"
+    },
+    {
+      "path": "product-os/outbox/intake-intent.mjs",
+      "bytes": 1893,
+      "sha256": "4350ccf9f434655fc95451dbdec4c204bf755373b3e79b799a432935e63f81c3"
+    },
+    {
+      "path": "product-os/outbox/intake-reconciler.mjs",
+      "bytes": 2095,
+      "sha256": "436b6faba576ed4698bee95fa5a0a4fdd113fc3854b1cc231f65165aec85d2f6"
+    },
+    {
+      "path": "product-os/outbox/INTAKE-SQLITE.md",
+      "bytes": 7694,
+      "sha256": "51a911e466c8cbbd1155b8ec4a8606a98f4c2412890909021794dd284db47fcb"
+    },
+    {
+      "path": "ci/regressions/intake-outbox-tests.mjs",
+      "bytes": 22150,
+      "sha256": "b02be041b30e7ead41aa0ca1ffd5d44fd028e9383f774e4a89cd302fc7011ab4"
+    },
+    {
+      "path": "ci/regressions/intake-outbox-baseline.json",
+      "bytes": 5184,
+      "sha256": "7bc275f4add58b212ee72b291c62e4a03a3587eb3e9bf692c29c65fb4ebdad8a"
+    }
+  ],
+  "revision": "R2",
+  "r1_manifest_sha256": "edd82705240e268ac8f46b3785cfa2624b461e033856edcae547cab735e9783d"
+}

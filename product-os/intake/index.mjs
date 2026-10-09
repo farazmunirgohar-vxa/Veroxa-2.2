@@ -78,11 +78,11 @@ export function createIntakeService(input) {
     if (typeof store?.[method] !== 'function') deny('component_failure');
   }
 
-  function authority({identityEvidence, tenantId, actor, purpose, now}) {
+  function authority({identityEvidence, tenantId, actor, purpose, now, action = 'storage:write'}) {
     let result;
     try {
       result = deriveAuthority(freeze({identityEvidence, tenant_id: tenantId, actor,
-        purpose, action: 'storage:write', now}));
+        purpose, action, now}));
     } catch { deny('authority_denied'); }
     return validateAuthority(result, {tenantId, actor, purpose, now});
   }
@@ -341,5 +341,36 @@ export function createIntakeService(input) {
     receipt_id: receipt.state === 'COMMITTED' ? validateReceipt(receipt.record).receipt_id : null});
   }
 
-  return freeze({issueSession, verifyObject, acceptSession, recoverSession});
+  // New work needs fresh dependency checks; historical receipt recovery above does not.
+  function authorizeReceiptProcessing(raw) {
+    const request = exactObject(raw, ['identityEvidence', 'tenant_id', 'actor', 'purpose',
+      'session_id', 'now']);
+    requireNow(request.now);
+    const actor = validateActor(request.actor);
+    const grant = authority({identityEvidence: request.identityEvidence, tenantId: request.tenant_id,
+      actor, purpose: request.purpose, now: request.now, action: 'intake:process'});
+    const session = validateSession(store.readSession({session_id: request.session_id}));
+    // Upload expiry does not revoke an already committed receipt.
+    if (session.tenant_id !== request.tenant_id) deny('cross_tenant_reference');
+    if (session.principal_kind !== actor.kind || session.principal_ref_sha256 !== actor.ref_sha256) {
+      deny('principal_mismatch');
+    }
+    if (session.purpose !== request.purpose) deny('wrong_purpose');
+    if (session.state !== 'ACCEPTED') deny('dependency_denied');
+    if (grant.source_ref_sha256 !== session.authority_ref_sha256
+      || grant.authority_version !== session.authority_version) deny('authority_denied');
+    const result = store.reconcileReceipt({session_id: session.session_id});
+    if (result.state !== 'COMMITTED') deny('unknown_effect');
+    const receipt = validatedReturnedReceipt(result.record, session,
+      {...request, expected_session_version: session.version - 1}, actor);
+    const objects = store.readObjects({session_id: session.session_id}).map(validateVerifiedObject);
+    const closure = dependencyClosure(session, objects, request.now);
+    const current = buildReceipt({session: {...session, version: receipt.session_version}, objects,
+      mediaEvidence: closure.media, rightsEvidence: closure.rights, acceptedAt: receipt.accepted_at});
+    if (canonical(current) !== canonical(receipt)) deny('dependency_denied');
+    return receipt;
+  }
+
+  return freeze({issueSession, verifyObject, acceptSession, recoverSession, authorizeReceiptProcessing});
 }
+

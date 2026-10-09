@@ -2,6 +2,9 @@ import {DatabaseSync} from 'node:sqlite';
 import {IntakeDeniedError, canonical, deny, freeze, safeHash, safeId, safeInteger,
   validateSession, validateVerifiedObject} from './schema.mjs';
 import {validateReceipt} from './receipt.mjs';
+import {intakeIntent} from '../outbox/intake-intent.mjs';
+import {buildLogicalEvent, validateLogicalEvent} from '../outbox/event.mjs';
+import {OutboxDeniedError, deny as outboxDeny, exact, snapshot} from '../outbox/schema.mjs';
 
 // Trusted service-side adapter: authorization and live dependency checks remain in
 // createIntakeService. Never expose this handle directly to an untrusted caller.
@@ -12,7 +15,7 @@ export function createSqliteIntakeStore({filename}) {
   function guarded(fn) {
     if (closed) deny('component_failure');
     try { return fn(); } catch (error) {
-      if (error instanceof IntakeDeniedError) throw error;
+      if (error instanceof IntakeDeniedError || error instanceof OutboxDeniedError) throw error;
       deny('component_failure');
     }
   }
@@ -53,6 +56,15 @@ export function createSqliteIntakeStore({filename}) {
         receipt_id TEXT PRIMARY KEY, session_id TEXT NOT NULL UNIQUE
           REFERENCES intake_sessions(session_id),
         record TEXT NOT NULL CHECK(json_valid(record))
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS intake_processing_intents (
+        receipt_id TEXT PRIMARY KEY REFERENCES intake_receipts(receipt_id),
+        record TEXT NOT NULL CHECK(json_valid(record)), event_id TEXT UNIQUE
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS intake_outbox_events (
+        event_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, idempotency_key TEXT NOT NULL,
+        correlation_id TEXT NOT NULL, record TEXT NOT NULL CHECK(json_valid(record)),
+        UNIQUE(tenant_id, idempotency_key), UNIQUE(tenant_id, correlation_id)
       ) STRICT;
       CREATE TABLE IF NOT EXISTS intake_operations (
         key TEXT PRIMARY KEY, payload_digest TEXT NOT NULL,
@@ -97,7 +109,77 @@ export function createSqliteIntakeStore({filename}) {
       session.version, session.state, canonical(session), session.session_id, expectedVersion);
     if (result.changes !== 1) deny('version_mismatch');
   }
+  function processingIntent(tenantId, receiptId) {
+    safeId(tenantId, 'cross_tenant_reference'); safeHash(receiptId, 'malformed_request');
+    const receipt = decode(get('SELECT record FROM intake_receipts WHERE receipt_id = ?', receiptId));
+    if (!receipt || receipt.tenant_id !== tenantId) outboxDeny('receipt_mismatch');
+    const row = get('SELECT record, event_id FROM intake_processing_intents WHERE receipt_id = ?', receiptId);
+    // Old receipts are deliberately visible as legacy, not silently backfilled.
+    if (!row) return freeze({state: 'LEGACY_INTENT_ABSENT', intent: null, event: null});
+    validateReceipt(receipt);
+    const intent = decode(row);
+    const session = sessionById(receipt.session_id);
+    if (!session || session.state !== 'ACCEPTED' || session.version !== receipt.session_version + 1
+      || ['tenant_id', 'principal_kind', 'principal_ref_sha256', 'purpose', 'intent_sha256',
+        'authority_ref_sha256', 'authority_version'].some(key => session[key] !== receipt[key])
+      || canonical(intent) !== canonical(intakeIntent(receipt))) outboxDeny('receipt_mismatch');
+    const event = row.event_id ? decode(get('SELECT record FROM intake_outbox_events WHERE event_id = ?', row.event_id)) : null;
+    if (row.event_id && !event) outboxDeny('unknown_effect');
+    return freeze({state: event ? 'COMMITTED' : 'PENDING', intent, event});
+  }
+  function checkedEvent(raw) {
+    const event = validateLogicalEvent(exact(snapshot(raw), ['event']).event);
+    const status = processingIntent(event.tenant_id, event.receipt_id);
+    if (!status.intent) outboxDeny('commit_required');
+    const {receipt, transaction, request} = status.intent;
+    const expected = buildLogicalEvent({receipt, transaction, request,
+      authority: {principal_kind: receipt.principal_kind, principal_ref_sha256: receipt.principal_ref_sha256,
+        source_ref_sha256: receipt.authority_ref_sha256, authority_version: receipt.authority_version}});
+    if (canonical(expected) !== canonical(event)) outboxDeny('replay_conflict');
+    return {event, status};
+  }
+  // append/reconcile/read compatibility only. No claims, jobs, or external effects.
+  const outboxStore = Object.freeze({
+    appendEvent(raw) {
+      return transaction(() => {
+        const {event, status} = checkedEvent(raw);
+        const prior = decode(get('SELECT record FROM intake_outbox_events WHERE tenant_id = ? AND idempotency_key = ?',
+          event.tenant_id, event.idempotency_key));
+        if (prior) {
+          if (canonical(prior) !== canonical(event)) outboxDeny('replay_conflict');
+          if (status.event?.event_id !== event.event_id) outboxDeny('unknown_effect');
+          return freeze({state: 'COMMITTED', event: prior, idempotent: true});
+        }
+        if (get('SELECT event_id FROM intake_outbox_events WHERE tenant_id = ? AND correlation_id = ?',
+          event.tenant_id, event.correlation_id)) outboxDeny('correlation_conflict');
+        run('INSERT INTO intake_outbox_events VALUES (?, ?, ?, ?, ?)', event.event_id,
+          event.tenant_id, event.idempotency_key, event.correlation_id, canonical(event));
+        run('UPDATE intake_processing_intents SET event_id = ? WHERE receipt_id = ? AND event_id IS NULL',
+          event.event_id, event.receipt_id);
+        return freeze({state: 'COMMITTED', event, idempotent: false});
+      });
+    },
+    reconcileEvent(raw) {
+      return guarded(() => {
+        const {status} = checkedEvent(raw);
+        return freeze({state: status.state, event: status.event});
+      });
+    },
+    readEvent(raw) {
+      return guarded(() => {
+        const row = exact(snapshot(raw), ['tenant_id', 'event_id']);
+        safeId(row.tenant_id, 'cross_tenant_reference'); safeHash(row.event_id, 'cross_tenant_reference');
+        const event = decode(get('SELECT record FROM intake_outbox_events WHERE tenant_id = ? AND event_id = ?',
+          row.tenant_id, row.event_id));
+        return event && validateLogicalEvent(event);
+      });
+    }
+  });
   return Object.freeze({
+    outboxStore,
+    readProcessingIntent({tenant_id, receipt_id}) {
+      return guarded(() => processingIntent(tenant_id, receipt_id));
+    },
     lookupOperation({key, payload_digest}) { return guarded(() => operation(key, payload_digest)); },
     reserveSession({operation_key, payload_digest, session}) {
       return transaction(() => {
@@ -188,6 +270,8 @@ export function createSqliteIntakeStore({filename}) {
         });
         if (get('SELECT receipt_id FROM intake_receipts WHERE receipt_id = ?', checked.receipt_id)) deny('replay_conflict');
         run('INSERT INTO intake_receipts VALUES (?, ?, ?)', checked.receipt_id, checked.session_id, canonical(checked));
+        run('INSERT INTO intake_processing_intents VALUES (?, ?, NULL)', checked.receipt_id,
+          canonical(intakeIntent(checked)));
         updateSession(validateSession({...session, state: 'ACCEPTED', version: session.version + 1}), session.version);
         return recordOperation(operation_key, payload_digest, checked);
       });
@@ -209,3 +293,4 @@ export function createSqliteIntakeStore({filename}) {
     close() { if (!closed) { guarded(() => db.close()); closed = true; } }
   });
 }
+
