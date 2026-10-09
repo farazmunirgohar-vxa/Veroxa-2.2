@@ -1,0 +1,13 @@
+test_changed_missing_extra_files_fail (test_checkpoint.CheckpointTests.test_changed_missing_extra_files_fail) ... ok
+test_exact_deterministic_snapshot_and_clean_restore (test_checkpoint.CheckpointTests.test_exact_deterministic_snapshot_and_clean_restore) ... ok
+test_explicit_nonempty_unique_source_files_required (test_checkpoint.CheckpointTests.test_explicit_nonempty_unique_source_files_required) ... ok
+test_invalid_paths_fail_before_restore_directory_is_created (test_checkpoint.CheckpointTests.test_invalid_paths_fail_before_restore_directory_is_created) ... ok
+test_modified_missing_extra_duplicate_archive_members_fail (test_checkpoint.CheckpointTests.test_modified_missing_extra_duplicate_archive_members_fail) ... ok
+test_never_overwrites_existing_checkpoint_or_destination (test_checkpoint.CheckpointTests.test_never_overwrites_existing_checkpoint_or_destination) ... ok
+test_status_cannot_promote_local_bytes_to_publication (test_checkpoint.CheckpointTests.test_status_cannot_promote_local_bytes_to_publication) ... ok
+test_symlink_input_and_restored_symlink_are_rejected (test_checkpoint.CheckpointTests.test_symlink_input_and_restored_symlink_are_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.076s
+
+OK

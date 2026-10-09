@@ -1,0 +1,43 @@
+{
+  "kind": "FRESH_LOCAL_CANDIDATE_NOT_YET_PUBLISHED",
+  "date": "2026-10-09",
+  "parent": "37a9746d67301c38dabbd9d6ca4ccd1244799d11",
+  "base_tree": "4278a87ef430534816d42a740ad679618b90adfa",
+  "tests": 8,
+  "restored_tests": 8,
+  "archive_sha256": "25a693bd80cfb83b2bed7b713ad04438f09d60c0abd2d99e53a11507179f7b6d",
+  "claims": "Fresh source and fresh tests only. No historical verification claims. Local tests do not establish remote publication or product readiness.",
+  "files": [
+    {
+      "path": "docs/evidence/recovery-checkpoint-20261009/restored-tests.txt",
+      "bytes": 1276,
+      "sha256": "9427f72627075daf0586cafc8ecc99c06cfa435a4a322e939499c1169796193b",
+      "blob": "13aa5d7db0dac76590a1149c35400e573b21a507"
+    },
+    {
+      "path": "docs/evidence/recovery-checkpoint-20261009/tests.txt",
+      "bytes": 1276,
+      "sha256": "617756362ef68ae009e0c4df74ec7c7cc893aad3e8109d01ded437251c33f6e4",
+      "blob": "68663b7a787f1e9fdd8d391f3ba0d5389ad2fcd4"
+    },
+    {
+      "path": "tools/recovery-checkpoint/CHECKPOINT-README.md",
+      "bytes": 3615,
+      "sha256": "19e816aa857431e29ee68f238a84229580dcebbd10ddd8eaf89d9c235a6444c3",
+      "blob": "cec98f01196fcb6d3d9e7e0e072351855cb3792f"
+    },
+    {
+      "path": "tools/recovery-checkpoint/tests/test_checkpoint.py",
+      "bytes": 6246,
+      "sha256": "f4ef7c677af97ed7c8f19df555d686b3c2d4682be63932e61cbb608ef15eefa5",
+      "blob": "d0478538e30606f63417d8d1741001ce1a1bebf5"
+    },
+    {
+      "path": "tools/recovery-checkpoint/tools/checkpoint.py",
+      "bytes": 6644,
+      "sha256": "8cccdf863d44848dd4ce229038d4fd85ae5385fbf4d394eba2f64993bc369e9c",
+      "blob": "13e4d63f0b26fc83888e8c138b31bb2d3c8a7cc0"
+    }
+  ],
+  "excludes_self": true
+}
