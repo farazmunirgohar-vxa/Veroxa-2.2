@@ -1,0 +1,81 @@
+{
+  "repository": "farazmunirgohar-vxa/Veroxa-2.2",
+  "commit": "3590acca4849892fbe6c34b5b83ad1a1be4357c3",
+  "files": [
+    {
+      "path": "product-os/intake/index.mjs",
+      "blob_sha": "e52e60b50715f4236800a91c30e693027711f03f",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/product-os/intake/index.mjs",
+      "role": "unchanged dependency",
+      "sha256": "8d7f8392b94cfd67e96511e0f968352e82342e7be64717cfeba636acd86ecac2"
+    },
+    {
+      "path": "product-os/intake/session.mjs",
+      "blob_sha": "5442bb140e80e4673fd374d6cf4347ad5381c94f",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/product-os/intake/session.mjs",
+      "role": "unchanged dependency",
+      "sha256": "949b1859cf31615195a9c5aa02407468932e854fbf4cd04b8b8bccdd25c146cc"
+    },
+    {
+      "path": "product-os/intake/receipt.mjs",
+      "blob_sha": "5e31d7a3fd276489da12f34f2ca42687eba6ef75",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/product-os/intake/receipt.mjs",
+      "role": "unchanged dependency",
+      "sha256": "8864087c3a2cb3b57bff7d15c141de4395ad967f9298d6563b00d2cd0a597117"
+    },
+    {
+      "path": "product-os/intake/schema.mjs",
+      "blob_sha": "7c3a0d26de57c9a96ba33b845a2ac1b86201e24d",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/product-os/intake/schema.mjs",
+      "role": "unchanged dependency",
+      "sha256": "98f2cc3b436f8a03676ab7ca952fbfc7fc7cae4ea49b57ee5ab2a2b84f067192"
+    },
+    {
+      "path": "product-os/media/schema.mjs",
+      "blob_sha": "5898d1d7bb7805176ef672523a01bda517469231",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/product-os/media/schema.mjs",
+      "role": "unchanged dependency",
+      "sha256": "edf0e9cad04bd7a873f4a336e53899880a32245d49cd7ccabf403029484c4040"
+    },
+    {
+      "path": "product-os/tenant/schema.mjs",
+      "blob_sha": "76f71134fe1a2b5c271a324aa1b6124e096934f3",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/product-os/tenant/schema.mjs",
+      "role": "unchanged dependency",
+      "sha256": "4774975654cf3ce9972e97f799a0a8c38bfe7fc9ae9f174f62c97441b6e9cfca"
+    },
+    {
+      "path": "product-os/rights/schema.mjs",
+      "blob_sha": "5669a60dfc17c52d99b0785611e465de622e400e",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/product-os/rights/schema.mjs",
+      "role": "unchanged dependency",
+      "sha256": "be9fc3b57cef3f2d704daa4ee69f3b823edaf0434ffb90e91ca636c72f5a7db7"
+    },
+    {
+      "path": "product-os/intake/README.md",
+      "blob_sha": "1ff429f69e4c84dc9531679e43b31e5077e53675",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/product-os/intake/README.md",
+      "role": "read-only reference",
+      "sha256": "95f1d2f5bcae8347b4ee51f8fecd41ad8bd7ef9f4151af01e7d544faf443e5a1"
+    },
+    {
+      "path": "ci/regressions/g3-001-tests.mjs",
+      "blob_sha": "aeb718cb8f5d20c2d7bc9800f921bea8a25b09fe",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/ci/regressions/g3-001-tests.mjs",
+      "role": "read-only reference",
+      "sha256": "02b72d093916afd850b3ff443a8ebb83be1f89bbe413a0e505e33fce8e8108e1"
+    },
+    {
+      "path": "docs/contracts/ARCH-INTAKE.md",
+      "blob_sha": "deaac6ba766dcdfe3816b7a641fff920282f653f",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/docs/contracts/ARCH-INTAKE.md",
+      "role": "read-only reference"
+    },
+    {
+      "path": "AGENTS.md",
+      "role": "read-only historical routing reference; newer explicit task authority governs this additive component",
+      "blob_sha": "8ca9af91ee648334b828109102a80c7a1e4c8903",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/blob/3590acca4849892fbe6c34b5b83ad1a1be4357c3/AGENTS.md"
+    }
+  ]
+}
