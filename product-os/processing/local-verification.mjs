@@ -189,6 +189,38 @@ export function createLocalVerificationWorker({filename, originalRoot, intakeSto
     try {checkpoint('after_commit');} catch {fail('unknown_effect');}
     return response;
   }
-  return Object.freeze({enqueue, step,
+  // Read-only fresh observation for trusted decision composition. The decision
+  // service holds the shared SQLite writer lock while calling this method.
+  // Historical result/review are explicitly separated from current eligibility.
+  function readCurrentReview(raw) {
+    const ctx = context(raw);
+    const job = row(ctx);
+    if (!job) fail('job_absent');
+    const result = decode(get('SELECT record FROM local_verification_results WHERE job_id = ?', ctx.id));
+    const review = decode(get('SELECT record FROM local_technical_review_items WHERE job_id = ?', ctx.id));
+    if (!result || !review) fail('review_absent');
+    const {result_id, ...resultBasis} = result;
+    const {review_id, ...reviewBasis} = review;
+    if (digest(resultBasis) !== result_id || digest(reviewBasis) !== review_id
+      || result.job_id !== ctx.id || review.job_id !== ctx.id
+      || result.tenant_id !== ctx.receipt.tenant_id || review.tenant_id !== ctx.receipt.tenant_id
+      || result.receipt_id !== ctx.receipt.receipt_id || review.receipt_id !== ctx.receipt.receipt_id
+      || result.event_id !== ctx.event.event_id || review.event_id !== ctx.event.event_id
+      || review.verification_result_id !== result_id) fail('binding_mismatch');
+    let eligibility;
+    try {
+      const assessed = assess(ctx);
+      if (assessed.state === 'VERIFIED' && canonical(assessed.result) !== canonical(result)) fail('binding_mismatch');
+      eligibility = {state: assessed.state, code: assessed.code};
+      if (assessed.state === 'VERIFIED' && job.state !== 'VERIFIED') {
+        eligibility = {state: 'HOLD', code: 'verification_required'};
+      }
+    } catch (error) {
+      eligibility = {state: 'BLOCKED', code: error instanceof IntakeDeniedError
+        && DENIAL_CODES.includes(error.code) ? error.code : 'verification_unavailable'};
+    }
+    return freeze({job, historical_result: result, historical_review: review, eligibility});
+  }
+  return Object.freeze({enqueue, step, readCurrentReview,
     close() { if (!closed) {media.close(); db.close(); closed = true;} }});
 }

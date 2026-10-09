@@ -1,0 +1,263 @@
+{
+  "base_commit": "fa7babcdc5fd8360ff511b48048c1ffdce760d7e",
+  "base_tree": "38ac3fb9c5dc8623825342c293d612537b2f45a0",
+  "description": "Local durable technical Team decisions and manually invoked synthetic harness; no HTTP/UI, production Team login, content approval or publishing",
+  "runtime": "Node 24; no package installation or network required",
+  "tests": {
+    "command": "node --test --experimental-test-isolation=none ci/regressions/technical-decisions-tests.mjs ci/regressions/local-verification-tests.mjs ci/regressions/intake-outbox-tests.mjs ci/regressions/local-original-tests.mjs ci/regressions/intake-sqlite-tests.mjs",
+    "total": 56,
+    "new": 10,
+    "prior": 46
+  },
+  "demo": {
+    "command": "node scripts/demo-technical-review.mjs <application-owned-synthetic-directory>",
+    "repeat": "Repeat with the same directory to verify exact replay and unchanged two-decision history",
+    "mode": "TRUSTED SYNTHETIC FIXTURE MODE; signature bytes only; retained local SQLite/original for inspection"
+  },
+  "changed_files": [
+    {
+      "path": "ci/regressions/technical-decisions-tests.mjs",
+      "bytes": 12560,
+      "sha256": "12fe1b44440bfef80f7a1b3aeab7067fa76b6cb3d0731622dee199117f2827fc",
+      "git_blob_sha1": "4919b8dfa27025648b550aba8c045d5c22a4a28e"
+    },
+    {
+      "path": "product-os/processing/TECHNICAL-DECISIONS.md",
+      "bytes": 8678,
+      "sha256": "e615ffe86a1152bb00c9ea8e7e7e0af947277c6f6973d64638ac74507fe2a070",
+      "git_blob_sha1": "3a5d48cd31b919f39a59f5ab2f55d73d37cd73b5"
+    },
+    {
+      "path": "product-os/processing/local-verification.mjs",
+      "bytes": 12794,
+      "sha256": "eaff3c8543000df107ba95da0f24c15382a337f473336106d50cd4acb52d15bd",
+      "git_blob_sha1": "0d02198f6f9f0f3970272da88067c822280644d1"
+    },
+    {
+      "path": "product-os/processing/synthetic-review-demo.mjs",
+      "bytes": 8235,
+      "sha256": "35f064985de208ce7995d760d7453fa101d6da626654b138837d80271d3c81ba",
+      "git_blob_sha1": "ec56bf8847962c6d97a6e86941c9268e955b4edb"
+    },
+    {
+      "path": "product-os/processing/technical-decisions.mjs",
+      "bytes": 12890,
+      "sha256": "c3456db3054428fa529ed18446023d46d2898bce286b8ebac91a7e1220e34b02",
+      "git_blob_sha1": "8620c8edfff3a6fb29d353b2d9d7fb758bcb0aa2"
+    },
+    {
+      "path": "scripts/demo-technical-review.mjs",
+      "bytes": 1727,
+      "sha256": "23c6511ed23de0df780725fdf17261316eb4f61c88e617a49baa7c4c1ab1d327",
+      "git_blob_sha1": "77fc7cb9df37ac34d4bb89e3d65c0e278ed707e7"
+    }
+  ],
+  "inherited_source_files": [
+    {
+      "path": "ci/regressions/intake-outbox-tests.mjs",
+      "git_blob_sha1": "dd138257ee000f05ffeb338a54bd2750257b4b11"
+    },
+    {
+      "path": "ci/regressions/intake-sqlite-tests.mjs",
+      "git_blob_sha1": "6ebe4473f48e9d44595eaf8ad17550c4014eea82"
+    },
+    {
+      "path": "ci/regressions/local-original-tests.mjs",
+      "git_blob_sha1": "abbb991a8a6962871840fc3728454f0e11a8cebd"
+    },
+    {
+      "path": "ci/regressions/local-verification-tests.mjs",
+      "git_blob_sha1": "84d38cd643a075152930319d226447484fd90be8"
+    },
+    {
+      "path": "package.json",
+      "git_blob_sha1": "88fb1b8005c99cfd848285aa02d0690781c272d1"
+    },
+    {
+      "path": "product-os/identity/README.md",
+      "git_blob_sha1": "889ca20080ad5ad441332856175b20a450bfb85a"
+    },
+    {
+      "path": "product-os/identity/authority.mjs",
+      "git_blob_sha1": "ed42b916493f33a656308d28f3eedd7aed306d02"
+    },
+    {
+      "path": "product-os/identity/index.mjs",
+      "git_blob_sha1": "d51a2544725115efdfbe2589c721830087af0dfd"
+    },
+    {
+      "path": "product-os/identity/schema.mjs",
+      "git_blob_sha1": "ae99548c0639e3ec333dc175f68e32b22a32c2d3"
+    },
+    {
+      "path": "product-os/intake/README.md",
+      "git_blob_sha1": "1ff429f69e4c84dc9531679e43b31e5077e53675"
+    },
+    {
+      "path": "product-os/intake/SQLITE.md",
+      "git_blob_sha1": "7b031ed90859bcc6dea94ef836472dd6e424b5b9"
+    },
+    {
+      "path": "product-os/intake/index.mjs",
+      "git_blob_sha1": "86a41116efad0bb8f302723ec33af6513497a677"
+    },
+    {
+      "path": "product-os/intake/receipt.mjs",
+      "git_blob_sha1": "5e31d7a3fd276489da12f34f2ca42687eba6ef75"
+    },
+    {
+      "path": "product-os/intake/schema.mjs",
+      "git_blob_sha1": "7c3a0d26de57c9a96ba33b845a2ac1b86201e24d"
+    },
+    {
+      "path": "product-os/intake/session.mjs",
+      "git_blob_sha1": "5442bb140e80e4673fd374d6cf4347ad5381c94f"
+    },
+    {
+      "path": "product-os/intake/sqlite-store.mjs",
+      "git_blob_sha1": "4236907f515f3c7942f022e6432c0cbfb3a93209"
+    },
+    {
+      "path": "product-os/media/LOCAL-ORIGINALS.md",
+      "git_blob_sha1": "fba567dd514448215669b9d164484c41242b8f60"
+    },
+    {
+      "path": "product-os/media/README.md",
+      "git_blob_sha1": "df895735ae41cb1427edb338d80db10c4ecd96f6"
+    },
+    {
+      "path": "product-os/media/index.mjs",
+      "git_blob_sha1": "7885332c0f0fce9894ccbfc4d96343f9f6acb623"
+    },
+    {
+      "path": "product-os/media/lineage.mjs",
+      "git_blob_sha1": "a70dd76eaf990a4375156d632784a66db6a7e93e"
+    },
+    {
+      "path": "product-os/media/local-original-store.mjs",
+      "git_blob_sha1": "8788e8229948f2657985f34fb88da5f013672c7a"
+    },
+    {
+      "path": "product-os/media/manifest.mjs",
+      "git_blob_sha1": "97fc9879c8a744ddd7cb761d2b8cf4f04465be6f"
+    },
+    {
+      "path": "product-os/media/schema.mjs",
+      "git_blob_sha1": "5898d1d7bb7805176ef672523a01bda517469231"
+    },
+    {
+      "path": "product-os/outbox/INTAKE-SQLITE.md",
+      "git_blob_sha1": "6acc916283e92daecfce89a4cae44da88d304353"
+    },
+    {
+      "path": "product-os/outbox/README.md",
+      "git_blob_sha1": "3a4da941c685395e37425e1d9be72791bc1ee078"
+    },
+    {
+      "path": "product-os/outbox/event.mjs",
+      "git_blob_sha1": "7e5a6154a889cc9f4a3761689a6596ff7e25cc7f"
+    },
+    {
+      "path": "product-os/outbox/index.mjs",
+      "git_blob_sha1": "77047013108407da6f629ed39348e10cec7c43af"
+    },
+    {
+      "path": "product-os/outbox/intake-intent.mjs",
+      "git_blob_sha1": "e71daae94baf4bea9ab40021a1586c854ac35f60"
+    },
+    {
+      "path": "product-os/outbox/intake-reconciler.mjs",
+      "git_blob_sha1": "9c2b1255fc91ae971bc4f732c0b61881aa031014"
+    },
+    {
+      "path": "product-os/outbox/outbox.mjs",
+      "git_blob_sha1": "6133f687fefcc3071a610e31e298a719527d3310"
+    },
+    {
+      "path": "product-os/outbox/schema.mjs",
+      "git_blob_sha1": "0d48f49444fdfef1a4a719c555f7c9947cec6f84"
+    },
+    {
+      "path": "product-os/processing/LOCAL-VERIFICATION.md",
+      "git_blob_sha1": "ccd044cecee4e6ce0306ba04fa7bf138cdc7df9d"
+    },
+    {
+      "path": "product-os/rights/README.md",
+      "git_blob_sha1": "6c26beaff3a052ae4fcebd8d7f128838fe1183c0"
+    },
+    {
+      "path": "product-os/rights/authority.mjs",
+      "git_blob_sha1": "7eb1607cdceaa7875d1cea9d4c1c6eeded188a07"
+    },
+    {
+      "path": "product-os/rights/eligibility.mjs",
+      "git_blob_sha1": "c41d5690569aa7357c5669c731eb941080c1ae7a"
+    },
+    {
+      "path": "product-os/rights/index.mjs",
+      "git_blob_sha1": "f5a44b5e006a0e3fc2ae9e6994160b285ad737d9"
+    },
+    {
+      "path": "product-os/rights/schema.mjs",
+      "git_blob_sha1": "5669a60dfc17c52d99b0785611e465de622e400e"
+    },
+    {
+      "path": "product-os/tenant/README.md",
+      "git_blob_sha1": "794be566de075e360eb06b947895e96e536af22d"
+    },
+    {
+      "path": "product-os/tenant/api-guard.mjs",
+      "git_blob_sha1": "facab6f1cfe37a8fe03ca0e5053a42cff46399e6"
+    },
+    {
+      "path": "product-os/tenant/authority.mjs",
+      "git_blob_sha1": "30340a1e6dadf6131058c1d424f74f772692e825"
+    },
+    {
+      "path": "product-os/tenant/index.mjs",
+      "git_blob_sha1": "fd1c230a33a2314d0a340c20d055cd6b3f3acb21"
+    },
+    {
+      "path": "product-os/tenant/postgres-resolvers.mjs",
+      "git_blob_sha1": "db44bac2c0d69482f8d717c5eb5a8f185abe39ff"
+    },
+    {
+      "path": "product-os/tenant/schema.mjs",
+      "git_blob_sha1": "76f71134fe1a2b5c271a324aa1b6124e096934f3"
+    },
+    {
+      "path": "product-os/truth/README.md",
+      "git_blob_sha1": "3c67c0ed25647b71598f575e8965aae7cb9d6e57"
+    },
+    {
+      "path": "product-os/truth/api-guard.mjs",
+      "git_blob_sha1": "0103794b3a82c68256f485e2031bd44969256bb7"
+    },
+    {
+      "path": "product-os/truth/authority.mjs",
+      "git_blob_sha1": "f2266e97e7641126fdccdeb22d0b3710e73895ed"
+    },
+    {
+      "path": "product-os/truth/claims.mjs",
+      "git_blob_sha1": "6432a88eedd59b7f6a3864976d25b761a941f4d8"
+    },
+    {
+      "path": "product-os/truth/index.mjs",
+      "git_blob_sha1": "e8045825a427aeef387f7766b67723f3762c2696"
+    },
+    {
+      "path": "product-os/truth/postgres-resolvers.mjs",
+      "git_blob_sha1": "d0f90564392a2523432bb9c4fc3cfc2a546cd5e3"
+    },
+    {
+      "path": "product-os/truth/schema.mjs",
+      "git_blob_sha1": "5e99ec9ace1d8a0e66ade54f4ddcfc4c047900e2"
+    }
+  ],
+  "limits": [
+    "Ordinary local file/SQLite tests with synthetic identities",
+    "No crash/power-loss or distributed durability acceptance",
+    "Synthetic server-owned Team resolver and owner processing eligibility bridge",
+    "No real Team login, HTTP/UI, background runner, content review, marketing generation or platform publication"
+  ]
+}
