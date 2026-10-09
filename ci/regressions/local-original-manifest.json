@@ -1,0 +1,52 @@
+{
+  "schema": "veroxa.ordinary-component-manifest/v1",
+  "base_commit": "8bec836e557d4c38296811d772f105448422d439",
+  "status": "FROZEN_AWAITING_INDEPENDENT_REVIEW",
+  "admitted_new_paths": [
+    "product-os/media/local-original-store.mjs",
+    "product-os/media/LOCAL-ORIGINALS.md",
+    "ci/regressions/local-original-tests.mjs",
+    "ci/regressions/local-original-baseline.json",
+    "ci/regressions/local-original-manifest.json"
+  ],
+  "modified_baseline_paths": [],
+  "files": [
+    {
+      "path": "product-os/media/local-original-store.mjs",
+      "sha256": "5364d20783fb21f60bccb6a9e73c1e4b63c91c82cbc117c78666ab432e7d7a47",
+      "git_blob_sha1": "8788e8229948f2657985f34fb88da5f013672c7a",
+      "bytes": 10618
+    },
+    {
+      "path": "product-os/media/LOCAL-ORIGINALS.md",
+      "sha256": "738bd90fdf7adad2dd8798ae98247c293eb53b852220d066700a6c3088f98629",
+      "git_blob_sha1": "fba567dd514448215669b9d164484c41242b8f60",
+      "bytes": 8130
+    },
+    {
+      "path": "ci/regressions/local-original-tests.mjs",
+      "sha256": "c5a74cce1463d92c1c06d1d9d0fb6be77616ca37a620d21eb44d50486db4531f",
+      "git_blob_sha1": "abbb991a8a6962871840fc3728454f0e11a8cebd",
+      "bytes": 14912
+    },
+    {
+      "path": "ci/regressions/local-original-baseline.json",
+      "sha256": "db39542b2a5349bffd6ba3f6ff6c977c2f51eeff508a5e42f0dcef9678f696e9",
+      "git_blob_sha1": "f5eccb7d95f3fef141fea43c3b9a267911099163",
+      "bytes": 6207
+    }
+  ],
+  "self_hash_policy": "Manifest excludes its own digest; parent records its digest separately.",
+  "verification": {
+    "command": "node --test --test-isolation=none ci/regressions/local-original-tests.mjs ci/regressions/intake-sqlite-tests.mjs",
+    "tests": 25,
+    "pass": 25,
+    "new_tests": 14,
+    "unchanged_sqlite_tests": 11,
+    "node": "v24.19.0",
+    "sqlite": "3.53.3",
+    "platform": "linux x64",
+    "proof_scope": "ordinary in-process local component tests; no crash or power-loss proof"
+  },
+  "historical_status": "No A2 hold or archived acceptance changed. No formal G3 acceptance."
+}
