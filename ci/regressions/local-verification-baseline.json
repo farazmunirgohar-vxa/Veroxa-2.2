@@ -1,0 +1,246 @@
+{
+  "base_commit": "7ff928f746dd5be8c7e5dcd3556fdb1ca64640de",
+  "scope": "40 parent-verified intake dependency/test files; not a full repository checkout",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 4213,
+      "sha256": "4ba91afeec9b4f56f51f9532bb77377d2a14d704ef03171c6a09bfac763aa7a8",
+      "git_blob_sha1": "8ca9af91ee648334b828109102a80c7a1e4c8903"
+    },
+    {
+      "path": "ci/regressions/intake-outbox-baseline.json",
+      "bytes": 5184,
+      "sha256": "7bc275f4add58b212ee72b291c62e4a03a3587eb3e9bf692c29c65fb4ebdad8a",
+      "git_blob_sha1": "f58ef3ff2fe602f04517f02bdad5288fcf395415"
+    },
+    {
+      "path": "ci/regressions/intake-outbox-manifest.json",
+      "bytes": 1439,
+      "sha256": "e9a78005dbe80de7a1508b01356419e65e0385e5f18a5126e27957bef1b073df",
+      "git_blob_sha1": "b4e3d4b9f808f3acc82308c351e1732ef98cee26"
+    },
+    {
+      "path": "ci/regressions/intake-outbox-tests.mjs",
+      "bytes": 22150,
+      "sha256": "b02be041b30e7ead41aa0ca1ffd5d44fd028e9383f774e4a89cd302fc7011ab4",
+      "git_blob_sha1": "dd138257ee000f05ffeb338a54bd2750257b4b11"
+    },
+    {
+      "path": "ci/regressions/intake-sqlite-tests.mjs",
+      "bytes": 18555,
+      "sha256": "8929243e201b8a8097925f322913cb298b484a7856ed93d0edd54965ac3adbb2",
+      "git_blob_sha1": "6ebe4473f48e9d44595eaf8ad17550c4014eea82"
+    },
+    {
+      "path": "ci/regressions/local-original-tests.mjs",
+      "bytes": 14912,
+      "sha256": "c5a74cce1463d92c1c06d1d9d0fb6be77616ca37a620d21eb44d50486db4531f",
+      "git_blob_sha1": "abbb991a8a6962871840fc3728454f0e11a8cebd"
+    },
+    {
+      "path": "package.json",
+      "bytes": 1764,
+      "sha256": "07e2fc1345489e95df22f1681cace87f190f199cdcc17093c4d910959a11c524",
+      "git_blob_sha1": "88fb1b8005c99cfd848285aa02d0690781c272d1"
+    },
+    {
+      "path": "product-os/intake/README.md",
+      "bytes": 674,
+      "sha256": "95f1d2f5bcae8347b4ee51f8fecd41ad8bd7ef9f4151af01e7d544faf443e5a1",
+      "git_blob_sha1": "1ff429f69e4c84dc9531679e43b31e5077e53675"
+    },
+    {
+      "path": "product-os/intake/SQLITE.md",
+      "bytes": 5201,
+      "sha256": "98ff58a3fa0e05fa60518897d9195c54d7b01d5bd5526e66e9e65702a491b21d",
+      "git_blob_sha1": "7b031ed90859bcc6dea94ef836472dd6e424b5b9"
+    },
+    {
+      "path": "product-os/intake/index.mjs",
+      "bytes": 21527,
+      "sha256": "d8962af868c491c4c26c4ba8546fe818cb48f5ffb4c6327b89fad1c351dd9ffe",
+      "git_blob_sha1": "b9737c2199d549ea3ca04d2a5dc6ac60ed01e6eb"
+    },
+    {
+      "path": "product-os/intake/receipt.mjs",
+      "bytes": 4923,
+      "sha256": "8864087c3a2cb3b57bff7d15c141de4395ad967f9298d6563b00d2cd0a597117",
+      "git_blob_sha1": "5e31d7a3fd276489da12f34f2ca42687eba6ef75"
+    },
+    {
+      "path": "product-os/intake/schema.mjs",
+      "bytes": 10863,
+      "sha256": "98f2cc3b436f8a03676ab7ca952fbfc7fc7cae4ea49b57ee5ab2a2b84f067192",
+      "git_blob_sha1": "7c3a0d26de57c9a96ba33b845a2ac1b86201e24d"
+    },
+    {
+      "path": "product-os/intake/session.mjs",
+      "bytes": 5878,
+      "sha256": "949b1859cf31615195a9c5aa02407468932e854fbf4cd04b8b8bccdd25c146cc",
+      "git_blob_sha1": "5442bb140e80e4673fd374d6cf4347ad5381c94f"
+    },
+    {
+      "path": "product-os/intake/sqlite-store.mjs",
+      "bytes": 16512,
+      "sha256": "cfbc43d9147af3b3f9cbe6eaf589ddbbbea66dc6b3b7a18ce5c91cbb2956c3f1",
+      "git_blob_sha1": "4236907f515f3c7942f022e6432c0cbfb3a93209"
+    },
+    {
+      "path": "product-os/media/LOCAL-ORIGINALS.md",
+      "bytes": 8130,
+      "sha256": "738bd90fdf7adad2dd8798ae98247c293eb53b852220d066700a6c3088f98629",
+      "git_blob_sha1": "fba567dd514448215669b9d164484c41242b8f60"
+    },
+    {
+      "path": "product-os/media/README.md",
+      "bytes": 1170,
+      "sha256": "1b1d2cce8fdeeea1790e464446270fde8ad99ae1d84e4bfd9f7c3bbc4143c058",
+      "git_blob_sha1": "df895735ae41cb1427edb338d80db10c4ecd96f6"
+    },
+    {
+      "path": "product-os/media/index.mjs",
+      "bytes": 11021,
+      "sha256": "a418b640f165e3c6959e001db5a3d6d96c76711180137d94659976d502e2105c",
+      "git_blob_sha1": "7885332c0f0fce9894ccbfc4d96343f9f6acb623"
+    },
+    {
+      "path": "product-os/media/lineage.mjs",
+      "bytes": 2293,
+      "sha256": "f909f6fa662f18d404e8c321a6d34541f59cea2913af86edcfb21dbc3d3ba843",
+      "git_blob_sha1": "a70dd76eaf990a4375156d632784a66db6a7e93e"
+    },
+    {
+      "path": "product-os/media/local-original-store.mjs",
+      "bytes": 10618,
+      "sha256": "5364d20783fb21f60bccb6a9e73c1e4b63c91c82cbc117c78666ab432e7d7a47",
+      "git_blob_sha1": "8788e8229948f2657985f34fb88da5f013672c7a"
+    },
+    {
+      "path": "product-os/media/manifest.mjs",
+      "bytes": 5038,
+      "sha256": "023532b702d6b59ffc90ca3334ab085cd5cac3a0b99918d6ca76a86b19e87508",
+      "git_blob_sha1": "97fc9879c8a744ddd7cb761d2b8cf4f04465be6f"
+    },
+    {
+      "path": "product-os/media/schema.mjs",
+      "bytes": 16674,
+      "sha256": "edf0e9cad04bd7a873f4a336e53899880a32245d49cd7ccabf403029484c4040",
+      "git_blob_sha1": "5898d1d7bb7805176ef672523a01bda517469231"
+    },
+    {
+      "path": "product-os/outbox/INTAKE-SQLITE.md",
+      "bytes": 7694,
+      "sha256": "51a911e466c8cbbd1155b8ec4a8606a98f4c2412890909021794dd284db47fcb",
+      "git_blob_sha1": "6acc916283e92daecfce89a4cae44da88d304353"
+    },
+    {
+      "path": "product-os/outbox/README.md",
+      "bytes": 1544,
+      "sha256": "abaf70ae4c6ec131a04b980c1e52fe7a9ed7f4e38cfc2354ff53b7f9ff2c76d4",
+      "git_blob_sha1": "3a4da941c685395e37425e1d9be72791bc1ee078"
+    },
+    {
+      "path": "product-os/outbox/event.mjs",
+      "bytes": 4482,
+      "sha256": "ce7d57bd196fcf67cf51e685cb114e8d66330d02ff33507634a15295e122ca11",
+      "git_blob_sha1": "7e5a6154a889cc9f4a3761689a6596ff7e25cc7f"
+    },
+    {
+      "path": "product-os/outbox/index.mjs",
+      "bytes": 5180,
+      "sha256": "3a408c9cb065bcef3f9da0b0f5b149e61b48f75a47ee76e368dcd355c8c25cd4",
+      "git_blob_sha1": "77047013108407da6f629ed39348e10cec7c43af"
+    },
+    {
+      "path": "product-os/outbox/intake-intent.mjs",
+      "bytes": 1893,
+      "sha256": "4350ccf9f434655fc95451dbdec4c204bf755373b3e79b799a432935e63f81c3",
+      "git_blob_sha1": "e71daae94baf4bea9ab40021a1586c854ac35f60"
+    },
+    {
+      "path": "product-os/outbox/intake-reconciler.mjs",
+      "bytes": 2095,
+      "sha256": "436b6faba576ed4698bee95fa5a0a4fdd113fc3854b1cc231f65165aec85d2f6",
+      "git_blob_sha1": "9c2b1255fc91ae971bc4f732c0b61881aa031014"
+    },
+    {
+      "path": "product-os/outbox/outbox.mjs",
+      "bytes": 10058,
+      "sha256": "46545aac237d4c58224af06ac74bd012a925483fdc34667becc7ea9b7f91c61b",
+      "git_blob_sha1": "6133f687fefcc3071a610e31e298a719527d3310"
+    },
+    {
+      "path": "product-os/outbox/schema.mjs",
+      "bytes": 11556,
+      "sha256": "0cf46ddbd8c4d3b5f1f794ce93d6f80169a30fe7c60b952a0a95e126729992e4",
+      "git_blob_sha1": "0d48f49444fdfef1a4a719c555f7c9947cec6f84"
+    },
+    {
+      "path": "product-os/rights/README.md",
+      "bytes": 1625,
+      "sha256": "ed7ed21601f2a8959500d2f0f336d57bcb4b486058aaa5de237cc5e2f76a4005",
+      "git_blob_sha1": "6c26beaff3a052ae4fcebd8d7f128838fe1183c0"
+    },
+    {
+      "path": "product-os/rights/authority.mjs",
+      "bytes": 6129,
+      "sha256": "68f312333bd0aa142984714a378a57b1702dd550abc4bd43f7855b6199f177f4",
+      "git_blob_sha1": "7eb1607cdceaa7875d1cea9d4c1c6eeded188a07"
+    },
+    {
+      "path": "product-os/rights/eligibility.mjs",
+      "bytes": 4675,
+      "sha256": "9328bfc6e461dc4cb43cdde12730ccbad43732ea5ba7becd9b2518c6649da218",
+      "git_blob_sha1": "c41d5690569aa7357c5669c731eb941080c1ae7a"
+    },
+    {
+      "path": "product-os/rights/index.mjs",
+      "bytes": 598,
+      "sha256": "bc998ed53709a52acafd41a8fa864c89113de70677c98db19722a87f3cad9dc3",
+      "git_blob_sha1": "f5a44b5e006a0e3fc2ae9e6994160b285ad737d9"
+    },
+    {
+      "path": "product-os/rights/schema.mjs",
+      "bytes": 11696,
+      "sha256": "be9fc3b57cef3f2d704daa4ee69f3b823edaf0434ffb90e91ca636c72f5a7db7",
+      "git_blob_sha1": "5669a60dfc17c52d99b0785611e465de622e400e"
+    },
+    {
+      "path": "product-os/tenant/README.md",
+      "bytes": 1906,
+      "sha256": "1d5046d156b6a71882fd1eb44388e4498390c4369a96e19ae07f197f23d027bd",
+      "git_blob_sha1": "794be566de075e360eb06b947895e96e536af22d"
+    },
+    {
+      "path": "product-os/tenant/api-guard.mjs",
+      "bytes": 6660,
+      "sha256": "ebc6a01063b1ccbc61336a9698e255c8c611d0a149c08f0984b745e477b02d80",
+      "git_blob_sha1": "facab6f1cfe37a8fe03ca0e5053a42cff46399e6"
+    },
+    {
+      "path": "product-os/tenant/authority.mjs",
+      "bytes": 6888,
+      "sha256": "6471b4045d9fc6bb4b7e01079aa636503379e6e4fa25f89c0633a7bd6f3ab1cc",
+      "git_blob_sha1": "30340a1e6dadf6131058c1d424f74f772692e825"
+    },
+    {
+      "path": "product-os/tenant/index.mjs",
+      "bytes": 274,
+      "sha256": "8d9787ea78ad2a32a2a6e680f41bcbec2fba8c7b009c0b314b59f30b4cecd05c",
+      "git_blob_sha1": "fd1c230a33a2314d0a340c20d055cd6b3f3acb21"
+    },
+    {
+      "path": "product-os/tenant/postgres-resolvers.mjs",
+      "bytes": 9294,
+      "sha256": "ac91c5afa78d835ffb9cc028940ef1fa2dab622ff74dd552e7fab302e7971280",
+      "git_blob_sha1": "db44bac2c0d69482f8d717c5eb5a8f185abe39ff"
+    },
+    {
+      "path": "product-os/tenant/schema.mjs",
+      "bytes": 6604,
+      "sha256": "4774975654cf3ce9972e97f799a0a8c38bfe7fc9ae9f174f62c97441b6e9cfca",
+      "git_blob_sha1": "76f71134fe1a2b5c271a324aa1b6124e096934f3"
+    }
+  ]
+}

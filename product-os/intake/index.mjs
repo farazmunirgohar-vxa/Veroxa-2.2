@@ -342,7 +342,7 @@ export function createIntakeService(input) {
   }
 
   // New work needs fresh dependency checks; historical receipt recovery above does not.
-  function authorizeReceiptProcessing(raw) {
+  function authorizeReceiptAccess(raw) {
     const request = exactObject(raw, ['identityEvidence', 'tenant_id', 'actor', 'purpose',
       'session_id', 'now']);
     requireNow(request.now);
@@ -363,14 +363,35 @@ export function createIntakeService(input) {
     if (result.state !== 'COMMITTED') deny('unknown_effect');
     const receipt = validatedReturnedReceipt(result.record, session,
       {...request, expected_session_version: session.version - 1}, actor);
-    const objects = store.readObjects({session_id: session.session_id}).map(validateVerifiedObject);
-    const closure = dependencyClosure(session, objects, request.now);
-    const current = buildReceipt({session: {...session, version: receipt.session_version}, objects,
-      mediaEvidence: closure.media, rightsEvidence: closure.rights, acceptedAt: receipt.accepted_at});
-    if (canonical(current) !== canonical(receipt)) deny('dependency_denied');
     return receipt;
   }
 
-  return freeze({issueSession, verifyObject, acceptSession, recoverSession, authorizeReceiptProcessing});
+  // Read-only fresh assessment: changed but eligible rights require human reconciliation;
+  // rejected/expired rights still throw dependency_denied, never become eligibility.
+  function assessReceiptProcessing(raw) {
+    const request = snapshot(raw);
+    const receipt = authorizeReceiptAccess(request);
+    const session = validateSession(store.readSession({session_id: request.session_id}));
+    const objects = store.readObjects({session_id: session.session_id}).map(validateVerifiedObject);
+    const closure = dependencyClosure(session, objects, request.now);
+    if (closure.rights.some((rights, index) =>
+      rights.ledger_revision !== receipt.object_records[index].rights_ledger_revision
+      || rights.authority_ref_sha256 !== receipt.object_records[index].rights_authority_ref_sha256)) {
+      return freeze({decision: 'rights_changed', receipt: null});
+    }
+    const current = buildReceipt({session: {...session, version: receipt.session_version}, objects,
+      mediaEvidence: closure.media, rightsEvidence: closure.rights, acceptedAt: receipt.accepted_at});
+    if (canonical(current) !== canonical(receipt)) deny('dependency_denied');
+    return freeze({decision: 'eligible', receipt});
+  }
+
+  function authorizeReceiptProcessing(raw) {
+    const assessed = assessReceiptProcessing(raw);
+    if (assessed.decision !== 'eligible') deny('dependency_denied');
+    return assessed.receipt;
+  }
+
+  return freeze({issueSession, verifyObject, acceptSession, recoverSession, authorizeReceiptAccess,
+    assessReceiptProcessing, authorizeReceiptProcessing});
 }
 

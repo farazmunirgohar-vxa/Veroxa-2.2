@@ -1,0 +1,43 @@
+{
+  "base_commit": "7ff928f746dd5be8c7e5dcd3556fdb1ca64640de",
+  "description": "Ordinary local byte verification and technical review; no formal gate or distributed/crash acceptance",
+  "tests": {
+    "command": "node --test ci/regressions/local-verification-tests.mjs ci/regressions/intake-outbox-tests.mjs ci/regressions/local-original-tests.mjs ci/regressions/intake-sqlite-tests.mjs",
+    "total": 46,
+    "passed": 46,
+    "new": 10,
+    "prior": 36
+  },
+  "files": [
+    {
+      "path": "ci/regressions/local-verification-baseline.json",
+      "bytes": 9472,
+      "sha256": "99e4b4f2ce3aae5362c59967278bc8eda7afcf5d2230085be11adc053a59d427",
+      "git_blob_sha1": "9a01d1b6e3c407837ad6a794b12d22ced8bbb5e0"
+    },
+    {
+      "path": "ci/regressions/local-verification-tests.mjs",
+      "bytes": 17404,
+      "sha256": "4d12dffb2193636f146a6231b81d436de0c9a3b6fcd300a5c03f5aa48f14dfb5",
+      "git_blob_sha1": "84d38cd643a075152930319d226447484fd90be8"
+    },
+    {
+      "path": "product-os/intake/index.mjs",
+      "bytes": 22537,
+      "sha256": "72329357633252fa1bda9282ed229f8139c2555608cee6894f1f6fa37ddcd00a",
+      "git_blob_sha1": "86a41116efad0bb8f302723ec33af6513497a677"
+    },
+    {
+      "path": "product-os/processing/LOCAL-VERIFICATION.md",
+      "bytes": 6111,
+      "sha256": "483cc8d3ed8464b2f3637360d1ff4cc1c1665e96e90ef0c70412fac7e1ae5ff6",
+      "git_blob_sha1": "ccd044cecee4e6ce0306ba04fa7bf138cdc7df9d"
+    },
+    {
+      "path": "product-os/processing/local-verification.mjs",
+      "bytes": 10845,
+      "sha256": "956da41ca0a96998f92521dc2c944c8af6c05782bda32007a2ebbe4ecc5bbf91",
+      "git_blob_sha1": "9b1bd8c47fd34db3a658403311983aed93a32fb0"
+    }
+  ]
+}
