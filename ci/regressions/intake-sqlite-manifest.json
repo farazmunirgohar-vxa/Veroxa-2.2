@@ -1,0 +1,33 @@
+{
+  "schema": "veroxa.intake-sqlite.component-proof/v1",
+  "baseline_commit": "3590acca4849892fbe6c34b5b83ad1a1be4357c3",
+  "runtime": "Node v24.19.0",
+  "command": "node ci/regressions/intake-sqlite-tests.mjs",
+  "tests": {
+    "passed": 11,
+    "failed": 0
+  },
+  "scope": "Ordinary local synthetic SQLite intake-record tests; no archive runner, formal gate acceptance, media-byte durability, external effects, crash or power-loss proof.",
+  "files": [
+    {
+      "path": "product-os/intake/sqlite-store.mjs",
+      "sha256": "de26bf57159d1daf729fd7ffabdc97409defbd55cc7a97f0927566a061ed6b14",
+      "bytes": 11399
+    },
+    {
+      "path": "ci/regressions/intake-sqlite-tests.mjs",
+      "sha256": "8929243e201b8a8097925f322913cb298b484a7856ed93d0edd54965ac3adbb2",
+      "bytes": 18555
+    },
+    {
+      "path": "product-os/intake/SQLITE.md",
+      "sha256": "98ff58a3fa0e05fa60518897d9195c54d7b01d5bd5526e66e9e65702a491b21d",
+      "bytes": 5201
+    },
+    {
+      "path": "ci/regressions/intake-sqlite-baseline.json",
+      "sha256": "2c11acafb4f29287419a70e9ece3f381b770d01e3326fae59d0c206763a8f2f0",
+      "bytes": 4217
+    }
+  ]
+}
