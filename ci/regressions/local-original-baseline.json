@@ -1,0 +1,163 @@
+{
+  "repository": "farazmunirgohar-vxa/Veroxa-2.2",
+  "base_commit": "8bec836e557d4c38296811d772f105448422d439",
+  "source": "Fresh GitHub connector reads pinned to exact commit, Git blob SHA-1 recomputed",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "git_blob_sha1": "8ca9af91ee648334b828109102a80c7a1e4c8903",
+      "sha256": "4ba91afeec9b4f56f51f9532bb77377d2a14d704ef03171c6a09bfac763aa7a8",
+      "bytes": 4213
+    },
+    {
+      "path": "ci/regressions/intake-sqlite-tests.mjs",
+      "git_blob_sha1": "6ebe4473f48e9d44595eaf8ad17550c4014eea82",
+      "sha256": "8929243e201b8a8097925f322913cb298b484a7856ed93d0edd54965ac3adbb2",
+      "bytes": 18555
+    },
+    {
+      "path": "package.json",
+      "git_blob_sha1": "88fb1b8005c99cfd848285aa02d0690781c272d1",
+      "sha256": "07e2fc1345489e95df22f1681cace87f190f199cdcc17093c4d910959a11c524",
+      "bytes": 1764
+    },
+    {
+      "path": "product-os/intake/README.md",
+      "git_blob_sha1": "1ff429f69e4c84dc9531679e43b31e5077e53675",
+      "sha256": "95f1d2f5bcae8347b4ee51f8fecd41ad8bd7ef9f4151af01e7d544faf443e5a1",
+      "bytes": 674
+    },
+    {
+      "path": "product-os/intake/SQLITE.md",
+      "git_blob_sha1": "7b031ed90859bcc6dea94ef836472dd6e424b5b9",
+      "sha256": "98ff58a3fa0e05fa60518897d9195c54d7b01d5bd5526e66e9e65702a491b21d",
+      "bytes": 5201
+    },
+    {
+      "path": "product-os/intake/index.mjs",
+      "git_blob_sha1": "e52e60b50715f4236800a91c30e693027711f03f",
+      "sha256": "8d7f8392b94cfd67e96511e0f968352e82342e7be64717cfeba636acd86ecac2",
+      "bytes": 19543
+    },
+    {
+      "path": "product-os/intake/receipt.mjs",
+      "git_blob_sha1": "5e31d7a3fd276489da12f34f2ca42687eba6ef75",
+      "sha256": "8864087c3a2cb3b57bff7d15c141de4395ad967f9298d6563b00d2cd0a597117",
+      "bytes": 4923
+    },
+    {
+      "path": "product-os/intake/schema.mjs",
+      "git_blob_sha1": "7c3a0d26de57c9a96ba33b845a2ac1b86201e24d",
+      "sha256": "98f2cc3b436f8a03676ab7ca952fbfc7fc7cae4ea49b57ee5ab2a2b84f067192",
+      "bytes": 10863
+    },
+    {
+      "path": "product-os/intake/session.mjs",
+      "git_blob_sha1": "5442bb140e80e4673fd374d6cf4347ad5381c94f",
+      "sha256": "949b1859cf31615195a9c5aa02407468932e854fbf4cd04b8b8bccdd25c146cc",
+      "bytes": 5878
+    },
+    {
+      "path": "product-os/intake/sqlite-store.mjs",
+      "git_blob_sha1": "5dfdc3de9d0bba1ef6cf152c651750122706ac67",
+      "sha256": "de26bf57159d1daf729fd7ffabdc97409defbd55cc7a97f0927566a061ed6b14",
+      "bytes": 11399
+    },
+    {
+      "path": "product-os/media/README.md",
+      "git_blob_sha1": "df895735ae41cb1427edb338d80db10c4ecd96f6",
+      "sha256": "1b1d2cce8fdeeea1790e464446270fde8ad99ae1d84e4bfd9f7c3bbc4143c058",
+      "bytes": 1170
+    },
+    {
+      "path": "product-os/media/index.mjs",
+      "git_blob_sha1": "7885332c0f0fce9894ccbfc4d96343f9f6acb623",
+      "sha256": "a418b640f165e3c6959e001db5a3d6d96c76711180137d94659976d502e2105c",
+      "bytes": 11021
+    },
+    {
+      "path": "product-os/media/lineage.mjs",
+      "git_blob_sha1": "a70dd76eaf990a4375156d632784a66db6a7e93e",
+      "sha256": "f909f6fa662f18d404e8c321a6d34541f59cea2913af86edcfb21dbc3d3ba843",
+      "bytes": 2293
+    },
+    {
+      "path": "product-os/media/manifest.mjs",
+      "git_blob_sha1": "97fc9879c8a744ddd7cb761d2b8cf4f04465be6f",
+      "sha256": "023532b702d6b59ffc90ca3334ab085cd5cac3a0b99918d6ca76a86b19e87508",
+      "bytes": 5038
+    },
+    {
+      "path": "product-os/media/schema.mjs",
+      "git_blob_sha1": "5898d1d7bb7805176ef672523a01bda517469231",
+      "sha256": "edf0e9cad04bd7a873f4a336e53899880a32245d49cd7ccabf403029484c4040",
+      "bytes": 16674
+    },
+    {
+      "path": "product-os/rights/README.md",
+      "git_blob_sha1": "6c26beaff3a052ae4fcebd8d7f128838fe1183c0",
+      "sha256": "ed7ed21601f2a8959500d2f0f336d57bcb4b486058aaa5de237cc5e2f76a4005",
+      "bytes": 1625
+    },
+    {
+      "path": "product-os/rights/authority.mjs",
+      "git_blob_sha1": "7eb1607cdceaa7875d1cea9d4c1c6eeded188a07",
+      "sha256": "68f312333bd0aa142984714a378a57b1702dd550abc4bd43f7855b6199f177f4",
+      "bytes": 6129
+    },
+    {
+      "path": "product-os/rights/eligibility.mjs",
+      "git_blob_sha1": "c41d5690569aa7357c5669c731eb941080c1ae7a",
+      "sha256": "9328bfc6e461dc4cb43cdde12730ccbad43732ea5ba7becd9b2518c6649da218",
+      "bytes": 4675
+    },
+    {
+      "path": "product-os/rights/index.mjs",
+      "git_blob_sha1": "f5a44b5e006a0e3fc2ae9e6994160b285ad737d9",
+      "sha256": "bc998ed53709a52acafd41a8fa864c89113de70677c98db19722a87f3cad9dc3",
+      "bytes": 598
+    },
+    {
+      "path": "product-os/rights/schema.mjs",
+      "git_blob_sha1": "5669a60dfc17c52d99b0785611e465de622e400e",
+      "sha256": "be9fc3b57cef3f2d704daa4ee69f3b823edaf0434ffb90e91ca636c72f5a7db7",
+      "bytes": 11696
+    },
+    {
+      "path": "product-os/tenant/README.md",
+      "git_blob_sha1": "794be566de075e360eb06b947895e96e536af22d",
+      "sha256": "1d5046d156b6a71882fd1eb44388e4498390c4369a96e19ae07f197f23d027bd",
+      "bytes": 1906
+    },
+    {
+      "path": "product-os/tenant/api-guard.mjs",
+      "git_blob_sha1": "facab6f1cfe37a8fe03ca0e5053a42cff46399e6",
+      "sha256": "ebc6a01063b1ccbc61336a9698e255c8c611d0a149c08f0984b745e477b02d80",
+      "bytes": 6660
+    },
+    {
+      "path": "product-os/tenant/authority.mjs",
+      "git_blob_sha1": "30340a1e6dadf6131058c1d424f74f772692e825",
+      "sha256": "6471b4045d9fc6bb4b7e01079aa636503379e6e4fa25f89c0633a7bd6f3ab1cc",
+      "bytes": 6888
+    },
+    {
+      "path": "product-os/tenant/index.mjs",
+      "git_blob_sha1": "fd1c230a33a2314d0a340c20d055cd6b3f3acb21",
+      "sha256": "8d9787ea78ad2a32a2a6e680f41bcbec2fba8c7b009c0b314b59f30b4cecd05c",
+      "bytes": 274
+    },
+    {
+      "path": "product-os/tenant/postgres-resolvers.mjs",
+      "git_blob_sha1": "db44bac2c0d69482f8d717c5eb5a8f185abe39ff",
+      "sha256": "ac91c5afa78d835ffb9cc028940ef1fa2dab622ff74dd552e7fab302e7971280",
+      "bytes": 9294
+    },
+    {
+      "path": "product-os/tenant/schema.mjs",
+      "git_blob_sha1": "76f71134fe1a2b5c271a324aa1b6124e096934f3",
+      "sha256": "4774975654cf3ce9972e97f799a0a8c38bfe7fc9ae9f174f62c97441b6e9cfca",
+      "bytes": 6604
+    }
+  ]
+}
