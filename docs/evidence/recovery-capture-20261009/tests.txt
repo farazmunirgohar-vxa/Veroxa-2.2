@@ -1,0 +1,13 @@
+test_does_not_create_or_rewrite_existing_marker_or_budget (test_capture_preflight.PreflightTests.test_does_not_create_or_rewrite_existing_marker_or_budget) ... ok
+test_import_is_inert (test_capture_preflight.PreflightTests.test_import_is_inert) ... ok
+test_invalid_binding_still_rejected (test_capture_preflight.PreflightTests.test_invalid_binding_still_rejected) ... ok
+test_legacy_signature_retained (test_capture_preflight.PreflightTests.test_legacy_signature_retained) ... ok
+test_no_fallback_if_gate_is_accidentally_replaced (test_capture_preflight.PreflightTests.test_no_fallback_if_gate_is_accidentally_replaced) ... ok
+test_no_resource_module_fails_closed (test_capture_preflight.PreflightTests.test_no_resource_module_fails_closed) ... ok
+test_unknown_override_cannot_enable_execution (test_capture_preflight.PreflightTests.test_unknown_override_cannot_enable_execution) ... ok
+test_valid_legacy_binding_stops_before_every_callback (test_capture_preflight.PreflightTests.test_valid_legacy_binding_stops_before_every_callback) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.005s
+
+OK

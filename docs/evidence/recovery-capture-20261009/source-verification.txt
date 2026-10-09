@@ -1,0 +1,3 @@
+PASS: all original functions other than capture_no_shell have identical AST.
+PASS: worker_terminal_contract.py matches exact authenticated source bytes.
+Archived source was not executed or modified.
