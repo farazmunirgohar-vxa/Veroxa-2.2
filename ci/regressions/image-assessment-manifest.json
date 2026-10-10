@@ -1,0 +1,68 @@
+{
+  "repository": "farazmunirgohar-vxa/Veroxa-2.2",
+  "base": "c4dccbda674d387f40e90fd52da5d5584fa2e36f",
+  "candidate": "local-image-assessment-r2",
+  "scope": "additive synthetic local image decode only",
+  "unchanged_baseline_files": 57,
+  "files": [
+    {
+      "path": "ci/regressions/image-assessment-fixture.mjs",
+      "bytes": 6740,
+      "sha256": "2a0591b93d7470e45d535f4c2b12342e79e1fa149d54a40329b73845ad1bfa5c",
+      "git_blob_sha1": "4fe48c3d71a60794040de28323e916b077ddbc79"
+    },
+    {
+      "path": "ci/regressions/image-assessment-tests.mjs",
+      "bytes": 11852,
+      "sha256": "ae8a09dbb1ee2b38d6f7bdce70d2a513879e6d24decf823583be8d115ac0bc6a",
+      "git_blob_sha1": "604c3125c05916204b97b4297f297765db74355b"
+    },
+    {
+      "path": "product-os/processing/IMAGE-ASSESSMENT.md",
+      "bytes": 5476,
+      "sha256": "a16c28f460c32b062bac176b46464294bdd50ee8f16520470e1927029941939d",
+      "git_blob_sha1": "a195507c8414ab33ad8d32372d2f6bf7f220826b"
+    },
+    {
+      "path": "product-os/processing/image-assessment.mjs",
+      "bytes": 9340,
+      "sha256": "b72539eadf330cbda346b3877a5be948d6b68c055699e49ee4042a20069dca99",
+      "git_blob_sha1": "15b1a729daf22575d2a92bf49135b2cd98f61400"
+    },
+    {
+      "path": "product-os/processing/image-decoder.mjs",
+      "bytes": 2531,
+      "sha256": "121735ae8e446a96928282c6b009ac2a6b92461f978ea956c178f88090f17a78",
+      "git_blob_sha1": "a24f8d7f44bf0e73b932287f76906ad7453658a5"
+    },
+    {
+      "path": "product-os/processing/image-decoder.py",
+      "bytes": 2269,
+      "sha256": "e7796857a800eb5fc5aaca483b4cadab607c81fc327fadf906cf4b48cc70ea53",
+      "git_blob_sha1": "3205e31a4043f81e69ec36b00752a27c2624d6a1"
+    },
+    {
+      "path": "product-os/processing/image-requirements.txt",
+      "bytes": 89,
+      "sha256": "e791ccd61af93a33ca12e58a79df2c29d0a7259732b68fa8bd015d4a34bbe761",
+      "git_blob_sha1": "0235e9186a992281ec44c96bb4bb3e924df35766"
+    }
+  ],
+  "runtime": {
+    "node": "v24.19.0",
+    "python": "3.12.14",
+    "Pillow": "12.3.0",
+    "jpeg": "6.2",
+    "zlib": "1.3.1"
+  },
+  "tests": {
+    "total": 69,
+    "prior": 56,
+    "new": 13,
+    "passed": 69,
+    "failed": 0
+  },
+  "publication": "NOT_PERFORMED",
+  "hosted_changes": "NONE",
+  "specialized_G3_runner": "NOT_RUN"
+}
