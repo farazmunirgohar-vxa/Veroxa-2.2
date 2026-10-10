@@ -1,0 +1,73 @@
+// Reviewer R1 reproductions copied for executor regression checks, not a new independent review.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import worker, {upload,current,decide,hashBytes,FIXTURES,bytesOf,PAGE} from '../worker/index.js';
+
+// Independent local binding harness. Actual SQLite SQL and transactional rollback;
+// R2 remains only an in-memory byte-stream API emulator. No network or browser.
+class D1 {
+ constructor(){this.sql=new DatabaseSync(':memory:');this.sql.function('unixepoch',()=>Math.floor(Date.now()/1000));this.sql.exec('PRAGMA foreign_keys=ON');const journal=JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8'));for(const migration of journal.entries)this.sql.exec(readFileSync(new URL('../drizzle/'+migration.tag+'.sql',import.meta.url),'utf8'));this.hook=null;this.failIndex=null;this.ackLost=false;}
+ prepare(sql){const db=this.sql;return {sql,params:[],bind(...params){return {...this,params}},async first(){return db.prepare(sql).get(...this.params)??null},async all(){return {results:db.prepare(sql).all(...this.params)}}};}
+ withSession(mode){assert.equal(mode,'first-primary');return this;}
+ async batch(statements){if(this.hook){const fn=this.hook;this.hook=null;await fn(statements)}this.sql.exec('BEGIN IMMEDIATE');try{const results=statements.map((s,i)=>{if(i===this.failIndex){this.failIndex=null;throw Error('independent rollback fault')}return this.sql.prepare(s.sql).run(...s.params)});this.sql.exec('COMMIT');if(this.ackLost){this.ackLost=false;throw Error('independent lost acknowledgement')}return results}catch(e){if(this.sql.isTransaction)this.sql.exec('ROLLBACK');throw e}}
+}
+class R2 {
+ constructor(){this.objects=new Map();this.putCalls=0;this.readCalls=0;this.onPut=null;this.onGet=null;}
+ async put(key,bytes,options){this.putCalls++;assert.equal(options.onlyIf.get('If-None-Match'),'*');assert.equal(options.sha256,await hashBytes(bytes));if(this.onPut)await this.onPut();if(this.objects.has(key))return null;const obj={bytes:Uint8Array.from(bytes),version:'independent-version-'+this.putCalls,etag:'independent-etag',httpMetadata:options.httpMetadata};this.objects.set(key,obj);return obj;}
+ async get(key){this.readCalls++;if(this.onGet)await this.onGet();const obj=this.objects.get(key);return obj?{...obj,size:obj.bytes.length,body:new Blob([obj.bytes]).stream()}:null;}
+}
+function env(t){const e={DB:new D1(),BUCKET:new R2()};t.after(()=>e.DB.sql.close());return e;}
+const owner=await hashBytes('independent-owner');
+const other=await hashBytes('independent-other');
+const sample=()=>bytesOf(FIXTURES[0]);
+const submit=(e,op='independent.upload.0001',actor=owner)=>upload(e,actor,op,FIXTURES[0].id,sample());
+const input=(binding,version=0,op='independent.decision.0001',decision='APPROVE_TECHNICAL')=>({binding,expected_verification_attempt:1,expected_decision_version:version,operation_id:op,decision,reason:decision==='REJECT_TECHNICAL'?'Synthetic demo rejection':''});
+const count=(e,table)=>e.DB.sql.prepare('SELECT count(*) n FROM '+table).get().n;
+const request=(e,path,options={})=>worker.fetch(new Request('https://review.invalid'+path,{...options,headers:{'oai-authenticated-user-id':'independent-owner',...options.headers}}),e);
+
+// Minimal DOM stub only exercises the unchanged embedded JavaScript state machine.
+// This is not browser, layout, accessibility, mobile, or visual QA.
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+function domHarness(handler,initialStorage=[]){
+ class Element {constructor(tag='div'){this.tag=tag;this.children=[];this.value='';this.disabled=false;this.hidden=false;this.textContent='';this.className='';}replaceChildren(...children){this.children=[...children];if(this.tag==='select')this.value='';}append(...children){this.children.push(...children);if(this.tag==='select'&&!this.value&&children.length)this.value=children[0].value;}}
+ const ids=['sample','upload','refresh','sessions','approve','reject','retry','status','review','binding','history'];
+ const elements=Object.fromEntries(ids.map(id=>[id,new Element(['sample','sessions'].includes(id)?'select':'div')]));elements.sample.value='sample.one';
+ const store=new Map(initialStorage);const context=vm.createContext({document:{getElementById:id=>elements[id],createElement:tag=>new Element(tag)},sessionStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},fetch:handler,crypto,console,Date,JSON,encodeURIComponent});
+ vm.runInContext(PAGE.match(/<script nonce="__NONCE__">([\s\S]+)<\/script>/)[1],context);
+ return {elements,context,store,get:value=>vm.runInContext(value,context)};
+}
+const response=data=>({ok:true,json:async()=>data,arrayBuffer:async()=>sample().buffer});
+const view=id=>({binding:{session_id:id},current_eligibility:{state:'VERIFIED'},technical_status:'AWAITING_TECHNICAL_DECISION',decision_version:0,verification_attempt:1,history:[]});
+test('database time alone fences finalize expiry after application prechecks',async t=>{const e=env(t);e.BUCKET.onPut=()=>{e.DB.hook=()=>e.DB.sql.function('unixepoch',()=>Math.floor(Date.now()/1000)+601)};await assert.rejects(submit(e),/session_expired/);assert.equal(count(e,'demo_records'),0);assert.equal(count(e,'demo_guards'),0)});
+test('accepted operation replay remains valid after original session expiry',async t=>{const e=env(t),r=await submit(e),originalNow=Date.now;t.after(()=>Date.now=originalNow);Date.now=()=>originalNow()+601000;assert.equal((await submit(e)).idempotent,true);assert.equal((await current(e,owner,r.binding)).view.current_eligibility.state,'VERIFIED');assert.equal(count(e,'demo_records'),7)});
+test('empty selection invalidates an older in-flight review',async()=>{let releaseA;const h=domHarness(async path=>{if(path==='/api/sessions')return response({sessions:[]});return new Promise(resolve=>releaseA=()=>resolve(response(view('A'))))});await tick();h.elements.sessions.value='A';const read=h.elements.sessions.onchange();await tick();h.elements.sessions.value='';await h.elements.sessions.onchange();releaseA();await read;assert.equal(h.get('active'),null);assert.equal(h.elements.approve.disabled,true);assert.equal(h.get('loadingReview'),false)});
+test('session-cap terminal response clears retry state and reports no acceptance',async()=>{const h=domHarness(async path=>{if(path==='/api/sessions')return response({sessions:[]});if(path.startsWith('/api/sample'))return response({});return {ok:false,json:async()=>({error:'synthetic_session_limit_reached'})}});await tick();await h.elements.upload.onclick();assert.equal(h.get('pending'),null);assert.equal(h.elements.retry.hidden,true);assert.match(h.elements.status.textContent,/No new upload was accepted/)});
+test('REGRESSION: initial review read failure must stay visible without a permanent checking label',async()=>{const h=domHarness(async path=>path==='/api/sessions'?response({sessions:[{session_id:'A',fixture_label:'Synthetic sample',created_at:1700000000}]}):{ok:false,json:async()=>({error:'review_unavailable'})});await tick();await tick();assert.match(h.elements.status.textContent,/review_unavailable/);assert.doesNotMatch(h.elements.review.textContent,/Checking/);assert.equal(h.elements.approve.disabled,true)});
+test('accepted upload followed by failed review refresh reports saved upload without recreating a retry',async()=>{
+ let lists=0;
+ const h=domHarness(async path=>{
+  if(path==='/api/sessions')return response({sessions:++lists===1?[]:[{session_id:'A',fixture_label:'Synthetic sample',created_at:1700000000}]});
+  if(path.startsWith('/api/sample'))return response({});
+  if(path.startsWith('/api/upload'))return response({binding:{session_id:'A'},idempotent:false});
+  return {ok:false,json:async()=>({error:'review_unavailable'})};
+ });
+ await tick();await h.elements.upload.onclick();
+ assert.equal(h.get('pending'),null);assert.equal(h.elements.retry.hidden,true);assert.equal(h.elements.approve.disabled,true);
+ assert.match(h.elements.status.textContent,/Upload saved/);assert.match(h.elements.status.textContent,/could not be refreshed/);
+ assert.doesNotMatch(h.elements.status.textContent,/Current review refreshed|retry the same operation/);
+});
+test('stale decision followed by failed current read cannot claim a refreshed review',async()=>{
+ let reviewReads=0;
+ const h=domHarness(async path=>{
+  if(path==='/api/sessions')return response({sessions:[{session_id:'A',fixture_label:'Synthetic sample',created_at:1700000000}]});
+  if(path.startsWith('/api/review')&&++reviewReads===1)return response(view('A'));
+  return {ok:false,json:async()=>({error:path==='/api/decision'?'stale_decision':'review_unavailable'})};
+ });
+ await tick();await tick();await h.elements.approve.onclick();
+ assert.equal(h.get('pending'),null);assert.equal(h.elements.approve.disabled,true);
+ assert.match(h.elements.status.textContent,/stale_decision/);assert.match(h.elements.status.textContent,/could not be refreshed/);
+ assert.doesNotMatch(h.elements.status.textContent,/has been refreshed/);
+});
