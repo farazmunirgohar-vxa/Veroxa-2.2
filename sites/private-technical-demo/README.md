@@ -1,4 +1,8 @@
-# Private synthetic Sites demo checkpoint
+# Private synthetic Sites demo
+
+This directory is now the maintained Site source on the repository default branch. Read [the root workflow](../../docs/WORKFLOW.md) for current commands, queue, authority, and published-version evidence. The checkpoint description below is preserved history from the original import; its old commit, test counts, fixture limits, and deployment details are not current status.
+
+## Historical checkpoint description
 
 This isolated directory preserves the runtime, build shell, dependency lock and local tests of the already deployed private technical demo. It is an archival GitHub checkpoint, not a new deployment or a replacement for the repository's Node/SQLite `product-os/` implementation.
 

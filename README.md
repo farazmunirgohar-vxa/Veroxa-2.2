@@ -1,6 +1,6 @@
-# Veroxa 2.2 usable-source integration
+# Veroxa 2.2 maintained codebase
 
-This branch integrates the tested private synthetic demo and the selectively reviewed bounded-response utility. It does not merge the historical Build OS stack, activate automation, or deploy anything.
+The default branch `Veroxa` contains the tested private synthetic demo and the selectively reviewed bounded-response utility. Start with [AGENTS.md](AGENTS.md) and [the current workflow and single queue](docs/WORKFLOW.md). Continuing product work is held for founder approval after workflow preparation. No historical Build OS stack or automatic deployment is active through these files.
 
 ## Included source
 
@@ -8,13 +8,13 @@ This branch integrates the tested private synthetic demo and the selectively rev
 - `product-os/transport/` and the three `ci/regressions/` files: the exact five-file standalone helper/test/provenance transfer from PR153. No third-party dependency is needed for these utility tests.
 - `CURATED-SOURCE.json`: exact source blob identities and modes for all 205 carried files.
 
-The original default-branch `AGENTS.md` remains byte-for-byte unchanged. Its bootstrap routing and the carried checkpoint README/manifests are historical records, not a fresh description of today's product state or permission to run their old workflows. This README is the entrypoint for this curated integration; no protected record has been rewritten. The founder's current explicit instructions control the present work.
+The original bootstrap `AGENTS.md` is preserved verbatim in `docs/history/AGENTS-bootstrap-2026-09-01.md`. Current operating instructions replace its stale active routing without deleting historical evidence. The carried Site checkpoint manifests remain provenance records; they are not today's operating authority.
 
 The Site's immutable `ci/baseline/product-os/` files are retained solely as its test comparison fixtures. No unrelated root Product OS, historical engine, archived G3 evidence, `.github` workflow, Supabase migration or human-media-review HOLD feature is imported. Existing source branches and PRs remain preserved.
 
 ## Reproduce local checks
 
-Use Node 24.19.0 or the reviewed Node 24 environment. From repository root:
+The consolidated, fail-closed entrypoints are `node scripts/check.mjs fast` and `node scripts/check.mjs full`; see WORKFLOW.md for publication safeguards. The detailed component commands below remain available. Use Node 24.19.0 or the reviewed Node 24 environment. From repository root:
 
 ```sh
 node --test ci/regressions/bounded-response-donor-tests.mjs ci/regressions/bounded-response-hardening-tests.mjs
