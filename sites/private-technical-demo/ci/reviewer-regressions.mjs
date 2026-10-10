@@ -48,7 +48,7 @@ test('REGRESSION: displayed sample sizes match actual catalog bytes',()=>{for(co
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function domHarness(handler,initialStorage=[]){
  class Element {constructor(tag='div'){this.tag=tag;this.children=[];this.value='';this.disabled=false;this.hidden=false;this.textContent='';this.className='';}replaceChildren(...children){this.children=[...children];if(this.tag==='select')this.value='';}append(...children){this.children.push(...children);if(this.tag==='select'&&!this.value&&children.length)this.value=children[0].value;}}
- const ids=['sample','upload','refresh','sessions','approve','reject','retry','status','review','binding','history'];
+ const ids=['sample','upload','refresh','sessions','approve','reject','retry','status','review','binding','history','preview','imagePreview'];
  const elements=Object.fromEntries(ids.map(id=>[id,new Element(['sample','sessions'].includes(id)?'select':'div')]));elements.sample.value='sample.one';
  const store=new Map(initialStorage);const context=vm.createContext({document:{getElementById:id=>elements[id],createElement:tag=>new Element(tag)},sessionStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},fetch:handler,crypto,console,Date,JSON,encodeURIComponent});
  vm.runInContext(PAGE.match(/<script nonce="__NONCE__">([\s\S]+)<\/script>/)[1],context);

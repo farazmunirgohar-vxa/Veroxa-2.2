@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { sqliteTable, text, integer, check, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, blob, check, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
 export const guards = sqliteTable('demo_guards', {
  token: text('token').primaryKey(),
  ok: integer('ok').notNull(),
@@ -46,3 +46,21 @@ export const decisionOperations = sqliteTable('demo_decision_operations', {
  payload_digest: text('payload_digest').notNull(),
  decision_id: text('decision_id').notNull().references(()=>decisions.decision_id),
 }, t => [primaryKey({columns:[t.owner_ref,t.operation_id]})]);
+
+export const imagePermissions = sqliteTable('demo_image_permissions', {
+ session_id: text('session_id').primaryKey().references(()=>sessions.session_id), owner_ref: text('owner_ref').notNull(),
+ revision: integer('revision').notNull(), processing: integer('processing').notNull(),
+ internal_review: integer('internal_review').notNull(), crop_resize: integer('crop_resize').notNull(),expires_at:integer('expires_at').notNull(),
+},t=>[check('image_revision',sql`${t.revision}>0`),check('image_processing',sql`${t.processing} IN (0,1)`),check('image_review',sql`${t.internal_review} IN (0,1)`),check('image_crop',sql`${t.crop_resize} IN (0,1)`),check('image_expiry',sql`${t.expires_at}>0`)]);
+export const imageAssessments=sqliteTable('demo_image_assessments',{
+ session_id:text('session_id').primaryKey().references(()=>sessions.session_id),owner_ref:text('owner_ref').notNull(),assessment_id:text('assessment_id').notNull().unique(),record:text('record').notNull(),
+},t=>[check('assessment_json',sql`json_valid(${t.record})`)]);
+export const imagePreviews=sqliteTable('demo_image_previews',{
+ session_id:text('session_id').primaryKey().references(()=>sessions.session_id),owner_ref:text('owner_ref').notNull(),preview_id:text('preview_id').notNull().unique(),record:text('record').notNull(),png:blob('png',{mode:'buffer'}).notNull(),
+},t=>[check('preview_json',sql`json_valid(${t.record})`),check('preview_png_bound',sql`typeof(${t.png})='blob' AND length(${t.png})>0 AND length(${t.png})<=131072`)]);
+export const imageAudit=sqliteTable('demo_image_audit',{
+ preview_id:text('preview_id').primaryKey().references(()=>imagePreviews.preview_id),record:text('record').notNull(),
+},t=>[check('image_audit_json',sql`json_valid(${t.record})`)]);
+export const previewOperations=sqliteTable('demo_preview_operations',{
+ owner_ref:text('owner_ref').notNull(),operation_id:text('operation_id').notNull(),payload_digest:text('payload_digest').notNull(),preview_id:text('preview_id').notNull().references(()=>imagePreviews.preview_id),
+},t=>[primaryKey({columns:[t.owner_ref,t.operation_id]})]);
