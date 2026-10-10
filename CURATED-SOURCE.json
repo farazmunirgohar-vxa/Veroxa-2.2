@@ -1,0 +1,1266 @@
+{
+  "schema": "veroxa.curated-usable-source/v1",
+  "repository": "farazmunirgohar-vxa/Veroxa-2.2",
+  "base_branch": "Veroxa",
+  "base_commit": "3d1a45dc6801b4344a248e6a6f7d88692d725871",
+  "source_commit": "d2c15fd7313a1f9855304e7252afd557d5e2b70f",
+  "source_tree": "ef8b232efe450bc226800fb6bb32c6759d7b1bad",
+  "preserved": [
+    {
+      "path": "AGENTS.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e032014f34b7bc195c5f622ef93d09f06ceb92b4",
+      "size": 5142,
+      "url": "https://api.github.com/repos/farazmunirgohar-vxa/Veroxa-2.2/git/blobs/e032014f34b7bc195c5f622ef93d09f06ceb92b4"
+    }
+  ],
+  "additions": [
+    {
+      "path": "ci/regressions/bounded-response-donor-tests.mjs",
+      "sha": "216c60c321576eb705a123984dea32a14c21b59d",
+      "mode": "100644",
+      "size": 3011
+    },
+    {
+      "path": "ci/regressions/bounded-response-hardening-tests.mjs",
+      "sha": "78e93128ce9ccef3416f9b68af7805ca8ffdd519",
+      "mode": "100644",
+      "size": 3768
+    },
+    {
+      "path": "ci/regressions/legacy-transfer-manifest.json",
+      "sha": "4e5fd14a6c24bcb41731a5330033caadd666c542",
+      "mode": "100644",
+      "size": 2039
+    },
+    {
+      "path": "product-os/transport/README.md",
+      "sha": "0c7b91bb2d0afc403edf810f23e825b1bd35f35e",
+      "mode": "100644",
+      "size": 4510
+    },
+    {
+      "path": "product-os/transport/bounded-response.mjs",
+      "sha": "348e357160f86ae4b4fbe69e8a4234b12a748559",
+      "mode": "100644",
+      "size": 2506
+    },
+    {
+      "path": "sites/private-technical-demo/.gitignore",
+      "sha": "98d4bd022a50739dea7140ae4cf5f59b804226c5",
+      "mode": "100644",
+      "size": 884
+    },
+    {
+      "path": "sites/private-technical-demo/.npmrc",
+      "sha": "9f274d6425b9792ae0a70cb0b96a29fd98ec6ed6",
+      "mode": "100644",
+      "size": 45
+    },
+    {
+      "path": "sites/private-technical-demo/.openai/hosting.json",
+      "sha": "ddad24e4ccf7fd9c43df207c36829bc1e88c0d4c",
+      "mode": "100644",
+      "size": 95
+    },
+    {
+      "path": "sites/private-technical-demo/BOUNDED-SAMPLE-INTEGRATION.md",
+      "sha": "9ddbf65486feb49263026446b2e4c31e857ee169",
+      "mode": "100644",
+      "size": 4176
+    },
+    {
+      "path": "sites/private-technical-demo/CHECKPOINT.json",
+      "sha": "63b20f32eed229e83e948e1aa54a4c000b4c1d74",
+      "mode": "100644",
+      "size": 47152
+    },
+    {
+      "path": "sites/private-technical-demo/HOSTED-PREVIEW-PUBLICATION.json",
+      "sha": "bcf003a686e97114d004dc50a55460dc75f19dd5",
+      "mode": "100644",
+      "size": 7577
+    },
+    {
+      "path": "sites/private-technical-demo/HOSTED-SYNTHETIC-PREVIEW.md",
+      "sha": "23ec8fee51d7ec0d451dc88163cab29ba4e2c27f",
+      "mode": "100644",
+      "size": 8948
+    },
+    {
+      "path": "sites/private-technical-demo/PORT-BOUNDARY.md",
+      "sha": "13036cc61dcac81321bedca44951b954880b2028",
+      "mode": "100644",
+      "size": 13396
+    },
+    {
+      "path": "sites/private-technical-demo/README.md",
+      "sha": "26ac41577c42bf3bf94d7fe08b3a47a52eedc3a0",
+      "mode": "100644",
+      "size": 3640
+    },
+    {
+      "path": "sites/private-technical-demo/TECHNICAL-DECISION-REASONS.md",
+      "sha": "b22c833570b10f1ea254855cb9245301f462e58b",
+      "mode": "100644",
+      "size": 6348
+    },
+    {
+      "path": "sites/private-technical-demo/app/api/[...path]/route.ts",
+      "sha": "ff99e46362d6a266e5282f657dee1cacf7c2d5a2",
+      "mode": "100644",
+      "size": 294
+    },
+    {
+      "path": "sites/private-technical-demo/app/chatgpt-auth.ts",
+      "sha": "a0ae2ed9a9771b5fc36a06af554a05c18b2a13b3",
+      "mode": "100644",
+      "size": 2550
+    },
+    {
+      "path": "sites/private-technical-demo/app/globals.css",
+      "sha": "5d607915b0358e481d0f0474e1e001756cf0deda",
+      "mode": "100644",
+      "size": 3928
+    },
+    {
+      "path": "sites/private-technical-demo/app/layout.tsx",
+      "sha": "80d0ac1c5a4159dcb97504484b4cf10e6609dcdb",
+      "mode": "100644",
+      "size": 511
+    },
+    {
+      "path": "sites/private-technical-demo/app/route.ts",
+      "sha": "fd01b3059c76c96f4d48ad53c5adebd4a7df5732",
+      "mode": "100644",
+      "size": 204
+    },
+    {
+      "path": "sites/private-technical-demo/build/connector-preview-plugin.mjs",
+      "sha": "f29e9953bdac6f25be5f1b58e5a02ef0457bafbe",
+      "mode": "100644",
+      "size": 7211
+    },
+    {
+      "path": "sites/private-technical-demo/build/connector-preview-worker.mjs",
+      "sha": "f4d5f1974728c4b295d05a1422d7e2bce75635e5",
+      "mode": "100644",
+      "size": 594
+    },
+    {
+      "path": "sites/private-technical-demo/build/sites-vite-plugin.LICENSE",
+      "sha": "4243cb4a9aaa50f954498e54c850773e9ba13eea",
+      "mode": "100644",
+      "size": 1063
+    },
+    {
+      "path": "sites/private-technical-demo/build/sites-vite-plugin.ts",
+      "sha": "2ece1b96530b40a7ea4981e6341b52771a07813e",
+      "mode": "100644",
+      "size": 7185
+    },
+    {
+      "path": "sites/private-technical-demo/build/sites-worker.ts",
+      "sha": "f5589039057a3f3f221b4a5418d6a4e595e63224",
+      "mode": "100644",
+      "size": 1279
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/identity/README.md",
+      "sha": "889ca20080ad5ad441332856175b20a450bfb85a",
+      "mode": "100644",
+      "size": 1430
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/identity/authority.mjs",
+      "sha": "ed42b916493f33a656308d28f3eedd7aed306d02",
+      "mode": "100644",
+      "size": 10259
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/identity/index.mjs",
+      "sha": "d51a2544725115efdfbe2589c721830087af0dfd",
+      "mode": "100644",
+      "size": 477
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/identity/schema.mjs",
+      "sha": "ae99548c0639e3ec333dc175f68e32b22a32c2d3",
+      "mode": "100644",
+      "size": 8233
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/intake/README.md",
+      "sha": "1ff429f69e4c84dc9531679e43b31e5077e53675",
+      "mode": "100644",
+      "size": 674
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/intake/SQLITE.md",
+      "sha": "7b031ed90859bcc6dea94ef836472dd6e424b5b9",
+      "mode": "100644",
+      "size": 5201
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/intake/index.mjs",
+      "sha": "86a41116efad0bb8f302723ec33af6513497a677",
+      "mode": "100644",
+      "size": 22537
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/intake/receipt.mjs",
+      "sha": "5e31d7a3fd276489da12f34f2ca42687eba6ef75",
+      "mode": "100644",
+      "size": 4923
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/intake/schema.mjs",
+      "sha": "7c3a0d26de57c9a96ba33b845a2ac1b86201e24d",
+      "mode": "100644",
+      "size": 10863
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/intake/session.mjs",
+      "sha": "5442bb140e80e4673fd374d6cf4347ad5381c94f",
+      "mode": "100644",
+      "size": 5878
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/intake/sqlite-store.mjs",
+      "sha": "4236907f515f3c7942f022e6432c0cbfb3a93209",
+      "mode": "100644",
+      "size": 16512
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/media/LOCAL-ORIGINALS.md",
+      "sha": "fba567dd514448215669b9d164484c41242b8f60",
+      "mode": "100644",
+      "size": 8130
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/media/README.md",
+      "sha": "df895735ae41cb1427edb338d80db10c4ecd96f6",
+      "mode": "100644",
+      "size": 1170
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/media/index.mjs",
+      "sha": "7885332c0f0fce9894ccbfc4d96343f9f6acb623",
+      "mode": "100644",
+      "size": 11021
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/media/lineage.mjs",
+      "sha": "a70dd76eaf990a4375156d632784a66db6a7e93e",
+      "mode": "100644",
+      "size": 2293
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/media/local-original-store.mjs",
+      "sha": "8788e8229948f2657985f34fb88da5f013672c7a",
+      "mode": "100644",
+      "size": 10618
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/media/manifest.mjs",
+      "sha": "97fc9879c8a744ddd7cb761d2b8cf4f04465be6f",
+      "mode": "100644",
+      "size": 5038
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/media/schema.mjs",
+      "sha": "5898d1d7bb7805176ef672523a01bda517469231",
+      "mode": "100644",
+      "size": 16674
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/outbox/INTAKE-SQLITE.md",
+      "sha": "6acc916283e92daecfce89a4cae44da88d304353",
+      "mode": "100644",
+      "size": 7694
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/outbox/README.md",
+      "sha": "3a4da941c685395e37425e1d9be72791bc1ee078",
+      "mode": "100644",
+      "size": 1544
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/outbox/event.mjs",
+      "sha": "7e5a6154a889cc9f4a3761689a6596ff7e25cc7f",
+      "mode": "100644",
+      "size": 4482
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/outbox/index.mjs",
+      "sha": "77047013108407da6f629ed39348e10cec7c43af",
+      "mode": "100644",
+      "size": 5180
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/outbox/intake-intent.mjs",
+      "sha": "e71daae94baf4bea9ab40021a1586c854ac35f60",
+      "mode": "100644",
+      "size": 1893
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/outbox/intake-reconciler.mjs",
+      "sha": "9c2b1255fc91ae971bc4f732c0b61881aa031014",
+      "mode": "100644",
+      "size": 2095
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/outbox/outbox.mjs",
+      "sha": "6133f687fefcc3071a610e31e298a719527d3310",
+      "mode": "100644",
+      "size": 10058
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/outbox/schema.mjs",
+      "sha": "0d48f49444fdfef1a4a719c555f7c9947cec6f84",
+      "mode": "100644",
+      "size": 11556
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/processing/LOCAL-VERIFICATION.md",
+      "sha": "ccd044cecee4e6ce0306ba04fa7bf138cdc7df9d",
+      "mode": "100644",
+      "size": 6111
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/processing/TECHNICAL-DECISIONS.md",
+      "sha": "3a5d48cd31b919f39a59f5ab2f55d73d37cd73b5",
+      "mode": "100644",
+      "size": 8678
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/processing/local-verification.mjs",
+      "sha": "0d02198f6f9f0f3970272da88067c822280644d1",
+      "mode": "100644",
+      "size": 12794
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/processing/synthetic-review-demo.mjs",
+      "sha": "ec56bf8847962c6d97a6e86941c9268e955b4edb",
+      "mode": "100644",
+      "size": 8235
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/processing/technical-decisions.mjs",
+      "sha": "8620c8edfff3a6fb29d353b2d9d7fb758bcb0aa2",
+      "mode": "100644",
+      "size": 12890
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/rights/README.md",
+      "sha": "6c26beaff3a052ae4fcebd8d7f128838fe1183c0",
+      "mode": "100644",
+      "size": 1625
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/rights/authority.mjs",
+      "sha": "7eb1607cdceaa7875d1cea9d4c1c6eeded188a07",
+      "mode": "100644",
+      "size": 6129
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/rights/eligibility.mjs",
+      "sha": "c41d5690569aa7357c5669c731eb941080c1ae7a",
+      "mode": "100644",
+      "size": 4675
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/rights/index.mjs",
+      "sha": "f5a44b5e006a0e3fc2ae9e6994160b285ad737d9",
+      "mode": "100644",
+      "size": 598
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/rights/schema.mjs",
+      "sha": "5669a60dfc17c52d99b0785611e465de622e400e",
+      "mode": "100644",
+      "size": 11696
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/tenant/README.md",
+      "sha": "794be566de075e360eb06b947895e96e536af22d",
+      "mode": "100644",
+      "size": 1906
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/tenant/api-guard.mjs",
+      "sha": "facab6f1cfe37a8fe03ca0e5053a42cff46399e6",
+      "mode": "100644",
+      "size": 6660
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/tenant/authority.mjs",
+      "sha": "30340a1e6dadf6131058c1d424f74f772692e825",
+      "mode": "100644",
+      "size": 6888
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/tenant/index.mjs",
+      "sha": "fd1c230a33a2314d0a340c20d055cd6b3f3acb21",
+      "mode": "100644",
+      "size": 274
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/tenant/postgres-resolvers.mjs",
+      "sha": "db44bac2c0d69482f8d717c5eb5a8f185abe39ff",
+      "mode": "100644",
+      "size": 9294
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/tenant/schema.mjs",
+      "sha": "76f71134fe1a2b5c271a324aa1b6124e096934f3",
+      "mode": "100644",
+      "size": 6604
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/truth/README.md",
+      "sha": "3c67c0ed25647b71598f575e8965aae7cb9d6e57",
+      "mode": "100644",
+      "size": 527
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/truth/api-guard.mjs",
+      "sha": "0103794b3a82c68256f485e2031bd44969256bb7",
+      "mode": "100644",
+      "size": 5274
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/truth/authority.mjs",
+      "sha": "f2266e97e7641126fdccdeb22d0b3710e73895ed",
+      "mode": "100644",
+      "size": 11375
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/truth/claims.mjs",
+      "sha": "6432a88eedd59b7f6a3864976d25b761a941f4d8",
+      "mode": "100644",
+      "size": 2850
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/truth/index.mjs",
+      "sha": "e8045825a427aeef387f7766b67723f3762c2696",
+      "mode": "100644",
+      "size": 281
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/truth/postgres-resolvers.mjs",
+      "sha": "d0f90564392a2523432bb9c4fc3cfc2a546cd5e3",
+      "mode": "100644",
+      "size": 8588
+    },
+    {
+      "path": "sites/private-technical-demo/ci/baseline/product-os/truth/schema.mjs",
+      "sha": "5e99ec9ace1d8a0e66ade54f4ddcfc4c047900e2",
+      "mode": "100644",
+      "size": 4845
+    },
+    {
+      "path": "sites/private-technical-demo/ci/bounded-sample-tests.mjs",
+      "sha": "35d2ae9acc7826c0d3840f100489799d07028159",
+      "mode": "100644",
+      "size": 7104
+    },
+    {
+      "path": "sites/private-technical-demo/ci/hosted-preview-runtime.mjs",
+      "sha": "f002e2496510370533be0dc2e8e843e91d642e7e",
+      "mode": "100644",
+      "size": 8122
+    },
+    {
+      "path": "sites/private-technical-demo/ci/hosted-preview-tests.mjs",
+      "sha": "f5379480a8cfed4e2d6365fe25b0ee7605652beb",
+      "mode": "100644",
+      "size": 18925
+    },
+    {
+      "path": "sites/private-technical-demo/ci/local-contract-tests.mjs",
+      "sha": "7e5609c40243cc8469f0374e4f2eb22f054c9dfb",
+      "mode": "100644",
+      "size": 24016
+    },
+    {
+      "path": "sites/private-technical-demo/ci/local-runtime-runner.mjs",
+      "sha": "9846bd743029bc1d2d1f90be1d2ae242e28ee293",
+      "mode": "100644",
+      "size": 896
+    },
+    {
+      "path": "sites/private-technical-demo/ci/local-runtime-smoke.mjs",
+      "sha": "7f3621ae24e038092890ab2a0fef5eeab0d60fac",
+      "mode": "100644",
+      "size": 3322
+    },
+    {
+      "path": "sites/private-technical-demo/ci/reason-entry-tests.mjs",
+      "sha": "dbd3f86b9adac5a54e53d9d73c7a5e9930524703",
+      "mode": "100644",
+      "size": 14745
+    },
+    {
+      "path": "sites/private-technical-demo/ci/regressions/bounded-response-donor-tests.mjs",
+      "sha": "216c60c321576eb705a123984dea32a14c21b59d",
+      "mode": "100644",
+      "size": 3011
+    },
+    {
+      "path": "sites/private-technical-demo/ci/regressions/bounded-response-hardening-tests.mjs",
+      "sha": "78e93128ce9ccef3416f9b68af7805ca8ffdd519",
+      "mode": "100644",
+      "size": 3768
+    },
+    {
+      "path": "sites/private-technical-demo/ci/regressions/legacy-transfer-manifest.json",
+      "sha": "78ebc4f8240200b8ee8efc05da90838c3c9e6bbc",
+      "mode": "100644",
+      "size": 2040
+    },
+    {
+      "path": "sites/private-technical-demo/ci/reviewer-extra-regressions.mjs",
+      "sha": "918e814ed7e1258705163046f1ee3b50224be722",
+      "mode": "100644",
+      "size": 16871
+    },
+    {
+      "path": "sites/private-technical-demo/ci/reviewer-regressions.mjs",
+      "sha": "6181841ea5e81f0f5c43fa655892da40a6b082e1",
+      "mode": "100644",
+      "size": 13768
+    },
+    {
+      "path": "sites/private-technical-demo/ci/synthetic-codec-tests.mjs",
+      "sha": "ba4fb08d663ff46493bde2ea67c30674e7f6de74",
+      "mode": "100644",
+      "size": 6510
+    },
+    {
+      "path": "sites/private-technical-demo/cloudflare-env.d.ts",
+      "sha": "856e090c902917b4e1cebee0e08ea1d398fd01c3",
+      "mode": "100644",
+      "size": 99
+    },
+    {
+      "path": "sites/private-technical-demo/components.json",
+      "sha": "c8f5bb16f79ed774f67415a8dc2b4a38243e3e90",
+      "mode": "100644",
+      "size": 420
+    },
+    {
+      "path": "sites/private-technical-demo/components/connector-error.tsx",
+      "sha": "3c994dc58811e4b02250092fec54b0b788edcc2c",
+      "mode": "100644",
+      "size": 1082
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/accordion.tsx",
+      "sha": "91e3a250ce6ee0797b0258454d774800650adcc8",
+      "mode": "100644",
+      "size": 2048
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/alert-dialog.tsx",
+      "sha": "dad327341382f200b84d5f833eb1b7a74b0e7469",
+      "mode": "100644",
+      "size": 5439
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/alert.tsx",
+      "sha": "f99164ed4b320790482f514342dab5e72f284aca",
+      "mode": "100644",
+      "size": 1614
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/aspect-ratio.tsx",
+      "sha": "57e38fa96f9c0cb767d7b8de0d6dbc171d1b921a",
+      "mode": "100644",
+      "size": 274
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/attachment.tsx",
+      "sha": "5bdd1ce7db5800eb55198cd0291a1e47dc67fb0d",
+      "mode": "100644",
+      "size": 6002
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/avatar.tsx",
+      "sha": "ea658505703a577fe93341e5e1a0b478c27245f7",
+      "mode": "100644",
+      "size": 2916
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/badge.tsx",
+      "sha": "6eb2a057aae0e23a74368cc4daf9657210e9a740",
+      "mode": "100644",
+      "size": 1776
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/breadcrumb.tsx",
+      "sha": "004bb63a4c92229e612b6126d79fb7b078aa7565",
+      "mode": "100644",
+      "size": 2350
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/bubble.tsx",
+      "sha": "792146e61d80ef595d032d5d09a3d572d50f1374",
+      "mode": "100644",
+      "size": 4699
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/button-group.tsx",
+      "sha": "cd550d7afca6562548afe3f595b352406f7f3951",
+      "mode": "100644",
+      "size": 2202
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/button.tsx",
+      "sha": "4d38506cee5430d95a59ec6a2a0cef2b79217e7a",
+      "mode": "100644",
+      "size": 2392
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/calendar.tsx",
+      "sha": "5d31419b130a18c52320f5a21546a9236123b6bf",
+      "mode": "100644",
+      "size": 7832
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/card.tsx",
+      "sha": "acf57dc5a534792273b8fb86227e92e001f3dc53",
+      "mode": "100644",
+      "size": 1987
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/carousel.tsx",
+      "sha": "0e05a77ea155fde6af5d9a4848b1d3953df6ea5a",
+      "mode": "100644",
+      "size": 5556
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/chart.tsx",
+      "sha": "9813c584e125847d88e9e7e7f9edff7e9ba45a97",
+      "mode": "100644",
+      "size": 10614
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/checkbox.tsx",
+      "sha": "f5a7e433f3795b82a00c5c06a1fc6decf116a84a",
+      "mode": "100644",
+      "size": 1214
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/collapsible.tsx",
+      "sha": "2f7a4e7fc64a8874373c1584646a63f28cd63c47",
+      "mode": "100644",
+      "size": 795
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/combobox.tsx",
+      "sha": "2415bd801031a16bbcee8343058825feecfaea69",
+      "mode": "100644",
+      "size": 9158
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/command.tsx",
+      "sha": "8fe3ccb406be52d28961b0c0220e87ecd19596ca",
+      "mode": "100644",
+      "size": 4818
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/context-menu.tsx",
+      "sha": "5aaca76552cf0468b1def03c9e2c42f1f0b60734",
+      "mode": "100644",
+      "size": 8268
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/dialog.tsx",
+      "sha": "84bdef4bb307087da1bfaf3cadf7be5dbda73f24",
+      "mode": "100644",
+      "size": 4303
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/direction.tsx",
+      "sha": "22e165774bd595fbf41d0c45efef1cf996897983",
+      "mode": "100644",
+      "size": 506
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/drawer.tsx",
+      "sha": "ad08671442203fe345093f364696bdf43528e0b7",
+      "mode": "100644",
+      "size": 4255
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/dropdown-menu.tsx",
+      "sha": "ae1fcf62f1e3b648554789b8fe02943d92bf00fc",
+      "mode": "100644",
+      "size": 8418
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/empty.tsx",
+      "sha": "ce4b0095f6d19d2eae2e465060e9060b0c210856",
+      "mode": "100644",
+      "size": 2396
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/field.tsx",
+      "sha": "ec849dae4d3dd06a973ba22e4b2248a25cf18148",
+      "mode": "100644",
+      "size": 6159
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/form.tsx",
+      "sha": "f371fea1bc35380d28678c6cf53df8f65deb2776",
+      "mode": "100644",
+      "size": 3757
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/hover-card.tsx",
+      "sha": "91e869c0d3091cbeddf5cb0266e82ddf56f829a6",
+      "mode": "100644",
+      "size": 1526
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/input-group.tsx",
+      "sha": "a7652d936fffd9c5bca4b88e6b9715bf559e667d",
+      "mode": "100644",
+      "size": 5065
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/input-otp.tsx",
+      "sha": "6a556afacd71996bf0e385ff2b04869fb2ee4523",
+      "mode": "100644",
+      "size": 2254
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/input.tsx",
+      "sha": "f1124aea14eee062fc2f4c55dad5f0d9de0ccc1a",
+      "mode": "100644",
+      "size": 962
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/item.tsx",
+      "sha": "d5dbb1a9c2e70456e45a39887a4b7cc56d484a45",
+      "mode": "100644",
+      "size": 4486
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/kbd.tsx",
+      "sha": "2459224fbc531f6306b73aaeb22e9022d9985332",
+      "mode": "100644",
+      "size": 862
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/label.tsx",
+      "sha": "1ac80f701ebfe9dc02d632c08cafade732e46625",
+      "mode": "100644",
+      "size": 606
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/marker.tsx",
+      "sha": "cfa76c6c014ab342befcbf7571eb932917406522",
+      "mode": "100644",
+      "size": 1864
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/menubar.tsx",
+      "sha": "4af16a428377f81cbb3f66adfe518308e0b690d8",
+      "mode": "100644",
+      "size": 8389
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/message-scroller.tsx",
+      "sha": "0b05011259c026a357380c3834bce0ead8565d22",
+      "mode": "100644",
+      "size": 3992
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/message.tsx",
+      "sha": "53437e8db2b0fad1da06a7499e54ddaf116295c2",
+      "mode": "100644",
+      "size": 2232
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/native-select.tsx",
+      "sha": "3058398399ad6c029ad527052475b360b114715b",
+      "mode": "100644",
+      "size": 1995
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/navigation-menu.tsx",
+      "sha": "0a673f513c97fbeaae0872403b7582ab2ba7e3c3",
+      "mode": "100644",
+      "size": 6658
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/pagination.tsx",
+      "sha": "1dcfb0cc050c5f2bdd930522d627313d03d3690c",
+      "mode": "100644",
+      "size": 2717
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/popover.tsx",
+      "sha": "30058c4ec284ca9cad1ed1162d084ce3cd94e2b0",
+      "mode": "100644",
+      "size": 2357
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/progress.tsx",
+      "sha": "b3ae25089ad549b7f13125e482f99b43dd895bd2",
+      "mode": "100644",
+      "size": 755
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/radio-group.tsx",
+      "sha": "fe514536ed771f7adef0a6b9e4d1aeadc2c95481",
+      "mode": "100644",
+      "size": 1460
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/resizable.tsx",
+      "sha": "a76832a10b4c5c2a137e25c16478567ba86daf0d",
+      "mode": "100644",
+      "size": 1815
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/scroll-area.tsx",
+      "sha": "73c4eb1cdcd4a699b150a9ddc3e87bfb90b63d09",
+      "mode": "100644",
+      "size": 1639
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/select.tsx",
+      "sha": "c0dc7120b4f78008ae5efc6d1c8b7ec8205c35d5",
+      "mode": "100644",
+      "size": 6353
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/separator.tsx",
+      "sha": "cd873e3631b571060f166897b7b62e033e87c18f",
+      "mode": "100644",
+      "size": 694
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/sheet.tsx",
+      "sha": "cb53bb28b6850745c9519e8e7462e05f85a50c93",
+      "mode": "100644",
+      "size": 4188
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/sidebar.tsx",
+      "sha": "f5f6c5aefc88ffa2e999e284b299472215c05161",
+      "mode": "100644",
+      "size": 21526
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/skeleton.tsx",
+      "sha": "3ec6be770b846170b8e7f8916e5f165e2d1730df",
+      "mode": "100644",
+      "size": 276
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/slider.tsx",
+      "sha": "46ebc4b4df1e9baf1f3997a4b6c08ef80c84a9c9",
+      "mode": "100644",
+      "size": 1991
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/sonner.tsx",
+      "sha": "9b20afe2e10fd9b94d1abc1ae732054b2fb9821c",
+      "mode": "100644",
+      "size": 1034
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/spinner.tsx",
+      "sha": "a70e713c5b4ecb2af186efe3fadea51805f26ba5",
+      "mode": "100644",
+      "size": 331
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/switch.tsx",
+      "sha": "8baa844fdb17d668b3ce07cfbd6a7ef52e2eb5eb",
+      "mode": "100644",
+      "size": 1408
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/table.tsx",
+      "sha": "7add5f1a22db954ac6cb3446f1bf8c8a9fc5c335",
+      "mode": "100644",
+      "size": 2478
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/tabs.tsx",
+      "sha": "b463afd170637df477e36184aa27d2ad1bd3c3e0",
+      "mode": "100644",
+      "size": 3782
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/textarea.tsx",
+      "sha": "e67d8fefe50c41dfa2deed9a5096d5be7691581a",
+      "mode": "100644",
+      "size": 759
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/toggle-group.tsx",
+      "sha": "9894607b212ff7182bf2024f4262da03df0a8973",
+      "mode": "100644",
+      "size": 2308
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/toggle.tsx",
+      "sha": "5250c98ff7f11f531af38c227230a76b7d25bf19",
+      "mode": "100644",
+      "size": 1565
+    },
+    {
+      "path": "sites/private-technical-demo/components/ui/tooltip.tsx",
+      "sha": "ec65c1e4255f050d9555c6cdade90a5f8a6c0c29",
+      "mode": "100644",
+      "size": 1830
+    },
+    {
+      "path": "sites/private-technical-demo/db/index.ts",
+      "sha": "19b379900d94124b674f07ffe2dbba8f70bd8d6d",
+      "mode": "100644",
+      "size": 423
+    },
+    {
+      "path": "sites/private-technical-demo/db/schema.ts",
+      "sha": "1448ef43d85c77d214a5140769f0d55eec242aac",
+      "mode": "100644",
+      "size": 4736
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle.config.ts",
+      "sha": "c2b2f34376984744343453838ce66658ad9d9b6a",
+      "mode": "100644",
+      "size": 148
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/0000_many_mentor.sql",
+      "sha": "cd4aa6de1d567e68ba01f06ad8a28af55091f166",
+      "mode": "100644",
+      "size": 2703
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/0001_immutable_records.sql",
+      "sha": "9d468fc6a474e85e119ddad0ef300c404b15c59a",
+      "mode": "100644",
+      "size": 963
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/0002_synthetic_image_previews.sql",
+      "sha": "716b4cae3cd38cf39aced0b58cd4ca2c24f375b8",
+      "mode": "100644",
+      "size": 2678
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/0003_immutable_image_evidence.sql",
+      "sha": "8922610ee2072ba5c156ac086dca5e35ec6d17bb",
+      "mode": "100644",
+      "size": 1239
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/0000_snapshot.json",
+      "sha": "39de83e73602f8a29f6436f7e9c769bd73948714",
+      "mode": "100644",
+      "size": 10527
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/0001_snapshot.json",
+      "sha": "834eadab30c650bac3405a3ecfa02eb2616e9ae8",
+      "mode": "100644",
+      "size": 10527
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/0002_snapshot.json",
+      "sha": "c59a344b4331ad8dbd35cf1ea40babadcdff7760",
+      "mode": "100644",
+      "size": 20185
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/0003_snapshot.json",
+      "sha": "5fd3967c3a27139c4e84860751920933b2f5332d",
+      "mode": "100644",
+      "size": 20185
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/_journal.json",
+      "sha": "ccf1d620bd468bd3fcb35b161181a2a21a38a83d",
+      "mode": "100644",
+      "size": 650
+    },
+    {
+      "path": "sites/private-technical-demo/eslint.config.mjs",
+      "sha": "1c56c0144ce558825265a2d79d06b1ce6150d24f",
+      "mode": "100644",
+      "size": 846
+    },
+    {
+      "path": "sites/private-technical-demo/hooks/use-mobile.ts",
+      "sha": "2b0fe1dfef3b17850bbac040665f514a8ffd0f15",
+      "mode": "100644",
+      "size": 565
+    },
+    {
+      "path": "sites/private-technical-demo/lib/connector-context.ts",
+      "sha": "6cdeac72bf2df63e0a73159af25e0b4564ed1d43",
+      "mode": "100644",
+      "size": 612
+    },
+    {
+      "path": "sites/private-technical-demo/lib/connector-contract.mts",
+      "sha": "f146418508b4c272a4495ec5498b6f0554b1f966",
+      "mode": "100644",
+      "size": 5362
+    },
+    {
+      "path": "sites/private-technical-demo/lib/connector-errors.mts",
+      "sha": "c9d2fe845ec965062d3724fd28a0892b4fbf5a9b",
+      "mode": "100644",
+      "size": 2717
+    },
+    {
+      "path": "sites/private-technical-demo/lib/connector-preview.d.ts",
+      "sha": "bb3f498b67e3dfd93601626aa2675af07dfe711c",
+      "mode": "100644",
+      "size": 433
+    },
+    {
+      "path": "sites/private-technical-demo/lib/connectors.ts",
+      "sha": "30b85c0dd699e7236ec1694e03466b03caa2a7dc",
+      "mode": "100644",
+      "size": 416
+    },
+    {
+      "path": "sites/private-technical-demo/lib/utils.ts",
+      "sha": "b500fb167fdaa78785feb0ff03b51f8a182a44ae",
+      "mode": "100644",
+      "size": 177
+    },
+    {
+      "path": "sites/private-technical-demo/next.config.ts",
+      "sha": "e9ffa3083ad279ecf95fd8eae59cb253e9a539c4",
+      "mode": "100644",
+      "size": 133
+    },
+    {
+      "path": "sites/private-technical-demo/package-lock.json",
+      "sha": "61756e253c09913392c6ff5985c1a1cf267af20e",
+      "mode": "100644",
+      "size": 503584
+    },
+    {
+      "path": "sites/private-technical-demo/package.json",
+      "sha": "79956a4c56f3f9105d2c9fa97d4d77f7ad965ede",
+      "mode": "100644",
+      "size": 2151
+    },
+    {
+      "path": "sites/private-technical-demo/postcss.config.mjs",
+      "sha": "61e36849cf7cfa9f1f71b4a3964a4953e3e243d3",
+      "mode": "100644",
+      "size": 94
+    },
+    {
+      "path": "sites/private-technical-demo/product-os/transport/README.md",
+      "sha": "0c7b91bb2d0afc403edf810f23e825b1bd35f35e",
+      "mode": "100644",
+      "size": 4510
+    },
+    {
+      "path": "sites/private-technical-demo/product-os/transport/bounded-response.mjs",
+      "sha": "348e357160f86ae4b4fbe69e8a4234b12a748559",
+      "mode": "100644",
+      "size": 2506
+    },
+    {
+      "path": "sites/private-technical-demo/public/favicon.svg",
+      "sha": "ca747cb66b233fedec5ff0c84f97bb4631c05dbf",
+      "mode": "100644",
+      "size": 712
+    },
+    {
+      "path": "sites/private-technical-demo/public/file.svg",
+      "sha": "16fe3d3a3ab9bd42e1616ec00066faba7e4aabe0",
+      "mode": "100644",
+      "size": 392
+    },
+    {
+      "path": "sites/private-technical-demo/public/globe.svg",
+      "sha": "c7215fe0f2634ae9f51d15dacc09184f5343941a",
+      "mode": "100644",
+      "size": 1036
+    },
+    {
+      "path": "sites/private-technical-demo/public/window.svg",
+      "sha": "d05e7a1bc066341298657dcc304dbadc4ddcab9d",
+      "mode": "100644",
+      "size": 386
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/build-verified.sh",
+      "sha": "6c69cf3ad6855c25c312b67f02fd1afffb97b63d",
+      "mode": "100755",
+      "size": 661
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/connector-preview/connector-preview-session.mjs",
+      "sha": "aa2d2d92f663e547e4af956e3f0475a6198b1bf2",
+      "mode": "100644",
+      "size": 6855
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/connector-preview/host-binding.mjs",
+      "sha": "88e6efb56e6ceb044dd3c9127d26960b5bb9c5e9",
+      "mode": "100644",
+      "size": 7793
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/connector-preview/protocol.mjs",
+      "sha": "6476ba302de4ee408ba549fc0d790861185dd919",
+      "mode": "100644",
+      "size": 1781
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/execution-profile.mjs",
+      "sha": "f27aec211320d9a5fd0dbbb07f5c508222b2b8d4",
+      "mode": "100644",
+      "size": 624
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/install-ci.mjs",
+      "sha": "22bd7d555c8f2a996d5bfe5be0ba9a5a43a1bf7f",
+      "mode": "100644",
+      "size": 1685
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/install-ci.sh",
+      "sha": "7b4a810e1663afb4572d167eb78e09b3db07be10",
+      "mode": "100755",
+      "size": 6783
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/install-pnpm.sh",
+      "sha": "573ecdb89461a5922386ec9ccf5a83504fa9caae",
+      "mode": "100755",
+      "size": 9015
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/npm-install.mjs",
+      "sha": "64ade63f6092ed209b1a76718145d80de38b34f2",
+      "mode": "100644",
+      "size": 7025
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/package-response-reader.mjs",
+      "sha": "0e26f4f6a751c922b8c17f92c5cd24fc6239705e",
+      "mode": "100644",
+      "size": 1246
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/pnpm-install.mjs",
+      "sha": "ae92c9fe150ee780e46f590947ceacd03b7226ad",
+      "mode": "100644",
+      "size": 10633
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/run-framework.mjs",
+      "sha": "e3b0cacde9b5f59bd865fd8800d0109d3a9c6cf8",
+      "mode": "100644",
+      "size": 1041
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/sites-env.mjs",
+      "sha": "1eeedb5e13e4b9af70d89446d981dfd4cd92a3fd",
+      "mode": "100644",
+      "size": 906
+    },
+    {
+      "path": "sites/private-technical-demo/scripts/sites-env.sh",
+      "sha": "728416424d5d2f4c9a746d53621668225645356c",
+      "mode": "100755",
+      "size": 1530
+    },
+    {
+      "path": "sites/private-technical-demo/tsconfig.json",
+      "sha": "be170f57ec372cc118f2d343092a53b85fc189a4",
+      "mode": "100644",
+      "size": 800
+    },
+    {
+      "path": "sites/private-technical-demo/vendor/shadcn-tailwind-4.13.0.LICENSE.md",
+      "sha": "fad4d887a681dd49233e5ed01ee2c7a1513089a0",
+      "mode": "100644",
+      "size": 1063
+    },
+    {
+      "path": "sites/private-technical-demo/vendor/shadcn-tailwind-4.13.0.css",
+      "sha": "7807c58eb94de8b764b9b6b7b5d8cde6d012b17f",
+      "mode": "100644",
+      "size": 16041
+    },
+    {
+      "path": "sites/private-technical-demo/vite.config.ts",
+      "sha": "62c760210840bf230b9738c8d20a51f48b7dd5f0",
+      "mode": "100644",
+      "size": 3115
+    },
+    {
+      "path": "sites/private-technical-demo/worker/SYNTHETIC-CODEC.md",
+      "sha": "3b88f81b3b1533f3a777a76dbff576801e6fcac0",
+      "mode": "100644",
+      "size": 5814
+    },
+    {
+      "path": "sites/private-technical-demo/worker/bounded-response-inline.mjs",
+      "sha": "bff82796806fcb06170148ca50d10a4a56433bcf",
+      "mode": "100644",
+      "size": 2773
+    },
+    {
+      "path": "sites/private-technical-demo/worker/hosted-preview.mjs",
+      "sha": "686a4ad11cf6f6f19d11634b92a6f6b963733204",
+      "mode": "100644",
+      "size": 10076
+    },
+    {
+      "path": "sites/private-technical-demo/worker/index.js",
+      "sha": "fd135f8fbc08ea67265038dec41bc694d485b0e7",
+      "mode": "100644",
+      "size": 85299
+    },
+    {
+      "path": "sites/private-technical-demo/worker/synthetic-image-codec.mjs",
+      "sha": "e068995b809d69962c795eb88a79abefbb26c8c3",
+      "mode": "100644",
+      "size": 6800
+    },
+    {
+      "path": "sites/private-technical-demo/worker/synthetic-image-fixtures.mjs",
+      "sha": "0a32b93553f455d9591ccef6e2a1ba5ae7f8a8b7",
+      "mode": "100644",
+      "size": 26499
+    }
+  ],
+  "exclusions": [
+    ".github/",
+    "build-os/",
+    "db/",
+    "supabase/",
+    "docs/",
+    "unrelated root product-os modules",
+    "root historical control scripts",
+    "PR157 human-review changes",
+    "PR158 ancestry"
+  ],
+  "note": "All carried source blobs and modes are unchanged; README and this manifest are new integration entrypoints. Historical source branches and records remain preserved. No deployment or workflow activation is performed.",
+  "new_entrypoints": [
+    "README.md",
+    "CURATED-SOURCE.json"
+  ]
+}

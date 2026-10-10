@@ -1,0 +1,194 @@
+{
+  "schema": "veroxa.hosted-preview-source-publication/v1",
+  "status": "reviewed_local_candidate_undeployed",
+  "base_commit": "b5405daf475d7166c7babdfb7e1e100f79ff9f88",
+  "base_tree": "e23c5b6337ad1ca2c7eee864c5565596c8667516",
+  "frozen_local_manifest": {
+    "sha256": "5ae7d9e3350ab24b9bf2a65fd49eb88833e141d00b70f3b2a9f17e9b7482b93b",
+    "bytes": 88032,
+    "source_files": 261,
+    "evidence_files": 15,
+    "build_artifacts": 69,
+    "published": false
+  },
+  "files": [
+    {
+      "path": "ci/regressions/hosted-synthetic-shared-contract-tests.mjs",
+      "bytes": 1524,
+      "sha256": "05cc51c737d2758c9ffd43936e0fc23879fc825afe779421b1c3c37f22b5e46b",
+      "git_blob_sha1": "6672029bc72049e03860c28ffe91bd3f05eb8072",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/HOSTED-SYNTHETIC-PREVIEW.md",
+      "bytes": 8948,
+      "sha256": "8f2511d1cf6018bfe289b54a66d9907702f4458d51bbdf6ebbc35c0fe0a8d4e2",
+      "git_blob_sha1": "23ec8fee51d7ec0d451dc88163cab29ba4e2c27f",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/hosted-preview-runtime.mjs",
+      "bytes": 8122,
+      "sha256": "68dac65ceb38a0d5987198cbf1d9aa5ce7fa88db6863c20cee8f0193443b9cfe",
+      "git_blob_sha1": "f002e2496510370533be0dc2e8e843e91d642e7e",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/hosted-preview-tests.mjs",
+      "bytes": 18922,
+      "sha256": "d57288040b69790a7bbbd37dde5f4d45d9a20b0106c1aa8c5553d5cf45d7b98e",
+      "git_blob_sha1": "82deba8024e1d0d032529b3b27ba5074d6b3a3bf",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/reviewer-extra-regressions.mjs",
+      "bytes": 16625,
+      "sha256": "b673f04eb75e327e51d93c8327e9a4ee0cb74ba3c867e7601c2a03322edbdbf2",
+      "git_blob_sha1": "e89cc72ffd802df182e6dd1bd8e0d7d087a2ed1c",
+      "change": "modify",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/reviewer-regressions.mjs",
+      "bytes": 13632,
+      "sha256": "a6e4b2bad1313873e7e6a320fbca63470961d8394b0fc976ea5ae1f171ce1cec",
+      "git_blob_sha1": "b997660136153a0fa51d91b61b96f6c548ff15da",
+      "change": "modify",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/synthetic-codec-tests.mjs",
+      "bytes": 6510,
+      "sha256": "8e386b9727521385cc5d40b301fa3a4096d7758d28a05e540d684bb1ede623cb",
+      "git_blob_sha1": "ba4fb08d663ff46493bde2ea67c30674e7f6de74",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/db/schema.ts",
+      "bytes": 4736,
+      "sha256": "6d4327feecce4cb80673b713bae6a183dc4dc86bfc6aa24d77c0cacee43c2591",
+      "git_blob_sha1": "1448ef43d85c77d214a5140769f0d55eec242aac",
+      "change": "modify",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/0002_synthetic_image_previews.sql",
+      "bytes": 2678,
+      "sha256": "ad5d89021c67c1dc1c92128c0a368da3fb8ea564f36a24d100a42a13c464149a",
+      "git_blob_sha1": "716b4cae3cd38cf39aced0b58cd4ca2c24f375b8",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/0003_immutable_image_evidence.sql",
+      "bytes": 1239,
+      "sha256": "2e7048405c6a27337d3d82f74073090050463352b66c10d11d43b72728b349e2",
+      "git_blob_sha1": "8922610ee2072ba5c156ac086dca5e35ec6d17bb",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/0002_snapshot.json",
+      "bytes": 20185,
+      "sha256": "b2f34d4f9a9a34ed8662de419da5af927c140204bbbfc24fcbde4baf6a2371fd",
+      "git_blob_sha1": "c59a344b4331ad8dbd35cf1ea40babadcdff7760",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/0003_snapshot.json",
+      "bytes": 20185,
+      "sha256": "885df6f46fab6c6d69b7d71ae3fbbf9c12419034529934f0c0fa2bbffb2a19c1",
+      "git_blob_sha1": "5fd3967c3a27139c4e84860751920933b2f5332d",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/_journal.json",
+      "bytes": 650,
+      "sha256": "ede77972b78c4834f43b22d02e569967934fac9758b5c3f96bd568d5f2c15ffa",
+      "git_blob_sha1": "ccf1d620bd468bd3fcb35b161181a2a21a38a83d",
+      "change": "modify",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/package-lock.json",
+      "bytes": 503584,
+      "sha256": "b94ff3b02aaaebec9e319ee3a92b759a1a3b9f6b0289145f3c14a3bfb9435d05",
+      "git_blob_sha1": "61756e253c09913392c6ff5985c1a1cf267af20e",
+      "change": "modify",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/package.json",
+      "bytes": 2151,
+      "sha256": "d2447d03d657f6bd6d123a27b73c105aaf1ee2432c40e07efc91b855d1d800a9",
+      "git_blob_sha1": "79956a4c56f3f9105d2c9fa97d4d77f7ad965ede",
+      "change": "modify",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/worker/SYNTHETIC-CODEC.md",
+      "bytes": 5814,
+      "sha256": "a1dc523811fc1d5412987b1cb6b74b5a17c314c316c950db39f97a5cc1021c1c",
+      "git_blob_sha1": "3b88f81b3b1533f3a777a76dbff576801e6fcac0",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/worker/hosted-preview.mjs",
+      "bytes": 10076,
+      "sha256": "b001c0fc1ec92c38095ffcca2988bea32ac3328fa20126a43a526c0cee8506ec",
+      "git_blob_sha1": "686a4ad11cf6f6f19d11634b92a6f6b963733204",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/worker/index.js",
+      "bytes": 81675,
+      "sha256": "1ea7358938142d65880505221faa38024826eb78954325d67058056cbf981d98",
+      "git_blob_sha1": "2ebf17e88092fe76cbccf3e78b81660ef68fdb31",
+      "change": "modify",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/worker/synthetic-image-codec.mjs",
+      "bytes": 6800,
+      "sha256": "0520d43ce45596e726c3379a3aee815391f261e11c94ce7b2f4ebcab0415aebc",
+      "git_blob_sha1": "e068995b809d69962c795eb88a79abefbb26c8c3",
+      "change": "add",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/worker/synthetic-image-fixtures.mjs",
+      "bytes": 26499,
+      "sha256": "eca5d940903ebe9769347f8c7003f93b6960bbee7f0641b4dcab60410c86bbf2",
+      "git_blob_sha1": "0a32b93553f455d9591ccef6e2a1ba5ae7f8a8b7",
+      "change": "add",
+      "mode": "100644"
+    }
+  ],
+  "reviewed_local_checks": {
+    "site_node": 99,
+    "codec_internal_checks": 92,
+    "node_reference": 115,
+    "shared_reference": 3,
+    "official_build": "pass",
+    "typescript_no_emit": "pass",
+    "local_workerd_d1_r2": "pass",
+    "browser": "not_run",
+    "hosted": "not_run"
+  },
+  "limitations": [
+    "Synthetic exact-hash fixture catalog only; no arbitrary or customer media.",
+    "Local workerd/D1/R2 checks use injected test identity; hosted identity, browser and phone acceptance not established.",
+    "HTTP wall times are not CPU measurements; hosted CPU allowance and peak memory are unverified.",
+    "No deployment, merge, public sharing, paid service or credential changes."
+  ],
+  "packaging": "Only the 20 listed source, dependency lock, schema, migrations, tests and documentation changes plus this manifest are proposed. Existing noncandidate files and modes are preserved; local evidence logs and built artifacts are excluded."
+}

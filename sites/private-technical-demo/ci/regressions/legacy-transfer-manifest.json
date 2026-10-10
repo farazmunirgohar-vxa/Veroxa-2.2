@@ -1,0 +1,53 @@
+{
+  "schema": "selective-legacy-transfer-v1",
+  "status": "candidate-awaiting-independent-review",
+  "baseCommit": "c4dccbda674d387f40e90fd52da5d5584fa2e36f",
+  "comparisonCommit": "022276eb276ba01b4d571b78fbe5c88f70e1b733",
+  "donorCommit": "889759ac373eebe5faca31ecebdc515377e2417c",
+  "donorTree": "d511df7b7fd8db228f0fccc7b4f6f08009d83ffa",
+  "files": [
+    {
+      "path": "ci/regressions/bounded-response-donor-tests.mjs",
+      "bytes": 3011,
+      "sha256": "cd186ab054d179b4facb44be5b0940698372863aea5943dd2cfb005f593b5c33",
+      "gitBlobSha": "216c60c321576eb705a123984dea32a14c21b59d"
+    },
+    {
+      "path": "ci/regressions/bounded-response-hardening-tests.mjs",
+      "bytes": 3768,
+      "sha256": "62e229a41a8c4a15f2d13365a8015ae536f89e00c888f29773c8b3884e2e8cb8",
+      "gitBlobSha": "78e93128ce9ccef3416f9b68af7805ca8ffdd519"
+    },
+    {
+      "path": "product-os/transport/README.md",
+      "bytes": 4510,
+      "sha256": "cb8103d9b4c96b04c798b0c0f342d9903ef171429c424d70289dd2279bc894f2",
+      "gitBlobSha": "0c7b91bb2d0afc403edf810f23e825b1bd35f35e"
+    },
+    {
+      "path": "product-os/transport/bounded-response.mjs",
+      "bytes": 2506,
+      "sha256": "5f1c3568cfecb4a95cf6bc401715500be01eb8074182f3b2b7f51c3126b59a24",
+      "gitBlobSha": "348e357160f86ae4b4fbe69e8a4234b12a748559"
+    }
+  ],
+  "tests": {
+    "runtime": "Node 24.19.0",
+    "donor": 5,
+    "new": 9,
+    "priorBaseline": 56,
+    "commands": [
+      "node --test ci/regressions/bounded-response-donor-tests.mjs ci/regressions/bounded-response-hardening-tests.mjs",
+      "node --test --experimental-test-isolation=none ci/regressions/technical-decisions-tests.mjs ci/regressions/local-verification-tests.mjs ci/regressions/intake-outbox-tests.mjs ci/regressions/local-original-tests.mjs ci/regressions/intake-sqlite-tests.mjs"
+    ]
+  },
+  "limits": [
+    "source-only opt-in utility",
+    "no active consumer changed",
+    "not browser-integration verified",
+    "no GitHub write yet",
+    "no merge or deployment"
+  ],
+  "revision": 2
+}
+
