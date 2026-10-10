@@ -1,0 +1,177 @@
+{
+  "schema": "veroxa.human-review-source-checkpoint/v1",
+  "status": "HOLD_WIP_NOT_DEPLOYMENT_READY",
+  "base_commit": "54cf63d9af0477017eadc2839d2eeb105a431a5b",
+  "source_freeze_original": {
+    "sha256": "d576d3b9e6bcd4a2754cd2e822fd22b880764b4ba1a44ec990c6ee534d74eec1",
+    "bytes": 100198
+  },
+  "source_freeze_evidence_successor": {
+    "sha256": "48fa10a4bd8c033f226704438df968bf40c0639153fdbd8e1145022ec628ee8e",
+    "bytes": 101880
+  },
+  "files": [
+    {
+      "path": "sites/private-technical-demo/HUMAN-MEDIA-REVIEW.md",
+      "sha256": "1c295e616baed1c9c1b35df971075abc9b726baadf4cc3e0740c7400bd19f860",
+      "bytes": 11121,
+      "git_blob_sha1": "a50639a18b4e8a53a002f2bef32206c7b904a538",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/HUMAN-REVIEW-HOLD.md",
+      "sha256": "e35b276156013468352a27ed68b42eb31edb5cec822b446f6b394b4d1f5b6a28",
+      "bytes": 4648,
+      "git_blob_sha1": "9387b86cf94dee07c4640e97b8cb8d360c305308",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/human-review-body-repro.mjs",
+      "sha256": "e223d0fdd70b8528db0cb00e2d60002db8d565778637d49c0b55b16b8f784ee1",
+      "bytes": 2716,
+      "git_blob_sha1": "b3cc301cd2941f452b2f7623855249613f66acc4",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/human-review-runtime.mjs",
+      "sha256": "1b5b7dc14c8808b0af8353cab95407d84c68b6bbe5021e02b9fdb28f31e3c6d8",
+      "bytes": 20269,
+      "git_blob_sha1": "40da5a93c6464e2a21e354a5ff664ce57f472f33",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/human-review-tests.mjs",
+      "sha256": "33d74deea09a1113319809420206e15eb7c649071dc05ffb68922aa3e788e338",
+      "bytes": 31020,
+      "git_blob_sha1": "8dcff549995289eb32cbcb5c24544862404db6af",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/human-review-ui-tests.mjs",
+      "sha256": "e105f40b8111423e4326dffc14fb18e6c2f3ccb62d98de2375f507bf28b7c8f7",
+      "bytes": 20401,
+      "git_blob_sha1": "e24eb6ad1b71775122370f4d7b993d2880c27bc8",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/independent-human-review-tests.mjs",
+      "sha256": "332a4d357de67faaba7b9ad032cb29f0546b44c01f630c2c2f2219e8f49022af",
+      "bytes": 8827,
+      "git_blob_sha1": "223eb8f33d9c2c6a56ee1ebbe862fc4994565177",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/ci/request-refusal-tests.mjs",
+      "sha256": "decb5b69dd34bc2e27c04539b02bb433ae133e145052922415fa976929226da8",
+      "bytes": 2344,
+      "git_blob_sha1": "2b548040e63cbbe6459a8890da7334c997abd0fd",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/db/schema.ts",
+      "sha256": "1a4f7cf9c901d0e91dfbd7dd6366fa80bb09623b34ec05ef40b7b9bad01264e3",
+      "bytes": 6750,
+      "git_blob_sha1": "3002ef3132cdad24e0f43552092ce25b3f544c5f",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/0004_human_media_review.sql",
+      "sha256": "374c03d71fda84cb46487ab01303b125118463c1270b0f88a07067826b8bcd63",
+      "bytes": 2279,
+      "git_blob_sha1": "c70a0c630d7028c758d9dca27b75b29f9e6964f8",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/0005_immutable_human_review.sql",
+      "sha256": "5fe2a1a96c4e2b9c6e50f88fb5fb77787a60ce4af72eb312cedff598c0bd6684",
+      "bytes": 1013,
+      "git_blob_sha1": "047e576f09191761de4dde10dc80c01211d16db2",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/0004_snapshot.json",
+      "sha256": "0dd74aac4aac4a4a22fb1db2ed931b62d94ebee13c91cd604b3d986c1fcb570c",
+      "bytes": 28728,
+      "git_blob_sha1": "31b4e6a673c025e74ff5acde7491795b32c9be9d",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/0005_snapshot.json",
+      "sha256": "814c68fadff500e83f6da440213af9f8a1ac6105a5fd220a3e3825f7742665c5",
+      "bytes": 28728,
+      "git_blob_sha1": "59bb1c446b10138a160c3331bc80b338a69850fc",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/drizzle/meta/_journal.json",
+      "sha256": "26f43c6a44f10322a9a22a6dc5d76578877eea2493fad36313a3aeadc2438f07",
+      "bytes": 946,
+      "git_blob_sha1": "9c9e007d612f611bf3498528bbe3f5beef711275",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/review-evidence/bounded-body-results.jsonl",
+      "sha256": "7a3732be18a71af048244112154102993daa94444e396cd692ee0480b01c247b",
+      "bytes": 5041,
+      "git_blob_sha1": "e668b5d19bc5363ca643474989bb241bb0283b87",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/worker/human-review.mjs",
+      "sha256": "6e3ab9f7cdc334df9db7ca88e08bb7ebd30384061f6bb00518c2cf8997efca32",
+      "bytes": 16270,
+      "git_blob_sha1": "6edb404d8401cdbbd5101fccd44f2c6555ed2e81",
+      "mode": "100644"
+    },
+    {
+      "path": "sites/private-technical-demo/worker/index.js",
+      "sha256": "0621203e1909c45b63ad7d36b66621d6f9d48df572dc17afffa849b19e5e2b3e",
+      "bytes": 97688,
+      "git_blob_sha1": "92a5977f807a72f8a46ad7a7dc1fbaa746f63669",
+      "mode": "100644"
+    }
+  ],
+  "scope": "13 exact frozen source changes plus separately reviewed preservation, independent regression and reproduction additions; no builds, caches, raw command logs or credentials",
+  "evidence_lineage": {
+    "source_and_build_unchanged": true,
+    "original_runtime_commands_lost": true,
+    "replacement": "Matched runtime summary and commands from completed independent separate-copy run; original manifest and surviving author summary preserved locally",
+    "changed_entries": [
+      {
+        "path": "evidence/human-review-runtime.json",
+        "previous_sha256": "25fdd32b86a891ace1c9e142bc956e9874e4966039cc3a8e0ca2ebdaf5a4b7cc",
+        "new_sha256": "5004b678cbd6329895af30ae509671a89bbd77662e48a33cef66969d31decf30"
+      },
+      {
+        "path": "evidence/human-review-runtime-commands.json",
+        "previous_sha256": "928b6e9eeb17c67a57c64a871041e921a27d3633ae0f3ec1ea3605b862af89eb",
+        "new_sha256": "1f7d0b051845943bc9ed94cc791090e04c080b534efc5f5099f591310d7636c6"
+      }
+    ]
+  },
+  "verification": {
+    "site_tests": 224,
+    "codec_internal_checks": 92,
+    "reference_tests": 118,
+    "runtime_http_requests": 119,
+    "runtime_unread_body_errors": 0,
+    "oversize_slow_body_runtime": "failed upstream cases; explicitly open",
+    "build": "pass",
+    "typecheck": "pass",
+    "focused_lint": "pass",
+    "full_lint": "two unchanged predecessor no-this-alias errors; not a pass",
+    "browser_visual": "not performed;24 DOM/VM tests only",
+    "hosted_identity": "not verified",
+    "hosted_cpu_memory": "not measured",
+    "deployed": false,
+    "published_github": false
+  },
+  "release_blockers": [
+    "Oversized/slow refused POST body lifecycle still fails in local official-assets/no_bundle workerd, including 12 of 12 following false 503 responses after large bodies",
+    "Full lint has two inherited no-this-alias errors"
+  ],
+  "independent_extra_tests": 3,
+  "hosted_behavior": "unverified",
+  "deployed": false,
+  "merge_authorized": false
+}
