@@ -1,0 +1,2 @@
+# Official PyPI package. Install in a dedicated Python 3.10+ environment.
+Pillow==12.3.0
