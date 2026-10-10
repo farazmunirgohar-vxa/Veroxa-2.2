@@ -16,10 +16,10 @@ class LocalD1 {
   this.failAt = null; this.loseAck = false; this.beforeBatch = null; this.lastBatch = [];
  }
  prepare(sql) {
-  const self = this;
+  const prepare = () => this.db.prepare(sql);
   return {sql, args: [], bind(...args) { return {...this, args: args.map(a => Array.isArray(a) ? new Uint8Array(a) : a)}; },
-   async first() { return self.db.prepare(sql).get(...this.args) ?? null; },
-   async all() { return {results: self.db.prepare(sql).all(...this.args)}; }};
+   async first() { return prepare().get(...this.args) ?? null; },
+   async all() { return {results: prepare().all(...this.args)}; }};
  }
  withSession(mode) { assert.equal(mode, 'first-primary'); return this; }
  async batch(statements) {
