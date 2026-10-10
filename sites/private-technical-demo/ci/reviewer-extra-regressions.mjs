@@ -33,7 +33,7 @@ const request=(e,path,options={})=>worker.fetch(new Request('https://review.inva
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function domHarness(handler,initialStorage=[]){
  class Element {constructor(tag='div'){this.tag=tag;this.children=[];this.value='';this.disabled=false;this.hidden=false;this.textContent='';this.className='';}replaceChildren(...children){this.children=[...children];if(this.tag==='select')this.value='';}append(...children){this.children.push(...children);if(this.tag==='select'&&!this.value&&children.length)this.value=children[0].value;}}
- const ids=['sample','upload','refresh','sessions','approve','reject','retry','status','review','binding','history'];
+ const ids=['sample','upload','refresh','sessions','approve','reject','retry','status','review','binding','history','preview','imagePreview'];
  const elements=Object.fromEntries(ids.map(id=>[id,new Element(['sample','sessions'].includes(id)?'select':'div')]));elements.sample.value='sample.one';
  const store=new Map(initialStorage);const context=vm.createContext({document:{getElementById:id=>elements[id],createElement:tag=>new Element(tag)},sessionStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},fetch:handler,crypto,console,Date,JSON,encodeURIComponent});
  vm.runInContext(PAGE.match(/<script nonce="__NONCE__">([\s\S]+)<\/script>/)[1],context);
@@ -70,4 +70,112 @@ test('stale decision followed by failed current read cannot claim a refreshed re
  assert.equal(h.get('pending'),null);assert.equal(h.elements.approve.disabled,true);
  assert.match(h.elements.status.textContent,/stale_decision/);assert.match(h.elements.status.textContent,/could not be refreshed/);
  assert.doesNotMatch(h.elements.status.textContent,/has been refreshed/);
+});
+
+const imageView=(id,exists=false)=>({...view(id),synthetic_image_available:true,synthetic_preview_exists:exists});
+test('preview image clears immediately on session change and stale response cannot restore it', async()=>{
+ let releaseB;
+ const h=domHarness(async path=>{
+  if(path==='/api/sessions')return response({sessions:[]});
+  if(path.endsWith('session=A'))return response(imageView('A',true));
+  if(path.endsWith('session=B'))return new Promise(resolve=>releaseB=()=>resolve(response(imageView('B',false))));
+  throw Error('unexpected '+path);
+ });
+ await tick();h.elements.sessions.value='A';await h.elements.sessions.onchange();
+ assert.equal(h.elements.imagePreview.children.length,1);
+ assert.equal(h.elements.imagePreview.children[0].src,'/api/preview?session=A');
+ h.elements.sessions.value='B';const reading=h.elements.sessions.onchange();await tick();
+ assert.equal(h.elements.imagePreview.children.length,0);assert.equal(h.elements.preview.disabled,true);
+ h.elements.sessions.value='';await h.elements.sessions.onchange();releaseB();await reading;
+ assert.equal(h.elements.imagePreview.children.length,0);assert.equal(h.get('active'),null);
+});
+test('rapid preview clicks preserve one pending operation and issue one request', async()=>{
+ let releasePreview,posts=0,stored=false;
+ const h=domHarness(async(path,options={})=>{
+  if(path==='/api/sessions')return response({sessions:[{session_id:'A',fixture_label:'Synthetic image',created_at:1700000000}]});
+  if(path.startsWith('/api/review'))return response(imageView('A',stored));
+  if(path==='/api/preview'){posts++;assert.equal(options.method,'POST');return new Promise(resolve=>releasePreview=()=>{stored=true;resolve(response({idempotent:false}))});}
+  throw Error('unexpected '+path);
+ });
+ await tick();await tick();assert.equal(h.elements.preview.disabled,false);
+ const first=h.elements.preview.onclick();await tick();
+ const operation=h.get('pending.body.operation_id');
+ h.elements.preview.onclick();assert.equal(h.get('pending.body.operation_id'),operation);
+ assert.equal(h.elements.preview.disabled,true);assert.equal(posts,1);
+ releasePreview();await first;
+ assert.equal(h.get('pending'),null);assert.equal(h.get('busy'),false);
+ assert.equal(h.elements.preview.disabled,true);assert.equal(h.elements.imagePreview.children.length,1);
+});
+test('historical byte-only sample disables and refuses preview creation', async()=>{
+ let posts=0;
+ const h=domHarness(async path=>{
+  if(path==='/api/sessions')return response({sessions:[{session_id:'A',fixture_label:'Historical bytes',created_at:1700000000}]});
+  if(path.startsWith('/api/review'))return response({...view('A'),synthetic_image_available:false,synthetic_preview_exists:false});
+  posts++;throw Error('unexpected request');
+ });
+ await tick();await tick();assert.equal(h.elements.preview.disabled,true);
+ await h.elements.preview.onclick();assert.equal(posts,0);assert.equal(h.get('pending'),null);
+});
+test('preview lost acknowledgement retries the exact persisted operation without a new ID', async()=>{
+ const bodies=[];let stored=false;
+ const h=domHarness(async(path,options={})=>{
+  if(path==='/api/sessions')return response({sessions:[{session_id:'A',fixture_label:'Synthetic image',created_at:1700000000}]});
+  if(path.startsWith('/api/review'))return response(imageView('A',stored));
+  if(path==='/api/preview'){
+   bodies.push(options.body);stored=true;
+   if(bodies.length===1)throw Error('lost acknowledgement');
+   return response({idempotent:true});
+  }
+  throw Error('unexpected '+path);
+ });
+ await tick();await tick();await h.elements.preview.onclick();
+ const pending=JSON.parse(h.store.get('veroxa.pending'));
+ assert.equal(pending.kind,'preview');assert.equal(pending.body.expected_preview_version,0);
+ assert.equal(h.elements.retry.hidden,false);assert.equal(h.elements.preview.disabled,true);
+ await h.elements.retry.onclick();assert.equal(bodies.length,2);assert.equal(bodies[0],bodies[1]);
+ assert.equal(JSON.parse(bodies[1]).operation_id,pending.body.operation_id);
+ assert.equal(h.get('pending'),null);assert.equal(h.store.has('veroxa.pending'),false);
+ assert.match(h.elements.status.textContent,/Existing synthetic preview reconciled/);
+});
+test('saved preview followed by failed refresh claims storage but never visibility or refreshed review', async()=>{
+ let reads=0;
+ const h=domHarness(async path=>{
+  if(path==='/api/sessions')return response({sessions:[{session_id:'A',fixture_label:'Synthetic image',created_at:1700000000}]});
+  if(path.startsWith('/api/review'))return ++reads===1?response(imageView('A')):{ok:false,json:async()=>({error:'review_unavailable'})};
+  if(path==='/api/preview')return response({idempotent:false});
+  throw Error('unexpected '+path);
+ });
+ await tick();await tick();await h.elements.preview.onclick();
+ assert.equal(h.get('pending'),null);assert.equal(h.get('active'),null);
+ assert.equal(h.elements.retry.hidden,true);assert.equal(h.elements.preview.disabled,true);
+ assert.equal(h.elements.imagePreview.children.length,0);
+ assert.match(h.elements.status.textContent,/preview stored/i);
+ assert.doesNotMatch(h.elements.status.textContent,/preview (?:visible|shown|displayed)|(?:review|eligibility) refreshed|has been refreshed/i);
+ assert.match(h.elements.review.textContent,/could not be loaded/);
+});
+
+
+test('REGRESSION: delayed detached image error cannot replace a newer session preview',async()=>{
+ const h=domHarness(async()=>response({sessions:[]}));await tick();
+ h.context.a={...view('A'),synthetic_image_available:true,synthetic_preview_exists:true};
+ h.context.b={...view('B'),synthetic_image_available:true,synthetic_preview_exists:true};
+ h.get("$('sessions').value='A';render(a)");const old=h.elements.imagePreview.children[0];
+ h.get("$('sessions').value='B';render(b)");const current=h.elements.imagePreview.children[0],text=h.elements.imagePreview.textContent;
+ old.onerror();assert.equal(h.elements.imagePreview.children[0],current);assert.equal(h.elements.imagePreview.textContent,text);
+ assert.equal(h.get('active.binding.session_id'),'B');
+});
+test('REGRESSION: detached image callback from same-session rerender is ignored while current error remains visible',async()=>{
+ const h=domHarness(async()=>response({sessions:[]}));await tick();
+ h.context.a={...view('A'),synthetic_image_available:true,synthetic_preview_exists:true};
+ h.get("$('sessions').value='A';render(a)");const old=h.elements.imagePreview.children[0];
+ h.get('render(a)');const current=h.elements.imagePreview.children[0],text=h.elements.imagePreview.textContent;
+ old.onerror();assert.equal(h.elements.imagePreview.children[0],current);assert.equal(h.elements.imagePreview.textContent,text);
+ current.onerror();assert.match(h.elements.imagePreview.textContent,/Preview unavailable/);
+});
+test('REGRESSION: delayed image error after clearing selection cannot restore stale content',async()=>{
+ const h=domHarness(async()=>response({sessions:[]}));await tick();
+ h.context.a={...view('A'),synthetic_image_available:true,synthetic_preview_exists:true};
+ h.get("$('sessions').value='A';render(a)");const old=h.elements.imagePreview.children[0];
+ h.elements.sessions.value='';await h.elements.sessions.onchange();const text=h.elements.imagePreview.textContent;
+ old.onerror();assert.equal(h.elements.imagePreview.children.length,0);assert.equal(h.elements.imagePreview.textContent,text);assert.equal(h.get('active'),null);
 });

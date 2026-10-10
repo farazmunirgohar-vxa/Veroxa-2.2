@@ -15,6 +15,20 @@
       "when": 1791590202970,
       "tag": "0001_immutable_records",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1791605181994,
+      "tag": "0002_synthetic_image_previews",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1791605182604,
+      "tag": "0003_immutable_image_evidence",
+      "breakpoints": true
     }
   ]
 }
