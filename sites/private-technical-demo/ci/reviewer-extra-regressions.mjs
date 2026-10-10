@@ -24,7 +24,7 @@ const owner=await hashBytes('independent-owner');
 const other=await hashBytes('independent-other');
 const sample=()=>bytesOf(FIXTURES[0]);
 const submit=(e,op='independent.upload.0001',actor=owner)=>upload(e,actor,op,FIXTURES[0].id,sample());
-const input=(binding,version=0,op='independent.decision.0001',decision='APPROVE_TECHNICAL')=>({binding,expected_verification_attempt:1,expected_decision_version:version,operation_id:op,decision,reason:decision==='REJECT_TECHNICAL'?'Synthetic demo rejection':''});
+const input=(binding,version=0,op='independent.decision.0001',decision='APPROVE_TECHNICAL')=>({binding,expected_verification_attempt:1,expected_decision_version:version,operation_id:op,decision,reason:decision==='REJECT_TECHNICAL'?'Synthetic demo rejection':'Synthetic bytes match the fixture'});
 const count=(e,table)=>e.DB.sql.prepare('SELECT count(*) n FROM '+table).get().n;
 const request=(e,path,options={})=>worker.fetch(new Request('https://review.invalid'+path,{...options,headers:{'oai-authenticated-user-id':'independent-owner',...options.headers}}),e);
 
@@ -33,7 +33,7 @@ const request=(e,path,options={})=>worker.fetch(new Request('https://review.inva
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function domHarness(handler,initialStorage=[]){
  class Element {constructor(tag='div'){this.tag=tag;this.children=[];this.value='';this.disabled=false;this.hidden=false;this.textContent='';this.className='';}replaceChildren(...children){this.children=[...children];if(this.tag==='select')this.value='';}append(...children){this.children.push(...children);if(this.tag==='select'&&!this.value&&children.length)this.value=children[0].value;}}
- const ids=['sample','upload','refresh','sessions','approve','reject','retry','status','review','binding','history','preview','imagePreview'];
+ const ids=['sample','upload','refresh','sessions','approve','reject','retry','status','review','binding','history','preview','imagePreview','decisionForm','decisionHeading','decisionReason','submitDecision','cancelDecision'];
  const elements=Object.fromEntries(ids.map(id=>[id,new Element(['sample','sessions'].includes(id)?'select':'div')]));elements.sample.value='sample.one';
  const store=new Map(initialStorage);const context=vm.createContext({document:{getElementById:id=>elements[id],createElement:tag=>new Element(tag)},sessionStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},fetch:handler,crypto,console,Date,JSON,encodeURIComponent});
  vm.runInContext(PAGE.match(/<script nonce="__NONCE__">([\s\S]+)<\/script>/)[1],context);
@@ -66,7 +66,7 @@ test('stale decision followed by failed current read cannot claim a refreshed re
   if(path.startsWith('/api/review')&&++reviewReads===1)return response(view('A'));
   return {ok:false,json:async()=>({error:path==='/api/decision'?'stale_decision':'review_unavailable'})};
  });
- await tick();await tick();await h.elements.approve.onclick();
+ await tick();await tick();await h.elements.approve.onclick();h.elements.decisionReason.value='Synthetic bytes match the fixture';await h.elements.submitDecision.onclick();
  assert.equal(h.get('pending'),null);assert.equal(h.elements.approve.disabled,true);
  assert.match(h.elements.status.textContent,/stale_decision/);assert.match(h.elements.status.textContent,/could not be refreshed/);
  assert.doesNotMatch(h.elements.status.textContent,/has been refreshed/);
