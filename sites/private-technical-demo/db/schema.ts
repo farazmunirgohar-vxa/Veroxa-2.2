@@ -64,3 +64,19 @@ export const imageAudit=sqliteTable('demo_image_audit',{
 export const previewOperations=sqliteTable('demo_preview_operations',{
  owner_ref:text('owner_ref').notNull(),operation_id:text('operation_id').notNull(),payload_digest:text('payload_digest').notNull(),preview_id:text('preview_id').notNull().references(()=>imagePreviews.preview_id),
 },t=>[primaryKey({columns:[t.owner_ref,t.operation_id]})]);
+
+// Fixed synthetic reviewer grants are distinct from Site login and real Team authority.
+export const humanReviewGrants=sqliteTable('demo_human_review_grants',{
+ session_id:text('session_id').primaryKey().references(()=>sessions.session_id),owner_ref:text('owner_ref').notNull(),
+ tenant_id:text('tenant_id').notNull(),actor_ref:text('actor_ref').notNull(),revision:integer('revision').notNull(),
+ can_read:integer('can_read').notNull(),can_retain:integer('can_retain').notNull(),can_reject:integer('can_reject').notNull(),expires_at:integer('expires_at').notNull(),
+},t=>[check('human_grant_revision',sql`${t.revision}>0`),check('human_grant_read',sql`${t.can_read} IN (0,1)`),check('human_grant_retain',sql`${t.can_retain} IN (0,1)`),check('human_grant_reject',sql`${t.can_reject} IN (0,1)`),check('human_grant_expiry',sql`${t.expires_at}>0`)]);
+export const humanDecisions=sqliteTable('demo_human_decisions',{
+ decision_id:text('decision_id').primaryKey(),owner_ref:text('owner_ref').notNull(),session_id:text('session_id').notNull().references(()=>sessions.session_id),version:integer('version').notNull(),record:text('record').notNull(),
+},t=>[uniqueIndex('human_decision_session_version').on(t.session_id,t.version),check('human_decision_version',sql`${t.version}>0`),check('human_decision_json',sql`json_valid(${t.record})`)]);
+export const humanAudit=sqliteTable('demo_human_audit',{
+ decision_id:text('decision_id').primaryKey().references(()=>humanDecisions.decision_id),record:text('record').notNull(),
+},t=>[check('human_audit_json',sql`json_valid(${t.record})`)]);
+export const humanOperations=sqliteTable('demo_human_operations',{
+ owner_ref:text('owner_ref').notNull(),operation_id:text('operation_id').notNull(),payload_digest:text('payload_digest').notNull(),decision_id:text('decision_id').notNull().references(()=>humanDecisions.decision_id),result:text('result').notNull(),
+},t=>[primaryKey({columns:[t.owner_ref,t.operation_id]}),check('human_operation_json',sql`json_valid(${t.result})`)]);
