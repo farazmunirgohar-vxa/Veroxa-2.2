@@ -7,7 +7,7 @@ import worker,{Intake,Receipt,Outbox,Event,Intent,FIXTURES,bytesOf,hashBytes,upl
 // These are explicit contract emulators, NOT hosted D1/R2 or Cloudflare runtime tests.
 class LocalD1 {
  constructor(){this.db=new DatabaseSync(':memory:');this.db.function('unixepoch',()=>Math.floor(Date.now()/1000));this.db.exec('PRAGMA foreign_keys = ON');const journal=JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8'));for(const migration of journal.entries)this.db.exec(readFileSync(new URL('../drizzle/'+migration.tag+'.sql',import.meta.url),'utf8'));this.failAt=null;this.loseAck=false;this.beforeBatch=null;}
- prepare(sql){const self=this;return {sql,args:[],bind(...args){return {...this,args}},async first(){return self.db.prepare(sql).get(...this.args)??null},async all(){return {results:self.db.prepare(sql).all(...this.args)}}};}
+ prepare(sql){const prepare=()=>this.db.prepare(sql);return {sql,args:[],bind(...args){return {...this,args}},async first(){return prepare().get(...this.args)??null},async all(){return {results:prepare().all(...this.args)}}};}
  withSession(mode){assert.equal(mode,'first-primary');return this;}
  async batch(statements){if(this.beforeBatch){const hook=this.beforeBatch;this.beforeBatch=null;await hook(statements)}this.db.exec('BEGIN IMMEDIATE');try{const result=statements.map((s,index)=>{if(this.failAt===index){this.failAt=null;throw Error('injected SQL failure')}return this.db.prepare(s.sql).run(...s.args)});this.db.exec('COMMIT');if(this.loseAck){this.loseAck=false;throw Error('lost acknowledgement')}return result}catch(e){if(this.db.isTransaction)this.db.exec('ROLLBACK');throw e}}
  close(){this.db.close()}
