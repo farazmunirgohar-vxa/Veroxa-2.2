@@ -1,0 +1,397 @@
+{
+  "id": "6cd387b3-5b15-4b39-875e-3a98f18cecd5",
+  "prevId": "6927e4cb-61f4-4c87-8043-1409193653f3",
+  "version": "6",
+  "dialect": "sqlite",
+  "tables": {
+    "demo_decision_operations": {
+      "name": "demo_decision_operations",
+      "columns": {
+        "owner_ref": {
+          "name": "owner_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "payload_digest": {
+          "name": "payload_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "decision_id": {
+          "name": "decision_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "demo_decision_operations_decision_id_demo_decisions_decision_id_fk": {
+          "name": "demo_decision_operations_decision_id_demo_decisions_decision_id_fk",
+          "tableFrom": "demo_decision_operations",
+          "columnsFrom": [
+            "decision_id"
+          ],
+          "tableTo": "demo_decisions",
+          "columnsTo": [
+            "decision_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "demo_decision_operations_owner_ref_operation_id_pk": {
+          "columns": [
+            "owner_ref",
+            "operation_id"
+          ],
+          "name": "demo_decision_operations_owner_ref_operation_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "demo_decisions": {
+      "name": "demo_decisions",
+      "columns": {
+        "decision_id": {
+          "name": "decision_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_ref": {
+          "name": "owner_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "review_id": {
+          "name": "review_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "record": {
+          "name": "record",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "decisions_owner_review_version": {
+          "name": "decisions_owner_review_version",
+          "columns": [
+            "owner_ref",
+            "review_id",
+            "version"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "demo_decisions_session_id_demo_sessions_session_id_fk": {
+          "name": "demo_decisions_session_id_demo_sessions_session_id_fk",
+          "tableFrom": "demo_decisions",
+          "columnsFrom": [
+            "session_id"
+          ],
+          "tableTo": "demo_sessions",
+          "columnsTo": [
+            "session_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "decisions_version": {
+          "name": "decisions_version",
+          "value": "\"demo_decisions\".\"version\" > 0"
+        },
+        "decisions_json": {
+          "name": "decisions_json",
+          "value": "json_valid(\"demo_decisions\".\"record\")"
+        }
+      }
+    },
+    "demo_guards": {
+      "name": "demo_guards",
+      "columns": {
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ok": {
+          "name": "ok",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "guard_must_pass": {
+          "name": "guard_must_pass",
+          "value": "\"demo_guards\".\"ok\" = 1"
+        }
+      }
+    },
+    "demo_records": {
+      "name": "demo_records",
+      "columns": {
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "record": {
+          "name": "record",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "records_kind_session": {
+          "name": "records_kind_session",
+          "columns": [
+            "kind",
+            "session_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "demo_records_session_id_demo_sessions_session_id_fk": {
+          "name": "demo_records_session_id_demo_sessions_session_id_fk",
+          "tableFrom": "demo_records",
+          "columnsFrom": [
+            "session_id"
+          ],
+          "tableTo": "demo_sessions",
+          "columnsTo": [
+            "session_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "demo_records_kind_record_id_pk": {
+          "columns": [
+            "kind",
+            "record_id"
+          ],
+          "name": "demo_records_kind_record_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "records_json": {
+          "name": "records_json",
+          "value": "json_valid(\"demo_records\".\"record\")"
+        }
+      }
+    },
+    "demo_sessions": {
+      "name": "demo_sessions",
+      "columns": {
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_ref": {
+          "name": "owner_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "payload_digest": {
+          "name": "payload_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fixture_id": {
+          "name": "fixture_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "r2_key": {
+          "name": "r2_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_record": {
+          "name": "session_record",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "binding": {
+          "name": "binding",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "sessions_owner_operation": {
+          "name": "sessions_owner_operation",
+          "columns": [
+            "owner_ref",
+            "operation_id"
+          ],
+          "isUnique": true
+        },
+        "sessions_r2_key": {
+          "name": "sessions_r2_key",
+          "columns": [
+            "r2_key"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "sessions_state": {
+          "name": "sessions_state",
+          "value": "\"demo_sessions\".\"state\" IN ('PENDING','ACCEPTED')"
+        },
+        "sessions_version": {
+          "name": "sessions_version",
+          "value": "\"demo_sessions\".\"version\" > 0"
+        },
+        "sessions_record_json": {
+          "name": "sessions_record_json",
+          "value": "json_valid(\"demo_sessions\".\"session_record\")"
+        },
+        "sessions_binding_json": {
+          "name": "sessions_binding_json",
+          "value": "\"demo_sessions\".\"binding\" IS NULL OR json_valid(\"demo_sessions\".\"binding\")"
+        },
+        "sessions_result_json": {
+          "name": "sessions_result_json",
+          "value": "\"demo_sessions\".\"result\" IS NULL OR json_valid(\"demo_sessions\".\"result\")"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}
