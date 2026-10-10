@@ -21,7 +21,7 @@ function environment(t){const env={DB:new LocalD1(),BUCKET:new LocalR2()};t.afte
 const owner=await hashBytes('local-test-user');
 const send=(env,path,{method='GET',body,auth=true,headers={}}={})=>worker.fetch(new Request('https://private.example'+path,{method,headers:{...(auth?{'oai-authenticated-user-id':'local-test-user'}:{}),...(method==='POST'?{'Origin':'https://private.example','X-Demo-Intent':'synthetic-demo'}:{}),...headers},body}),env);
 const makeUpload=(env,operation='upload.operation.0001',id=FIXTURES[0].id)=>upload(env,owner,operation,id,bytesOf(FIXTURES.find(f=>f.id===id)));
-const decisionInput=(binding,version=0,operation='decision.operation.0001',decision='APPROVE_TECHNICAL')=>({binding,expected_verification_attempt:1,expected_decision_version:version,operation_id:operation,decision,reason:decision==='REJECT_TECHNICAL'?'Synthetic demo rejection':''});
+const decisionInput=(binding,version=0,operation='decision.operation.0001',decision='APPROVE_TECHNICAL')=>({binding,expected_verification_attempt:1,expected_decision_version:version,operation_id:operation,decision,reason:decision==='REJECT_TECHNICAL'?'Synthetic demo rejection':'Synthetic bytes match the fixture'});
 function count(env,table){return env.DB.db.prepare('SELECT COUNT(*) AS n FROM '+table).get().n}
 
 test('async canonical SHA-256 agrees with Node baseline hashing',async()=>{for(const v of [{z:1,a:['synthetic',true,null]},'abc',{},[]])assert.equal(await Outbox.digest(v),createHash('sha256').update(Outbox.canonical(v)).digest('hex'));});
@@ -44,7 +44,7 @@ test('changed bytes revoke current technical clearance and block new approval',a
 test('replaced object version blocks approval even if bytes are identical',async t=>{const env=environment(t),r=await makeUpload(env);env.BUCKET.objects.values().next().value.version='external-replacement';assert.equal((await current(env,owner,r.binding)).view.current_eligibility.code,'storage_version_changed')});
 test('forged binding, owner and stale attempt fail closed',async t=>{const env=environment(t),r=await makeUpload(env);await assert.rejects(current(env,await hashBytes('other-user'),r.binding),/review_unavailable/);await assert.rejects(current(env,owner,{...r.binding,review_id:'0'.repeat(64)}),/review_unavailable/);await assert.rejects(decide(env,owner,{...decisionInput(r.binding),expected_verification_attempt:2}),/stale_verification/)});
 test('all HTTP routes require Sites visitor identity, with no service bypass',async t=>{const env=environment(t);for(const p of ['/','/api/sessions','/api/sample?sample=sample.one'])assert.equal((await send(env,p,{auth:false,headers:{'OAI-Sites-Authorization':'Bearer local-test'}})).status,401)});
-test('HTTP request rejects origin changes, client roles and personal-data reasons',async t=>{const env=environment(t);const response=await send(env,'/api/upload?sample=sample.one',{method:'POST',headers:{Origin:'https://evil.example','Content-Type':'application/octet-stream','X-Demo-Operation':'upload.operation.0001'},body:bytesOf(FIXTURES[0])});assert.equal(response.status,403);const r=await makeUpload(env);let input={...decisionInput(r.binding),role:'technical_reviewer'};let res=await send(env,'/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});assert.equal(res.status,400);input={...decisionInput(r.binding),reason:'personal note'};res=await send(env,'/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});assert.equal(res.status,400)});
+test('HTTP request rejects origin changes, client roles and blank decision reasons',async t=>{const env=environment(t);const response=await send(env,'/api/upload?sample=sample.one',{method:'POST',headers:{Origin:'https://evil.example','Content-Type':'application/octet-stream','X-Demo-Operation':'upload.operation.0001'},body:bytesOf(FIXTURES[0])});assert.equal(response.status,403);const r=await makeUpload(env);let input={...decisionInput(r.binding),role:'technical_reviewer'};let res=await send(env,'/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});assert.equal(res.status,400);input={...decisionInput(r.binding),reason:'   '};res=await send(env,'/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});assert.equal(res.status,400)});
 test('mobile page contains responsive controls, clear boundaries, and no personal file picker',async t=>{const env=environment(t),response=await send(env,'/');assert.equal(response.status,200);assert.match(response.headers.get('Content-Security-Policy'),/script-src 'nonce-/);const html=await response.text();assert.match(html,/name="viewport"/);assert.match(html,/@media\(max-width:700px\)/);assert.doesNotMatch(html,/type="file"|innerHTML|http:\/\//);assert.match(html,/Synthetic fixtures only/);assert.match(html,/sessionStorage/);assert.match(html,/publication approval/)});
 
 test('port output passes original PR151 validators with byte-identical receipt, intent and event derivation',async t=>{
@@ -75,4 +75,43 @@ test('fresh delayed acceptance remains source-bound on later current-review rebu
  const env=environment(t),realNow=Date.now;let at=realNow();Date.now=()=>at;t.after(()=>Date.now=realNow);
  env.BUCKET.beforePut=async()=>{at+=90000};const r=await makeUpload(env);const row=env.DB.db.prepare('SELECT created_at FROM demo_sessions').get();
  assert.ok(r.receipt.accepted_at>=row.created_at+90);assert.equal((await current(env,owner,r.binding)).view.current_eligibility.state,'VERIFIED');
+});
+
+for(const decision of ['APPROVE_TECHNICAL','REJECT_TECHNICAL'])test('HTTP '+decision+' requires a meaningful bounded reason before new persistence',async t=>{
+ const env=environment(t),r=await makeUpload(env);
+ for(const reason of ['', '  ', 'ab', '!!!', '\u200b\u200b\u200b', 'x'.repeat(129), 'bad\nreason', null, 12]){
+  const input={...decisionInput(r.binding,0,'reason.validation.0001',decision),reason};
+  const res=await send(env,'/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
+  assert.equal(res.status,400,JSON.stringify(reason));assert.equal(count(env,'demo_decisions'),0);assert.equal(count(env,'demo_decision_operations'),0);
+ }
+ const input={...decisionInput(r.binding,0,'reason.validation.0001',decision),reason:'Synthetic fixture: '+decision};
+ const res=await send(env,'/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});assert.equal(res.status,200);
+ const saved=await res.json();assert.equal(saved.latest_decision.reason,input.reason);assert.equal(saved.history[0].reason,input.reason);
+ const reload=await send(env,'/api/review?session='+r.binding.session_id);assert.equal((await reload.json()).latest_decision.reason,input.reason);
+ assert.throws(()=>env.DB.db.exec("UPDATE demo_decisions SET record='{}'"),/immutable/);
+ assert.throws(()=>env.DB.db.exec('DELETE FROM demo_decisions'),/immutable/);
+});
+test('custom reason exact retry remains idempotent; changed reason conflicts without another record',async t=>{
+ const env=environment(t),r=await makeUpload(env),input={...decisionInput(r.binding),reason:'  Synthetic bytes match the fixture  '};
+ const a=await decide(env,owner,input),b=await decide(env,owner,input);assert.equal(a.latest_decision.reason,input.reason);assert.equal(b.idempotent,true);
+ await assert.rejects(decide(env,owner,{...input,reason:'A different explanation'}),/replay_conflict/);assert.equal(count(env,'demo_decisions'),1);
+});
+test('bounded HTML-like reason persists literally; content and publication claims remain unchanged',async t=>{
+ const env=environment(t),r=await makeUpload(env),reason='<img src=x onerror="alert(1)">';const saved=await decide(env,owner,{...decisionInput(r.binding),reason});
+ assert.equal(saved.latest_decision.reason,reason);assert.equal(saved.content_review,'NOT_PERFORMED');assert.equal(saved.publication_approval,'NOT_GRANTED');
+});
+test('legacy empty approval can be read and exactly replayed but cannot authorize a new empty decision',async t=>{
+ const env=environment(t),r=await makeUpload(env),input={...decisionInput(r.binding),reason:''};
+ const basis={schema_version:'product.team/technical-decision/v1',...r.binding,verification_attempt:1,version:1,supersedes_decision_id:null,operation_id:input.operation_id,reviewer_ref_sha256:owner,team_authority_version:1,team_authority_ref_sha256:await hashBytes('synthetic-team-authority'),decision:input.decision,reason:'',decided_at:Math.floor(Date.now()/1000),eligibility_at_decision:{state:'VERIFIED',code:null},content_review:'NOT_PERFORMED',marketing_content:'NOT_CREATED',publication_approval:'NOT_GRANTED'};
+ const record={...basis,decision_id:await Outbox.digest(basis)};
+ env.DB.db.prepare('INSERT INTO demo_decisions(decision_id,owner_ref,session_id,review_id,version,record) VALUES(?,?,?,?,?,?)').run(record.decision_id,owner,r.binding.session_id,r.binding.review_id,1,Outbox.canonical(record));
+ const payload={binding:input.binding,reviewer_ref_sha256:owner,expected_verification_attempt:1,expected_decision_version:0,decision:input.decision,reason:''};
+ env.DB.db.prepare('INSERT INTO demo_decision_operations(owner_ref,operation_id,payload_digest,decision_id) VALUES(?,?,?,?)').run(owner,input.operation_id,await Outbox.digest(payload),record.decision_id);
+ assert.equal((await current(env,owner,r.binding)).view.latest_decision.reason,'');
+ const res=await send(env,'/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});assert.equal(res.status,200);assert.equal((await res.json()).idempotent,true);
+ await assert.rejects(decide(env,owner,{...input,operation_id:'legacy.new.operation',expected_decision_version:1}),/reason_required/);assert.equal(count(env,'demo_decisions'),1);
+ const next=await decide(env,owner,{...input,operation_id:'legacy.new.operation',expected_decision_version:1,reason:'Synthetic fixture still matches'});assert.equal(next.history[0].reason,'');assert.equal(next.history[1].reason,'Synthetic fixture still matches');
+});
+test('128-character reason is accepted unchanged at the exact boundary',async t=>{
+ const env=environment(t),r=await makeUpload(env),reason='S'.repeat(128);const saved=await decide(env,owner,{...decisionInput(r.binding),reason});assert.equal(saved.latest_decision.reason,reason);
 });
