@@ -6,16 +6,26 @@ export function createHostedPreview(h) {
  const statement=(db,sql,...args)=>db.prepare(sql).bind(...args);
  const first=(db,sql,...args)=>statement(db,sql,...args).first();
  const epoch=()=>Math.floor(Date.now()/1000);
- async function gate(env,owner,binding,access,action) {
-  sourceBound(binding);
-  const c=await current(env,owner,binding,access,action);
-  if(c.view.current_eligibility.state!=='VERIFIED')fail('current_verification_required');
-  const f=fixture(c.row.fixture_id);if(!f.width)fail('byte_only_sample_not_decodable',400);
-  const p=await first(c.db,'SELECT * FROM demo_image_permissions WHERE session_id=? AND owner_ref=?',binding.session_id,owner);
+ async function permission(db,owner,sessionId) {
+  const p=await first(db,'SELECT * FROM demo_image_permissions WHERE session_id=? AND owner_ref=?',sessionId,owner);
   if(!p||p.processing!==1)fail('processing_authority_denied',403);
   if(p.internal_review!==1||p.crop_resize!==1)fail('derivative_rights_denied',403);
   if(!Number.isSafeInteger(p.revision)||p.revision<1||p.expires_at<=epoch())fail('image_authority_expired',403);
-  return {...c,f,p,permission:canonical(p)};
+  return p;
+ }
+ async function gate(env,owner,binding,access,action) {
+  sourceBound(binding);
+  let admittedPermission;
+  const c=await current(env,owner,binding,access,action,async ({db,row,f})=>{
+   // Byte-only samples retain their existing verification/unsupported-format ordering.
+   if(f.width)admittedPermission=canonical(await permission(db,owner,row.session_id));
+  });
+  if(c.view.current_eligibility.state!=='VERIFIED')fail('current_verification_required');
+  const f=fixture(c.row.fixture_id);if(!f.width)fail('byte_only_sample_not_decodable',400);
+  const p=await permission(c.db,owner,c.row.session_id),freshPermission=canonical(p);
+  // Fresh rights cannot silently replace the snapshot that admitted the original fetch.
+  if(freshPermission!==admittedPermission)fail('image_authority_changed',409);
+  return {...c,f,p,permission:freshPermission};
  }
  function same(a,b){if(a.permission!==b.permission||a.row.result!==b.row.result||a.row.binding!==b.row.binding||a.row.session_record!==b.row.session_record)fail('image_authority_changed',409);}
  function guard(c,token) {
