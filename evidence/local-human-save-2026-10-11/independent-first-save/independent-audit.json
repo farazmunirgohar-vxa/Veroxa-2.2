@@ -1,0 +1,44 @@
+{
+  "status": "PASS_INDEPENDENT_CLEAN_FIRST_SAVE_ONLY",
+  "source_modified": false,
+  "retained_build_modified": false,
+  "producer_artifacts_modified": false,
+  "pre_run_gate_exit": 0,
+  "post_run_gate_exit": 0,
+  "input_receipt_identical_to_producer": true,
+  "application_requests": 8,
+  "logged_requests": 8,
+  "server_launches": 1,
+  "retains": 1,
+  "write_retries": 0,
+  "server_restarts": 0,
+  "operation_id": "human.runtime.retain.b954277b-3968-4e52-a3b2-e02cc16bfcaf",
+  "decision_id": "624e4868d8e7f9f2a9570246bb69bb76c7c133e59185d85b99beb09a844c0cda",
+  "record_sha256": "1169b0a7d56e95426edac19c08ecb9d6f094e09f368273151595c4af8f2b30f7",
+  "outcome": "COMMITTED_READBACK",
+  "historical_outcome": "UNKNOWN",
+  "counts": {
+    "demo_human_decisions": 1,
+    "demo_human_audit": 1,
+    "demo_human_operations": 1,
+    "demo_guards": 0
+  },
+  "teardown": {
+    "finite_harness_exit_code": 0,
+    "official_cli_exit_observed_by_awaited_stop": true,
+    "official_cli_exit_code_not_separately_recorded": true,
+    "matching_owned_runtime_processes": [],
+    "additional_app_requests": 0,
+    "additional_runtime_launches": 0
+  },
+  "gaps": [
+    "Historical HTTP 503 cause and old operation outcome",
+    "Reject/append history and replay behavior",
+    "Revocation, racing writes and fault rollback runtime",
+    "All fixtures and restart durability",
+    "Browser/mobile and real hosted identity",
+    "Full release package and deployed parity",
+    "Current scheduler state and activation authority",
+    "Supabase integration boundary"
+  ]
+}

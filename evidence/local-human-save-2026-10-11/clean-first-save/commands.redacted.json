@@ -1,0 +1,42 @@
+[
+  {
+    "program": "node",
+    "args": [
+      "--import",
+      "<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/scripts/sites-env.mjs",
+      "<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/node_modules/wrangler/bin/wrangler.js",
+      "d1",
+      "execute",
+      "DB",
+      "--local",
+      "--config",
+      "<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/dist/server/wrangler.json",
+      "--persist-to",
+      "<LOCAL_WORKSPACE>/save-repair-2026-10-11/evidence/finite-first-save/disposable-local-state",
+      "--file",
+      "<LOCAL_WORKSPACE>/save-repair-2026-10-11/evidence/finite-first-save/local-migrations.sql"
+    ],
+    "local_only": true
+  },
+  {
+    "program": "node",
+    "args": [
+      "--import",
+      "<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/scripts/sites-env.mjs",
+      "<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/node_modules/wrangler/bin/wrangler.js",
+      "dev",
+      "--config",
+      "<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/dist/server/wrangler.json",
+      "--local",
+      "--persist-to",
+      "<LOCAL_WORKSPACE>/save-repair-2026-10-11/evidence/finite-first-save/disposable-local-state",
+      "--ip",
+      "127.0.0.1",
+      "--inspector-port",
+      "0",
+      "--port",
+      "8793"
+    ],
+    "local_only": true
+  }
+]

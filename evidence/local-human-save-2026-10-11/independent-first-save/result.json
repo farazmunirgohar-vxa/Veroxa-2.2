@@ -1,0 +1,388 @@
+{
+  "schema_version": "veroxa.finite-first-save/v1",
+  "status": "PASS_NEW_LOCAL_FLOW",
+  "source_ref": "5e0839f660778d7dd4970638122ca93f02300490",
+  "source_tree": "ab0a7e36494fdea27a8c2ccfbee95464d87d525c",
+  "fixture": "jpeg8-landscape",
+  "request_limit": 8,
+  "requests": 8,
+  "retain_response": {
+    "status": 200,
+    "exact_decision": true,
+    "decision_id": "624e4868d8e7f9f2a9570246bb69bb76c7c133e59185d85b99beb09a844c0cda",
+    "error": null
+  },
+  "readback": {
+    "status": 200,
+    "exact_operation_count": 1,
+    "decision_id": "624e4868d8e7f9f2a9570246bb69bb76c7c133e59185d85b99beb09a844c0cda",
+    "record_sha256": "1169b0a7d56e95426edac19c08ecb9d6f094e09f368273151595c4af8f2b30f7",
+    "review_version": 1,
+    "human_status": "RETAINED_FOR_PREPARATION",
+    "current_acceptance": true,
+    "restaurant_truth": "NOT_CONFIRMED",
+    "ready": "NOT_CREATED",
+    "publication_approval": "NOT_GRANTED"
+  },
+  "new_operation_outcome": "COMMITTED_READBACK",
+  "historical_operation_outcome": "UNKNOWN",
+  "hosted_verified": false,
+  "browser_verified": false,
+  "historical_root_cause_identified": false,
+  "timings": [
+    {
+      "path": "/api/sample",
+      "method": "GET",
+      "status": 200,
+      "wall_ms": 76.58
+    },
+    {
+      "path": "/api/upload",
+      "method": "POST",
+      "status": 200,
+      "wall_ms": 87.22
+    },
+    {
+      "path": "/api/preview",
+      "method": "POST",
+      "status": 200,
+      "wall_ms": 228.97
+    },
+    {
+      "path": "/api/human-review",
+      "method": "GET",
+      "status": 200,
+      "wall_ms": 272.11
+    },
+    {
+      "path": "/api/human-original",
+      "method": "GET",
+      "status": 200,
+      "wall_ms": 465.9
+    },
+    {
+      "path": "/api/human-preview",
+      "method": "GET",
+      "status": 200,
+      "wall_ms": 292.05
+    },
+    {
+      "path": "/api/human-decision",
+      "method": "POST",
+      "status": 200,
+      "wall_ms": 641.83
+    },
+    {
+      "path": "/api/human-review",
+      "method": "GET",
+      "status": 200,
+      "wall_ms": 296.27
+    }
+  ],
+  "request_evidence": {
+    "schema_version": "human-runtime-request-evidence/v1",
+    "scope": "synthetic-only",
+    "requests": [
+      {
+        "sequence": 1,
+        "fixture": "jpeg8-landscape",
+        "intent": {
+          "path": "/api/sample",
+          "method": "GET",
+          "query": {
+            "sample": "jpeg8-landscape",
+            "session": null,
+            "evidence": null
+          },
+          "operation_id": null,
+          "payload": null,
+          "payload_capture": "not_captured"
+        },
+        "phase": "response_returned",
+        "submission": "attempted",
+        "commit_outcome": "NOT_APPLICABLE",
+        "response": {
+          "status": 200,
+          "safe_headers": {
+            "content-type": "application/octet-stream",
+            "content-length": null,
+            "cache-control": "private, no-store",
+            "retry-after": null,
+            "x-evidence-id": null,
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": null
+          },
+          "body_bytes": 8876
+        },
+        "wall_ms": 76.58,
+        "failure": null
+      },
+      {
+        "sequence": 2,
+        "fixture": "jpeg8-landscape",
+        "intent": {
+          "path": "/api/upload",
+          "method": "POST",
+          "query": {
+            "sample": "jpeg8-landscape",
+            "session": null,
+            "evidence": null
+          },
+          "operation_id": "human.runtime.upload.96596ede-0f3e-4ecb-9f5e-2b05202fe7fb",
+          "payload": null,
+          "payload_capture": "not_captured"
+        },
+        "phase": "json_returned",
+        "submission": "attempted",
+        "commit_outcome": "UNKNOWN",
+        "response": {
+          "status": 200,
+          "safe_headers": {
+            "content-type": "application/json",
+            "content-length": null,
+            "cache-control": "private, no-store",
+            "retry-after": null,
+            "x-evidence-id": null,
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": null
+          },
+          "body_bytes": 3798
+        },
+        "wall_ms": 87.22,
+        "failure": null
+      },
+      {
+        "sequence": 3,
+        "fixture": "jpeg8-landscape",
+        "intent": {
+          "path": "/api/preview",
+          "method": "POST",
+          "query": {
+            "sample": null,
+            "session": null,
+            "evidence": null
+          },
+          "operation_id": "human.runtime.preview.0a856cf3-681c-44cd-9590-552ff847a310",
+          "payload": {
+            "binding": {
+              "tenant_id": "synthetic.restaurant",
+              "session_id": "session.58c40702ccf596c43706a9f3aa0e089743cec39f9b95d3e0",
+              "receipt_id": "2020254f5df69e475465029c1400271e1b73a5f5a1f5017bf8bb1091f135b915",
+              "event_id": "985120d5a19759b967f7c0746241011ff57f1489776fc5c13b1c8cd630c2539c",
+              "job_id": "ad61e1d5c536935af87dbd2ef70de53db64da258636b3c03a5eb122e487864b7",
+              "verification_result_id": "767d7bef05f8235358afc675494e4836eb0115df4c1f920986e2411790b74d84",
+              "review_id": "b0ce2750d41319948e1b1e94d33a9abae997e010cc4ce4c6b988ecfe3891422f"
+            },
+            "expected_preview_version": 0,
+            "operation_id": "human.runtime.preview.0a856cf3-681c-44cd-9590-552ff847a310"
+          },
+          "payload_capture": "complete"
+        },
+        "phase": "json_returned",
+        "submission": "attempted",
+        "commit_outcome": "UNKNOWN",
+        "response": {
+          "status": 200,
+          "safe_headers": {
+            "content-type": "application/json",
+            "content-length": null,
+            "cache-control": "private, no-store",
+            "retry-after": null,
+            "x-evidence-id": null,
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": null
+          },
+          "body_bytes": 1264
+        },
+        "wall_ms": 228.97,
+        "failure": null
+      },
+      {
+        "sequence": 4,
+        "fixture": "jpeg8-landscape",
+        "intent": {
+          "path": "/api/human-review",
+          "method": "GET",
+          "query": {
+            "sample": null,
+            "session": "session.58c40702ccf596c43706a9f3aa0e089743cec39f9b95d3e0",
+            "evidence": null
+          },
+          "operation_id": null,
+          "payload": null,
+          "payload_capture": "not_captured"
+        },
+        "phase": "json_returned",
+        "submission": "attempted",
+        "commit_outcome": "NOT_APPLICABLE",
+        "response": {
+          "status": 200,
+          "safe_headers": {
+            "content-type": "application/json",
+            "content-length": null,
+            "cache-control": "private, no-store",
+            "retry-after": null,
+            "x-evidence-id": null,
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": null
+          },
+          "body_bytes": 2924
+        },
+        "wall_ms": 272.11,
+        "failure": null
+      },
+      {
+        "sequence": 5,
+        "fixture": "jpeg8-landscape",
+        "intent": {
+          "path": "/api/human-original",
+          "method": "GET",
+          "query": {
+            "sample": null,
+            "session": "session.58c40702ccf596c43706a9f3aa0e089743cec39f9b95d3e0",
+            "evidence": "c5bece810c3a9334e063b7e1c1a854036db980270f23e8eb7dc11904eba7ec8c"
+          },
+          "operation_id": null,
+          "payload": null,
+          "payload_capture": "not_captured"
+        },
+        "phase": "response_returned",
+        "submission": "attempted",
+        "commit_outcome": "NOT_APPLICABLE",
+        "response": {
+          "status": 200,
+          "safe_headers": {
+            "content-type": "image/jpeg",
+            "content-length": null,
+            "cache-control": "private, no-store",
+            "retry-after": null,
+            "x-evidence-id": "c5bece810c3a9334e063b7e1c1a854036db980270f23e8eb7dc11904eba7ec8c",
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": "same-origin"
+          },
+          "body_bytes": 8876
+        },
+        "wall_ms": 465.9,
+        "failure": null
+      },
+      {
+        "sequence": 6,
+        "fixture": "jpeg8-landscape",
+        "intent": {
+          "path": "/api/human-preview",
+          "method": "GET",
+          "query": {
+            "sample": null,
+            "session": "session.58c40702ccf596c43706a9f3aa0e089743cec39f9b95d3e0",
+            "evidence": "3440f05f99aeb9411f961f57ca8d4a06f2eb1eb485de86584a662ed28f8f08bb"
+          },
+          "operation_id": null,
+          "payload": null,
+          "payload_capture": "not_captured"
+        },
+        "phase": "response_returned",
+        "submission": "attempted",
+        "commit_outcome": "NOT_APPLICABLE",
+        "response": {
+          "status": 200,
+          "safe_headers": {
+            "content-type": "image/png",
+            "content-length": null,
+            "cache-control": "private, no-store",
+            "retry-after": null,
+            "x-evidence-id": "3440f05f99aeb9411f961f57ca8d4a06f2eb1eb485de86584a662ed28f8f08bb",
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": "same-origin"
+          },
+          "body_bytes": 2746
+        },
+        "wall_ms": 292.05,
+        "failure": null
+      },
+      {
+        "sequence": 7,
+        "fixture": "jpeg8-landscape",
+        "intent": {
+          "path": "/api/human-decision",
+          "method": "POST",
+          "query": {
+            "sample": null,
+            "session": null,
+            "evidence": null
+          },
+          "operation_id": "human.runtime.retain.b954277b-3968-4e52-a3b2-e02cc16bfcaf",
+          "payload": {
+            "binding": {
+              "tenant_id": "synthetic.restaurant",
+              "session_id": "session.58c40702ccf596c43706a9f3aa0e089743cec39f9b95d3e0",
+              "receipt_id": "2020254f5df69e475465029c1400271e1b73a5f5a1f5017bf8bb1091f135b915",
+              "event_id": "985120d5a19759b967f7c0746241011ff57f1489776fc5c13b1c8cd630c2539c",
+              "job_id": "ad61e1d5c536935af87dbd2ef70de53db64da258636b3c03a5eb122e487864b7",
+              "verification_result_id": "767d7bef05f8235358afc675494e4836eb0115df4c1f920986e2411790b74d84",
+              "review_id": "b0ce2750d41319948e1b1e94d33a9abae997e010cc4ce4c6b988ecfe3891422f"
+            },
+            "decision": "RETAIN_FOR_PREPARATION",
+            "expected_review_version": 0,
+            "operation_id": "human.runtime.retain.b954277b-3968-4e52-a3b2-e02cc16bfcaf",
+            "preview_id": "3440f05f99aeb9411f961f57ca8d4a06f2eb1eb485de86584a662ed28f8f08bb",
+            "reason": "Retain synthetic composition"
+          },
+          "payload_capture": "complete"
+        },
+        "phase": "response_returned",
+        "submission": "attempted",
+        "commit_outcome": "UNKNOWN",
+        "response": {
+          "status": 200,
+          "safe_headers": {
+            "content-type": "application/json",
+            "content-length": null,
+            "cache-control": "private, no-store",
+            "retry-after": null,
+            "x-evidence-id": null,
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": null
+          },
+          "body_bytes": 5106
+        },
+        "wall_ms": 641.83,
+        "failure": null
+      },
+      {
+        "sequence": 8,
+        "fixture": "jpeg8-landscape",
+        "intent": {
+          "path": "/api/human-review",
+          "method": "GET",
+          "query": {
+            "sample": null,
+            "session": "session.58c40702ccf596c43706a9f3aa0e089743cec39f9b95d3e0",
+            "evidence": null
+          },
+          "operation_id": null,
+          "payload": null,
+          "payload_capture": "not_captured"
+        },
+        "phase": "json_returned",
+        "submission": "attempted",
+        "commit_outcome": "NOT_APPLICABLE",
+        "response": {
+          "status": 200,
+          "safe_headers": {
+            "content-type": "application/json",
+            "content-length": null,
+            "cache-control": "private, no-store",
+            "retry-after": null,
+            "x-evidence-id": null,
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": null
+          },
+          "body_bytes": 13076
+        },
+        "wall_ms": 296.27,
+        "failure": null
+      }
+    ],
+    "failure": null
+  }
+}

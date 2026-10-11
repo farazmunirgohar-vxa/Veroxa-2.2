@@ -1,0 +1,39 @@
+{
+  "status": "PASS_ARTIFACT_ONLY_BEFORE_INDEPENDENT_EXECUTION",
+  "manifest_sha256": "346984e4696503ebfe3b4fc18862e7f62fc5b5122a27b0c7942fee00dbc961a6",
+  "verified_manifest_members": 24,
+  "verified_remote_tree_capture_against_local_git": "ab0a7e36494fdea27a8c2ccfbee95464d87d525c",
+  "source_files": 234,
+  "site_source_files": 219,
+  "retained_build_files": 71,
+  "source_archive_matches_git": true,
+  "source_build_and_archive_gate_exit": 0,
+  "recorded_requests": 8,
+  "logged_requests": 8,
+  "server_ready_events": 1,
+  "operation_id": "human.runtime.retain.dc742663-ae2f-466a-81d4-eecf53ce1579",
+  "decision_id": "3ee608de4a00259ae70557f63ede25f2c134888b49bdf9104907288a528834de",
+  "exact_operation_and_payload_matches_archived_db": true,
+  "stored_decision_sha256": "183078ab9a14c542bbee1cc0741c3d30108eb55a2eb5ab46671d34f856563847",
+  "archived_db_counts": {
+    "demo_human_decisions": 1,
+    "demo_human_audit": 1,
+    "demo_human_operations": 1,
+    "demo_guards": 0
+  },
+  "recorder_commit_outcome": "UNKNOWN",
+  "independently_supported_new_outcome": "COMMITTED_READBACK",
+  "historical_outcome": "UNKNOWN",
+  "original_teardown_receipt": {
+    "official_cli_exit_observed": true,
+    "matching_owned_runtime_processes": [],
+    "additional_app_requests": 0,
+    "additional_runtime_launches": 0
+  },
+  "limitations": [
+    "Original full checks reviewed from retained logs, not rerun",
+    "Archived source capture checked offline; no new remote source read",
+    "No original historical failure evidence reconstructed",
+    "No runtime or hosted acceptance beyond this eight-request positive case"
+  ]
+}
