@@ -1,4 +1,5 @@
 import {createOwnerRequestService} from './owner-requests.mjs';
+import {IncomingBodyError, readIncomingBytes} from './incoming-body.mjs';
 import {createOwnerRequestSurface} from './owner-request-surface.mjs';
 import {boundedResponseScript} from './bounded-response-inline.mjs';
 import {IMAGE_FIXTURES} from './synthetic-image-fixtures.mjs';
@@ -1276,7 +1277,9 @@ export function createDemoWorker({ownerRequestServiceFactory = () => createOwner
    }
    if(url.pathname==='/api/upload'&&request.method==='POST') {
     if(request.headers.get('Content-Type')!=='application/octet-stream'||!url.searchParams.has('sample'))fail('malformed_request',400);
-    return json(await upload(env,owner,request.headers.get('X-Demo-Operation'),url.searchParams.get('sample'),await boundedBytes(request.body)));
+    return json(await upload(env,owner,request.headers.get('X-Demo-Operation'),url.searchParams.get('sample'),await readIncomingBytes(request.body,CAP).catch(error=>{
+     if(error instanceof IncomingBodyError&&error.reason==='max_bytes')fail('limit_exceeded',413);throw error;
+    })));
    }
    if(url.pathname==='/api/sessions'&&request.method==='GET') {
     if(url.search)fail('malformed_request',400);const db=database(env);
@@ -1290,7 +1293,7 @@ export function createDemoWorker({ownerRequestServiceFactory = () => createOwner
    }
    if(url.pathname==='/api/preview'&&request.method==='POST') {
     if(url.search||request.headers.get('Content-Type')!=='application/json')fail('malformed_request',400);
-    let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBytes(request.body,4096)))}catch{fail('malformed_request',400)}
+    let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readIncomingBytes(request.body,4096)))}catch{fail('malformed_request',400)}
     return json(await processPreview(env,owner,input));
    }
    if(url.pathname==='/api/preview'&&request.method==='GET') {
@@ -1303,7 +1306,7 @@ export function createDemoWorker({ownerRequestServiceFactory = () => createOwner
    }
    if(url.pathname==='/api/decision'&&request.method==='POST') {
     if(url.search||request.headers.get('Content-Type')!=='application/json')fail('malformed_request',400);
-    let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBytes(request.body,4096)))}catch{fail('malformed_request',400)}
+    let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readIncomingBytes(request.body,4096)))}catch{fail('malformed_request',400)}
     return json(await decide(env,owner,input));
    }
    fail('not_found',404);
