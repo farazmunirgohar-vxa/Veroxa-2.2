@@ -1,0 +1,48 @@
+{
+  "status": "FINAL_AUDIT_HOLD_SQLITE_AUTH",
+  "dispatch": "owner-local-final-audit-20261011T2043Z",
+  "source_commit": "194e4eb2b5eca213f12ca4fcd8cf0b72eb27a46e",
+  "source_tree": "de8e92fd883e6b1e0c01ab43b262e9e255d1e1b2",
+  "consumed": {
+    "snapshot_copies": 1,
+    "snapshot_files": 9,
+    "local_readonly_audit_invocations": 1,
+    "submitted_statements": 19,
+    "returned_result_sets": 0,
+    "new_migrations": 0,
+    "application_starts": 0,
+    "application_http_requests": 0,
+    "application_restarts": 0,
+    "source_edits": 0,
+    "builds": 0,
+    "retries": 0
+  },
+  "exact_error": {
+    "error": {
+      "text": "not authorized: SQLITE_AUTH"
+    }
+  },
+  "first_failure": "Local D1 read-only batch returned not authorized: SQLITE_AUTH. No statement-specific failure attribution or audit result is available.",
+  "audit_exit": {
+    "code": 1,
+    "signal": null,
+    "elapsed_ms": 1741
+  },
+  "launcher_result": {
+    "exit": 1,
+    "error": null,
+    "signals": [],
+    "leftovers_before_cleanup": [],
+    "leftovers_after_cleanup": [],
+    "cleanup_error": null,
+    "teardown_pass": false
+  },
+  "original_runtime3_evidence": {
+    "manifest_sha256": "902a4b78365d5315845db0b1bfca32022424174d889506db4d76b18356ff179f",
+    "all83_original_files_rehashed_after_failed_audit": true,
+    "original_persistence_untouched": true
+  },
+  "snapshot_identity": "All nine original state files, including db/WAL/SHM, matched before opening the copy. The CLI targeted only the new state-byte-copy; any copied-state bookkeeping changes are retained.",
+  "authority_boundary": "Stopped; no query isolation, repeat, alternate engine, authorizer change or other access workaround. Parent review/admission required for any next action.",
+  "qualification": "Previously preserved11-request HTTP/restart evidence remains valid as partial evidence; final SQL audit and overall acceptance remain unverified."
+}

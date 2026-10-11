@@ -1,0 +1,146 @@
+{
+  "created_at": "2026-10-11T20:58:05.637787+00:00",
+  "status": "REVISED_FINAL_AUDIT_COMPARISONS_PASS_INDEPENDENT_REVIEW_REQUIRED",
+  "files": [
+    {
+      "area": "audit",
+      "path": "AUDIT-REPORT.json",
+      "bytes": 3564,
+      "sha256": "c48fbd4264c8f06e526810b0be6282e3a85f95c282fc8f51b0bc20063e3ea64f"
+    },
+    {
+      "area": "audit",
+      "path": "audit-comparison-pass.json",
+      "bytes": 776,
+      "sha256": "b84194dfb680e1d04dc1bd65e68b2d7971aa89808a754ac10bf907b43b30f420"
+    },
+    {
+      "area": "audit",
+      "path": "audit.command.json",
+      "bytes": 946,
+      "sha256": "6e556db0c43a837456d29d01fc4f31c00d87c19c2f0a2d36c7692d40781f7a69"
+    },
+    {
+      "area": "audit",
+      "path": "audit.exit.json",
+      "bytes": 56,
+      "sha256": "1b41186df4addeff4e09f8bf88ac0956480ab697f9a78d93c96db109dfba8d11"
+    },
+    {
+      "area": "audit",
+      "path": "audit.stderr",
+      "bytes": 136,
+      "sha256": "6205e22497347c74bf6517d7c67792b17cc2051d7b12f33098353c4b1b9bed4a"
+    },
+    {
+      "area": "audit",
+      "path": "audit.stdout",
+      "bytes": 10398,
+      "sha256": "1f400b81852f55a8358b369429c4832b9f67e0bc8244dbe7bfa55a636500ec3c"
+    },
+    {
+      "area": "audit",
+      "path": "logs/wrangler-2026-10-11_20-57-18_552.log",
+      "bytes": 13436,
+      "sha256": "9dc32c6041027a744a1997076a819a92797f6bed95d1e9d883de6e63b611eb73"
+    },
+    {
+      "area": "audit",
+      "path": "started.json",
+      "bytes": 108,
+      "sha256": "cf1dbbd573a4dde1e32c1470b46b9a7c542e48abe39911f00a34a49c1c37fb1d"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/cache/miniflare-CacheObject/metadata.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/cache/miniflare-CacheObject/metadata.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "2c318aac7847aac9afb4d0d92453b21448d3cc32a18af702c48e5aa540d163f9"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/cache/miniflare-CacheObject/metadata.sqlite-wal",
+      "bytes": 8272,
+      "sha256": "79b0b24ea00707812297e18d6edf91583b54fea27a75448d2ed22d833bb32c52"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "a0ee75119e0fd00b1b075a8cbafbd6d3b7cda09e2bca7fe97f3f2ea8279acba1"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-wal",
+      "bytes": 346112,
+      "sha256": "94fb43978f13a391f8d12ce7b96640ffd43bd31a0384163711a8d8936c621b96"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/metadata.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/metadata.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "5794266fd7ecc612085eb38b6fb93cce7e4d0b5115f14d3a6c7378e7a494a0c8"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/metadata.sqlite-wal",
+      "bytes": 8272,
+      "sha256": "ec12ef51119cb138da4cd42230f84b00902083cff43ab5b50942c0828a87d7c4"
+    },
+    {
+      "area": "audit",
+      "path": "state-copy-receipt.json",
+      "bytes": 2390,
+      "sha256": "6b86dd097f25c184d81adb98800fb512621568231eaf1864960dec473b485215"
+    },
+    {
+      "area": "launcher",
+      "path": "owned-session.json",
+      "bytes": 43,
+      "sha256": "102788d4340f695361a443eb4bbb69fa430ea82254715fd8b76f0696bf9b4fbe"
+    },
+    {
+      "area": "launcher",
+      "path": "result.json",
+      "bytes": 167,
+      "sha256": "e004103259010f6711e63b131c09e624fc1ce35e1197309698c21d828d221479"
+    },
+    {
+      "area": "launcher",
+      "path": "started.json",
+      "bytes": 126,
+      "sha256": "b4a7ec75103a97d40049b0f07fd641f9e4fb35d1961330381995033283e58afe"
+    },
+    {
+      "area": "launcher",
+      "path": "stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "area": "launcher",
+      "path": "stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "file_count": 23,
+  "total_bytes": 505394
+}

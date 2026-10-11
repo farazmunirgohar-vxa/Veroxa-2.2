@@ -1,0 +1,58 @@
+{
+  "status": "FAILED_ATTEMPT_FROZEN_FOR_INDEPENDENT_REVIEW",
+  "dispatch": "owner-local-save-reload-proof-runtime2-20261011T2031Z",
+  "source_commit": "194e4eb2b5eca213f12ca4fcd8cf0b72eb27a46e",
+  "source_tree": "de8e92fd883e6b1e0c01ab43b262e9e255d1e1b2",
+  "consumed": {
+    "launcher_invocations": 1,
+    "successful_local_migrations": 5,
+    "application_start_attempts": 1,
+    "application_readiness": 1,
+    "application_http_requests": 0,
+    "deliberate_restarts": 0,
+    "final_local_sql_audits": 0
+  },
+  "first_failure": "Driver capture compared dirname of relative emitted sourceMapPath directly with absolute artifact directory",
+  "failed_assertion": {
+    "at": "2026-10-11T20:36:14.893Z",
+    "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '.wrangler/tmp/dev-slA0Zr'\n- '[LOCAL_WORKSPACE]/owner-runtime-export-correction-20261011T2025Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-slA0Zr'\n\n    at capture (file://[LOCAL_WORKSPACE]/owner-local-runtime2-proposal-2026-10-11/proposed-runtime.mjs:100:37)\n    at start (file://[LOCAL_WORKSPACE]/owner-local-runtime2-proposal-2026-10-11/proposed-runtime.mjs:126:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file://[LOCAL_WORKSPACE]/owner-local-runtime2-proposal-2026-10-11/proposed-runtime.mjs:142:14",
+    "starts": 1
+  },
+  "raw_source_map_path": ".wrangler/tmp/dev-slA0Zr/owner-local-runtime-entry.js.map",
+  "artifact_identity": {
+    "path": "[LOCAL_WORKSPACE]/owner-runtime-export-correction-20261011T2025Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-slA0Zr/owner-local-runtime-entry.js",
+    "type": "esm",
+    "modules": [],
+    "runtime_source_sha256": "ac17bdf8ece2f4afe20655a0e335199c142953a4bdbdf3f2f1d703bdd9db2a62",
+    "files": [
+      {
+        "name": "owner-local-runtime-entry.js",
+        "sha256": "8bc4f40219bab6736c820078b899cfc1326efc1f7c7a5db598589ef2309b0a3c"
+      },
+      {
+        "name": "owner-local-runtime-entry.js.map",
+        "sha256": "46c762cab39616972990f00291cdf88e4747f384c2d38d39c47203468f679099"
+      }
+    ]
+  },
+  "captured_generated_files_hashes_verified": true,
+  "source_map_required_input_check": "unrun due earlier path assertion",
+  "application_status": "workerd became ready on127.0.0.1:8792 with original default-only discovery; no application request sent",
+  "api_cleanup": {
+    "at": "2026-10-11T20:36:14.917Z",
+    "resolved": true
+  },
+  "launcher_result": {
+    "exit": 1,
+    "error": null,
+    "signals": [],
+    "leftovers_before_cleanup": [],
+    "leftovers_after_cleanup": [],
+    "cleanup_error": null,
+    "teardown_pass": false
+  },
+  "limitations": "No HTTP/save/readback/restart/browser/framework/hosted proof. No application error after readiness was observed. This evidence-path failure is separate from prior named-export rejection and any historical503.",
+  "source_driver_edits_after_admission": false,
+  "retries": 0,
+  "next_step": "Parent separately permits a proposed-driver-only metadata path resolution correction and new exclusive runtime3 proposal, no source change/build/runtime execution."
+}

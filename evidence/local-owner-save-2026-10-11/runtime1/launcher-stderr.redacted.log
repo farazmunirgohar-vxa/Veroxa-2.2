@@ -1,0 +1,7 @@
+▲ [WARNING] Proxy environment variables detected. We'll use your proxy for fetch requests.
+
+
+✘ [ERROR] service core:user:veroxa-owner-local-proof-only: Uncaught TypeError: Incorrect type for map entry 'LOCAL_IDENTITY': the provided value is not of type 'function or ExportedHandler'.
+
+
+🪵  Logs were written to "[LOCAL_WORKSPACE]/owner-local-runtime-20261011-603587c/logs/wrangler-2026-10-11_20-22-20_974.log"

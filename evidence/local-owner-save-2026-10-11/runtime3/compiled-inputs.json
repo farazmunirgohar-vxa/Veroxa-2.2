@@ -1,0 +1,16 @@
+{
+  "required": [
+    "ci/owner-local-runtime-entry.mjs",
+    "ci/owner-local-fixture-constants.mjs",
+    "worker/index.js",
+    "worker/owner-request-surface.mjs",
+    "worker/owner-requests.mjs",
+    "worker/owner-request-handler.mjs",
+    "worker/owner-request-contract.mjs",
+    "worker/onboarding-page.mjs",
+    "worker/onboarding-draft.mjs",
+    "worker/owner-request-client.mjs"
+  ],
+  "source_map_sha256": "7328f565648cc7f3146b29677bdf3ffbe04b660cf739e24b4510e915047d0637",
+  "official_application_build_exercised": false
+}

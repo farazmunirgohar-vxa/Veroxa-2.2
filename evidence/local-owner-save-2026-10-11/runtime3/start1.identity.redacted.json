@@ -1,0 +1,16 @@
+{
+  "path": "[LOCAL_WORKSPACE]/owner-runtime-export-correction-20261011T2025Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-67rzkU/owner-local-runtime-entry.js",
+  "type": "esm",
+  "modules": [],
+  "runtime_source_sha256": "ea1085f5defb6feb51e0c7ba1c9d7011758df872003a8986f33945368b15918b",
+  "files": [
+    {
+      "name": "owner-local-runtime-entry.js",
+      "sha256": "fbbd67af0b9d3a5a88e890ef5a3eae1a9155f00eddd102f156331ad0d7cc8071"
+    },
+    {
+      "name": "owner-local-runtime-entry.js.map",
+      "sha256": "7328f565648cc7f3146b29677bdf3ffbe04b660cf739e24b4510e915047d0637"
+    }
+  ]
+}

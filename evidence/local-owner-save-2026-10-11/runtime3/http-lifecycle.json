@@ -1,0 +1,8 @@
+{
+  "starts": 2,
+  "deliberate_restarts": 1,
+  "requests": 11,
+  "elapsed_ms": 1076,
+  "api_teardowns": 2,
+  "artifact_identity_equal": true
+}

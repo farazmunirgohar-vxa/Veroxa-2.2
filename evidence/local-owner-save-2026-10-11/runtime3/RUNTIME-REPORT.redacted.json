@@ -1,0 +1,78 @@
+{
+  "status": "HTTP_AND_RESTART_PASSED_FINAL_AUDIT_HOLD",
+  "dispatch": "owner-local-save-reload-proof-runtime3-20261011T2037Z",
+  "source_commit": "194e4eb2b5eca213f12ca4fcd8cf0b72eb27a46e",
+  "source_tree": "de8e92fd883e6b1e0c01ab43b262e9e255d1e1b2",
+  "consumed": {
+    "launcher_invocations": 1,
+    "successful_local_migrations": 5,
+    "application_start_attempts": 2,
+    "application_readiness": 2,
+    "application_http_requests": 11,
+    "deliberate_restarts": 1,
+    "final_local_sql_audit_invocations": 1,
+    "successful_final_audits": 0
+  },
+  "http_lifecycle": {
+    "starts": 2,
+    "deliberate_restarts": 1,
+    "requests": 11,
+    "elapsed_ms": 1076,
+    "api_teardowns": 2,
+    "artifact_identity_equal": true
+  },
+  "request_log_counts": {
+    "first": 7,
+    "after_restart": 4
+  },
+  "operation_results": {
+    "server_request_id": "2c54014f-1a29-4cfc-899d-96cc19982077",
+    "latest_version": 2,
+    "first_operation_version": 1,
+    "second_operation_version": 2,
+    "all_phase_contract_assertions": "passed"
+  },
+  "artifact_identity": {
+    "path": "[LOCAL_WORKSPACE]/owner-runtime-export-correction-20261011T2025Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-67rzkU/owner-local-runtime-entry.js",
+    "type": "esm",
+    "modules": [],
+    "runtime_source_sha256": "ea1085f5defb6feb51e0c7ba1c9d7011758df872003a8986f33945368b15918b",
+    "files": [
+      {
+        "name": "owner-local-runtime-entry.js",
+        "sha256": "fbbd67af0b9d3a5a88e890ef5a3eae1a9155f00eddd102f156331ad0d7cc8071"
+      },
+      {
+        "name": "owner-local-runtime-entry.js.map",
+        "sha256": "7328f565648cc7f3146b29677bdf3ffbe04b660cf739e24b4510e915047d0637"
+      }
+    ]
+  },
+  "both_captured_artifact_copies_hash_verified": true,
+  "first_failure": "Final read-only audit CLI exited1: too many terms in compound SELECT: SQLITE_ERROR",
+  "audit_explanation": "The first query contains13 table-count SELECT terms joined by UNION ALL. No claim about the undocumented numeric backend limit. Replace only that compound query with13 standalone count SELECTs, retaining6 detail/trigger/PRAGMA reads in a separately admitted audit-only recovery.",
+  "api_teardowns": [
+    {
+      "at": "2026-10-11T20:41:13.689Z",
+      "resolved": true
+    },
+    {
+      "at": "2026-10-11T20:41:14.089Z",
+      "resolved": true
+    }
+  ],
+  "launcher_result": {
+    "exit": 1,
+    "error": null,
+    "signals": [],
+    "leftovers_before_cleanup": [],
+    "leftovers_after_cleanup": [],
+    "cleanup_error": null,
+    "teardown_pass": false
+  },
+  "claims": "Actual Worker-layer ordinary local HTTP save/replay/update/readback and clean same-byte restart sequence passed its assertions. Overall acceptance is HOLD because the final independent local SQL audit was not completed. No browser execution/framework/hosted/authentication/readiness qualification.",
+  "source_driver_edits_after_admission": false,
+  "retries": 0,
+  "runtime_closed": true,
+  "next_step": "Only a separately reviewed/admitted final-audit-only recovery; no repeat migrations/application starts/requests/restart."
+}

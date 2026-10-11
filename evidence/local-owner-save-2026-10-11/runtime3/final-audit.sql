@@ -1,0 +1,7 @@
+SELECT 'demo_decision_operations' AS name, count(*) AS n FROM "demo_decision_operations" UNION ALL SELECT 'demo_decisions' AS name, count(*) AS n FROM "demo_decisions" UNION ALL SELECT 'demo_guards' AS name, count(*) AS n FROM "demo_guards" UNION ALL SELECT 'demo_image_assessments' AS name, count(*) AS n FROM "demo_image_assessments" UNION ALL SELECT 'demo_image_audit' AS name, count(*) AS n FROM "demo_image_audit" UNION ALL SELECT 'demo_image_permissions' AS name, count(*) AS n FROM "demo_image_permissions" UNION ALL SELECT 'demo_image_previews' AS name, count(*) AS n FROM "demo_image_previews" UNION ALL SELECT 'demo_preview_operations' AS name, count(*) AS n FROM "demo_preview_operations" UNION ALL SELECT 'demo_records' AS name, count(*) AS n FROM "demo_records" UNION ALL SELECT 'demo_sessions' AS name, count(*) AS n FROM "demo_sessions" UNION ALL SELECT 'owner_setup_operations' AS name, count(*) AS n FROM "owner_setup_operations" UNION ALL SELECT 'owner_setup_requests' AS name, count(*) AS n FROM "owner_setup_requests" UNION ALL SELECT 'owner_setup_versions' AS name, count(*) AS n FROM "owner_setup_versions";
+SELECT * FROM owner_setup_requests ORDER BY request_id;
+SELECT * FROM owner_setup_versions ORDER BY request_id,version;
+SELECT * FROM owner_setup_operations ORDER BY request_id,version;
+SELECT name,tbl_name,sql FROM sqlite_master WHERE type='trigger' AND name LIKE 'owner_setup_%' ORDER BY name;
+PRAGMA foreign_key_check;
+PRAGMA integrity_check;

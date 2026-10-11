@@ -1,0 +1,12 @@
+{
+  "schema": "veroxa.owner-local-proof/v1",
+  "phase": "after_restart",
+  "requests": 4,
+  "total_requests": 11,
+  "request_id": "2c54014f-1a29-4cfc-899d-96cc19982077",
+  "version": 2,
+  "request_sequence": "passed",
+  "server_teardown": "requires separate verified teardown",
+  "database_audit": "requires separate read-only audit",
+  "scope": "Worker-layer local integration only; no browser/framework/hosted claim"
+}
