@@ -1,4 +1,5 @@
-import {createOwnerRequestService} from './owner-requests.mjs';
+import {createOwnerRequestService, createTeamRequestReadService} from './owner-requests.mjs';
+import {createTeamRequestSurface} from './team-request-surface.mjs';
 import {IncomingBodyError, readIncomingBytes} from './incoming-body.mjs';
 import {createOwnerRequestSurface} from './owner-request-surface.mjs';
 import {boundedResponseScript} from './bounded-response-inline.mjs';
@@ -1244,12 +1245,21 @@ list().then(ok=>{if(ok)message(pending?'A pending operation can be retried with 
 const HEADERS={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
 const json=(data,status=200)=>Response.json(data,{status,headers:HEADERS});
 // Only a trusted server entry may inject a service factory; the shipped default denies.
-export function createDemoWorker({ownerRequestServiceFactory = () => createOwnerRequestService()} = {}) {
+export function createDemoWorker({ownerRequestServiceFactory = () => createOwnerRequestService(),
+ teamRequestServiceFactory = () => createTeamRequestReadService()} = {}) {
  return {
  async fetch(request,env) {
   try {
    const url=new URL(request.url);if(url.searchParams.size>1)fail('malformed_request',400);
    const owner=await identity(request);
+   if(url.pathname==='/api/team-owner-request'||url.pathname==='/team/request') {
+    // Unsupported methods never construct the injected service or acquire a body.
+    if(request.method!=='GET')return createTeamRequestSurface().fetch(request,owner);
+    let service;
+    try { if(typeof teamRequestServiceFactory==='function')service=await teamRequestServiceFactory(env); }
+    catch { /* Missing or failed Team wiring remains default-denied. */ }
+    return createTeamRequestSurface(service).fetch(request,owner);
+   }
    if(url.pathname==='/api/owner-setup'||(url.pathname==='/onboarding'&&request.method==='GET')) {
     let service;
     try { if(typeof ownerRequestServiceFactory==='function')service=await ownerRequestServiceFactory(env); }
