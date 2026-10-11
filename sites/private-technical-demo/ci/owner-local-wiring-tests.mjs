@@ -10,7 +10,8 @@ import {createOwnerRequestService} from '../worker/owner-requests.mjs';
 import {createOwnerRequestSurface} from '../worker/owner-request-surface.mjs';
 import {draftTools} from '../worker/onboarding-draft.mjs';
 import {LocalD1} from './synthetic-storage.mjs';
-import localEntry, {LOCAL_IDENTITY, LOCAL_TENANT, LOCAL_ORIGIN} from './owner-local-runtime-entry.mjs';
+import localEntry, * as localEntryModule from './owner-local-runtime-entry.mjs';
+import {LOCAL_IDENTITY, LOCAL_TENANT, LOCAL_ORIGIN} from './owner-local-fixture-constants.mjs';
 import {fixtureDraft, PROOF_LIMITS, runOwnerProofPhase} from './owner-local-runtime-proof.mjs';
 
 const identity = 'synthetic-wiring-owner', owner = await hashBytes(identity);
@@ -123,6 +124,11 @@ test('the surface does not render for malformed onboarding paths or methods', as
   for (const [url, method, status] of [['https://synthetic.invalid/onboarding?x=1', 'GET', 400],
     ['https://synthetic.invalid/onboarding', 'POST', 404], ['https://synthetic.invalid/not-owner', 'GET', 404]])
     assert.equal((await surface.fetch(new Request(url, {method}), owner)).status, status);
+});
+test('workerd entry exports only its default handler, never fixture data entrypoints', () => {
+  assert.deepEqual(Object.keys(localEntryModule), ['default']);
+  assert.equal(localEntryModule.default, localEntry);
+  assert.equal(typeof localEntry.fetch, 'function');
 });
 test('test-only entry fixes identity server-side, uses only its disposable binding and restricts routes', async t => {
   const db = database(t), env = {OWNER_TEST_DB: db, get DB() { throw Error('Wrong binding'); }};
