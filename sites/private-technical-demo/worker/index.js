@@ -1003,7 +1003,11 @@ const syntheticMediaReadAccess = createMediaReadAccess({
   return row?.binding ? {tenant_id:TENANT,owner_ref_sha256:principal.ref_sha256,binding:JSON.parse(row.binding)} : null;
  }
 });
-async function current(env,owner,binding,access=syntheticMediaReadAccess,action='technical-review:read') {
+async function current(env,owner,binding,access,action) {
+ return currentWithReadAdmission(env,owner,binding,access,action);
+}
+// Preview-only admission is an internal dependency; public current() cannot supply it.
+async function currentWithReadAdmission(env,owner,binding,access=syntheticMediaReadAccess,action='technical-review:read',admitOriginalRead) {
  binding=Tenant.freeze(snapshot(binding));sourceBound(binding); const db=database(env);
  // The optional adapter is a server-side dependency, never parsed from an HTTP request.
  if(!access || typeof access.authorize!=='function')fail('media_read_denied',403);
@@ -1028,6 +1032,8 @@ async function current(env,owner,binding,access=syntheticMediaReadAccess,action=
   if(canonical(records[key])!==canonical(expected[key])) fail('binding_mismatch');
  }
  if(canonical(expected.binding)!==row.binding || stored.verification_attempt!==1) fail('binding_mismatch');
+ // Record identity is proven before image-rights admission. Bytes still require R2 verification.
+ if(admitOriginalRead)await admitOriginalRead({db,row,f});
  await recheckAccess();
  let eligibility={state:'VERIFIED',code:null};
  try {await readObject(env.BUCKET,row.r2_key,f,stored.r2_version);} catch(error) {eligibility={state:'BLOCKED',code:error.code??'verification_unavailable'};}
@@ -1103,7 +1109,7 @@ async function decide(env,owner,raw) {
  return {...(await current(env,owner,input.binding)).view,operation_decision:decision,idempotent:false};
 }
 
-const {processPreview,readPreview}=createHostedPreview({current,hashBytes,canonical,digest,exact,sourceBound,fail,fixture,boundedBytes,checkSigned,signedRecord,snapshot});
+const {processPreview,readPreview}=createHostedPreview({current:currentWithReadAdmission,hashBytes,canonical,digest,exact,sourceBound,fail,fixture,boundedBytes,checkSigned,signedRecord,snapshot});
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Veroxa private synthetic technical review demo"><title>Veroxa • Private technical demo</title><style>
 :root{color-scheme:light;--ink:#153326;--muted:#55685d;--line:#d9e4dc;--green:#175c43;--paper:#f5f7f2;--warm:#f9f2de}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,sans-serif}main{max-width:1050px;margin:auto;padding:24px 20px 70px}header{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:36px}.brand{font-size:25px;letter-spacing:-1.2px;font-weight:750}.tag{border:1px solid var(--line);border-radius:50px;padding:5px 12px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;background:white}h1{font-size:clamp(32px,6vw,48px);letter-spacing:-1.9px;line-height:1.12;max-width:660px;margin:8px 0 18px}h2{font-size:21px;line-height:1.25;margin:0 0 14px}.intro{color:var(--muted);max-width:720px}.notice{background:var(--warm);border:1px solid #e5d9b2;padding:16px 20px;border-radius:14px;margin:24px 0;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1.35fr;gap:20px}.card{background:#fff;border:1px solid var(--line);padding:24px;border-radius:18px;min-width:0}.step{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}.muted,small{color:var(--muted)}button,select,input{font:inherit;border-radius:10px;min-height:48px;padding:10px 15px}button{background:var(--green);color:white;border:1px solid var(--green);cursor:pointer;font-weight:600}button.secondary{background:white;color:var(--ink);border-color:var(--line)}button.reject{background:#fff3ef;color:#873d28;border-color:#e0b9ab}button:disabled{opacity:.45;cursor:default}select,input{width:100%;border:1px solid var(--line);background:white;margin:10px 0 14px}.actions{display:flex;gap:10px;flex-wrap:wrap}.actions button{flex:1}.flow{padding:0;list-style:none;display:grid;gap:8px;margin:20px 0}.flow li{padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:14px}.flow b{margin-right:8px}#status{margin:16px 0;min-height:25px;font-size:14px;overflow-wrap:anywhere}#review{margin-top:18px}#history{padding-left:22px}#review,#history{overflow-wrap:anywhere}.code{font:12px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;background:var(--paper);padding:12px;border-radius:8px}.status{font-size:18px;font-weight:700;margin-bottom:12px}label{display:block;font-size:14px}details{margin-top:18px}summary{cursor:pointer;color:var(--green)}a{color:var(--green)}footer{font-size:12px;color:var(--muted);margin-top:24px}.revision{font-size:14px;margin:-16px 0 24px;overflow-wrap:anywhere}.revision code{font-family:ui-monospace,monospace}.empty{padding:22px 0;color:var(--muted)}:focus-visible{outline:3px solid #cc8830;outline-offset:3px}@media(max-width:700px){main{padding:20px 16px 48px}header{margin-bottom:28px}.grid{grid-template-columns:1fr}.card{padding:20px}.tag{font-size:10px}h1{letter-spacing:-1.2px}.actions button{flex-basis:100%}}
