@@ -1,6 +1,7 @@
 import {boundedResponseScript} from './bounded-response-inline.mjs';
 import {IMAGE_FIXTURES} from './synthetic-image-fixtures.mjs';
 import {createHostedPreview} from './hosted-preview.mjs';
+import {createMediaReadAccess as mediaReadAccessFactory} from './media-access.mjs';
 // Async Worker port of strict PR151 pure record contracts. See PORT-BOUNDARY.md.
 // No Node imports, local filesystem, SQLite native API, or client-owned authority.
 const encodeBase64 = bytes => btoa(String.fromCharCode(...bytes));
@@ -987,11 +988,30 @@ async function upload(env,owner,operation,sampleId,bytes) {
  }
  return {...result,idempotent:false};
 }
-async function current(env,owner,binding) {
- await assertSyntheticAuthority(owner,'technical-review:read');
- sourceBound(binding); const db=database(env);
+// The deployed adapter is deliberately limited to the bundled synthetic demo.
+// Sites owner identity is not a restaurant/Team membership provider.
+const createMediaReadAccess = resolvers => mediaReadAccessFactory({...Tenant, canonical}, resolvers);
+const syntheticMediaReadAccess = createMediaReadAccess({
+ resolvePrincipal: ({owner}) => ({kind:'human',ref_sha256:owner}),
+ resolveMembership: ({principal,tenantId}) => tenantId===TENANT ? {
+  tenant_id:TENANT,principal_ref_sha256:principal.ref_sha256,membership_id:'synthetic.fixture-membership',
+  role:'synthetic_fixture_reviewer',actions:['technical-review:read','preview:read'],status:'active',
+  grant_revision:1,current_revision:1,expires_at:Number.MAX_SAFE_INTEGER
+ } : null,
+ resolveObject: async ({context:{env},principal,binding}) => {
+  const row=await first(database(env),"SELECT binding FROM demo_sessions WHERE session_id=? AND owner_ref=? AND state='ACCEPTED'",binding.session_id,principal.ref_sha256);
+  return row?.binding ? {tenant_id:TENANT,owner_ref_sha256:principal.ref_sha256,binding:JSON.parse(row.binding)} : null;
+ }
+});
+async function current(env,owner,binding,access=syntheticMediaReadAccess,action='technical-review:read') {
+ binding=Tenant.freeze(snapshot(binding));sourceBound(binding); const db=database(env);
+ // The optional adapter is a server-side dependency, never parsed from an HTTP request.
+ if(!access || typeof access.authorize!=='function')fail('media_read_denied',403);
+ const context={env,owner};
  const row=await first(db,"SELECT * FROM demo_sessions WHERE session_id=? AND owner_ref=? AND state='ACCEPTED'",binding.session_id,owner);
  if(!row || row.binding!==canonical(binding)) fail('review_unavailable',404);
+ const grant=await access.authorize(context,binding,action);
+ const recheckAccess=()=>access.authorize(context,binding,action,grant);
  if(row.version!==2) fail('binding_mismatch');
  const rows=await all(db,'SELECT kind,record_id,record FROM demo_records WHERE session_id=?',binding.session_id);
  const records=Object.fromEntries(rows.map(r=>[r.kind,JSON.parse(r.record)]));
@@ -1008,6 +1028,7 @@ async function current(env,owner,binding) {
   if(canonical(records[key])!==canonical(expected[key])) fail('binding_mismatch');
  }
  if(canonical(expected.binding)!==row.binding || stored.verification_attempt!==1) fail('binding_mismatch');
+ await recheckAccess();
  let eligibility={state:'VERIFIED',code:null};
  try {await readObject(env.BUCKET,row.r2_key,f,stored.r2_version);} catch(error) {eligibility={state:'BLOCKED',code:error.code??'verification_unavailable'};}
  const history=(await all(db,'SELECT record FROM demo_decisions WHERE owner_ref=? AND review_id=? ORDER BY version',owner,binding.review_id)).map(r=>JSON.parse(r.record));
@@ -1024,7 +1045,8 @@ async function current(env,owner,binding) {
  :latest?.decision==='APPROVE_TECHNICAL'&&eligibility.state==='VERIFIED'?'TECHNICALLY_APPROVED'
  :eligibility.state==='VERIFIED'?'AWAITING_TECHNICAL_DECISION':'TECHNICAL_REVIEW_BLOCKED',history,
  marketing_content:'NOT_CREATED',content_review:'NOT_PERFORMED',publication_approval:'NOT_GRANTED',synthetic_image_available:Boolean(f.width),synthetic_preview_exists:Boolean(f.width&&await first(db,'SELECT preview_id FROM demo_image_previews WHERE session_id=? AND owner_ref=?',row.session_id,owner))};
- return {db,row,records,view};
+ await recheckAccess();
+ return {db,row,records,view,recheckAccess};
 }
 function validDecisionReason(reason){
  return typeof reason==='string'&&reason.length<=128&&reason.trim().length>=3&&!/[\u0000-\u001f\u007f]/u.test(reason)&&/[\p{L}\p{N}]/u.test(reason);
@@ -1275,4 +1297,4 @@ export default {
   }
  }
 };
-export {Intake,Receipt,Outbox,Event,Intent,FIXTURES,bytesOf,hashBytes,upload,current,decide,buildRecords,PAGE,processPreview,readPreview};
+export {Intake,Receipt,Outbox,Event,Intent,FIXTURES,bytesOf,hashBytes,upload,current,decide,buildRecords,PAGE,processPreview,readPreview,createMediaReadAccess};

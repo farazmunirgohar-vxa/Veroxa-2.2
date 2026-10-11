@@ -6,9 +6,9 @@ export function createHostedPreview(h) {
  const statement=(db,sql,...args)=>db.prepare(sql).bind(...args);
  const first=(db,sql,...args)=>statement(db,sql,...args).first();
  const epoch=()=>Math.floor(Date.now()/1000);
- async function gate(env,owner,binding) {
+ async function gate(env,owner,binding,access,action) {
   sourceBound(binding);
-  const c=await current(env,owner,binding);
+  const c=await current(env,owner,binding,access,action);
   if(c.view.current_eligibility.state!=='VERIFIED')fail('current_verification_required');
   const f=fixture(c.row.fixture_id);if(!f.width)fail('byte_only_sample_not_decodable',400);
   const p=await first(c.db,'SELECT * FROM demo_image_permissions WHERE session_id=? AND owner_ref=?',binding.session_id,owner);
@@ -43,8 +43,8 @@ export function createHostedPreview(h) {
   if(a.assessment_id!==record.assessment_id||a.record!==canonical(await signedRecord(await assessmentBasis(c,await PREVIEW_RULES_SHA256),'assessment_id')))fail('stale_image_assessment');
   return a;
  }
- async function readPreview(env,owner,binding) {
-  const c=await gate(env,owner,binding),a=await validateAssessment(c);
+ async function readPreview(env,owner,binding,access) {
+  const c=await gate(env,owner,binding,access,'preview:read'),a=await validateAssessment(c);
   const row=await first(c.db,'SELECT * FROM demo_image_previews WHERE session_id=? AND owner_ref=?',binding.session_id,owner);
   if(!row)fail('preview_unavailable',404);
   const record=JSON.parse(row.record);await checkSigned(record,'preview_id');
@@ -58,8 +58,9 @@ export function createHostedPreview(h) {
   const png=new Uint8Array(row.png);if(png.length<1||png.length>131072||png.length!==record.byte_length||await hashBytes(png)!==record.content_sha256)fail('preview_blob_mismatch');
   const audit=await first(c.db,'SELECT record FROM demo_image_audit WHERE preview_id=?',record.preview_id);
   if(!audit||audit.record!==canonical({preview_id:record.preview_id,assessment_id:a.assessment_id,owner_ref:owner,action:'synthetic_preview_created',authority_revision:c.p.revision}))fail('preview_audit_mismatch');
-  const fresh=await gate(env,owner,binding);same(c,fresh);const after=await validateAssessment(fresh);if(after.record!==a.record)fail('stale_image_assessment');
-  // Final permission query follows the last awaited assessment check.
+  const fresh=await gate(env,owner,binding,access,'preview:read');same(c,fresh);const after=await validateAssessment(fresh);if(after.record!==a.record)fail('stale_image_assessment');
+  await c.recheckAccess();
+  // Final permission query follows the last awaited access/assessment check.
   const final=await first(c.db,'SELECT * FROM demo_image_permissions WHERE session_id=? AND owner_ref=?',binding.session_id,owner);
   if(canonical(final)!==c.permission||final.expires_at<=epoch())fail('image_authority_changed');
   return {png,record};
