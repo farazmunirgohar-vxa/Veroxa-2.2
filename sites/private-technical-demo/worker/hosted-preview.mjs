@@ -13,14 +13,14 @@ export function createHostedPreview(h) {
   if(!Number.isSafeInteger(p.revision)||p.revision<1||p.expires_at<=epoch())fail('image_authority_expired',403);
   return p;
  }
- async function gate(env,owner,binding,access,action) {
+ async function gate(env,owner,binding,access,action,readOriginal=true) {
   sourceBound(binding);
   let admittedPermission;
   const c=await current(env,owner,binding,access,action,async ({db,row,f})=>{
    // Byte-only samples retain their existing verification/unsupported-format ordering.
    if(f.width)admittedPermission=canonical(await permission(db,owner,row.session_id));
-  });
-  if(c.view.current_eligibility.state!=='VERIFIED')fail('current_verification_required');
+  },readOriginal);
+  if(readOriginal&&c.view.current_eligibility.state!=='VERIFIED')fail('current_verification_required');
   const f=fixture(c.row.fixture_id);if(!f.width)fail('byte_only_sample_not_decodable',400);
   const p=await permission(c.db,owner,c.row.session_id),freshPermission=canonical(p);
   // Fresh rights cannot silently replace the snapshot that admitted the original fetch.
@@ -53,8 +53,14 @@ export function createHostedPreview(h) {
   if(a.assessment_id!==record.assessment_id||a.record!==canonical(await signedRecord(await assessmentBasis(c,await PREVIEW_RULES_SHA256),'assessment_id')))fail('stale_image_assessment');
   return a;
  }
- async function readPreview(env,owner,binding,access) {
-  const c=await gate(env,owner,binding,access,'preview:read'),a=await validateAssessment(c);
+ async function readPreviewInternal(env,owner,binding,access,readOriginal=true) {
+  const c=await gate(env,owner,binding,access,'preview:read',readOriginal);
+  if(!readOriginal){
+   exact(c.p,['session_id','owner_ref','revision','processing','internal_review','crop_resize','expires_at']);
+   if(c.p.session_id!==binding.session_id||c.p.owner_ref!==owner||!Number.isSafeInteger(c.p.expires_at)||c.p.expires_at<=epoch())fail('image_authority_expired',403);
+  }
+  if(!readOriginal&&!await first(c.db,'SELECT preview_id FROM demo_image_previews WHERE session_id=? AND owner_ref=?',binding.session_id,owner))fail('preview_unavailable',404);
+  const a=await validateAssessment(c);
   const row=await first(c.db,'SELECT * FROM demo_image_previews WHERE session_id=? AND owner_ref=?',binding.session_id,owner);
   if(!row)fail('preview_unavailable',404);
   const record=JSON.parse(row.record);await checkSigned(record,'preview_id');
@@ -68,13 +74,15 @@ export function createHostedPreview(h) {
   const png=new Uint8Array(row.png);if(png.length<1||png.length>131072||png.length!==record.byte_length||await hashBytes(png)!==record.content_sha256)fail('preview_blob_mismatch');
   const audit=await first(c.db,'SELECT record FROM demo_image_audit WHERE preview_id=?',record.preview_id);
   if(!audit||audit.record!==canonical({preview_id:record.preview_id,assessment_id:a.assessment_id,owner_ref:owner,action:'synthetic_preview_created',authority_revision:c.p.revision}))fail('preview_audit_mismatch');
-  const fresh=await gate(env,owner,binding,access,'preview:read');same(c,fresh);const after=await validateAssessment(fresh);if(after.record!==a.record)fail('stale_image_assessment');
+  const fresh=await gate(env,owner,binding,access,'preview:read',readOriginal);same(c,fresh);const after=await validateAssessment(fresh);if(after.record!==a.record)fail('stale_image_assessment');
   await c.recheckAccess();
   // Final permission query follows the last awaited access/assessment check.
   const final=await first(c.db,'SELECT * FROM demo_image_permissions WHERE session_id=? AND owner_ref=?',binding.session_id,owner);
   if(canonical(final)!==c.permission||final.expires_at<=epoch())fail('image_authority_changed');
-  return {png,record};
+  return readOriginal?{png,record}:{png,record,evidence:{permission:c.permission,assessment:a.record,audit:audit.record,access:c.accessEvidence}};
  }
+ // Public preview reads keep mandatory original verification. The metadata path is server-private.
+ const readPreview=(env,owner,binding,access)=>readPreviewInternal(env,owner,binding,access);
  async function processPreview(env,owner,raw) {
   const input=snapshot(raw);
   exact(input,['binding','operation_id','expected_preview_version']);sourceBound(input.binding);
@@ -115,5 +123,5 @@ export function createHostedPreview(h) {
   }catch{const recovered=await replay();if(recovered)return recovered;await gate(env,owner,input.binding);fail('preview_outcome_unconfirmed_retry_same_operation',503);}
   const persisted=await readPreview(env,owner,input.binding);return {...persisted.record,idempotent:false};
  }
- return {processPreview,readPreview};
+ return {processPreview,readPreview,readPreviewEvidence:(env,owner,binding,access)=>readPreviewInternal(env,owner,binding,access,false)};
 }

@@ -1,0 +1,86 @@
+import {createComparisonTools} from './media-comparison.mjs';
+
+function comparisonClient(tools,owner,id,initial,unavailable) {
+ const $=key=>document.getElementById(key);
+ const containers={original:$('compareOriginal'),preview:$('comparePreview')};
+ let admitted=Boolean(initial),busy=false,suspended=false,epoch=0,pair=null,last=null;
+ const status=(title,note)=>{$('comparisonState').textContent=title;$('comparisonNote').textContent=note;};
+ const controls=()=>{$('refreshComparison').disabled=!admitted||busy||suspended;};
+ function clearImages(){pair=null;containers.original.replaceChildren();containers.preview.replaceChildren();$('comparisonEvidence').replaceChildren();}
+ function matches(p){
+  return p===pair&&p.epoch===epoch&&!suspended&&['original','preview'].every(kind=>
+   $('compare'+(kind==='original'?'Original':'Preview'))===containers[kind]
+   &&containers[kind].children.length===1&&containers[kind].children[0]===p[kind].image
+   &&p[kind].image.isConnected&&p[kind].image.getAttribute('src')===p[kind].url&&!p[kind].image.getAttribute('srcset'));
+ }
+ function imageFailure(){epoch++;busy=false;clearImages();status('Comparison unavailable','Both images were cleared. Refresh to verify the complete pair again.');controls();}
+ function render(value){
+  clearImages();last=value;
+  if(value.status!=='AVAILABLE'){
+   status(value.status==='UNSUPPORTED'?'Unsupported byte-only sample':'No preview yet',
+    'This read-only view does not process images. No image pair is shown.');return;
+  }
+  const p={epoch};pair=p;
+  status('Loading both images','Metadata was checked; current original bytes are checked separately by each image read.');
+  const label=document.createElement('p');label.textContent=value.label;$('comparisonEvidence').append(label);
+  for(const kind of ['original','preview']){
+   const pin=value[kind].evidence_id,url='/api/media-'+kind+'?session='+encodeURIComponent(id)+'&evidence='+encodeURIComponent(pin);
+   const image=document.createElement('img');p[kind]={image,url,loaded:false};
+   image.alt=kind==='original'?'Stored synthetic original':'Deterministic resized synthetic preview';
+   image.referrerPolicy='no-referrer';
+   image.onload=()=>{
+    if(p!==pair||p.epoch!==epoch||suspended)return;
+    if(!matches(p)||!image.complete||image.naturalWidth<1||image.naturalHeight<1){imageFailure();return;}
+    p[kind].loaded=true;
+    if(p.original.loaded&&p.preview.loaded)status('Both images loaded','Exact checked evidence pair. This is not a human preparation decision or a live permission guarantee.');
+   };
+   image.onerror=()=>{if(p===pair&&p.epoch===epoch&&!suspended)imageFailure();};
+   image.setAttribute('src',url);containers[kind].append(image);
+   const evidence=document.createElement('p');evidence.textContent=(kind==='original'?'Original':'Preview')+' evidence: '+pin;$('comparisonEvidence').append(evidence);
+  }
+ }
+ $('refreshComparison').onclick=async()=>{
+  if(!admitted||busy||suspended)return;
+  busy=true;const ticket=++epoch;clearImages();controls();status('Loading','Checking metadata before requesting either image.');
+  try{
+   const response=await fetch('/api/media-comparison?session='+encodeURIComponent(id),{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error'});
+   if(ticket!==epoch||suspended)return;
+   if(response.status===401||response.status===403){admitted=false;last=null;status('Access unavailable','Reload through the server to check access.');return;}
+   if(!response.ok)throw Error('Read unavailable');
+   const value=tools.envelope(await response.json(),owner,id);
+   if(ticket!==epoch||suspended)return;
+   if(last&&(JSON.stringify(value.binding)!==JSON.stringify(last.binding)||JSON.stringify(value.original)!==JSON.stringify(last.original)
+    ||(last.preview&&JSON.stringify(value.preview)!==JSON.stringify(last.preview))))throw Error('Changed immutable evidence');
+   render(value);
+  }catch{
+   if(ticket!==epoch||suspended)return;
+   clearImages();status('Comparison unavailable','The current pair could not be verified. No stale images are shown. Refresh to try again.');
+  }finally{if(ticket===epoch&&!suspended){busy=false;controls();}}
+ };
+ window.addEventListener('pagehide',()=>{epoch++;admitted=false;busy=false;suspended=true;last=null;clearImages();status('Page inactive','Return through a fresh server-authorized page.');controls();});
+ window.addEventListener('pageshow',event=>{if(event.persisted)window.location.reload();});
+ // Observe image replacement/source changes and ancestor detachment, not only load callbacks.
+ if(typeof MutationObserver==='function'){
+  new MutationObserver(()=>{if(pair&&!matches(pair))imageFailure();}).observe(document.documentElement,
+   {subtree:true,childList:true,attributes:true,attributeFilter:['src','srcset']});
+  if(initial)render(initial);
+  else status(unavailable==='empty'?'No sample session':unavailable==='unavailable'?'Read unavailable':'Access unavailable',
+   'No media is displayed. Reload through the server to check this read-only capability.');
+ }else{admitted=false;clearImages();status('Comparison unavailable','This browser cannot safely track the displayed evidence pair.');}
+ initial=null;controls();
+}
+
+export function renderMediaComparisonPage(owner,id,nonce,initial=null,unavailable='denied') {
+ const tools=createComparisonTools();tools.hash(owner);tools.session(id);
+ if(typeof nonce!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(nonce))throw Error('Invalid nonce');
+ if(initial)initial=tools.envelope(initial,owner,id);
+ const encode=value=>JSON.stringify(value).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026')
+  .replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
+ // Denied pages retain neither the target session nor owner in their client bootstrap.
+ const clientOwner=initial?owner:null,clientId=initial?id:null;
+ return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Compare stored synthetic media</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7f2;color:#153326;font:16px/1.55 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:30px 20px 64px}.brand{font-size:26px;font-weight:750}h1{font-size:clamp(30px,6vw,46px);line-height:1.15;margin:32px 0 16px}.notice{padding:18px;background:#f9f2de;border-left:4px solid #9d7836;margin:24px 0}.comparison{display:grid;grid-template-columns:1fr 1fr;gap:20px}figure{margin:0;background:white;border:1px solid #d9e4dc;border-radius:14px;padding:20px;min-width:0}figcaption{font-weight:700;margin-bottom:16px}img{display:block;max-width:100%;height:auto}button{font:inherit;font-weight:650;background:#175c43;color:white;border:0;border-radius:9px;padding:12px 22px;min-height:48px;margin:12px 0 24px;cursor:pointer}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #cc8830;outline-offset:3px}#comparisonState{font-weight:700}#comparisonEvidence{font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap}footer{font-size:13px;color:#55685d;margin-top:24px}@media(max-width:700px){.comparison{grid-template-columns:1fr}}
+</style></head><body><main><header class="brand">veroxa.</header><h1>Compare the stored original<br>and its resized preview.</h1><p>Private synthetic media owner · read only</p><div class="notice"><strong>Business truth: UNCONFIRMED.</strong><br>Legal rights: undetermined. Content review: not performed.<br>Ready: not created. Publication approval: not granted.<p>Bundled synthetic media only. Viewing images does not record a human preparation judgment, authorize Team access, associate media with an Owner request, or publish anything.</p></div><p id="comparisonState" role="status" aria-live="polite">Loading comparison…</p><p id="comparisonNote"></p><button id="refreshComparison" type="button"${initial?'':' disabled'}>Refresh</button><div class="comparison"><figure><figcaption>Stored original</figcaption><div id="compareOriginal"></div></figure><figure><figcaption>Synthetic resized preview</figcaption><div id="comparePreview"></div></figure></div><div id="comparisonEvidence"></div><footer>Resizing is deterministic, not AI enhancement. Permissions are checked on each read; already delivered pixels cannot be retracted. D1, R2 and membership checks are not one atomic transaction. Local source tests do not establish browser, hosted membership or release qualification.</footer></main><script nonce="${nonce}">
+(${comparisonClient.toString()})((${createComparisonTools.toString()})(),${encode(clientOwner)},${encode(clientId)},${encode(initial)},${encode(['denied','empty','unavailable'].includes(unavailable)?unavailable:'denied')});
+</script></body></html>`;
+}
