@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
-import {writeFileSync,createWriteStream,readFileSync,mkdirSync} from 'node:fs';
+import {writeFileSync,renameSync,createWriteStream,readFileSync,mkdirSync} from 'node:fs';
 import {IMAGE_FIXTURES} from '../worker/synthetic-image-fixtures.mjs';
 import {auditPng,sha256} from '../worker/synthetic-image-codec.mjs';
+import {createRequestEvidence} from './human-review-request-evidence.mjs';
 
 // Isolated LOCAL runtime acceptance. This uses the official built Worker and
 // actual Wrangler/workerd, D1 and R2; it never deploys or mutates hosted data.
@@ -17,6 +18,12 @@ const journal=JSON.parse(readFileSync('drizzle/meta/_journal.json','utf8')).entr
 const firstHuman=journal.findIndex(e=>readFileSync('drizzle/'+e.tag+'.sql','utf8').includes('demo_human_review_grants'));
 assert.ok(firstHuman>0,'new human migrations must follow baseline migrations');
 const commands=[],timings=[],checks=[],records=[],runtimeBodyErrors=[];
+// Separate incremental artifact: exact synthetic intent is saved before fetch.
+// Atomic replacement avoids a truncated snapshot if an ordinary write fails.
+const requestEvidence=createRequestEvidence({persist:snapshot=>{
+ const path='evidence/human-review-request-evidence.json';
+ writeFileSync(path+'.tmp',JSON.stringify(snapshot,null,2)+'\n');renameSync(path+'.tmp',path);
+}});
 writeFileSync('evidence/human-review-runtime.json',JSON.stringify({status:'running',started_at:new Date().toISOString()})+'\n');
 function command(args,{expectedFailure=false,label='local command'}={}){
  const result=spawnSync(process.execPath,[...wrangler,...args],{env,encoding:'utf8',maxBuffer:16*1024*1024,timeout:60000,killSignal:'SIGTERM'});
@@ -45,14 +52,10 @@ async function launch(){
  });
 }
 async function stop(){if(!child)return;const running=child;child=null;if(running.exitCode!==null||running.signalCode!==null)return;await new Promise(resolve=>{running.once('exit',resolve);try{process.kill(-running.pid,'SIGTERM')}catch{resolve()}})}
-async function call(path,{method='GET',body,type,auth=true,owner=identity,op,headers={}}={}){
- const started=performance.now();
- const response=await fetch(origin+path,{signal:AbortSignal.timeout(20000),method,headers:{...(auth?{'oai-authenticated-user-id':owner}:{}),...(method==='POST'?{Origin:origin,'X-Demo-Intent':'synthetic-demo'}:{}),...(type?{'Content-Type':type}:{}),...(op?{'X-Demo-Operation':op}:{}),...headers},body});
- // Consume finite response bytes for assertions and normal connection cleanup.
- const bytes=await response.arrayBuffer();
- timings.push({path:path.split('?')[0],method,status:response.status,wall_ms:Math.round((performance.now()-started)*100)/100});return new Response(bytes,{status:response.status,statusText:response.statusText,headers:response.headers});
-}
-async function json(path,options){const response=await call(path,options),text=await response.text();assert.equal(response.status,200,path+': '+text);return JSON.parse(text)}
+const {call,json}=requestEvidence.client({origin,fetchImpl:fetch,timings,
+ prepareRequest:({method='GET',body,type,auth=true,owner=identity,op,headers={}}={})=>({
+  signal:AbortSignal.timeout(20000),method,headers:{...(auth?{'oai-authenticated-user-id':owner}:{}),...(method==='POST'?{Origin:origin,'X-Demo-Intent':'synthetic-demo'}:{}),...(type?{'Content-Type':type}:{}),...(op?{'X-Demo-Operation':op}:{}),...headers},body,
+ })});
 const post=(path,body,options={})=>call(path,{method:'POST',type:'application/json',body:JSON.stringify(body),...options});
 const postJson=(path,body)=>json(path,{method:'POST',type:'application/json',body:JSON.stringify(body)});
 const view=binding=>json('/api/human-review?session='+binding.session_id);
@@ -74,6 +77,7 @@ try{
  checks.push('forward migration preserves existing accepted byte-only receipt and technical decision without granting human acceptance');
  assert.equal((await call('/',{auth:false})).status,401);
  for(const f of IMAGE_FIXTURES){
+  requestEvidence.setFixture(f.id);
   const source=new Uint8Array(await (await call('/api/sample?sample='+f.id)).arrayBuffer());assert.equal(source.length,f.byte_length);
   const uploaded=await json('/api/upload?sample='+f.id,{method:'POST',type:'application/octet-stream',op:'human.runtime.upload.'+crypto.randomUUID(),body:source});
   const before=await view(uploaded.binding);assert.equal(before.review_version,0);assert.equal(before.human_status,'REVIEW_BLOCKED');assert.equal(before.current_acceptance,false);
@@ -108,6 +112,7 @@ try{
  checks.push('all bundled image originals and preview PNGs are read from actual local R2/D1 and hash-verified','distinct server-issued synthetic actor grants','authentication and cross-owner read/write isolation','exact evidence-pinned image delivery and stale pin denial','same-origin and request authority injection denial','one atomic retain/audit/operation chain per image','exact replay and changed-payload conflict','retaining never grants restaurant truth, Ready, or publication approval');
  // Inject failures inside the actual local D1 batch at every write position.
  // These temporary test triggers exist only in this isolated local database.
+ requestEvidence.setFixture(IMAGE_FIXTURES[0].id);
  const faultFixture=IMAGE_FIXTURES[0],faultSource=await (await call('/api/sample?sample='+faultFixture.id)).arrayBuffer();
  const faultUpload=await json('/api/upload?sample='+faultFixture.id,{method:'POST',type:'application/octet-stream',op:'human.runtime.faultupload.'+crypto.randomUUID(),body:faultSource});
  const faultPreview=await postJson('/api/preview',{binding:faultUpload.binding,operation_id:'human.runtime.faultpreview.'+crypto.randomUUID(),expected_preview_version:0});
@@ -120,6 +125,7 @@ try{
  const faultRecovered=await postJson('/api/human-decision',faultInput);assert.equal(faultRecovered.decision.version,1);assert.equal(faultRecovered.idempotent,false);counts(faultUpload.binding.session_id,1);
  checks.push('actual local D1 failures at all five batch positions leave no partial decision, audit, operation or guard; exact retry succeeds');
  // A later human rejection retains both immutable judgments and original replay.
+ requestEvidence.setFixture(null);
  const first=records[0];
  const history=await view(first.binding);assert.equal(history.human_status,'REJECTED_FOR_PREPARATION');assert.deepEqual(history.history,[first.retained,first.rejected]);
  assert.deepEqual((await postJson('/api/human-decision',first.input)).decision,first.retained);counts(first.binding.session_id,2);
@@ -153,10 +159,11 @@ try{
  checks.push('restart preserves original decision chain, denial state, and exact stored PNG hash');
  assert.equal(runtimeBodyErrors.length,0,'unread incoming request body errors must not be hidden by HTTP success');
  checks.push('no unread-request stream lifecycle exceptions in the local runtime log');
- const output={status:'pass',runtime_unread_body_errors:runtimeBodyErrors.length,runtime:'official Sites/Vinext built Worker with isolated local Wrangler/workerd, actual local D1 and R2',migration_count:journal.length,fixture_count:records.length,records:records.map(r=>({...r,input:undefined,retained:undefined,rejected:undefined,retained_decision_id:r.retained.decision_id,rejected_decision_id:r.rejected.decision_id})),checks,timings,limits:{hosted_acceptance:false,browser_acceptance:false,real_user_identity:false,arbitrary_customer_uploads:false,production_team_rights:false,cross_service_r2_d1_transaction:false,sql_fault_injection:'all five human batch positions fail atomically using temporary actual local D1 triggers, plus every statement contract faults',cpu_measurement:'wall-clock durations only, not Worker CPU'}};
+ const output={status:'pass',request_evidence:requestEvidence.snapshot(),runtime_unread_body_errors:runtimeBodyErrors.length,runtime:'official Sites/Vinext built Worker with isolated local Wrangler/workerd, actual local D1 and R2',migration_count:journal.length,fixture_count:records.length,records:records.map(r=>({...r,input:undefined,retained:undefined,rejected:undefined,retained_decision_id:r.retained.decision_id,rejected_decision_id:r.rejected.decision_id})),checks,timings,limits:{hosted_acceptance:false,browser_acceptance:false,real_user_identity:false,arbitrary_customer_uploads:false,production_team_rights:false,cross_service_r2_d1_transaction:false,sql_fault_injection:'all five human batch positions fail atomically using temporary actual local D1 triggers, plus every statement contract faults',cpu_measurement:'wall-clock durations only, not Worker CPU'}};
  writeFileSync('evidence/human-review-runtime.json',JSON.stringify(output,null,2)+'\n');console.log(JSON.stringify(output,null,2));
 }catch(error){
- writeFileSync('evidence/human-review-runtime.json',JSON.stringify({status:'fail',error:error.message,checks,timings,runtime_unread_body_errors:runtimeBodyErrors.length},null,2)+'\n');throw error;
+ requestEvidence.fail(error);
+ writeFileSync('evidence/human-review-runtime.json',JSON.stringify({status:'fail',error:'See safe failure kind and phase in request_evidence; no raw exception text is retained',request_evidence:requestEvidence.snapshot(),checks,timings,runtime_unread_body_errors:runtimeBodyErrors.length},null,2)+'\n');throw error;
 }finally{
  await stop();await new Promise(resolve=>log.end(resolve));
  writeFileSync('evidence/human-review-runtime-commands.json',JSON.stringify(commands,null,2)+'\n');
