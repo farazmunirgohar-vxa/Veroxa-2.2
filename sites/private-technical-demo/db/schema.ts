@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { sqliteTable, text, integer, blob, check, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, blob, check, primaryKey, uniqueIndex, foreignKey } from 'drizzle-orm/sqlite-core';
 export const guards = sqliteTable('demo_guards', {
  token: text('token').primaryKey(),
  ok: integer('ok').notNull(),
@@ -64,3 +64,22 @@ export const imageAudit=sqliteTable('demo_image_audit',{
 export const previewOperations=sqliteTable('demo_preview_operations',{
  owner_ref:text('owner_ref').notNull(),operation_id:text('operation_id').notNull(),payload_digest:text('payload_digest').notNull(),preview_id:text('preview_id').notNull().references(()=>imagePreviews.preview_id),
 },t=>[primaryKey({columns:[t.owner_ref,t.operation_id]})]);
+
+// Additive synthetic Owner request source. No production membership or hosted migration.
+export const ownerSetupRequests = sqliteTable('owner_setup_requests', {
+ request_id: text('request_id').primaryKey(), tenant_id: text('tenant_id').notNull(),
+ owner_ref: text('owner_ref').notNull(), created_at: integer('created_at').notNull(),
+}, t => [uniqueIndex('owner_setup_owner_tenant').on(t.tenant_id,t.owner_ref),
+ check('owner_setup_synthetic', sql`${t.tenant_id} LIKE 'synthetic.%'`),
+ check('owner_setup_owner', sql`length(${t.owner_ref})=64`), check('owner_setup_created', sql`${t.created_at}>0`)]);
+export const ownerSetupVersions = sqliteTable('owner_setup_versions', {
+ request_id: text('request_id').notNull().references(()=>ownerSetupRequests.request_id), version: integer('version').notNull(),
+ operation_id: text('operation_id').notNull(), saved_at: integer('saved_at').notNull(), record: text('record').notNull(),
+}, t => [primaryKey({columns:[t.request_id,t.version]}), check('owner_setup_version',sql`${t.version}>0`),
+ check('owner_setup_saved',sql`${t.saved_at}>0`),check('owner_setup_record',sql`json_valid(${t.record})`)]);
+export const ownerSetupOperations = sqliteTable('owner_setup_operations', {
+ tenant_id: text('tenant_id').notNull(), owner_ref: text('owner_ref').notNull(), operation_id: text('operation_id').notNull(),
+ input_json: text('input_json').notNull(), request_id: text('request_id').notNull(), version: integer('version').notNull(),
+}, t => [primaryKey({columns:[t.tenant_id,t.owner_ref,t.operation_id]}),
+ uniqueIndex('owner_setup_operation_version').on(t.request_id,t.version),
+ foreignKey({columns:[t.request_id,t.version],foreignColumns:[ownerSetupVersions.request_id,ownerSetupVersions.version]}),check('owner_setup_input',sql`json_valid(${t.input_json})`)]);

@@ -9,6 +9,7 @@ import {draftTools as tools} from '../worker/onboarding-draft.mjs';
 const owner = 'a'.repeat(64), other = 'b'.repeat(64);
 const IDs = ['restaurantLabel', 'priority', 'category', 'wording', 'valid_from', 'valid_to', 'source_note',
   'factEditor', 'factHeading', 'factError', 'draftState', 'factState', 'storageStatus', 'missing', 'reviewSummary',
+  'serverState', 'serverMessage', 'saveRequest', 'loadRequest', 'reconcileRequest', 'retryRequest', 'savedRequest',
   'facts', 'addFact', 'checkDraft', 'resetDraft', 'factCount', 'notice', 'resetPrompt', 'keepFact', 'cancelFact', 'confirmReset', 'cancelReset'];
 function harness({ref = owner, store = new Map(), failures = {}} = {}) {
   let reloads = 0, network = 0;
@@ -118,7 +119,7 @@ test('HTML and script-like supplied text stays inert everywhere', () => {
   assert.ok(text(h.elements.reviewSummary).includes(payload)); assert.ok(text(h.elements.facts).includes(payload));
   assert.equal(vm.runInContext('globalThis.executed', h.context), undefined); assert.equal(h.network(), 0);
   const page = renderOnboardingPage(owner, 'nonce-test');
-  assert.doesNotMatch(page, /innerHTML|insertAdjacentHTML|document\.write|fetch\(|sendBeacon|XMLHttpRequest|<form/);
+  assert.doesNotMatch(page, /innerHTML|insertAdjacentHTML|document\.write|sendBeacon|XMLHttpRequest|<form/);
   assert.match(text(h.elements.facts), /supplied text, not verified evidence/);
 });
 test('reload restores only this owner and requires fresh review', () => {

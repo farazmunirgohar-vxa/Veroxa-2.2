@@ -1,3 +1,4 @@
+import {createOwnerRequestHandler} from './owner-request-handler.mjs';
 import {renderOnboardingPage} from './onboarding-page.mjs';
 import {boundedResponseScript} from './bounded-response-inline.mjs';
 import {IMAGE_FIXTURES} from './synthetic-image-fixtures.mjs';
@@ -1241,11 +1242,13 @@ list().then(ok=>{if(ok)message(pending?'A pending operation can be retried with 
 </script></body></html>`;
 const HEADERS={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
 const json=(data,status=200)=>Response.json(data,{status,headers:HEADERS});
+const ownerRequestHandler = createOwnerRequestHandler(); // Default deny: no synthetic/production policy is wired.
 export default {
  async fetch(request,env) {
   try {
    const url=new URL(request.url);if(url.searchParams.size>1)fail('malformed_request',400);
    const owner=await identity(request);
+   if(url.pathname==='/api/owner-setup') return ownerRequestHandler(request,owner);
    if(url.pathname==='/onboarding'&&request.method==='GET') {
     if(url.search)fail('malformed_request',400);
     const nonce=crypto.randomUUID();
