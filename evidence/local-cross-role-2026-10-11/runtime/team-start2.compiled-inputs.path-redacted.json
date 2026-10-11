@@ -1,0 +1,82 @@
+{
+  "role": "team",
+  "mappings": [
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/ci/owner-local-fixture-constants.mjs",
+      "raw": "../../../ci/owner-local-fixture-constants.mjs",
+      "sha256": "65b6c415897cd6d7e8115f33f2b42a2a814f45190370209d1a6be4eba487e489"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/index.js",
+      "raw": "../../../worker/index.js",
+      "sha256": "41556a0c02f12cb77cbd054e7a80a132aafdcfe3143d4c35aae1d88c5e5a0dd7"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/owner-requests.mjs",
+      "raw": "../../../worker/owner-requests.mjs",
+      "sha256": "6d58404fc8990d76b0145958e53022af4d05c547b4feaf6bbd865766951ff315"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/owner-request-contract.mjs",
+      "raw": "../../../worker/owner-request-contract.mjs",
+      "sha256": "4fd4eeff9b17c850f0d7c0eebc68b1687f7742592e862081924849f1aafcd20a"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/onboarding-draft.mjs",
+      "raw": "../../../worker/onboarding-draft.mjs",
+      "sha256": "14694acf4bca4ea084891e9b766242fcdc24d37b6f28201cbfb0c3935cd48ec0"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/team-request-contract.mjs",
+      "raw": "../../../worker/team-request-contract.mjs",
+      "sha256": "3c4d143748f27f65133c02f883053a46e03cd8c53f6adadd9d00dbbf202a7300"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/team-request-surface.mjs",
+      "raw": "../../../worker/team-request-surface.mjs",
+      "sha256": "3c9800635501473627d7a5238ec80faacaf06c376bfd4d78a39b1a27e21995ce"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/team-request-page.mjs",
+      "raw": "../../../worker/team-request-page.mjs",
+      "sha256": "36d35cbd84f8a9f4d79ef03df68203015cc95fddf675a16ebb741c9a0fec534b"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/owner-request-surface.mjs",
+      "raw": "../../../worker/owner-request-surface.mjs",
+      "sha256": "5351009b597e0c26f711d63ba318a8f9157151e4e17657960d35fce25b2f77ed"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/owner-request-handler.mjs",
+      "raw": "../../../worker/owner-request-handler.mjs",
+      "sha256": "a23115c81fba60776dc4d0b795b2d95ce05780a198c3dc4d502b5623a1e7c2d9"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/incoming-body.mjs",
+      "raw": "../../../worker/incoming-body.mjs",
+      "sha256": "f7c6dcff9f885ea4e19b44da3639396ab76936004df23146589e43a4cce2bc65"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/onboarding-page.mjs",
+      "raw": "../../../worker/onboarding-page.mjs",
+      "sha256": "ebd39ae50383dae64d0bda07476dbfd4272f34706edf57fc24b3812e4f1daee2"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/worker/owner-request-client.mjs",
+      "raw": "../../../worker/owner-request-client.mjs",
+      "sha256": "bf1acb02b518a636e213a336bae13ce8f76d73347280c27fb283952b8052eebe"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/cross-role-local-proof-proposal-r2-20261011/team-local-entry.mjs",
+      "raw": "../../../../../../../cross-role-local-proof-proposal-r2-20261011/team-local-entry.mjs",
+      "sha256": "9aea9e78cce60d6f226c69972a87f9d296f2d3f1c8386f19b74ee08e31df155c"
+    },
+    {
+      "path": "[LOCAL_WORKSPACE]/cross-role-local-proof-proposal-r2-20261011/team-fixture-constants.mjs",
+      "raw": "../../../../../../../cross-role-local-proof-proposal-r2-20261011/team-fixture-constants.mjs",
+      "sha256": "06a0378872c23e17051f700f0ca9e9f2e8c4658a6d7fb61312860a22ea46579c"
+    }
+  ],
+  "source_map_sha256": "a9de2b4b6ab063e4a3ce48e46d2d28b4af2cb5b1915eec57972974e0601f8fb2",
+  "official_application_build_exercised": false
+}

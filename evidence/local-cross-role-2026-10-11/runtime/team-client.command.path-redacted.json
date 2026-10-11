@@ -1,0 +1,10 @@
+{
+  "executable": "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+  "args": [
+    "[LOCAL_WORKSPACE]/cross-role-local-proof-proposal-r2-20261011/proposed-team-client.mjs",
+    "[LOCAL_WORKSPACE]/cross-role-local-proof-20261011-952fd75/http"
+  ],
+  "cwd": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo",
+  "pid": 306,
+  "deadline_ms": 60000
+}

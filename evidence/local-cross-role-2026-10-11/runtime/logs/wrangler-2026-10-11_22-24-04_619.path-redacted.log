@@ -1,0 +1,326 @@
+
+--- 2026-10-11T22:24:04.842Z debug
+🪵  Writing logs to "[LOCAL_WORKSPACE]/cross-role-local-proof-20261011-952fd75/logs/wrangler-2026-10-11_22-24-04_619.log"
+---
+
+--- 2026-10-11T22:24:04.842Z warn
+▲ [WARNING] Proxy environment variables detected. We'll use your proxy for fetch requests.
+
+
+---
+
+--- 2026-10-11T22:24:04.847Z debug
+setting config
+---
+
+--- 2026-10-11T22:24:04.848Z debug
+Updating config... undefined undefined
+---
+
+--- 2026-10-11T22:24:04.873Z debug
+local dev variables file not found at "ci/.dev.vars". Continuing... For more details, refer to https://developers.cloudflare.com/workers/wrangler/system-environment-variables/
+---
+
+--- 2026-10-11T22:24:04.874Z debug
+No experimental flag store instantiated
+---
+
+--- 2026-10-11T22:24:04.874Z debug
+Attempted to use flag "MULTIWORKER" which has not been instantiated
+---
+
+--- 2026-10-11T22:24:04.875Z log
+Your Worker has access to the following bindings:
+---
+
+--- 2026-10-11T22:24:04.875Z log
+Binding                                             Resource         Mode
+---
+
+--- 2026-10-11T22:24:04.875Z log
+env.OWNER_TEST_DB (veroxa-owner-local-fixture)      D1 Database      local
+---
+
+--- 2026-10-11T22:24:04.875Z log
+
+---
+
+--- 2026-10-11T22:24:04.886Z debug
+No experimental flag store instantiated
+---
+
+--- 2026-10-11T22:24:04.886Z debug
+Attempted to use flag "MULTIWORKER" which has not been instantiated
+---
+
+--- 2026-10-11T22:24:04.977Z debug
+RemoteRuntimeController teardown beginning...
+---
+
+--- 2026-10-11T22:24:04.977Z debug
+RemoteRuntimeController teardown complete
+---
+
+--- 2026-10-11T22:24:04.978Z log
+⎔ Starting local server...
+---
+
+--- 2026-10-11T22:24:05.361Z debug
+DevEnv teardown beginning...
+---
+
+--- 2026-10-11T22:24:05.361Z debug
+ConfigController teardown beginning...
+---
+
+--- 2026-10-11T22:24:05.361Z debug
+BundlerController teardown beginning...
+---
+
+--- 2026-10-11T22:24:05.362Z debug
+LocalRuntimeController teardown beginning...
+---
+
+--- 2026-10-11T22:24:05.363Z log
+⎔ Shutting down local server...
+---
+
+--- 2026-10-11T22:24:05.363Z debug
+RemoteRuntimeController teardown beginning...
+---
+
+--- 2026-10-11T22:24:05.363Z debug
+RemoteRuntimeController teardown complete
+---
+
+--- 2026-10-11T22:24:05.363Z debug
+ProxyController teardown beginning...
+---
+
+--- 2026-10-11T22:24:05.363Z debug
+ConfigController teardown complete
+---
+
+--- 2026-10-11T22:24:05.376Z debug
+ProxyController teardown complete
+---
+
+--- 2026-10-11T22:24:05.376Z debug
+LocalRuntimeController teardown complete
+---
+
+--- 2026-10-11T22:24:05.425Z debug
+BundlerController teardown complete
+---
+
+--- 2026-10-11T22:24:05.425Z debug
+DevEnv teardown complete
+---
+
+--- 2026-10-11T22:24:05.426Z debug
+setting config
+---
+
+--- 2026-10-11T22:24:05.426Z debug
+Updating config... undefined undefined
+---
+
+--- 2026-10-11T22:24:05.429Z debug
+local dev variables file not found at "ci/.dev.vars". Continuing... For more details, refer to https://developers.cloudflare.com/workers/wrangler/system-environment-variables/
+---
+
+--- 2026-10-11T22:24:05.430Z debug
+No experimental flag store instantiated
+---
+
+--- 2026-10-11T22:24:05.430Z debug
+Attempted to use flag "MULTIWORKER" which has not been instantiated
+---
+
+--- 2026-10-11T22:24:05.430Z log
+Your Worker has access to the following bindings:
+---
+
+--- 2026-10-11T22:24:05.430Z log
+Binding                                             Resource         Mode
+---
+
+--- 2026-10-11T22:24:05.430Z log
+env.OWNER_TEST_DB (veroxa-owner-local-fixture)      D1 Database      local
+---
+
+--- 2026-10-11T22:24:05.430Z log
+
+---
+
+--- 2026-10-11T22:24:05.432Z debug
+No experimental flag store instantiated
+---
+
+--- 2026-10-11T22:24:05.432Z debug
+Attempted to use flag "MULTIWORKER" which has not been instantiated
+---
+
+--- 2026-10-11T22:24:05.491Z debug
+RemoteRuntimeController teardown beginning...
+---
+
+--- 2026-10-11T22:24:05.491Z debug
+RemoteRuntimeController teardown complete
+---
+
+--- 2026-10-11T22:24:05.492Z log
+⎔ Starting local server...
+---
+
+--- 2026-10-11T22:24:06.009Z debug
+DevEnv teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.009Z debug
+ConfigController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.009Z debug
+BundlerController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.010Z debug
+LocalRuntimeController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.010Z log
+⎔ Shutting down local server...
+---
+
+--- 2026-10-11T22:24:06.010Z debug
+RemoteRuntimeController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.010Z debug
+RemoteRuntimeController teardown complete
+---
+
+--- 2026-10-11T22:24:06.010Z debug
+ProxyController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.010Z debug
+ConfigController teardown complete
+---
+
+--- 2026-10-11T22:24:06.014Z debug
+ProxyController teardown complete
+---
+
+--- 2026-10-11T22:24:06.014Z debug
+LocalRuntimeController teardown complete
+---
+
+--- 2026-10-11T22:24:06.064Z debug
+BundlerController teardown complete
+---
+
+--- 2026-10-11T22:24:06.064Z debug
+DevEnv teardown complete
+---
+
+--- 2026-10-11T22:24:06.068Z debug
+setting config
+---
+
+--- 2026-10-11T22:24:06.068Z debug
+Updating config... undefined undefined
+---
+
+--- 2026-10-11T22:24:06.101Z debug
+local dev variables file not found at "ci/.dev.vars". Continuing... For more details, refer to https://developers.cloudflare.com/workers/wrangler/system-environment-variables/
+---
+
+--- 2026-10-11T22:24:06.101Z debug
+No experimental flag store instantiated
+---
+
+--- 2026-10-11T22:24:06.101Z debug
+Attempted to use flag "MULTIWORKER" which has not been instantiated
+---
+
+--- 2026-10-11T22:24:06.101Z log
+Your Worker has access to the following bindings:
+---
+
+--- 2026-10-11T22:24:06.101Z log
+Binding                                             Resource         Mode
+---
+
+--- 2026-10-11T22:24:06.101Z log
+env.OWNER_TEST_DB (veroxa-owner-local-fixture)      D1 Database      local
+---
+
+--- 2026-10-11T22:24:06.101Z log
+
+---
+
+--- 2026-10-11T22:24:06.106Z debug
+RemoteRuntimeController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.106Z debug
+RemoteRuntimeController teardown complete
+---
+
+--- 2026-10-11T22:24:06.107Z log
+⎔ Starting local server...
+---
+
+--- 2026-10-11T22:24:06.463Z debug
+DevEnv teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.463Z debug
+ConfigController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.463Z debug
+BundlerController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.463Z debug
+LocalRuntimeController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.463Z log
+⎔ Shutting down local server...
+---
+
+--- 2026-10-11T22:24:06.463Z debug
+RemoteRuntimeController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.463Z debug
+RemoteRuntimeController teardown complete
+---
+
+--- 2026-10-11T22:24:06.463Z debug
+ProxyController teardown beginning...
+---
+
+--- 2026-10-11T22:24:06.463Z debug
+ConfigController teardown complete
+---
+
+--- 2026-10-11T22:24:06.464Z debug
+BundlerController teardown complete
+---
+
+--- 2026-10-11T22:24:06.467Z debug
+ProxyController teardown complete
+---
+
+--- 2026-10-11T22:24:06.467Z debug
+LocalRuntimeController teardown complete
+---
+
+--- 2026-10-11T22:24:06.467Z debug
+DevEnv teardown complete
+---

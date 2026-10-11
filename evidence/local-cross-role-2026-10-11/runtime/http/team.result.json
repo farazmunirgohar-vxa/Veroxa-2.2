@@ -1,0 +1,42 @@
+{
+  "schema": "veroxa.cross-role-local-team-proof/v1",
+  "requests": 3,
+  "owner_ref": "adbbc3a3878f2eb9280ce91f891875862fa55844d9e06430be63084db685b088",
+  "team_ref": "4d98258663102f4b9c3a727866284be4e6d3176889036e78c139225f7394c68b",
+  "scope": {
+    "tenant_id": "synthetic.owner.local-proof-20261011",
+    "owner_ref": "adbbc3a3878f2eb9280ce91f891875862fa55844d9e06430be63084db685b088"
+  },
+  "recordB": {
+    "schema_version": "veroxa.synthetic-owner-request/v1",
+    "request_id": "017d7238-da5a-40f3-bec2-c29234d73711",
+    "tenant_id": "synthetic.owner.local-proof-20261011",
+    "owner_ref": "adbbc3a3878f2eb9280ce91f891875862fa55844d9e06430be63084db685b088",
+    "created_at": 1791757445264,
+    "version": 2,
+    "saved_at": 1791757445310,
+    "operation_id": "43b6f58f-5afe-4ed3-a083-e92484675b5d",
+    "expected_version": 1,
+    "draft": {
+      "schema_version": "veroxa.synthetic-owner-draft/v1",
+      "restaurant_label": "  Synthetic local cafe  ",
+      "priority": "dinner",
+      "facts": [
+        {
+          "category": "hours",
+          "wording": "  Fictional hours proposal only.  ",
+          "valid_from": "2026-10-11",
+          "valid_to": "2026-10-12",
+          "source_note": "  Synthetic unverified source note.  ",
+          "status": "UNCONFIRMED"
+        }
+      ]
+    },
+    "state": "UNCONFIRMED"
+  },
+  "exact_canonical_B": true,
+  "distinct_fixed_team": true,
+  "owner_identity_impersonation": false,
+  "browser_execution": false,
+  "writes_or_non_GET_requests": 0
+}

@@ -1,0 +1,13 @@
+{
+  "starts": 3,
+  "role_handoffs": 2,
+  "owner_same_byte_restarts": 1,
+  "test_entry_compilations": 2,
+  "requests": 14,
+  "owner_requests": 11,
+  "team_GET_requests": 3,
+  "elapsed_ms": 1622,
+  "api_teardowns": 3,
+  "owner_artifact_identity_equal": true,
+  "transport_release_gate": "UNRESOLVED"
+}

@@ -1,0 +1,71 @@
+{
+  "status": "PASS_ISOLATED_SUPERVISOR_REGRESSIONS",
+  "tests": 15,
+  "results": [
+    {
+      "name": "ConfigController logged-only error is fatal before vendor handling",
+      "result": "PASS"
+    },
+    {
+      "name": "BundlerController logged-only error is fatal before vendor handling",
+      "result": "PASS"
+    },
+    {
+      "name": "ProxyController logged-only error is fatal before vendor handling",
+      "result": "PASS"
+    },
+    {
+      "name": "non-error dispatch preserves receiver, event and return without failure",
+      "result": "PASS"
+    },
+    {
+      "name": "vendor dispatch throw is preserved and latched",
+      "result": "PASS"
+    },
+    {
+      "name": "first failure immutable; later failure retained; active client cancelled only once",
+      "result": "PASS"
+    },
+    {
+      "name": "late logged-only controller error overrides serialized stage pass and exit0",
+      "result": "PASS"
+    },
+    {
+      "name": "late second reload overrides stage pass and resolves readiness only once",
+      "result": "PASS"
+    },
+    {
+      "name": "failure during success serialization cannot complete with exit0",
+      "result": "PASS"
+    },
+    {
+      "name": "clean complete stages receive provisional clean lifetime receipt",
+      "result": "PASS"
+    },
+    {
+      "name": "incomplete lifetime fails even with exit0",
+      "result": "PASS"
+    },
+    {
+      "name": "active DevEnv at exit prevents clean lifetime acceptance",
+      "result": "PASS"
+    },
+    {
+      "name": "fatal evidence storage failure remains nonzero with captured stderr",
+      "result": "PASS"
+    },
+    {
+      "name": "uncaught monitor records without replacing default uncaught handler",
+      "result": "PASS"
+    },
+    {
+      "name": "beforeExit restores nonzero from the immutable fatal latch",
+      "result": "PASS"
+    }
+  ],
+  "extraction": "Exact marked lifetime block and exact final stage-result serialization from revised driver; mocked process/filesystem/vendor only. Driver and application modules never imported or executed.",
+  "static_pinned_route_checks": "Config parse and Bundler build errors route through dispatch and may be logged without external error emission; pinned CLI hash verified.",
+  "source_sha256": "6b801877937cd68b124f8b4ef2324d59dccfc20178ee70cc47718e935909ceb3",
+  "lifetime_block_sha256": "2e52c89d7b141d8bb94a5c4cdd929ab9a35c4875984af2265757d2e5fd73d6da",
+  "final_serialization_sha256": "d7eb82f1c208d7761929f0f9c3c01f570b741076912f3b102886396df2cb784b"
+}

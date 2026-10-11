@@ -1,0 +1,20 @@
+{
+  "executable": "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+  "args": [
+    "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/node_modules/wrangler/wrangler-dist/cli.js",
+    "d1",
+    "execute",
+    "OWNER_TEST_DB",
+    "--config",
+    "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/ci/owner-local-runtime.wrangler.json",
+    "--local",
+    "--persist-to",
+    "[LOCAL_WORKSPACE]/cross-role-local-proof-20261011-952fd75/state",
+    "--file",
+    "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/drizzle/0003_immutable_image_evidence.sql",
+    "--json"
+  ],
+  "cwd": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo",
+  "pid": 124,
+  "deadline_ms": 30000
+}
