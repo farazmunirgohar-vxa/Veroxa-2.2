@@ -1,3 +1,5 @@
+> Successor note: this file describes the accepted tab-local predecessor. The current additive [request persistence contract](OWNER-SETUP-REQUESTS.md) adds tested save/readback source with default Save/Load disabled. Its narrower current availability and activation limits control.
+
 # Synthetic Owner setup draft
 
 ## Outcome and strict boundary
