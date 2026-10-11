@@ -1,0 +1,29 @@
+{
+  "at": "2026-10-11T22:24:07.952Z",
+  "provisional_stage_result": true,
+  "terminal_acceptance": "Requires clean process-lifetime.json, exit0, clean launcher and independent review; any fatal evidence overrides this file.",
+  "ordinary_http_requests": 14,
+  "application_starts": 3,
+  "test_entry_compilations": 2,
+  "official_builds": 0,
+  "counts": [
+    1,
+    2,
+    2
+  ],
+  "exact_owner_A_B_history_and_commands": true,
+  "distinct_team_exact_B": true,
+  "all_non_owner_tables_empty": true,
+  "owner_triggers": 8,
+  "foreign_key_check": "empty",
+  "quick_check": "ok",
+  "integrity_check": "UNVERIFIED",
+  "uncovered_integrity_checks": [
+    "UNIQUE constraint integrity",
+    "index-content versus table-content consistency"
+  ],
+  "closed_original_state_unchanged": true,
+  "scope": "Worker-layer synthetic local cross-role integration only",
+  "transport_release_gate": "UNRESOLVED",
+  "external_owned_process_group_teardown": "must be verified separately before independent acceptance"
+}

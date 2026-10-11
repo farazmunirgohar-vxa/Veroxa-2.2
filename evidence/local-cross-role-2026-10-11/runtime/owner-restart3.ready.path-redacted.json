@@ -1,0 +1,35 @@
+{
+  "at": "2026-10-11T22:24:06.208Z",
+  "url": "http://127.0.0.1:8792/",
+  "inspector": false,
+  "bindings": {
+    "OWNER_TEST_DB": {
+      "type": "d1",
+      "database_name": "veroxa-owner-local-fixture",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "remote": false
+    }
+  },
+  "build": {
+    "additionalModules": [],
+    "processEntrypoint": false,
+    "bundle": false,
+    "findAdditionalModules": false,
+    "moduleRoot": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-QEsbWp",
+    "moduleRules": [],
+    "define": {},
+    "custom": {
+      "watch": "./src"
+    },
+    "format": "modules",
+    "nodejsCompatMode": null,
+    "jsxFactory": "React.createElement",
+    "jsxFragment": "React.Fragment",
+    "exports": [
+      "__INTERNAL_WRANGLER_MIDDLEWARE__",
+      "default"
+    ]
+  },
+  "entrypoint": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-QEsbWp/owner-local-runtime-entry.js",
+  "projectRoot": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo"
+}

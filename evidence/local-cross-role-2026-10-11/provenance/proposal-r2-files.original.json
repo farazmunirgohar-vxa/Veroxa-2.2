@@ -1,0 +1,80 @@
+{
+  "schema": "veroxa.local-cross-role-proposal-files/v1",
+  "status": "PREPARED_REVISION_2_UNEXECUTED",
+  "dispatch": "cross-role-local-proof-20261011-952fd75",
+  "source_remote_head": "f454e1ec2c0511c9462afa83562693dfdf06519c",
+  "source_tree": "222571e12bbf0c68d75e27fbd23dcad2d338d292",
+  "supersedes_proposal_manifest_sha256": "72b9140449a557bee5524abbb11d30b01c8af4bec2b9f37d0911780f5a0b343d",
+  "files": [
+    {
+      "path": "CROSS-ROLE-PROPOSAL.md",
+      "bytes": 21096,
+      "sha256": "a9fe07845a2480c96d01839ca6eb73d148d49973a9385996d368467cb96d619d"
+    },
+    {
+      "path": "REVISION-2.md",
+      "bytes": 5259,
+      "sha256": "6305f1790a30eff999c674fb0ba8089107b3f4c7a0bedcca77e33cd9b4aee410"
+    },
+    {
+      "path": "final-audit.sql",
+      "bytes": 1364,
+      "sha256": "7d81b0045213cc22bc00bf6578862f9a05d9ba71571552a793361b23dc019e61"
+    },
+    {
+      "path": "proposed-launch.py",
+      "bytes": 3764,
+      "sha256": "cdb4c0246374bbae284cf49496664966bf96e8c56e3b0d60746682f20d0f2154"
+    },
+    {
+      "path": "proposed-runtime.mjs",
+      "bytes": 26024,
+      "sha256": "6b801877937cd68b124f8b4ef2324d59dccfc20178ee70cc47718e935909ceb3"
+    },
+    {
+      "path": "proposed-team-client.mjs",
+      "bytes": 5712,
+      "sha256": "8cf592f189dac65d23d35f1954f1f265bd1f1716714328e19a2918479cf89139"
+    },
+    {
+      "path": "revision-freeze.json",
+      "bytes": 1036,
+      "sha256": "c4e096680f6890e423a8be32d5dded164b7d1a6a50a3b5a3aaa85dc7652a45e8"
+    },
+    {
+      "path": "revision.diff",
+      "bytes": 16036,
+      "sha256": "e629d119f11622a944b0f6d4bc4a54e946ee3f9544746b16dda24f60e1945781"
+    },
+    {
+      "path": "source-publication-binding.json",
+      "bytes": 1052,
+      "sha256": "4e9a5009b6865938e4c997508bd4f69111576e7c29d26e857271952580f10619"
+    },
+    {
+      "path": "supervisor-regressions.json",
+      "bytes": 2523,
+      "sha256": "f6cf38954a212eeb874c2b6dbfd2cbc031dfd7d364f8f11a3ed5ff6098f262a9"
+    },
+    {
+      "path": "supervisor-regressions.mjs",
+      "bytes": 9575,
+      "sha256": "786a78ba87a17d6d5d7210fc692edbfc0628afc28e5c5f3dda5bf41aad11f363"
+    },
+    {
+      "path": "syntax-checks.json",
+      "bytes": 1495,
+      "sha256": "510c371f6af7b69eb560ff4d3e6dd6bb4b26abd7eca9edb05bec3b972f5b532c"
+    },
+    {
+      "path": "team-fixture-constants.mjs",
+      "bytes": 218,
+      "sha256": "06a0378872c23e17051f700f0ca9e9f2e8c4658a6d7fb61312860a22ea46579c"
+    },
+    {
+      "path": "team-local-entry.mjs",
+      "bytes": 2011,
+      "sha256": "9aea9e78cce60d6f226c69972a87f9d296f2d3f1c8386f19b74ee08e31df155c"
+    }
+  ]
+}

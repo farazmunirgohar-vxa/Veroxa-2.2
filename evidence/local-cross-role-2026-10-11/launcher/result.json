@@ -1,0 +1,9 @@
+{
+  "exit": 0,
+  "error": null,
+  "signals": [],
+  "leftovers_before_cleanup": [],
+  "leftovers_after_cleanup": [],
+  "cleanup_error": null,
+  "teardown_pass": true
+}

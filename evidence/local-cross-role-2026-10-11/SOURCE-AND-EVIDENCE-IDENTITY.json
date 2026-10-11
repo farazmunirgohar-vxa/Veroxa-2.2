@@ -1,0 +1,90 @@
+{
+  "schema": "veroxa.local-cross-role-publication-identity/v1",
+  "repository": "farazmunirgohar-vxa/Veroxa-2.2",
+  "source_pull_request": 176,
+  "source_url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/pull/176",
+  "intended_sole_remote_parent": "f454e1ec2c0511c9462afa83562693dfdf06519c",
+  "source_tree": "222571e12bbf0c68d75e27fbd23dcad2d338d292",
+  "source_files": 252,
+  "source_bytes": 2003723,
+  "local_source_commit": "952fd7505c6fe4e8121ece0fd16b08bef4f118c4",
+  "local_ancestry_note": "The local parent is an exact-tree snapshot, not the remote commit identity. The complete source tree matches the immutable PR176 preservation.",
+  "source_preservation_receipt": {
+    "input_set": "source-preservation",
+    "path": "remote-source-readback.json",
+    "bytes": 87896,
+    "sha256": "a8b9df01e82b187b6784cab76e6224525b13231cc1d7647585e9ba23fa4390d7"
+  },
+  "runtime_manifest": {
+    "input_set": "runtime",
+    "path": "runtime-evidence-manifest.json",
+    "bytes": 23124,
+    "sha256": "7cae8f50e6e89cc56700a7f93227dd8139792bf8cd64339131b912b68b2ce1e8"
+  },
+  "runtime_manifest_file_count": 113,
+  "runtime_manifest_total_bytes": 4332835,
+  "original_executor_report": {
+    "input_set": "runtime",
+    "path": "RUNTIME-REPORT.json",
+    "bytes": 5801,
+    "sha256": "561a7baa73497801e29849308bf89137bdc2f2091d894bde6a4f090c1d6bad82"
+  },
+  "original_independent_runtime_review": {
+    "input_set": "runtime-review",
+    "path": "REVIEW.json",
+    "bytes": 8972,
+    "sha256": "49e59e551cd1407d08fbf2eb08b6a96db1673dc4550c2e149396f3ee9f10dfa6"
+  },
+  "original_runtime_review_index": {
+    "input_set": "runtime-review",
+    "path": "review-files.json",
+    "bytes": 1469,
+    "sha256": "ff643e14f2ea928ee9d507050b3c4a8ce64941546d309cc3596a208d8bec9488"
+  },
+  "independent_runtime_review_disposition": "PASS_BOUNDED_LOCAL_CROSS_ROLE_PROOF_ONLY",
+  "independent_runtime_review_time": "2026-10-11T22:33:41.934409+00:00",
+  "original_held_plan_review": {
+    "input_set": "plan-review-r1",
+    "path": "REVIEW.json",
+    "bytes": 7187,
+    "sha256": "4487e4114958331d7ed7e3db54dd74e14f6d6af0f1c9d055777c4739f4931216"
+  },
+  "original_revision_2_plan_review": {
+    "input_set": "plan-review-r2",
+    "path": "REVIEW.json",
+    "bytes": 7800,
+    "sha256": "369303359011d381e1cdc4f7c0ff7a0836c61113617f31689bf57140c5a3c336"
+  },
+  "counts": {
+    "launcher_invocations": 1,
+    "migrations_passed": 5,
+    "migrations_failed": 0,
+    "application_starts_ready": 3,
+    "fixture_compilations": 2,
+    "official_builds": 0,
+    "Owner_same_byte_restarts": 1,
+    "HTTP_passed": 14,
+    "HTTP_failed": 0,
+    "HTTP_unrun": 0,
+    "Owner_POST": 3,
+    "Owner_GET": 8,
+    "Team_GET": 3,
+    "API_teardowns_resolved": 3,
+    "closed_state_copies": 1,
+    "final_audit_invocations": 1,
+    "audit_result_sets_success": 19
+  },
+  "scope": "Positive synthetic Worker-layer local cross-role request integration and copied-state audit only.",
+  "unverified": [
+    "Full integrity_check, UNIQUE-constraint integrity and index-content versus table-content consistency",
+    "Browser JavaScript execution, CSP enforcement and interactive UI behavior",
+    "Framework/official-build runtime and exact official-adapter transport release qualification",
+    "Authentic hosted Owner/Team membership, production authorization, hosted D1 replication/durability and live synchronization",
+    "Crash/power-loss, multi-process concurrency and whole-workflow unattended reliability"
+  ],
+  "transport_release_gate": "UNRESOLVED",
+  "readiness": "4/32 unchanged",
+  "PR171_lineage": "Separate and uncombined; no evidence or source imported.",
+  "publication_state": "LOCAL_PACKAGE_PREPARED_PENDING_INDEPENDENT_PACKAGE_REVIEW_AND_SEPARATE_REMOTE_AUTHORIZATION",
+  "raw_internal_reports_published": false
+}

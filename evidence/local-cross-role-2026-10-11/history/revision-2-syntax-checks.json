@@ -1,0 +1,51 @@
+{
+  "status": "PASS_SYNTAX_ONLY",
+  "files": [
+    {
+      "path": "proposed-runtime.mjs",
+      "kind": "node --check; no imports/execution",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "sha256": "6b801877937cd68b124f8b4ef2324d59dccfc20178ee70cc47718e935909ceb3"
+    },
+    {
+      "path": "proposed-team-client.mjs",
+      "kind": "node --check; no imports/execution",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "sha256": "8cf592f189dac65d23d35f1954f1f265bd1f1716714328e19a2918479cf89139"
+    },
+    {
+      "path": "supervisor-regressions.mjs",
+      "kind": "node --check; no imports/execution",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "sha256": "786a78ba87a17d6d5d7210fc692edbfc0628afc28e5c5f3dda5bf41aad11f363"
+    },
+    {
+      "path": "team-fixture-constants.mjs",
+      "kind": "node --check; no imports/execution",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "sha256": "06a0378872c23e17051f700f0ca9e9f2e8c4658a6d7fb61312860a22ea46579c"
+    },
+    {
+      "path": "team-local-entry.mjs",
+      "kind": "node --check; no imports/execution",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "sha256": "9aea9e78cce60d6f226c69972a87f9d296f2d3f1c8386f19b74ee08e31df155c"
+    },
+    {
+      "path": "proposed-launch.py",
+      "kind": "Python ast.parse; no imports/execution",
+      "result": "PASS",
+      "sha256": "cdb4c0246374bbae284cf49496664966bf96e8c56e3b0d60746682f20d0f2154"
+    }
+  ]
+}

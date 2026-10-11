@@ -1,0 +1,284 @@
+[
+  {
+    "results": [
+      {
+        "name": "demo_decision_operations",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 1
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "demo_decisions",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "demo_guards",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "demo_image_assessments",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "demo_image_audit",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "demo_image_permissions",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "demo_image_previews",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "demo_preview_operations",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "demo_records",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "demo_sessions",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "owner_setup_operations",
+        "n": 2
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "owner_setup_requests",
+        "n": 1
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "owner_setup_versions",
+        "n": 2
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "request_id": "017d7238-da5a-40f3-bec2-c29234d73711",
+        "tenant_id": "synthetic.owner.local-proof-20261011",
+        "owner_ref": "adbbc3a3878f2eb9280ce91f891875862fa55844d9e06430be63084db685b088",
+        "created_at": 1791757445264
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "request_id": "017d7238-da5a-40f3-bec2-c29234d73711",
+        "version": 1,
+        "operation_id": "794b113a-de70-4890-b413-703c29ea655b",
+        "saved_at": 1791757445264,
+        "record": "{\"schema_version\":\"veroxa.synthetic-owner-request/v1\",\"request_id\":\"017d7238-da5a-40f3-bec2-c29234d73711\",\"tenant_id\":\"synthetic.owner.local-proof-20261011\",\"owner_ref\":\"adbbc3a3878f2eb9280ce91f891875862fa55844d9e06430be63084db685b088\",\"created_at\":1791757445264,\"version\":1,\"saved_at\":1791757445264,\"operation_id\":\"794b113a-de70-4890-b413-703c29ea655b\",\"expected_version\":0,\"draft\":{\"schema_version\":\"veroxa.synthetic-owner-draft/v1\",\"restaurant_label\":\"  Synthetic local cafe  \",\"priority\":\"lunch\",\"facts\":[{\"category\":\"hours\",\"wording\":\"  Fictional hours proposal only.  \",\"valid_from\":\"2026-10-11\",\"valid_to\":\"2026-10-12\",\"source_note\":\"  Synthetic unverified source note.  \",\"status\":\"UNCONFIRMED\"}]},\"state\":\"UNCONFIRMED\"}"
+      },
+      {
+        "request_id": "017d7238-da5a-40f3-bec2-c29234d73711",
+        "version": 2,
+        "operation_id": "43b6f58f-5afe-4ed3-a083-e92484675b5d",
+        "saved_at": 1791757445310,
+        "record": "{\"schema_version\":\"veroxa.synthetic-owner-request/v1\",\"request_id\":\"017d7238-da5a-40f3-bec2-c29234d73711\",\"tenant_id\":\"synthetic.owner.local-proof-20261011\",\"owner_ref\":\"adbbc3a3878f2eb9280ce91f891875862fa55844d9e06430be63084db685b088\",\"created_at\":1791757445264,\"version\":2,\"saved_at\":1791757445310,\"operation_id\":\"43b6f58f-5afe-4ed3-a083-e92484675b5d\",\"expected_version\":1,\"draft\":{\"schema_version\":\"veroxa.synthetic-owner-draft/v1\",\"restaurant_label\":\"  Synthetic local cafe  \",\"priority\":\"dinner\",\"facts\":[{\"category\":\"hours\",\"wording\":\"  Fictional hours proposal only.  \",\"valid_from\":\"2026-10-11\",\"valid_to\":\"2026-10-12\",\"source_note\":\"  Synthetic unverified source note.  \",\"status\":\"UNCONFIRMED\"}]},\"state\":\"UNCONFIRMED\"}"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "tenant_id": "synthetic.owner.local-proof-20261011",
+        "owner_ref": "adbbc3a3878f2eb9280ce91f891875862fa55844d9e06430be63084db685b088",
+        "operation_id": "794b113a-de70-4890-b413-703c29ea655b",
+        "input_json": "{\"operation_id\":\"794b113a-de70-4890-b413-703c29ea655b\",\"request_id\":null,\"expected_version\":0,\"draft\":{\"schema_version\":\"veroxa.synthetic-owner-draft/v1\",\"restaurant_label\":\"  Synthetic local cafe  \",\"priority\":\"lunch\",\"facts\":[{\"category\":\"hours\",\"wording\":\"  Fictional hours proposal only.  \",\"valid_from\":\"2026-10-11\",\"valid_to\":\"2026-10-12\",\"source_note\":\"  Synthetic unverified source note.  \",\"status\":\"UNCONFIRMED\"}]}}",
+        "request_id": "017d7238-da5a-40f3-bec2-c29234d73711",
+        "version": 1
+      },
+      {
+        "tenant_id": "synthetic.owner.local-proof-20261011",
+        "owner_ref": "adbbc3a3878f2eb9280ce91f891875862fa55844d9e06430be63084db685b088",
+        "operation_id": "43b6f58f-5afe-4ed3-a083-e92484675b5d",
+        "input_json": "{\"operation_id\":\"43b6f58f-5afe-4ed3-a083-e92484675b5d\",\"request_id\":\"017d7238-da5a-40f3-bec2-c29234d73711\",\"expected_version\":1,\"draft\":{\"schema_version\":\"veroxa.synthetic-owner-draft/v1\",\"restaurant_label\":\"  Synthetic local cafe  \",\"priority\":\"dinner\",\"facts\":[{\"category\":\"hours\",\"wording\":\"  Fictional hours proposal only.  \",\"valid_from\":\"2026-10-11\",\"valid_to\":\"2026-10-12\",\"source_note\":\"  Synthetic unverified source note.  \",\"status\":\"UNCONFIRMED\"}]}}",
+        "request_id": "017d7238-da5a-40f3-bec2-c29234d73711",
+        "version": 2
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "owner_setup_operations_binding",
+        "tbl_name": "owner_setup_operations",
+        "sql": "CREATE TRIGGER owner_setup_operations_binding BEFORE INSERT ON owner_setup_operations BEGIN\n SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM owner_setup_requests r JOIN owner_setup_versions v ON r.request_id=v.request_id\n WHERE r.request_id=NEW.request_id AND r.tenant_id=NEW.tenant_id AND r.owner_ref=NEW.owner_ref\n AND v.version=NEW.version AND v.operation_id=NEW.operation_id\n AND json_extract(NEW.input_json,'$.operation_id')=NEW.operation_id\n AND json_extract(NEW.input_json,'$.expected_version')=NEW.version-1\n AND ((NEW.version=1 AND json_type(NEW.input_json,'$.request_id')='null') OR json_extract(NEW.input_json,'$.request_id')=NEW.request_id)\n AND json_extract(NEW.input_json,'$.draft')=json_extract(v.record,'$.draft')) THEN RAISE(ABORT,'invalid operation binding') END;\nEND"
+      },
+      {
+        "name": "owner_setup_operations_no_delete",
+        "tbl_name": "owner_setup_operations",
+        "sql": "CREATE TRIGGER owner_setup_operations_no_delete BEFORE DELETE ON owner_setup_operations BEGIN SELECT RAISE(ABORT,'immutable request operation'); END"
+      },
+      {
+        "name": "owner_setup_operations_no_update",
+        "tbl_name": "owner_setup_operations",
+        "sql": "CREATE TRIGGER owner_setup_operations_no_update BEFORE UPDATE ON owner_setup_operations BEGIN SELECT RAISE(ABORT,'immutable request operation'); END"
+      },
+      {
+        "name": "owner_setup_requests_no_delete",
+        "tbl_name": "owner_setup_requests",
+        "sql": "CREATE TRIGGER owner_setup_requests_no_delete BEFORE DELETE ON owner_setup_requests BEGIN SELECT RAISE(ABORT,'immutable request'); END"
+      },
+      {
+        "name": "owner_setup_requests_no_update",
+        "tbl_name": "owner_setup_requests",
+        "sql": "CREATE TRIGGER owner_setup_requests_no_update BEFORE UPDATE ON owner_setup_requests BEGIN SELECT RAISE(ABORT,'immutable request'); END"
+      },
+      {
+        "name": "owner_setup_versions_no_delete",
+        "tbl_name": "owner_setup_versions",
+        "sql": "CREATE TRIGGER owner_setup_versions_no_delete BEFORE DELETE ON owner_setup_versions BEGIN SELECT RAISE(ABORT,'immutable request version'); END"
+      },
+      {
+        "name": "owner_setup_versions_no_update",
+        "tbl_name": "owner_setup_versions",
+        "sql": "CREATE TRIGGER owner_setup_versions_no_update BEFORE UPDATE ON owner_setup_versions BEGIN SELECT RAISE(ABORT,'immutable request version'); END"
+      },
+      {
+        "name": "owner_setup_versions_sequence",
+        "tbl_name": "owner_setup_versions",
+        "sql": "CREATE TRIGGER owner_setup_versions_sequence BEFORE INSERT ON owner_setup_versions BEGIN\n SELECT CASE WHEN NEW.version != COALESCE((SELECT MAX(version) FROM owner_setup_versions WHERE request_id=NEW.request_id),0)+1\n THEN RAISE(ABORT,'stale request version') END;\n SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM owner_setup_requests r WHERE r.request_id=NEW.request_id\n AND json_extract(NEW.record,'$.request_id')=r.request_id AND json_extract(NEW.record,'$.tenant_id')=r.tenant_id\n AND json_extract(NEW.record,'$.owner_ref')=r.owner_ref AND json_extract(NEW.record,'$.created_at')=r.created_at\n AND json_extract(NEW.record,'$.version')=NEW.version AND json_extract(NEW.record,'$.expected_version')=NEW.version-1\n AND json_extract(NEW.record,'$.operation_id')=NEW.operation_id AND json_extract(NEW.record,'$.saved_at')=NEW.saved_at\n AND json_extract(NEW.record,'$.state')='UNCONFIRMED' AND NEW.saved_at>=r.created_at\n AND (NEW.version!=1 OR NEW.saved_at=r.created_at)) THEN RAISE(ABORT,'invalid request binding') END;\nEND"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [],
+    "success": true,
+    "meta": {
+      "duration": 1
+    }
+  },
+  {
+    "results": [
+      {
+        "quick_check": "ok"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  }
+]

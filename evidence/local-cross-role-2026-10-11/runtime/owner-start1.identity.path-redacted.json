@@ -1,0 +1,16 @@
+{
+  "path": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-QEsbWp/owner-local-runtime-entry.js",
+  "type": "esm",
+  "modules": [],
+  "runtime_source_sha256": "34652402950f7cd00069db59b74183d447f7ea3b7c5990221a8c03c0a60d85fc",
+  "files": [
+    {
+      "name": "owner-local-runtime-entry.js",
+      "sha256": "a35d9cb4ab7345fb76d385b8cf993dc39bf5c648a51f50c2013a13416e212003"
+    },
+    {
+      "name": "owner-local-runtime-entry.js.map",
+      "sha256": "cff7c1610ed4d81eca19e36badf0709d62993ec97d5ef91e25525a6f7ac9da4c"
+    }
+  ]
+}

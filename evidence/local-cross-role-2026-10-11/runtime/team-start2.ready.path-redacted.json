@@ -1,0 +1,33 @@
+{
+  "at": "2026-10-11T22:24:05.681Z",
+  "url": "http://127.0.0.1:8792/",
+  "inspector": false,
+  "bindings": {
+    "OWNER_TEST_DB": {
+      "type": "d1",
+      "database_name": "veroxa-owner-local-fixture",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "remote": false
+    }
+  },
+  "build": {
+    "additionalModules": [],
+    "processEntrypoint": false,
+    "bundle": true,
+    "moduleRoot": "[LOCAL_WORKSPACE]/cross-role-local-proof-proposal-r2-20261011",
+    "moduleRules": [],
+    "define": {},
+    "custom": {
+      "watch": "./src"
+    },
+    "format": "modules",
+    "nodejsCompatMode": null,
+    "jsxFactory": "React.createElement",
+    "jsxFragment": "React.Fragment",
+    "exports": [
+      "default"
+    ]
+  },
+  "entrypoint": "[LOCAL_WORKSPACE]/cross-role-local-proof-proposal-r2-20261011/team-local-entry.mjs",
+  "projectRoot": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo"
+}

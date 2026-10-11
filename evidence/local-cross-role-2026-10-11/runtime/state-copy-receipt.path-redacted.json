@@ -1,0 +1,52 @@
+{
+  "original": "[LOCAL_WORKSPACE]/cross-role-local-proof-20261011-952fd75/state",
+  "audit_target": "[LOCAL_WORKSPACE]/cross-role-local-proof-20261011-952fd75/state-byte-copy",
+  "all_file_bytes_identical_before_open": true,
+  "files": [
+    {
+      "path": "v3/cache/miniflare-CacheObject/metadata.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "path": "v3/cache/miniflare-CacheObject/metadata.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "144a2d2b6a9b5aeda8f364d97bab626b0c818fbf11c9bcab27bea6c08092722f"
+    },
+    {
+      "path": "v3/cache/miniflare-CacheObject/metadata.sqlite-wal",
+      "bytes": 8272,
+      "sha256": "75f79c8e61bc76eb863bae46777a153b8e33eec84bf829db2b3717342d26ceb4"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "ab1a7e3dd2b1923f05f44f39f216bcbed41edc0cc7c4eae6d5b4b3dafa31a5cf"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-wal",
+      "bytes": 354352,
+      "sha256": "b5f2101ca4f7b2c03b6f087f1acbe2580d349fc5f69f6f004a888d60b15feb12"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/metadata.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/metadata.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "77ea2ac870f18d5d75574cd1c285324aac9720782a70a227e72b46416410c51c"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/metadata.sqlite-wal",
+      "bytes": 8272,
+      "sha256": "de6d703197393b74841004937a885477fed27b5c4f8afa1c58ae1aed33114590"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"schema":"veroxa.owner-local-proof/v1","phase":"after_restart","requests":4,"total_requests":11,"request_id":"017d7238-da5a-40f3-bec2-c29234d73711","version":2,"request_sequence":"passed","server_teardown":"requires separate verified teardown","database_audit":"requires separate read-only audit","scope":"Worker-layer local integration only; no browser/framework/hosted claim"}

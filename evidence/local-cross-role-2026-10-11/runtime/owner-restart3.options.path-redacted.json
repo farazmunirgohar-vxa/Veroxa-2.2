@@ -1,0 +1,32 @@
+{
+  "config": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/ci/owner-local-runtime.wrangler.json",
+  "entrypoint": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-QEsbWp/owner-local-runtime-entry.js",
+  "envFiles": [],
+  "sendMetrics": false,
+  "build": {
+    "bundle": false,
+    "processEntrypoint": false,
+    "moduleRoot": "[LOCAL_WORKSPACE]/team-canonical-request-readback-20261011T2137Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-QEsbWp",
+    "additionalModules": [],
+    "findAdditionalModules": false
+  },
+  "dev": {
+    "remote": false,
+    "inspector": false,
+    "persist": "[LOCAL_WORKSPACE]/cross-role-local-proof-20261011-952fd75/state",
+    "server": {
+      "hostname": "127.0.0.1",
+      "port": 8792,
+      "secure": false
+    },
+    "auth": "throws without accessing credentials",
+    "liveReload": false,
+    "testScheduled": false,
+    "enableContainers": false,
+    "generateTypes": false,
+    "tunnel": {
+      "enabled": false
+    },
+    "logLevel": "info"
+  }
+}
