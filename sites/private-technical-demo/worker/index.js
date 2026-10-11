@@ -1,5 +1,5 @@
-import {createOwnerRequestHandler} from './owner-request-handler.mjs';
-import {renderOnboardingPage} from './onboarding-page.mjs';
+import {createOwnerRequestService} from './owner-requests.mjs';
+import {createOwnerRequestSurface} from './owner-request-surface.mjs';
 import {boundedResponseScript} from './bounded-response-inline.mjs';
 import {IMAGE_FIXTURES} from './synthetic-image-fixtures.mjs';
 import {createHostedPreview} from './hosted-preview.mjs';
@@ -1242,18 +1242,18 @@ list().then(ok=>{if(ok)message(pending?'A pending operation can be retried with 
 </script></body></html>`;
 const HEADERS={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
 const json=(data,status=200)=>Response.json(data,{status,headers:HEADERS});
-const ownerRequestHandler = createOwnerRequestHandler(); // Default deny: no synthetic/production policy is wired.
-export default {
+// Only a trusted server entry may inject a service factory; the shipped default denies.
+export function createDemoWorker({ownerRequestServiceFactory = () => createOwnerRequestService()} = {}) {
+ return {
  async fetch(request,env) {
   try {
    const url=new URL(request.url);if(url.searchParams.size>1)fail('malformed_request',400);
    const owner=await identity(request);
-   if(url.pathname==='/api/owner-setup') return ownerRequestHandler(request,owner);
-   if(url.pathname==='/onboarding'&&request.method==='GET') {
-    if(url.search)fail('malformed_request',400);
-    const nonce=crypto.randomUUID();
-    return new Response(renderOnboardingPage(owner,nonce),{headers:{...HEADERS,'Content-Type':'text/html; charset=utf-8',
-     'Content-Security-Policy':`default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://chatgpt.com`}});
+   if(url.pathname==='/api/owner-setup'||(url.pathname==='/onboarding'&&request.method==='GET')) {
+    let service;
+    try { if(typeof ownerRequestServiceFactory==='function')service=await ownerRequestServiceFactory(env); }
+    catch { /* Missing or failed wiring must not disable the independent tab editor. */ }
+    return createOwnerRequestSurface(service).fetch(request,owner);
    }
    if(url.pathname==='/'&&request.method==='GET') {
     const nonce=crypto.randomUUID();
@@ -1312,5 +1312,7 @@ export default {
    return json({error:code,synthetic:true},error.status??(error?.code?400:503));
   }
  }
-};
+ };
+}
+export default createDemoWorker();
 export {Intake,Receipt,Outbox,Event,Intent,FIXTURES,bytesOf,hashBytes,upload,current,decide,buildRecords,PAGE,processPreview,readPreview,createMediaReadAccess};
