@@ -8,7 +8,7 @@ Scope: private, synthetic-only technical demonstration and its preparation workf
 
 - Read [WORKFLOW.md](docs/WORKFLOW.md): the single current task queue, check/release procedure, and continuation boundary.
 - Use the default branch as the main codebase. The Site lives in `sites/private-technical-demo/`; the standalone helper lives in `product-os/transport/`.
-- The founder approved restricted continuing development/testing on isolated private draft branches. **Default-branch updates remain paused** while Supabase automatic production integration is unresolved. The currently admitted successor slice moves applicable existing image-rights denial ahead of original-byte reads; freeze it for independent review before any publication. Its exact source base is the independently accepted tenant-scoped media-read boundary preserved in private draft PR165. Do not infer approval for subsequent queued tasks, database/settings/credential changes, or recurring jobs.
+- The founder approved restricted continuing development/testing on isolated private draft branches. **Default-branch updates remain paused** while Supabase automatic production integration is unresolved. The currently admitted successor slice is `synthetic-preparation-review-port`: selectively adapt preserved PR157 human comparison/decision work onto the independently accepted image-rights boundary in private draft PR166. Additive migration SOURCE and disposable local synthetic D1 upgrade/testing are permitted for this slice; no hosted database operation is permitted. Freeze source/build/evidence for independent review before any publication. Do not infer approval for subsequent queued tasks, database/settings/credential changes, or recurring jobs.
 - The September bootstrap policy is preserved verbatim in [history](docs/history/AGENTS-bootstrap-2026-09-01.md). Its Gate 1-only routing is historical, not an instruction to restart that program. Old launchers, prompt envelopes, branch status records, and prior task packets are not dependencies of this current path.
 
 ## Authority and preservation
@@ -17,7 +17,7 @@ Current explicit founder instructions control within their exact scope, followed
 
 The adopted product specification remains `VEROXA-MASTER-2.2 v1.0`, source SHA-256 `d23ab17e2b8cb4e70ecbd9bc02d29f9d90fa631b07ea700145c21e09f84eebaa`. This update does not amend product meaning or claim historical gates passed. `CURATED-SOURCE.json` preserves the reviewed import's provenance, not a continuously rewritten current-file manifest.
 
-Preserve meaningful work, old branches, held PRs, and evidence. Remove obsolete instructions from the active path through a recoverable historical copy, never permanent deletion. Do not revive legacy resources or merge unrelated work because it exists. PR157's human-media-review work remains held until its runtime issue is independently resolved.
+Preserve meaningful work, old branches, held PRs, and evidence. Remove obsolete instructions from the active path through a recoverable historical copy, never permanent deletion. Do not revive legacy resources or merge unrelated work because it exists. PR157 remains held until its runtime issue is independently resolved. Reusing provenance-pinned source in this separate slice does not resolve that runtime defect or import its ancestry.
 
 ## Work efficiently without overlapping
 

@@ -1,0 +1,87 @@
+{
+  "schema": "veroxa.synthetic-preparation-selective-reuse/v1",
+  "base": {
+    "local_commit": "ef7d719a5d8acaa4d6d4904d1a6e244e05a50abb",
+    "tree": "c86a9cca019753596658a268390bc84f7063fb9c",
+    "remote_pr": 166,
+    "remote_head": "8d8a8fcd26014f0884f0cc7233940a06c08fd7a7"
+  },
+  "donor": {
+    "pr": 157,
+    "head": "d42169d281d9a9e10f8513392a07df2f6afe7354",
+    "tree": "26d4c33e1c9a0b48927be0368999a17ae5c1d52d",
+    "frozen_manifest_sha256": "48fa10a4bd8c033f226704438df968bf40c0639153fdbd8e1145022ec628ee8e",
+    "used_sources": [
+      {
+        "path": "worker/human-review.mjs",
+        "sha256": "6e3ab9f7cdc334df9db7ca88e08bb7ebd30384061f6bb00518c2cf8997efca32",
+        "bytes": 16270,
+        "git_blob_sha1": "6edb404d8401cdbbd5101fccd44f2c6555ed2e81",
+        "use": "adapted decision/history/guard logic; authorization ordering replaced"
+      },
+      {
+        "path": "worker/index.js",
+        "sha256": "0621203e1909c45b63ad7d36b66621d6f9d48df572dc17afffa849b19e5e2b3e",
+        "bytes": 97688,
+        "git_blob_sha1": "92a5977f807a72f8a46ad7a7dc1fbaa746f63669",
+        "use": "selected comparison UI state machine and upload-grant provisioning only; no whole Worker copy"
+      },
+      {
+        "path": "db/schema.ts",
+        "sha256": "1a4f7cf9c901d0e91dfbd7dd6366fa80bb09623b34ec05ef40b7b9bad01264e3",
+        "bytes": 6750,
+        "git_blob_sha1": "3002ef3132cdad24e0f43552092ce25b3f544c5f",
+        "use": "four additive schema definitions only"
+      },
+      {
+        "path": "ci/human-review-tests.mjs",
+        "sha256": "33d74deea09a1113319809420206e15eb7c649071dc05ffb68922aa3e788e338",
+        "bytes": 31020,
+        "git_blob_sha1": "8dcff549995289eb32cbcb5c24544862404db6af",
+        "use": "adapted donor adversarial tests with current meaningful reasons and dedicated strict image routes"
+      },
+      {
+        "path": "ci/human-review-ui-tests.mjs",
+        "sha256": "e105f40b8111423e4326dffc14fb18e6c2f3ccb62d98de2375f507bf28b7c8f7",
+        "bytes": 20401,
+        "git_blob_sha1": "e24eb6ad1b71775122370f4d7b993d2880c27bc8",
+        "use": "adapted stale-response/image-load tests; both actions now require meaningful reasons"
+      },
+      {
+        "path": "ci/human-review-runtime.mjs",
+        "sha256": "1b5b7dc14c8808b0af8353cab95407d84c68b6bbe5021e02b9fdb28f31e3c6d8",
+        "bytes": 20269,
+        "git_blob_sha1": "40da5a93c6464e2a21e354a5ff664ce57f472f33",
+        "use": "adapted finite local-only built artifact exercise; current reasons, dedicated image routes and timeouts"
+      }
+    ]
+  },
+  "preserved_migrations": [
+    {
+      "path": "drizzle/0000_many_mentor.sql",
+      "sha256": "ebe35fa8bb171e2a7299f520974deb8cd7e6c86e8f668095946ae2bfe39304ac"
+    },
+    {
+      "path": "drizzle/0001_immutable_records.sql",
+      "sha256": "bd317b68bf7dc4b35ec770e9bd59c4f749ca8aa356a55b008771727b8e18f782"
+    },
+    {
+      "path": "drizzle/0002_synthetic_image_previews.sql",
+      "sha256": "ad5d89021c67c1dc1c92128c0a368da3fb8ea564f36a24d100a42a13c464149a"
+    },
+    {
+      "path": "drizzle/0003_immutable_image_evidence.sql",
+      "sha256": "2e7048405c6a27337d3d82f74073090050463352b66c10d11d43b72728b349e2"
+    }
+  ],
+  "migration_derivation": "Current db/schema.ts plus four additive tables; drizzle-kit generate --name synthetic_preparation_review from current 0003 snapshot/journal; new append-only triggers added to new 0004 source only. No donor SQL or journal copied.",
+  "excluded": [
+    "whole old Worker",
+    "old engine",
+    "donor migrations and journal",
+    "request-draining workaround",
+    "hosting configuration",
+    "dependency changes"
+  ],
+  "status": "source and local tests only; independent review pending; PR157 runtime unresolved"
+}
