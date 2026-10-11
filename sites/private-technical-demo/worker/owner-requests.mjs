@@ -1,29 +1,11 @@
 import {draftTools} from './onboarding-draft.mjs';
 import {createOwnerRequestTools} from './owner-request-contract.mjs';
+import {createTeamRequestTools} from './team-request-contract.mjs';
 const tools = createOwnerRequestTools(draftTools);
 const fail = (code, status) => { const error = new Error(code); error.code = code; error.status = status; throw error; };
 const statement = (db, sql, ...args) => db.prepare(sql).bind(...args);
 
-// No production membership provider, fixture grant, environment flag, or Team role.
-// A trusted server caller must supply both policy and database wiring explicitly.
-export function createOwnerRequestService({resolveOwnerScope, database, now = () => Date.now(), issueId = () => crypto.randomUUID()} = {}) {
-  async function access(owner) {
-    try {
-      tools.ownerRef(owner);
-      if (typeof resolveOwnerScope !== 'function' || typeof database !== 'function') fail('owner_request_denied', 403);
-      const scope = await resolveOwnerScope(Object.freeze({owner_ref: owner}));
-      tools.exact(scope, ['kind', 'owner_ref', 'tenant_id']);
-      if (scope.kind !== 'synthetic_owner' || scope.owner_ref !== owner) fail('owner_request_denied', 403);
-      const accepted = Object.freeze({kind: scope.kind, owner_ref: tools.ownerRef(scope.owner_ref), tenant_id: tools.tenant(scope.tenant_id)});
-      const binding = database();
-      // Primary-first sessions avoid stale acknowledgement reconciliation on a replica.
-      if (!binding || typeof binding.withSession !== 'function') fail('owner_request_denied', 403);
-      const db = binding.withSession('first-primary');
-      if (!db || typeof db.prepare !== 'function' || typeof db.batch !== 'function') fail('owner_request_denied', 403);
-      return {scope: accepted, db};
-    } catch { fail('owner_request_denied', 403); }
-  }
-  async function history(db, scope) {
+async function history(db, scope) {
     try {
       // One statement observes a consistent chain, including absence. LEFT JOINs retain
       // incomplete evidence instead of silently filtering it into an empty/successful read.
@@ -67,6 +49,26 @@ export function createOwnerRequestService({resolveOwnerScope, database, now = ()
       }
       return {current: latest, operations};
     } catch { fail('owner_request_unavailable', 503); }
+  }
+
+// Owner policy never admits a Team role. No production membership provider or activation flag.
+// A trusted server caller must supply both policy and database wiring explicitly.
+export function createOwnerRequestService({resolveOwnerScope, database, now = () => Date.now(), issueId = () => crypto.randomUUID()} = {}) {
+  async function access(owner) {
+    try {
+      tools.ownerRef(owner);
+      if (typeof resolveOwnerScope !== 'function' || typeof database !== 'function') fail('owner_request_denied', 403);
+      const scope = await resolveOwnerScope(Object.freeze({owner_ref: owner}));
+      tools.exact(scope, ['kind', 'owner_ref', 'tenant_id']);
+      if (scope.kind !== 'synthetic_owner' || scope.owner_ref !== owner) fail('owner_request_denied', 403);
+      const accepted = Object.freeze({kind: scope.kind, owner_ref: tools.ownerRef(scope.owner_ref), tenant_id: tools.tenant(scope.tenant_id)});
+      const binding = database();
+      // Primary-first sessions avoid stale acknowledgement reconciliation on a replica.
+      if (!binding || typeof binding.withSession !== 'function') fail('owner_request_denied', 403);
+      const db = binding.withSession('first-primary');
+      if (!db || typeof db.prepare !== 'function' || typeof db.batch !== 'function') fail('owner_request_denied', 403);
+      return {scope: accepted, db};
+    } catch { fail('owner_request_denied', 403); }
   }
   const result = (scope, request, saved = null) => tools.envelope({schema_version: tools.SCHEMA, synthetic: true, request, operation: saved}, scope.owner_ref);
   async function read(owner, query = {}) {
@@ -128,4 +130,36 @@ export function createOwnerRequestService({resolveOwnerScope, database, now = ()
     return confirmed;
   }
   return Object.freeze({read, save});
+}
+
+// Distinct server-owned Team read authority. Never call the Owner service as its Owner.
+export function createTeamRequestReadService({resolveTeamScope, database} = {}) {
+  const teamTools = createTeamRequestTools(tools);
+  async function read(team, query = {}) {
+    try {
+      const keys = Object.keys(query);
+      tools.exact(query, keys.length ? ['request_id'] : []);
+      if (keys.length) tools.uuid(query.request_id);
+    } catch { fail('malformed_request', 400); }
+    let scope, db;
+    try {
+      tools.ownerRef(team);
+      if (typeof resolveTeamScope !== 'function' || typeof database !== 'function') fail('team_request_denied', 403);
+      const grant = await resolveTeamScope(Object.freeze({team_ref: team}));
+      tools.exact(grant, ['kind', 'team_ref', 'tenant_id', 'owner_ref']);
+      if (grant.kind !== 'synthetic_team_reader' || grant.team_ref !== team) fail('team_request_denied', 403);
+      scope = Object.freeze(teamTools.scope({tenant_id: grant.tenant_id, owner_ref: grant.owner_ref}, team));
+      const binding = database();
+      if (!binding || typeof binding.withSession !== 'function') fail('team_request_denied', 403);
+      db = binding.withSession('first-primary');
+      if (!db || typeof db.prepare !== 'function') fail('team_request_denied', 403);
+    } catch { fail('team_request_denied', 403); }
+    let snapshot;
+    try { snapshot = await history(db, scope); }
+    catch { fail('team_request_unavailable', 503); }
+    if (query.request_id && snapshot.current?.request_id !== query.request_id) fail('team_request_not_found', 404);
+    return teamTools.envelope({schema_version: teamTools.SCHEMA, synthetic: true, team_ref: team,
+      scope, request: snapshot.current}, team, scope);
+  }
+  return Object.freeze({read});
 }
