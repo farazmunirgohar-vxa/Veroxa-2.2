@@ -1,0 +1,7 @@
+{
+  "exports": [
+    "default"
+  ],
+  "stage": "original fixture",
+  "expected_vendor_added_export": null
+}

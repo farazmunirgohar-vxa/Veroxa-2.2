@@ -1,0 +1,87 @@
+{
+  "status": "REVISED_FINAL_AUDIT_COMPARISONS_PASS_INDEPENDENT_REVIEW_REQUIRED",
+  "dispatch": "owner-local-final-audit2-20261011T2053Z",
+  "source_commit": "194e4eb2b5eca213f12ca4fcd8cf0b72eb27a46e",
+  "source_tree": "de8e92fd883e6b1e0c01ab43b262e9e255d1e1b2",
+  "consumed": {
+    "snapshot_copies": 1,
+    "snapshot_files": 9,
+    "local_readonly_audit_invocations": 1,
+    "submitted_statements": 19,
+    "returned_result_sets": 19,
+    "new_migrations": 0,
+    "application_starts": 0,
+    "application_http_requests": 0,
+    "application_restarts": 0,
+    "source_edits": 0,
+    "builds": 0,
+    "retries": 0
+  },
+  "comparison": {
+    "at": "2026-10-11T20:57:19.610Z",
+    "read_only_cli_invocations": 1,
+    "result_sets": 19,
+    "canonical_counts": [
+      1,
+      2,
+      2
+    ],
+    "all_other_tables_empty": true,
+    "exact_records_and_commands_match_runtime3": true,
+    "exact_owner_triggers": 8,
+    "foreign_key_check": "empty",
+    "quick_check": "ok",
+    "integrity_check": "UNVERIFIED",
+    "uncovered_integrity_checks": [
+      "UNIQUE constraint integrity",
+      "index-content versus table-content consistency"
+    ],
+    "original83_evidence_files_and_state_unchanged": true,
+    "qualification": "Offline final audit of a byte-identical copy of runtime3 closed persistence; no new application request or restart",
+    "independent_review": "required",
+    "owned_process_cleanup": "requires separate launcher verification"
+  },
+  "audit_exit": {
+    "code": 0,
+    "signal": null,
+    "elapsed_ms": 1763
+  },
+  "launcher_result": {
+    "exit": 0,
+    "error": null,
+    "signals": [],
+    "leftovers_before_cleanup": [],
+    "leftovers_after_cleanup": [],
+    "cleanup_error": null,
+    "teardown_pass": true
+  },
+  "original_runtime3_evidence": {
+    "manifest_sha256": "902a4b78365d5315845db0b1bfca32022424174d889506db4d76b18356ff179f",
+    "report_sha256": "6b5828748f5ff3c8cb04676a46073d4a6370b5c745f10194f12a8f9b61776803",
+    "files_rehashed_unchanged_after_audit": 83,
+    "original_persistence_untouched": true
+  },
+  "previous_failed_audit_evidence": {
+    "manifest_sha256": "03cad5b76ca77dc9aa801d161acb38e4b5c6812c282af1cfb24ad33c58250da0",
+    "files_rehashed_unchanged": 23
+  },
+  "snapshot_identity": "All nine original state files, including db/WAL/SHM, matched before opening the copy. Only the fresh state-byte-copy was queried; copied-state bookkeeping is preserved.",
+  "qualification": "Final read-only exact-row/history/command/trigger/FK/quick_check audit of the byte-identified runtime3 closed snapshot. Independent review must reconcile this result with the existing eleven-request Worker-layer save/reload/restart evidence.",
+  "unverified": [
+    "PRAGMA integrity_check",
+    "UNIQUE constraint integrity",
+    "Index-content versus table-content consistency",
+    "Broad durability",
+    "Actual browser behavior and CSP enforcement",
+    "Application/framework adapter runtime and official-build runtime",
+    "Hosted identity, real Owner/Team membership and hosted D1",
+    "Additional product readiness credit"
+  ],
+  "reviewed_proposal": {
+    "proposal_sha256": "0ec0d1ffe4281ea88540d4318d604498e1f0dc64407dcdd1130282b6a6124ea9",
+    "sql_sha256": "7d81b0045213cc22bc00bf6578862f9a05d9ba71571552a793361b23dc019e61",
+    "driver_sha256": "b32800e18b95db1c6d715fa70e0985482bdb87c2effc837d1dcd27e1053a0d89",
+    "launcher_sha256": "0cb0ea43f8ad776a13b65afddd66f17155e3cc865c79cd8500aeac9b36a0cf44",
+    "targeted_review_sha256": "3d74fe0136ac2a497872d5dbf4ad8d4405ba81d60ccd1cf9b9c37f911e3796d7"
+  }
+}

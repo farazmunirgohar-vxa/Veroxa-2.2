@@ -1,0 +1,54 @@
+{
+  "status": "FAILED_ATTEMPT_FROZEN_FOR_INDEPENDENT_REVIEW",
+  "dispatch": "owner-local-save-reload-proof-runtime-20261011T2021Z",
+  "owner": "[EXECUTOR_ROLE]",
+  "frozen_source_commit": "603587c06b1d32aa64a8fff42c6fc029b91e3422",
+  "frozen_source_tree": "2a55666b62e2caae80f5568b6d0725e8188aa04b",
+  "source_preservation_pr": 172,
+  "source_preservation_head": "ef7808038e880af10a822a33ac09bb7b7dd8fe50",
+  "reviewed_proposal_sha256": "77afe57d57328d388b0cfdc15546d1e8c95532d8d9f43367094a73cdf2dc2c90",
+  "reviewed_runtime_sha256": "3689e8bd2dbea7a189fd953efed76a67bfab199dff7b82950dbc48e567b33470",
+  "reviewed_launcher_sha256": "cf5599ce6f43f10b300ff1f9731cd551511a197272b9d8185dd7477a3cdf9bec",
+  "targeted_review_sha256": "040fe72b533691ba4fdac7018f76cdda963f49a20753195c8c0a3c257769186c",
+  "consumed": {
+    "launcher_invocations": 1,
+    "successful_local_migrations": 5,
+    "application_start_attempts": 1,
+    "application_readiness": 0,
+    "application_http_requests": 0,
+    "deliberate_restarts": 0,
+    "final_local_sql_audits": 0
+  },
+  "first_failure": "service core:user:veroxa-owner-local-proof-only: Uncaught TypeError: Incorrect type for map entry 'LOCAL_IDENTITY': the provided value is not of type 'function or ExportedHandler'.",
+  "failure_at": "2026-10-11T20:22:21.442Z",
+  "driver_error": "Wrangler error: Error reloading local server",
+  "api_cleanup": "ERR_RUNTIME_FAILURE",
+  "launcher_result": {
+    "exit": 1,
+    "error": null,
+    "signals": [],
+    "leftovers_before_cleanup": [],
+    "leftovers_after_cleanup": [],
+    "cleanup_error": null,
+    "teardown_pass": false
+  },
+  "scope": "Worker-layer local integration attempted but not established; no framework/browser/hosted qualification",
+  "artifact_evidence": "The first readiness/reloadComplete boundary was never reached, so no successful executable capture or identity comparison was recorded. Wrangler-owned generated tmp files were absent after shutdown. No exact runtime artifact success claim.",
+  "source_status": "Tracked candidate remains clean; no source/driver changes after admission.",
+  "no_retry": true,
+  "readonly_audit_not_run_after_failure": true,
+  "proposed_next_correction_only": {
+    "reason": "The test-only Worker entry publicly exports three string constants. Workerd rejects LOCAL_IDENTITY as a Worker entrypoint. The observed error supports fixing this entry export shape; it does not diagnose any prior503/proxy/socket issue.",
+    "paths": [
+      "sites/private-technical-demo/ci/owner-local-runtime-entry.mjs",
+      "sites/private-technical-demo/ci/owner-local-runtime-proof.mjs",
+      "sites/private-technical-demo/ci/owner-local-wiring-tests.mjs",
+      "sites/private-technical-demo/ci/owner-local-fixture.mjs (new)"
+    ],
+    "change": "Move unchanged LOCAL_IDENTITY/LOCAL_TENANT/LOCAL_ORIGIN literals to the new test-only helper; import them from entry/proof/tests; runtime entry exports only default fetch object.",
+    "detecting_regression": "Import runtime entry as a module namespace and assert its sole export is default and default.fetch is a function. This fails the frozen candidate because its namespace exposes three string constants. Retain existing fixed identity, header stripping, origin, source exclusion and HTTP-sequence imported checks.",
+    "runtime_driver_delta": "After new source freeze and review, expect original discovery exports [default], then [__INTERNAL_WRANGLER_MIDDLEWARE__,default] from compiled artifact; update frozen candidate/hash bindings and fresh one-attempt output/state paths. No retry on old disposable state.",
+    "excluded": "All production Worker/service/contract/client/page semantics, framework routes, migrations, schema, dependency/build settings, auth policy and production default remain unchanged.",
+    "held": "No correction, test, build, second runtime, or driver change is authorized by this report; new bounded parent admission and review required."
+  }
+}

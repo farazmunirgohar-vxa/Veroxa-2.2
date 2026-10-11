@@ -1,0 +1,40 @@
+{
+  "status": "PASS_HTTP_AND_IDENTICAL_EXECUTABLE_RESTART_SUBSET",
+  "requests": 11,
+  "starts": 2,
+  "deliberate_restarts": 1,
+  "api_teardowns_resolved": 2,
+  "canonical_versions": [
+    1,
+    2
+  ],
+  "exact_A_replay": true,
+  "post_restart_current_B_and_immutable_A_B": true,
+  "artifact_identity": {
+    "path": "[LOCAL_WORKSPACE]/owner-runtime-export-correction-20261011T2025Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-67rzkU/owner-local-runtime-entry.js",
+    "type": "esm",
+    "modules": [],
+    "runtime_source_sha256": "ea1085f5defb6feb51e0c7ba1c9d7011758df872003a8986f33945368b15918b",
+    "files": [
+      {
+        "name": "owner-local-runtime-entry.js",
+        "sha256": "fbbd67af0b9d3a5a88e890ef5a3eae1a9155f00eddd102f156331ad0d7cc8071"
+      },
+      {
+        "name": "owner-local-runtime-entry.js.map",
+        "sha256": "7328f565648cc7f3146b29677bdf3ffbe04b660cf739e24b4510e915047d0637"
+      }
+    ]
+  },
+  "launcher_no_owned_leftovers": true,
+  "audit": "FAILED_13_TERM_COMPOUND_SELECT",
+  "overall": "HOLD_DATABASE_AUDIT_PENDING",
+  "reviewer_performed_runtime_or_database_queries": false,
+  "at": "2026-10-11T20:45:46.457934+00:00",
+  "frozen_runtime_manifest_sha256": "902a4b78365d5315845db0b1bfca32022424174d889506db4d76b18356ff179f",
+  "frozen_runtime_report_sha256": "6b5828748f5ff3c8cb04676a46073d4a6370b5c745f10194f12a8f9b61776803",
+  "runtime_files_verified": 83,
+  "runtime_bytes_verified": 2591899,
+  "source_files_reverified": 244,
+  "official_build_files_reverified": 72
+}

@@ -1,0 +1,28 @@
+{
+  "config": "[LOCAL_WORKSPACE]/owner-runtime-export-correction-20261011T2025Z/candidate/sites/private-technical-demo/ci/owner-local-runtime.wrangler.json",
+  "entrypoint": "[LOCAL_WORKSPACE]/owner-runtime-export-correction-20261011T2025Z/candidate/sites/private-technical-demo/ci/owner-local-runtime-entry.mjs",
+  "envFiles": [],
+  "sendMetrics": false,
+  "build": {
+    "bundle": true
+  },
+  "dev": {
+    "remote": false,
+    "inspector": false,
+    "persist": "[LOCAL_WORKSPACE]/owner-local-runtime3-20261011-194e4eb/state",
+    "server": {
+      "hostname": "127.0.0.1",
+      "port": 8792,
+      "secure": false
+    },
+    "auth": "throws without accessing credentials",
+    "liveReload": false,
+    "testScheduled": false,
+    "enableContainers": false,
+    "generateTypes": false,
+    "tunnel": {
+      "enabled": false
+    },
+    "logLevel": "info"
+  }
+}

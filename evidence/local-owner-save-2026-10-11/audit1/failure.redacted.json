@@ -1,0 +1,4 @@
+{
+  "at": "2026-10-11T20:50:37.931Z",
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n1 !== 0\n\n    at file://[LOCAL_WORKSPACE]/owner-local-final-audit-proposal-2026-10-11/proposed-audit.mjs:60:74\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)"
+}

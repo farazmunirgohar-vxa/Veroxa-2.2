@@ -1,0 +1,66 @@
+{
+  "status": "PASS_INDEPENDENT_RAW_RESULTS_AND_FROZEN_EVIDENCE",
+  "verified_manifests": [
+    {
+      "directory": "owner-local-runtime-20261011-603587c",
+      "manifest_sha256": "41b4a55157e8aead5e70e48d9c2d9ffeff52496ce625954c9d3d923adfa6fabd",
+      "files": 43,
+      "bytes": 349240
+    },
+    {
+      "directory": "owner-local-runtime2-20261011-194e4eb",
+      "manifest_sha256": "9e2d9eb904bf4182051344f5625c24e2fb1ce40b3178c51edf5a0a7343735dcf",
+      "files": 52,
+      "bytes": 1377995
+    },
+    {
+      "directory": "owner-local-runtime3-20261011-194e4eb",
+      "manifest_sha256": "902a4b78365d5315845db0b1bfca32022424174d889506db4d76b18356ff179f",
+      "files": 83,
+      "bytes": 2591899
+    },
+    {
+      "directory": "owner-local-final-audit-20261011-runtime3",
+      "manifest_sha256": "03cad5b76ca77dc9aa801d161acb38e4b5c6812c282af1cfb24ad33c58250da0",
+      "files": 23,
+      "bytes": 477495
+    },
+    {
+      "directory": "owner-local-final-audit2-20261011-runtime3",
+      "manifest_sha256": "64cdb2b3961dc3cdefd632660e0e1fc3dd50decdc6d9d4a85bd707c38584938d",
+      "files": 23,
+      "bytes": 505394
+    }
+  ],
+  "canonical_request_id": "2c54014f-1a29-4cfc-899d-96cc19982077",
+  "canonical_counts": {
+    "requests": 1,
+    "versions": 2,
+    "operations": 2
+  },
+  "canonical_versions": [
+    1,
+    2
+  ],
+  "exact_full_binding_records_commands": true,
+  "exact_trigger_names_tables_and_sql": 8,
+  "unrelated_tables_empty": 10,
+  "foreign_key_check": [],
+  "quick_check": "ok",
+  "result_sets": 19,
+  "audit_cli_exit": 0,
+  "audit_elapsed_ms": 1763,
+  "audit_launcher_clean": true,
+  "original_runtime3_files_verified": 83,
+  "source_files_verified": 244,
+  "official_build_files_verified": 72,
+  "preopen_snapshot_files": 9,
+  "copied_files_with_postopen_physical_change": [
+    "state/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-shm",
+    "state/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-wal"
+  ],
+  "same_executable_identity_and_artifact_bytes_reverified": true,
+  "audit_stdout_sha256": "1f400b81852f55a8358b369429c4832b9f67e0bc8244dbe7bfa55a636500ec3c",
+  "audit_report_sha256": "c48fbd4264c8f06e526810b0be6282e3a85f95c282fc8f51b0bc20063e3ea64f",
+  "reviewer_queries_or_runtime_execution": false
+}

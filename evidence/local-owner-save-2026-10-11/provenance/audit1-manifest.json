@@ -1,0 +1,147 @@
+{
+  "created_at": "2026-10-11T20:51:35.086080+00:00",
+  "status": "FINAL_AUDIT_HOLD_SQLITE_AUTH",
+  "files": [
+    {
+      "area": "audit",
+      "path": "AUDIT-FAILURE-REPORT.json",
+      "bytes": 1911,
+      "sha256": "13120b9812cdce1dd3ff59a2fe0e2216ac33fd8a772f7801bcbeba26aa931156"
+    },
+    {
+      "area": "audit",
+      "path": "audit.command.json",
+      "bytes": 944,
+      "sha256": "12a19f2c1f1ab022ccafa6435b0e601776bbc0de2381d2eac340f1480b3895fd"
+    },
+    {
+      "area": "audit",
+      "path": "audit.exit.json",
+      "bytes": 56,
+      "sha256": "91bf1bd14e434e9a71f0648f80292e68d5706468710bd2d64b98d90ac3635d60"
+    },
+    {
+      "area": "audit",
+      "path": "audit.stderr",
+      "bytes": 136,
+      "sha256": "6205e22497347c74bf6517d7c67792b17cc2051d7b12f33098353c4b1b9bed4a"
+    },
+    {
+      "area": "audit",
+      "path": "audit.stdout",
+      "bytes": 64,
+      "sha256": "36466051eb409faf7c70d4b2c3ef02b98f2e489769a31a800d5a946a50ba5cac"
+    },
+    {
+      "area": "audit",
+      "path": "failure.json",
+      "bytes": 336,
+      "sha256": "9028d85a679ccde14e98490b9eb067667570a9d4ad0e10ffdda769b879715bf3"
+    },
+    {
+      "area": "audit",
+      "path": "logs/wrangler-2026-10-11_20-50-36_952.log",
+      "bytes": 2087,
+      "sha256": "782854294dbf5d45ee6c78ba8e5c72011734bc727e69ebd6eafa067958090f68"
+    },
+    {
+      "area": "audit",
+      "path": "started.json",
+      "bytes": 107,
+      "sha256": "147c444a3e33bb9bb3d5d22b74faf0e723f0a6d974fa3dfa97a19e5164809662"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/cache/miniflare-CacheObject/metadata.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/cache/miniflare-CacheObject/metadata.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "2c318aac7847aac9afb4d0d92453b21448d3cc32a18af702c48e5aa540d163f9"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/cache/miniflare-CacheObject/metadata.sqlite-wal",
+      "bytes": 8272,
+      "sha256": "79b0b24ea00707812297e18d6edf91583b54fea27a75448d2ed22d833bb32c52"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "7534f8181bc62d0cc0d9b31f75e1f9a134954c3ebebf9f2c74d9e9fdb4a607f6"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-wal",
+      "bytes": 341992,
+      "sha256": "55951255791c97a596968c34ab670ffef23ac01ee6833e3ecd38b57d888bafea"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/metadata.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/metadata.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "5794266fd7ecc612085eb38b6fb93cce7e4d0b5115f14d3a6c7378e7a494a0c8"
+    },
+    {
+      "area": "audit",
+      "path": "state-byte-copy/v3/d1/miniflare-D1DatabaseObject/metadata.sqlite-wal",
+      "bytes": 8272,
+      "sha256": "ec12ef51119cb138da4cd42230f84b00902083cff43ab5b50942c0828a87d7c4"
+    },
+    {
+      "area": "audit",
+      "path": "state-copy-receipt.json",
+      "bytes": 2389,
+      "sha256": "480474a32aa7e9c89de7ac96d34aaa44e8d54db1d92bdf7bf44199dea028652c"
+    },
+    {
+      "area": "launcher",
+      "path": "owned-session.json",
+      "bytes": 43,
+      "sha256": "102788d4340f695361a443eb4bbb69fa430ea82254715fd8b76f0696bf9b4fbe"
+    },
+    {
+      "area": "launcher",
+      "path": "result.json",
+      "bytes": 168,
+      "sha256": "e591bebcc8e8963c7d0f05faa07259f29916f9e5762d1106c88019dd4531f990"
+    },
+    {
+      "area": "launcher",
+      "path": "started.json",
+      "bytes": 126,
+      "sha256": "09fff3c84bea5a97559ce3bc44f139f375938b0dee355b662130b780a208ca17"
+    },
+    {
+      "area": "launcher",
+      "path": "stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "area": "launcher",
+      "path": "stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "total_files": 23,
+  "total_bytes": 477495,
+  "excludes": "Only this manifest itself"
+}

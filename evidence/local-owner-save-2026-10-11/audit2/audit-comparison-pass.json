@@ -1,0 +1,24 @@
+{
+  "at": "2026-10-11T20:57:19.610Z",
+  "read_only_cli_invocations": 1,
+  "result_sets": 19,
+  "canonical_counts": [
+    1,
+    2,
+    2
+  ],
+  "all_other_tables_empty": true,
+  "exact_records_and_commands_match_runtime3": true,
+  "exact_owner_triggers": 8,
+  "foreign_key_check": "empty",
+  "quick_check": "ok",
+  "integrity_check": "UNVERIFIED",
+  "uncovered_integrity_checks": [
+    "UNIQUE constraint integrity",
+    "index-content versus table-content consistency"
+  ],
+  "original83_evidence_files_and_state_unchanged": true,
+  "qualification": "Offline final audit of a byte-identical copy of runtime3 closed persistence; no new application request or restart",
+  "independent_review": "required",
+  "owned_process_cleanup": "requires separate launcher verification"
+}

@@ -1,0 +1,267 @@
+{
+  "created_at": "2026-10-11T20:24:15.417907+00:00",
+  "status": "FAILED_ATTEMPT",
+  "files": [
+    {
+      "area": "runtime",
+      "path": "FAILED-RUNTIME-REPORT.json",
+      "bytes": 3969,
+      "sha256": "9923d9fe9deca0b6399744bd021da3163940294a2a4ab420bcfe082523086262"
+    },
+    {
+      "area": "runtime",
+      "path": "cleanup-failure.json",
+      "bytes": 145,
+      "sha256": "358ea13e5041eeabc50ae7738ecb98bc182f1944e4a514476b8105fde9bdf3b8"
+    },
+    {
+      "area": "runtime",
+      "path": "failure.json",
+      "bytes": 1514,
+      "sha256": "0de53fd8ecbdfe643cc0f99fa7334f844ef379b43437c201baf7b192d43f81e2"
+    },
+    {
+      "area": "runtime",
+      "path": "logs/wrangler-2026-10-11_20-22-14_686.log",
+      "bytes": 3815,
+      "sha256": "9bc2c32e460cb0a50cd46b0502f92f7e2ec8272612a8b9dbc6481129a39b297d"
+    },
+    {
+      "area": "runtime",
+      "path": "logs/wrangler-2026-10-11_20-22-16_070.log",
+      "bytes": 3548,
+      "sha256": "08befeaa78692335177a814cb7f057180a8ee3169eb30a58eef578ba5a859460"
+    },
+    {
+      "area": "runtime",
+      "path": "logs/wrangler-2026-10-11_20-22-17_400.log",
+      "bytes": 3637,
+      "sha256": "ac4d880030b655389adf633ecd42072b28b8f91c80805b6ff472da95095d6c5b"
+    },
+    {
+      "area": "runtime",
+      "path": "logs/wrangler-2026-10-11_20-22-18_622.log",
+      "bytes": 3726,
+      "sha256": "fd6647dbe95162ef874fb28b5d77fe4923680355e7a44ba8ced7e5400753ec87"
+    },
+    {
+      "area": "runtime",
+      "path": "logs/wrangler-2026-10-11_20-22-19_756.log",
+      "bytes": 4172,
+      "sha256": "1eb1a1d83795b8120ee3a7f62e6228e31c9915a0bc635057a4d7870f833bdda5"
+    },
+    {
+      "area": "runtime",
+      "path": "logs/wrangler-2026-10-11_20-22-20_974.log",
+      "bytes": 4143,
+      "sha256": "9aa0337f1008d8fc7a08e722f6131fb15abe08714fde9087bd3e4b8870409d55"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0000_many_mentor.sql.command.json",
+      "bytes": 957,
+      "sha256": "ab7e996fd32941bac99de6572fd410ed2b6617a482301850887a54a253310b9f"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0000_many_mentor.sql.exit.json",
+      "bytes": 56,
+      "sha256": "1ae0bd736dc65ac22ab32f12400093afd69302af2da9b78a4ac1c60dceaf7809"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0000_many_mentor.sql.stderr",
+      "bytes": 136,
+      "sha256": "6205e22497347c74bf6517d7c67792b17cc2051d7b12f33098353c4b1b9bed4a"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0000_many_mentor.sql.stdout",
+      "bytes": 804,
+      "sha256": "b33494d6779d2bce4d17b310bd266d5ac38467c8862d584c044c5d916931afc1"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0001_immutable_records.sql.command.json",
+      "bytes": 963,
+      "sha256": "709b010a282eb75cfd605aa357739bab98e034830646c827ca2f513a1a1620a6"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0001_immutable_records.sql.exit.json",
+      "bytes": 56,
+      "sha256": "b9d5c4e081f2a22105d5dfce37f5ace796e06a24fad41742b321b728d3e46ea1"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0001_immutable_records.sql.stderr",
+      "bytes": 136,
+      "sha256": "6205e22497347c74bf6517d7c67792b17cc2051d7b12f33098353c4b1b9bed4a"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0001_immutable_records.sql.stdout",
+      "bytes": 537,
+      "sha256": "ffa941030f2bf6003a38af7db217b284f920d89f36c3bfabcf9ac0024fc4ec10"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0002_synthetic_image_previews.sql.command.json",
+      "bytes": 970,
+      "sha256": "1473f87b293371d733f7f4856f925cc937782666e6b33f3235ae6f6a266a4e19"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0002_synthetic_image_previews.sql.exit.json",
+      "bytes": 56,
+      "sha256": "a3aa04cdd957dde807973c11ebca38f9b90cbe6aec715e29747807869203643c"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0002_synthetic_image_previews.sql.stderr",
+      "bytes": 136,
+      "sha256": "6205e22497347c74bf6517d7c67792b17cc2051d7b12f33098353c4b1b9bed4a"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0002_synthetic_image_previews.sql.stdout",
+      "bytes": 626,
+      "sha256": "99766fb8001fe95143ae51eb0855885acbb420e0ac8107dbc7f3fd75a9643536"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0003_immutable_image_evidence.sql.command.json",
+      "bytes": 971,
+      "sha256": "d2c26d2392344365486885c37a1b0fd1f73f893f79a5e20fb5a4dba3a607de3b"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0003_immutable_image_evidence.sql.exit.json",
+      "bytes": 56,
+      "sha256": "0ab5d3194850e97260a38ebe8fefcf5cdf38427c4f52d50df5125f766efab47f"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0003_immutable_image_evidence.sql.stderr",
+      "bytes": 136,
+      "sha256": "6205e22497347c74bf6517d7c67792b17cc2051d7b12f33098353c4b1b9bed4a"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0003_immutable_image_evidence.sql.stdout",
+      "bytes": 715,
+      "sha256": "fbff5377016ab43b1a23da5678e710b9a34a73e9437bc51ddf337a026d73e903"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0004_synthetic_owner_requests.sql.command.json",
+      "bytes": 971,
+      "sha256": "5d3b8ec81606a7b807e84ac34d4932b666b06ead9f3c57210882a87e9be6b974"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0004_synthetic_owner_requests.sql.exit.json",
+      "bytes": 56,
+      "sha256": "8c771fde68ead6768e4dfd9349b65b43cb765e74035613d9e111f78f5f5608ed"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0004_synthetic_owner_requests.sql.stderr",
+      "bytes": 136,
+      "sha256": "6205e22497347c74bf6517d7c67792b17cc2051d7b12f33098353c4b1b9bed4a"
+    },
+    {
+      "area": "runtime",
+      "path": "migration-0004_synthetic_owner_requests.sql.stdout",
+      "bytes": 1160,
+      "sha256": "8ba5264caae4e9d2e17b8e888d4a5a33dd702057f5f3c44c2930d517fdb1d958"
+    },
+    {
+      "area": "runtime",
+      "path": "preflight.json",
+      "bytes": 77,
+      "sha256": "770921625b5b8aa487cc3b88244445e1281ac84c6f64a7e71f0774aa32eefe51"
+    },
+    {
+      "area": "runtime",
+      "path": "start1.options.json",
+      "bytes": 901,
+      "sha256": "091e1152508b8093df3a3d263b5f13586a3df0610ab4c2ef21fa1eb61bfdf591"
+    },
+    {
+      "area": "runtime",
+      "path": "started.json",
+      "bytes": 478,
+      "sha256": "1ebbbec546d5c27fc781668ca1d04ea12331b7802bd587b87b04260f22bc5965"
+    },
+    {
+      "area": "runtime",
+      "path": "state/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "area": "runtime",
+      "path": "state/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "30133693c33790a8a771aedb04a6ba5df76bfce3e43f2b7420b44ece2feb9546"
+    },
+    {
+      "area": "runtime",
+      "path": "state/v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-wal",
+      "bytes": 226632,
+      "sha256": "c3d508518dee985acb21a1eb700f21829c5762784c3a8be2e6886592e9eeae26"
+    },
+    {
+      "area": "runtime",
+      "path": "state/v3/d1/miniflare-D1DatabaseObject/metadata.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "area": "runtime",
+      "path": "state/v3/d1/miniflare-D1DatabaseObject/metadata.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "72166140d86ec60ba1562b8700b2706910fc775fbf29213c1a630bb169b1647f"
+    },
+    {
+      "area": "runtime",
+      "path": "state/v3/d1/miniflare-D1DatabaseObject/metadata.sqlite-wal",
+      "bytes": 8272,
+      "sha256": "35927b0a285344efa524f72b59bd0b011a6058b4f3ba90f42466b57943a89c96"
+    },
+    {
+      "area": "launcher",
+      "path": "owned-session.json",
+      "bytes": 43,
+      "sha256": "102788d4340f695361a443eb4bbb69fa430ea82254715fd8b76f0696bf9b4fbe"
+    },
+    {
+      "area": "launcher",
+      "path": "result.json",
+      "bytes": 168,
+      "sha256": "e591bebcc8e8963c7d0f05faa07259f29916f9e5762d1106c88019dd4531f990"
+    },
+    {
+      "area": "launcher",
+      "path": "started.json",
+      "bytes": 126,
+      "sha256": "d2042a622a74aaca4bb864a336bc88cb3f8724f192a78221c3894b61160d9d59"
+    },
+    {
+      "area": "launcher",
+      "path": "stderr.log",
+      "bytes": 512,
+      "sha256": "ad1131c17115010bf4f897c7c10f1ab19dde82dda12c5c2b2b849983a3c59cc9"
+    },
+    {
+      "area": "launcher",
+      "path": "stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "total_files": 43,
+  "total_bytes": 349240,
+  "excludes": "This manifest itself only; covers both runtime and launcher evidence trees as retained after process exit."
+}

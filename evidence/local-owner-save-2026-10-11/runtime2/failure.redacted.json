@@ -1,0 +1,5 @@
+{
+  "at": "2026-10-11T20:36:14.893Z",
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '.wrangler/tmp/dev-slA0Zr'\n- '[LOCAL_WORKSPACE]/owner-runtime-export-correction-20261011T2025Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-slA0Zr'\n\n    at capture (file://[LOCAL_WORKSPACE]/owner-local-runtime2-proposal-2026-10-11/proposed-runtime.mjs:100:37)\n    at start (file://[LOCAL_WORKSPACE]/owner-local-runtime2-proposal-2026-10-11/proposed-runtime.mjs:126:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file://[LOCAL_WORKSPACE]/owner-local-runtime2-proposal-2026-10-11/proposed-runtime.mjs:142:14",
+  "starts": 1
+}

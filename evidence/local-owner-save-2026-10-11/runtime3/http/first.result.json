@@ -1,0 +1,99 @@
+{
+  "schema": "veroxa.owner-local-proof/v1",
+  "phase": "first",
+  "requests": 7,
+  "operationA": {
+    "operation_id": "3b4e65a0-3f83-4230-ad8d-114ac0ecde10",
+    "request_id": null,
+    "expected_version": 0,
+    "draft": {
+      "schema_version": "veroxa.synthetic-owner-draft/v1",
+      "restaurant_label": "  Synthetic local cafe  ",
+      "priority": "lunch",
+      "facts": [
+        {
+          "category": "hours",
+          "wording": "  Fictional hours proposal only.  ",
+          "valid_from": "2026-10-11",
+          "valid_to": "2026-10-12",
+          "source_note": "  Synthetic unverified source note.  ",
+          "status": "UNCONFIRMED"
+        }
+      ]
+    }
+  },
+  "operationB": {
+    "operation_id": "1669f082-e009-4c06-9e1d-303d9e669ded",
+    "request_id": "2c54014f-1a29-4cfc-899d-96cc19982077",
+    "expected_version": 1,
+    "draft": {
+      "schema_version": "veroxa.synthetic-owner-draft/v1",
+      "restaurant_label": "  Synthetic local cafe  ",
+      "priority": "dinner",
+      "facts": [
+        {
+          "category": "hours",
+          "wording": "  Fictional hours proposal only.  ",
+          "valid_from": "2026-10-11",
+          "valid_to": "2026-10-12",
+          "source_note": "  Synthetic unverified source note.  ",
+          "status": "UNCONFIRMED"
+        }
+      ]
+    }
+  },
+  "recordA": {
+    "schema_version": "veroxa.synthetic-owner-request/v1",
+    "request_id": "2c54014f-1a29-4cfc-899d-96cc19982077",
+    "tenant_id": "synthetic.owner.local-proof-20261011",
+    "owner_ref": "adbbc3a3878f2eb9280ce91f891875862fa55844d9e06430be63084db685b088",
+    "created_at": 1791751273512,
+    "version": 1,
+    "saved_at": 1791751273512,
+    "operation_id": "3b4e65a0-3f83-4230-ad8d-114ac0ecde10",
+    "expected_version": 0,
+    "draft": {
+      "schema_version": "veroxa.synthetic-owner-draft/v1",
+      "restaurant_label": "  Synthetic local cafe  ",
+      "priority": "lunch",
+      "facts": [
+        {
+          "category": "hours",
+          "wording": "  Fictional hours proposal only.  ",
+          "valid_from": "2026-10-11",
+          "valid_to": "2026-10-12",
+          "source_note": "  Synthetic unverified source note.  ",
+          "status": "UNCONFIRMED"
+        }
+      ]
+    },
+    "state": "UNCONFIRMED"
+  },
+  "recordB": {
+    "schema_version": "veroxa.synthetic-owner-request/v1",
+    "request_id": "2c54014f-1a29-4cfc-899d-96cc19982077",
+    "tenant_id": "synthetic.owner.local-proof-20261011",
+    "owner_ref": "adbbc3a3878f2eb9280ce91f891875862fa55844d9e06430be63084db685b088",
+    "created_at": 1791751273512,
+    "version": 2,
+    "saved_at": 1791751273558,
+    "operation_id": "1669f082-e009-4c06-9e1d-303d9e669ded",
+    "expected_version": 1,
+    "draft": {
+      "schema_version": "veroxa.synthetic-owner-draft/v1",
+      "restaurant_label": "  Synthetic local cafe  ",
+      "priority": "dinner",
+      "facts": [
+        {
+          "category": "hours",
+          "wording": "  Fictional hours proposal only.  ",
+          "valid_from": "2026-10-11",
+          "valid_to": "2026-10-12",
+          "source_note": "  Synthetic unverified source note.  ",
+          "status": "UNCONFIRMED"
+        }
+      ]
+    },
+    "state": "UNCONFIRMED"
+  }
+}

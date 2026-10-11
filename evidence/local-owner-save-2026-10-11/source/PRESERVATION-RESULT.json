@@ -1,0 +1,31 @@
+{
+  "disposition": "PRESERVED_PRIVATE_DRAFT_SOURCE_ONLY",
+  "dispatch": "preserve-corrected-owner-proof-20261011T2059Z",
+  "pull_request": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/pull/173",
+  "head": "8c275a3875b57e2dd495aec813e2cecec25d7168",
+  "tree": "de8e92fd883e6b1e0c01ab43b262e9e255d1e1b2",
+  "sole_parent": "ef7808038e880af10a822a33ac09bb7b7dd8fe50",
+  "remote_source_files": 244,
+  "remote_source_bytes": 1925558,
+  "private": true,
+  "draft": true,
+  "merged": false,
+  "default_head": "45347a4ba9cea55db2f97f86cae4fa2e83b79f82",
+  "source_changes_during_preservation": false,
+  "source_checks_build_runtime_executed": false,
+  "actions_runs": 0,
+  "commit_statuses": 0,
+  "checks": [
+    {
+      "name": "Supabase Preview",
+      "status": "completed",
+      "conclusion": "skipped",
+      "url": "https://github.com/farazmunirgohar-vxa/Veroxa-2.2/runs/114574324705",
+      "summary": "Creating a new preview branch per PR is disabled. You can re-enable it in Project Integrations Settings."
+    }
+  ],
+  "ci_pass_claim": false,
+  "readiness": "4/32 unchanged",
+  "source_clean_after_preservation": true,
+  "source_readback_receipt_sha256": "cdde4e0bbb99c45aafffc4d2b4f83ff0eba779efa6550afdc59dab4289435cd2"
+}
