@@ -1,5 +1,6 @@
 import {boundedResponseScript} from './bounded-response-inline.mjs';
 import {IMAGE_FIXTURES} from './synthetic-image-fixtures.mjs';
+import {createHumanReview} from './human-review.mjs';
 import {createHostedPreview} from './hosted-preview.mjs';
 import {createMediaReadAccess as mediaReadAccessFactory} from './media-access.mjs';
 // Async Worker port of strict PR151 pure record contracts. See PORT-BOUNDARY.md.
@@ -974,6 +975,7 @@ async function upload(env,owner,operation,sampleId,bytes) {
    guard(db,"EXISTS(SELECT 1 FROM demo_sessions WHERE session_id=? AND owner_ref=? AND payload_digest=? AND state='PENDING' AND version=1 AND session_record=? AND json_extract(session_record,'$.expires_at') > unixepoch())",
     [row.session_id,owner,payload,row.session_record],token),
    ...(f.width?[stmt(db,'INSERT INTO demo_image_permissions(session_id,owner_ref,revision,processing,internal_review,crop_resize,expires_at) VALUES(?,?,1,1,1,1,?)',row.session_id,owner,acceptedAt+3600)]:[]),
+   ...(f.width?[stmt(db,'INSERT INTO demo_human_review_grants(session_id,owner_ref,tenant_id,actor_ref,revision,can_read,can_retain,can_reject,expires_at) VALUES(?,?,?,?,1,1,1,1,?)',row.session_id,owner,TENANT,await actorFor(owner,TENANT),acceptedAt+3600)]:[]),
    ...inserts.map(([kind,id,record])=>stmt(db,'INSERT INTO demo_records(kind,record_id,session_id,record) VALUES(?,?,?,?)',kind,id,row.session_id,canonical(record))),
    stmt(db,"UPDATE demo_sessions SET state='ACCEPTED',version=2,binding=?,result=? WHERE session_id=?",canonical(records.binding),canonical(result),row.session_id),
    clearGuard(db,token)
@@ -990,7 +992,8 @@ async function upload(env,owner,operation,sampleId,bytes) {
 }
 // The deployed adapter is deliberately limited to the bundled synthetic demo.
 // Sites owner identity is not a restaurant/Team membership provider.
-const createMediaReadAccess = resolvers => mediaReadAccessFactory({...Tenant, canonical}, resolvers);
+const trustedMediaAdapters=new WeakSet();
+const createMediaReadAccess = resolvers => {const access=mediaReadAccessFactory({...Tenant, canonical},resolvers);trustedMediaAdapters.add(access);return access;};
 const syntheticMediaReadAccess = createMediaReadAccess({
  resolvePrincipal: ({owner}) => ({kind:'human',ref_sha256:owner}),
  resolveMembership: ({principal,tenantId}) => tenantId===TENANT ? {
@@ -1007,10 +1010,10 @@ async function current(env,owner,binding,access,action) {
  return currentWithReadAdmission(env,owner,binding,access,action);
 }
 // Preview-only admission is an internal dependency; public current() cannot supply it.
-async function currentWithReadAdmission(env,owner,binding,access=syntheticMediaReadAccess,action='technical-review:read',admitOriginalRead) {
+async function currentWithReadAdmission(env,owner,binding,access=syntheticMediaReadAccess,action='technical-review:read',admitOriginalRead,readOriginal=true) {
  binding=Tenant.freeze(snapshot(binding));sourceBound(binding); const db=database(env);
  // The optional adapter is a server-side dependency, never parsed from an HTTP request.
- if(!access || typeof access.authorize!=='function')fail('media_read_denied',403);
+ if(!access || !trustedMediaAdapters.has(access) || typeof access.authorize!=='function')fail('media_read_denied',403);
  const context={env,owner};
  const row=await first(db,"SELECT * FROM demo_sessions WHERE session_id=? AND owner_ref=? AND state='ACCEPTED'",binding.session_id,owner);
  if(!row || row.binding!==canonical(binding)) fail('review_unavailable',404);
@@ -1033,10 +1036,10 @@ async function currentWithReadAdmission(env,owner,binding,access=syntheticMediaR
  }
  if(canonical(expected.binding)!==row.binding || stored.verification_attempt!==1) fail('binding_mismatch');
  // Record identity is proven before image-rights admission. Bytes still require R2 verification.
- if(admitOriginalRead)await admitOriginalRead({db,row,f});
  await recheckAccess();
- let eligibility={state:'VERIFIED',code:null};
- try {await readObject(env.BUCKET,row.r2_key,f,stored.r2_version);} catch(error) {eligibility={state:'BLOCKED',code:error.code??'verification_unavailable'};}
+ if(admitOriginalRead)await admitOriginalRead({db,row,f,records});
+ let eligibility={state:'BLOCKED',code:'current_bytes_not_checked'};
+ if(readOriginal){eligibility={state:'VERIFIED',code:null};try {await readObject(env.BUCKET,row.r2_key,f,stored.r2_version);} catch(error) {eligibility={state:'BLOCKED',code:error.code??'verification_unavailable'};}}
  const history=(await all(db,'SELECT record FROM demo_decisions WHERE owner_ref=? AND review_id=? ORDER BY version',owner,binding.review_id)).map(r=>JSON.parse(r.record));
  let prior=null;
  for(const d of history) {
@@ -1052,12 +1055,12 @@ async function currentWithReadAdmission(env,owner,binding,access=syntheticMediaR
  :eligibility.state==='VERIFIED'?'AWAITING_TECHNICAL_DECISION':'TECHNICAL_REVIEW_BLOCKED',history,
  marketing_content:'NOT_CREATED',content_review:'NOT_PERFORMED',publication_approval:'NOT_GRANTED',synthetic_image_available:Boolean(f.width),synthetic_preview_exists:Boolean(f.width&&await first(db,'SELECT preview_id FROM demo_image_previews WHERE session_id=? AND owner_ref=?',row.session_id,owner))};
  await recheckAccess();
- return {db,row,records,view,recheckAccess};
+ return {db,row,records,view,recheckAccess,accessEvidence:grant};
 }
 function validDecisionReason(reason){
  return typeof reason==='string'&&reason.length<=128&&reason.trim().length>=3&&!/[\u0000-\u001f\u007f]/u.test(reason)&&/[\p{L}\p{N}]/u.test(reason);
 }
-async function decide(env,owner,raw) {
+async function decide(env,owner,raw,access=syntheticMediaReadAccess) {
  const input=snapshot(raw);exact(input,['binding','expected_verification_attempt','expected_decision_version','operation_id','decision','reason']);
  sourceBound(input.binding);safeKey(input.operation_id);
  Tenant.safeInteger(input.expected_verification_attempt,'malformed_request');
@@ -1066,13 +1069,13 @@ async function decide(env,owner,raw) {
  if(typeof input.reason!=='string'||input.reason.length>128||/[\u0000-\u001f\u007f]/u.test(input.reason)||
  (input.decision==='REJECT_TECHNICAL'&&!input.reason.trim())) fail('reason_required',400);
  await assertSyntheticAuthority(owner,input.decision==='APPROVE_TECHNICAL'?'technical-review:approve':'technical-review:reject');
- const observation=await current(env,owner,input.binding),{db,row,view}=observation;
+ const observation=await current(env,owner,input.binding,access),{db,row,view}=observation;
  const payload=await digest({binding:input.binding,reviewer_ref_sha256:owner,expected_verification_attempt:input.expected_verification_attempt,
  expected_decision_version:input.expected_decision_version,decision:input.decision,reason:input.reason});
  async function replay() {
   const op=await first(db,'SELECT * FROM demo_decision_operations WHERE owner_ref=? AND operation_id=?',owner,input.operation_id);
   if(!op)return null;if(op.payload_digest!==payload)fail('replay_conflict');
-  const currentView=(await current(env,owner,input.binding)).view;
+  const currentView=(await current(env,owner,input.binding,access)).view;
   const decision=currentView.history.find(d=>d.decision_id===op.decision_id);if(!decision)fail('binding_mismatch');
   return {...currentView,operation_decision:decision,idempotent:true};
  }
@@ -1102,24 +1105,46 @@ async function decide(env,owner,raw) {
   ]);
  } catch {
   const recovered=await replay();if(recovered)return recovered;
-  const latest=(await current(env,owner,input.binding)).view;
+  const latest=(await current(env,owner,input.binding,access)).view;
   if(latest.decision_version!==input.expected_decision_version)fail('stale_decision');
   fail('decision_outcome_unconfirmed_retry_same_operation',503);
  }
- return {...(await current(env,owner,input.binding)).view,operation_decision:decision,idempotent:false};
+ return {...(await current(env,owner,input.binding,access)).view,operation_decision:decision,idempotent:false};
 }
 
-const {processPreview,readPreview}=createHostedPreview({current:currentWithReadAdmission,hashBytes,canonical,digest,exact,sourceBound,fail,fixture,boundedBytes,checkSigned,signedRecord,snapshot});
+const {processPreview,readPreview,readPreviewEvidence}=createHostedPreview({current:currentWithReadAdmission,hashBytes,canonical,digest,exact,sourceBound,fail,fixture,boundedBytes,checkSigned,signedRecord,snapshot});
+
+// Stored metadata is independently validated and authorized, but does not read original R2 bytes.
+const storedCurrent=(env,owner,binding,access=syntheticMediaReadAccess)=>currentWithReadAdmission(env,owner,binding,access,'preview:read',undefined,false);
+const humanFunctions=createHumanReview({current:currentWithReadAdmission,storedCurrent,readPreviewEvidence,hashBytes,canonical,digest,exact,sourceBound,fail,fixture,boundedBytes,checkSigned,signedRecord,snapshot,validDecisionReason,bytesOf});
+const actorFor=humanFunctions.actorFor;
+const humanReview=(env,owner,binding,access=syntheticMediaReadAccess)=>humanFunctions.humanReview(env,owner,binding,access);
+const decideHuman=(env,owner,input,access=syntheticMediaReadAccess)=>humanFunctions.decideHuman(env,owner,input,access);
+const readOriginal=(env,owner,binding,evidence,access=syntheticMediaReadAccess)=>humanFunctions.readOriginal(env,owner,binding,evidence,access);
+const readHumanPreview=(env,owner,binding,evidence,access=syntheticMediaReadAccess)=>humanFunctions.readHumanPreview(env,owner,binding,evidence,access);
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Veroxa private synthetic technical review demo"><title>Veroxa • Private technical demo</title><style>
 :root{color-scheme:light;--ink:#153326;--muted:#55685d;--line:#d9e4dc;--green:#175c43;--paper:#f5f7f2;--warm:#f9f2de}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,sans-serif}main{max-width:1050px;margin:auto;padding:24px 20px 70px}header{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:36px}.brand{font-size:25px;letter-spacing:-1.2px;font-weight:750}.tag{border:1px solid var(--line);border-radius:50px;padding:5px 12px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;background:white}h1{font-size:clamp(32px,6vw,48px);letter-spacing:-1.9px;line-height:1.12;max-width:660px;margin:8px 0 18px}h2{font-size:21px;line-height:1.25;margin:0 0 14px}.intro{color:var(--muted);max-width:720px}.notice{background:var(--warm);border:1px solid #e5d9b2;padding:16px 20px;border-radius:14px;margin:24px 0;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1.35fr;gap:20px}.card{background:#fff;border:1px solid var(--line);padding:24px;border-radius:18px;min-width:0}.step{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}.muted,small{color:var(--muted)}button,select,input{font:inherit;border-radius:10px;min-height:48px;padding:10px 15px}button{background:var(--green);color:white;border:1px solid var(--green);cursor:pointer;font-weight:600}button.secondary{background:white;color:var(--ink);border-color:var(--line)}button.reject{background:#fff3ef;color:#873d28;border-color:#e0b9ab}button:disabled{opacity:.45;cursor:default}select,input{width:100%;border:1px solid var(--line);background:white;margin:10px 0 14px}.actions{display:flex;gap:10px;flex-wrap:wrap}.actions button{flex:1}.flow{padding:0;list-style:none;display:grid;gap:8px;margin:20px 0}.flow li{padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:14px}.flow b{margin-right:8px}#status{margin:16px 0;min-height:25px;font-size:14px;overflow-wrap:anywhere}#review{margin-top:18px}#history{padding-left:22px}#review,#history{overflow-wrap:anywhere}.code{font:12px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;background:var(--paper);padding:12px;border-radius:8px}.status{font-size:18px;font-weight:700;margin-bottom:12px}label{display:block;font-size:14px}details{margin-top:18px}summary{cursor:pointer;color:var(--green)}a{color:var(--green)}footer{font-size:12px;color:var(--muted);margin-top:24px}.revision{font-size:14px;margin:-16px 0 24px;overflow-wrap:anywhere}.revision code{font-family:ui-monospace,monospace}.empty{padding:22px 0;color:var(--muted)}:focus-visible{outline:3px solid #cc8830;outline-offset:3px}@media(max-width:700px){main{padding:20px 16px 48px}header{margin-bottom:28px}.grid{grid-template-columns:1fr}.card{padding:20px}.tag{font-size:10px}h1{letter-spacing:-1.2px}.actions button{flex-basis:100%}}
-</style></head><body><main><header><div class="brand">veroxa<span aria-hidden="true">.</span></div><span class="tag">Owner-private · synthetic demo</span></header><details class="revision"><summary>Interface revision: <code>sha256:__INTERFACE_SHORT__</code></summary><p>Interface template SHA-256: <code>__INTERFACE_FULL__</code></p></details><div class="step">Upload → Verify → Technical review</div><h1>Follow the bytes.<br>Keep the evidence.</h1><p class="intro">A small, private demonstration of original-byte verification and append-only technical decisions. Every step is tied to the same stored sample.</p><div class="notice"><strong>Synthetic fixtures only.</strong> These are bundled synthetic images and historical byte-only samples, not customer media. Roles and rights are demo fixtures. This does not enhance media with AI, review content or legal rights, grant publication approval, schedule, or post anything.</div><div class="grid"><section class="card"><div class="step">01 / Sample intake</div><h2>Start with a safe sample</h2><label for="sample">Bundled synthetic bytes</label><select id="sample">${FIXTURES.map(f=>`<option value="${f.id}">${f.label} · ${bytesOf(f).length} bytes</option>`).join('')}</select><button id="upload">Upload & verify sample</button><p class="muted"><small>No camera, personal file picker, or customer data. The server accepts only the exact bundled hash and size.</small></p><p id="flowHelp" class="muted"><small>What happens after upload (explanatory steps):</small></p><ol class="flow" aria-describedby="flowHelp"><li><b>1</b> Create-only original storage</li><li><b>2</b> Actual readback and SHA-256 check</li><li><b>3</b> Bound receipt, intent and event</li><li><b>4</b> Synthetic technical decision history</li></ol><div id="status" role="status" aria-live="polite">Loading private demo…</div><button id="retry" class="secondary" hidden>Retry pending operation</button></section><section class="card"><div class="step">02 / Technical review</div><h2>Check the current evidence</h2><label for="sessions">Your previous sample sessions</label><select id="sessions"><option value="">No sessions loaded</option></select><button id="refresh" class="secondary">Refresh current byte check</button><div id="review" class="empty">Upload a bundled sample to begin.</div><div id="imagePreview"></div><button id="preview" class="secondary" disabled>Create synthetic preview</button><p><small>Preview uses nearest-neighbor resizing. It is not AI enhancement, color-accurate rendering, security sanitization, or content review.</small></p><div class="actions"><button id="approve" disabled>Approve technical bytes</button><button id="reject" class="reject" disabled>Reject technical bytes</button></div><small>Both technical decisions require your reason before submission. Reasons are saved in immutable history. Use only comments about this synthetic sample; do not enter personal, customer, or sensitive information. This is not AI/content review.</small><div id="decisionForm" hidden><h3 id="decisionHeading">Technical decision</h3><label for="decisionReason">Your technical reason (3–128 characters)</label><input id="decisionReason" type="text" minlength="3" maxlength="128" required aria-describedby="decisionHelp"><p id="decisionHelp" class="muted">Explain your decision about the synthetic sample. Include at least one letter or number. This records your judgment, not an AI or content assessment.</p><div class="actions"><button id="submitDecision" type="button">Submit technical decision</button><button id="cancelDecision" type="button" class="secondary">Cancel</button></div></div><details><summary>Receipt & binding details</summary><div id="binding" class="code">No review selected.</div></details><details open><summary>Append-only decision history</summary><ol id="history"><li>No technical decisions.</li></ol></details></section></div><footer>Hosted mode is real D1 records and R2 bytes only when configured and deployed. Local contract tests are emulated and do not establish hosted durability, phone sign-in, or visual acceptance. Stored bytes and D1 records do not share a cross-service transaction.</footer></main><script nonce="__NONCE__">
+#humanReview{border-top:1px solid var(--line);margin-top:28px;padding-top:24px}.mediaComparison{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mediaComparison figure{margin:0;background:var(--paper);border-radius:10px;padding:12px;min-width:0}.mediaComparison figcaption{font-size:14px;font-weight:650}.mediaComparison img{max-height:360px;object-fit:contain}.truthStatus{border:1px solid #e5d9b2;background:var(--warm);padding:14px;border-radius:10px;margin:18px 0;font-size:14px}#humanStatus{overflow-wrap:anywhere}#reviewerIdentity{font-size:12px;overflow-wrap:anywhere}#humanReason{width:100%;min-height:46px;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}#reasonHint{font-size:12px;color:var(--muted);margin:6px 0 14px}#humanEvidence{white-space:pre-wrap}#humanHistory{padding-left:22px;overflow-wrap:anywhere}.code{white-space:pre-wrap}@media(max-width:420px){.mediaComparison{gap:8px}.mediaComparison figure{padding:8px}.mediaComparison figcaption{font-size:12px}}
+
+</style></head><body><main><header><div class="brand">veroxa<span aria-hidden="true">.</span></div><span class="tag">Owner-private · synthetic demo</span></header><details class="revision"><summary>Interface revision: <code>sha256:__INTERFACE_SHORT__</code></summary><p>Interface template SHA-256: <code>__INTERFACE_FULL__</code></p></details><div class="step">Upload → Verify → Compare → Preparation review</div><h1>Follow the bytes.<br>Keep the evidence.</h1><p class="intro">Compare a bundled original with its synthetic preview and record a reasoned human preparation decision. Technical reasons and both histories stay tied to the same sample.</p><div class="notice"><strong>Synthetic fixtures only.</strong> These are bundled synthetic images and historical byte-only samples, not customer media. Roles and rights are demo fixtures. This does not enhance media with AI, review content or legal rights, grant publication approval, schedule, or post anything.</div><div class="grid"><section class="card"><div class="step">01 / Sample intake</div><h2>Start with a safe sample</h2><label for="sample">Bundled synthetic bytes</label><select id="sample">${FIXTURES.map(f=>`<option value="${f.id}">${f.label} · ${bytesOf(f).length} bytes</option>`).join('')}</select><button id="upload">Upload & verify sample</button><p class="muted"><small>No camera, personal file picker, or customer data. The server accepts only the exact bundled hash and size.</small></p><p id="flowHelp" class="muted"><small>What happens after upload (explanatory steps):</small></p><ol class="flow" aria-describedby="flowHelp"><li><b>1</b> Create-only original storage</li><li><b>2</b> Actual readback and SHA-256 check</li><li><b>3</b> Bound receipt, intent and event</li><li><b>4</b> Synthetic technical decision history</li></ol><div id="status" role="status" aria-live="polite">Loading private demo…</div><button id="retry" class="secondary" hidden>Retry pending operation</button></section><section class="card"><div class="step">02 / Technical review</div><h2>Check the current evidence</h2><label for="sessions">Your previous sample sessions</label><select id="sessions"><option value="">No sessions loaded</option></select><button id="refresh" class="secondary">Refresh current byte check</button><div id="review" class="empty">Upload a bundled sample to begin.</div><button id="preview" class="secondary" disabled>Create synthetic preview</button><p><small>Preview uses nearest-neighbor resizing. It is not AI enhancement, color-accurate rendering, security sanitization, or content review.</small></p><div class="actions"><button id="approve" disabled>Approve technical bytes</button><button id="reject" class="reject" disabled>Reject technical bytes</button></div><small>Both technical decisions require your reason before submission. Reasons are saved in immutable history. Use only comments about this synthetic sample; do not enter personal, customer, or sensitive information. This is not AI/content review.</small><div id="decisionForm" hidden><h3 id="decisionHeading">Technical decision</h3><label for="decisionReason">Your technical reason (3–128 characters)</label><input id="decisionReason" type="text" minlength="3" maxlength="128" required aria-describedby="decisionHelp"><p id="decisionHelp" class="muted">Explain your decision about the synthetic sample. Include at least one letter or number. This records your judgment, not an AI or content assessment.</p><div class="actions"><button id="submitDecision" type="button">Submit technical decision</button><button id="cancelDecision" type="button" class="secondary">Cancel</button></div></div><details><summary>Receipt & binding details</summary><div id="binding" class="code">No review selected.</div></details><details open><summary>Append-only decision history</summary><ol id="history"><li>No technical decisions.</li></ol></details><section id="humanReview" aria-labelledby="humanTitle"><div class="step">03 / Human media review</div><h2 id="humanTitle">Compare before preparation</h2><p id="reviewerIdentity" class="muted">Synthetic reviewer identity has not been checked.</p><div class="mediaComparison"><figure><figcaption>Stored original</figcaption><div id="originalImage"></div></figure><figure><figcaption>Synthetic preview</figcaption><div id="imagePreview"></div></figure></div><p id="humanStatus" role="status" aria-live="polite">Select a sample session to compare the original and preview.</p><div class="truthStatus"><strong>Restaurant truth: NOT CONFIRMED</strong><br>Ready: NOT CREATED · Publication approval: NOT GRANTED<br><small>Retaining a preview records a human preference for preparation only. It does not confirm legal rights, restaurant facts, or readiness to publish.</small></div><label for="humanReason">Your reason for this preparation decision (3–128 characters)</label><input id="humanReason" type="text" minlength="3" maxlength="128" required autocomplete="off" aria-describedby="reasonHint"><p id="reasonHint"><small>Both decisions require 3–128 characters, including a letter or number and no control characters. Only synthetic sample content, please.</small></p><div class="actions"><button id="retainHuman" disabled>Retain for preparation</button><button id="rejectHuman" class="reject" disabled>Reject for preparation</button></div><p><small>Both current images must load before either decision can be submitted. A rejection keeps the original and preview and appends a decision; it deletes nothing.</small></p><details><summary>Exact image, assessment &amp; review evidence</summary><div id="humanEvidence" class="code">Waiting for current evidence.</div></details><details open><summary>Append-only human decision history</summary><ol id="humanHistory"><li>No human decisions yet.</li></ol></details></section></section></div><footer>Hosted mode is real D1 records and R2 bytes only when configured and deployed. Local contract tests are emulated and do not establish hosted durability, phone sign-in, or visual acceptance. Stored bytes and D1 records do not share a cross-service transaction.</footer></main><script nonce="__NONCE__">
 ${boundedResponseScript}
 const $=id=>document.getElementById(id);
+const hasHumanReview=Boolean($('humanReview'));
+let human=null,humanRequestGeneration=0,humanReviewGeneration=0,humanImages={},humanImageSources={},humanLoaded={original:false,preview:false};
 let decisionDraft=null;
 let active=null,busy=false,pending=null,loadingReview=false,reviewGeneration=0,listGeneration=0,previewGeneration=0;
 try{pending=JSON.parse(sessionStorage.getItem('veroxa.pending')||'null')}catch{}
 function message(text){$('status').textContent=text}
+function validHumanReason(){return (${validDecisionReason.toString()})($('humanReason')?.value||'')}
+function humanReady(){
+ return hasHumanReview&&!busy&&!pending&&!decisionDraft&&!loadingReview&&human&&active&&humanReviewGeneration===reviewGeneration
+  &&human.binding.session_id===$('sessions').value&&active.binding.session_id===human.binding.session_id
+  &&human.current_eligibility.state==='ELIGIBLE'&&human.technical_verification.state==='VERIFIED'
+  &&human.authority?.kind==='synthetic_reviewer'&&humanLoaded.original&&humanLoaded.preview
+  &&$('originalImage').children[0]===humanImages.original&&$('imagePreview').children[0]===humanImages.preview
+  &&humanImages.original?.src===humanImageSources.original&&humanImages.preview?.src===humanImageSources.preview;
+}
 function controls(){
  for(const id of ['sessions'])$(id).disabled=busy;
  $('refresh').disabled=busy||loadingReview;
@@ -1133,6 +1158,14 @@ function controls(){
  $('submitDecision').disabled=busy||Boolean(pending)||stale||!decisionDraft;
  $('cancelDecision').disabled=busy;
  $('decisionReason').disabled=busy;
+ if(hasHumanReview){const ready=Boolean(humanReady())&&validHumanReason();$('retainHuman').disabled=!ready;$('rejectHuman').disabled=!ready;$('humanReason').disabled=busy||Boolean(pending)||Boolean(decisionDraft);$('reasonHint').textContent=validHumanReason()?'Reason ready. Only synthetic sample content, please.':'Both decisions require 3–128 characters, including a letter or number and no control characters.';}
+}
+function invalidateHuman(text,clear=true){
+ human=null;++humanRequestGeneration;++previewGeneration;humanImages={};humanImageSources={};humanLoaded={original:false,preview:false};
+ if(!hasHumanReview)return;
+ $('humanStatus').textContent=text||'Human review has not been loaded.';
+ if(clear){$('originalImage').replaceChildren();$('imagePreview').replaceChildren()}
+ $('retainHuman').disabled=true;$('rejectHuman').disabled=true;
 }
 async function api(path,options={}){
  const response=await fetch(path,{cache:'no-store',credentials:'same-origin',...options,headers:{'X-Demo-Intent':'synthetic-demo',...options.headers}});
@@ -1146,10 +1179,10 @@ function demonstrationReason(decision){
 }
 function clearDecisionDraft(){decisionDraft=null;$('decisionForm').hidden=true;$('decisionReason').value='';}
 function render(view){
- clearDecisionDraft();active=view;const imageGeneration=++previewGeneration;$('imagePreview').replaceChildren();
- if(view.synthetic_preview_exists){const img=document.createElement('img');img.alt='Decoded synthetic fixture preview. No content review or AI enhancement.';img.style='max-width:100%;height:auto;image-rendering:auto;border:1px solid #d9e4dc;margin:12px 0';img.src='/api/preview?session='+encodeURIComponent(view.binding.session_id);const imageSession=view.binding.session_id;img.onerror=()=>{if(imageGeneration!==previewGeneration||active?.binding.session_id!==imageSession||$('sessions').value!==imageSession||$('imagePreview').children[0]!==img)return;$('imagePreview').textContent='Preview unavailable. Refresh to recheck current permission and source.'};$('imagePreview').append(img)}
+ clearDecisionDraft();invalidateHuman('Checking current human-review evidence…');active=view;const imageGeneration=++previewGeneration;$('imagePreview').replaceChildren();
+ if(view.synthetic_preview_exists&&!hasHumanReview){const img=document.createElement('img');img.alt='Decoded synthetic fixture preview. No content review or AI enhancement.';img.style='max-width:100%;height:auto;image-rendering:auto;border:1px solid #d9e4dc;margin:12px 0';img.src='/api/preview?session='+encodeURIComponent(view.binding.session_id);const imageSession=view.binding.session_id;img.onerror=()=>{if(imageGeneration!==previewGeneration||active?.binding.session_id!==imageSession||$('sessions').value!==imageSession||$('imagePreview').children[0]!==img)return;$('imagePreview').textContent='Preview unavailable. Refresh to recheck current permission and source.'};$('imagePreview').append(img)}
  $('review').className='';$('review').replaceChildren();
- const title=document.createElement('div');title.className='status';title.textContent=view.technical_status.replaceAll('_',' ');
+ const title=document.createElement('div');title.className='status';title.textContent='Technical bytes: '+view.technical_status.replaceAll('_',' ');
  const note=document.createElement('p');note.className='muted';note.textContent='Fresh byte observation: '+view.current_eligibility.state+'. Decision version '+view.decision_version+'. Content review has not been performed.';
  $('review').append(title,note);
  if(view.latest_decision||view.technical_status==='TECHNICALLY_REJECTED'){
@@ -1162,18 +1195,66 @@ function render(view){
  for(const d of view.history){const li=document.createElement('li');li.textContent='v'+d.version+' · '+d.decision.replaceAll('_',' ')+' · '+new Date(d.decided_at*1000).toLocaleString()+' · '+demonstrationReason(d);$('history').append(li)}
  if(!view.history.length){const li=document.createElement('li');li.textContent='No technical decisions yet.';$('history').append(li)}controls();
 }
+function sameBinding(a,b){return a&&b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(key=>a[key]===b[key])}
+function validateHumanView(view,technical){
+ if(!sameBinding(view.binding,technical.binding)||!Number.isSafeInteger(view.review_version)||view.review_version<0||!Array.isArray(view.history)
+  ||!['ELIGIBLE','BLOCKED'].includes(view.current_eligibility?.state)||!['VERIFIED','BLOCKED'].includes(view.technical_verification?.state)
+  ||!['AWAITING_REVIEW','RETAINED_FOR_PREPARATION','REJECTED_FOR_PREPARATION','REVIEW_INVALIDATED','REVIEW_BLOCKED'].includes(view.human_status)
+  ||typeof view.current_acceptance!=='boolean'||view.current_acceptance!==(view.current_eligibility.state==='ELIGIBLE'&&view.human_status==='RETAINED_FOR_PREPARATION')
+  ||view.restaurant_truth!=='NOT_CONFIRMED'||view.ready!=='NOT_CREATED'||view.publication_approval!=='NOT_GRANTED')throw Error('Human review evidence mismatch');
+ if(view.current_eligibility.state==='ELIGIBLE'){
+  const hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+  if(view.technical_verification.state!=='VERIFIED'||view.authority?.kind!=='synthetic_reviewer'||!view.authority.actor_ref
+   ||!Number.isSafeInteger(view.authority.revision)||view.authority.revision<1||!view.preview||!view.original
+   ||!hash(view.preview.preview_id)||!hash(view.preview.content_sha256)||!hash(view.preview.source_sha256)||!hash(view.preview.assessment_id)||!hash(view.preview.rules_sha256)
+   ||!hash(view.original.content_sha256)||!hash(view.original.original_ref_sha256)||view.preview.source_sha256!==view.original.content_sha256)throw Error('Human review evidence mismatch');
+ }
+}
+function renderHuman(view,generation){
+ validateHumanView(view,active);human=view;humanReviewGeneration=generation;
+ const imageGeneration=++previewGeneration,requestGeneration=humanRequestGeneration,session=view.binding.session_id;
+ humanLoaded={original:false,preview:false};humanImages={};humanImageSources={};$('originalImage').replaceChildren();$('imagePreview').replaceChildren();
+ $('humanStatus').textContent='Human review: '+view.human_status.replaceAll('_',' ')+' · review version '+view.review_version+'. '+(view.current_eligibility.state==='ELIGIBLE'?'Waiting for both current images to load.':'Blocked: '+(view.current_eligibility.code||'current evidence unavailable')+'. No decision can be submitted.');
+ $('reviewerIdentity').textContent=view.authority?.kind==='synthetic_reviewer'?'Synthetic reviewer: '+view.authority.actor_ref+' · authority revision '+view.authority.revision+'. This is a demo identity, not real Team membership.':'No current synthetic reviewer authority. Private site access does not establish Team membership.';
+ $('humanEvidence').textContent=JSON.stringify({binding:view.binding,original:view.original,preview:view.preview,technical_verification:view.technical_verification,current_eligibility:view.current_eligibility,review_version:view.review_version,current_acceptance:view.current_acceptance},null,2);
+ $('humanHistory').replaceChildren();
+ for(const d of view.history){const li=document.createElement('li');li.textContent='v'+d.version+' · '+String(d.decision).replaceAll('_',' ')+' · '+new Date(d.decided_at*1000).toLocaleString()+' · decision ID '+d.decision_id+(d.reason?' · Reason: '+d.reason:'');$('humanHistory').append(li)}
+ if(!view.history.length){const li=document.createElement('li');li.textContent='No human decisions yet.';$('humanHistory').append(li)}
+ if(view.current_eligibility.state!=='ELIGIBLE'){controls();return}
+ for(const [kind,containerId,route,label]of [['original','originalImage','human-original','Stored synthetic original'],['preview','imagePreview','human-preview','Synthetic resized preview']]){
+  const container=$(containerId),img=document.createElement('img');img.alt=label+'. Compare this exact image before deciding to retain or reject for preparation.';img.style='display:block;max-width:100%;height:auto;border:1px solid #d9e4dc;margin:12px auto';
+  let expectedSrc;
+  const isCurrent=()=>img.src===expectedSrc&&human===view&&requestGeneration===humanRequestGeneration&&generation===reviewGeneration&&imageGeneration===previewGeneration&&active?.binding.session_id===session&&$('sessions').value===session&&container.children[0]===img&&humanImages[kind]===img;
+  img.onload=()=>{if(!isCurrent())return;if(!img.naturalWidth||!img.naturalHeight){img.onerror();return}humanLoaded[kind]=true;if(humanLoaded.original&&humanLoaded.preview)$('humanStatus').textContent='Human review: '+view.human_status.replaceAll('_',' ')+' · review version '+view.review_version+'. Both current images loaded; decide only for preparation.';controls()};
+  img.onerror=()=>{if(!isCurrent())return;invalidateHuman(label+' unavailable. Human decisions are disabled. Refresh to recheck current permission and evidence.');controls()};
+  humanImages[kind]=img;container.append(img);img.src='/api/'+route+'?session='+encodeURIComponent(session)+'&evidence='+encodeURIComponent(kind==='original'?view.original.original_ref_sha256:view.preview.preview_id);expectedSrc=img.src;humanImageSources[kind]=expectedSrc;
+ }
+ controls();
+}
+async function readHumanSelected(technical,generation){
+ if(!hasHumanReview)return true;
+ const requestGeneration=++humanRequestGeneration,id=technical.binding.session_id;
+ try{
+  const view=await api('/api/human-review?session='+encodeURIComponent(id));
+  if(generation!==reviewGeneration||requestGeneration!==humanRequestGeneration||$('sessions').value!==id||active!==technical)return false;
+  renderHuman(view,generation);return true;
+ }catch(error){
+  if(generation===reviewGeneration&&requestGeneration===humanRequestGeneration&&$('sessions').value===id&&active===technical){invalidateHuman('The current human review could not be loaded. Refresh to try again.');message(error.message)}
+  return false;
+ }
+}
 async function readSelected(){
  const id=$('sessions').value,generation=++reviewGeneration;
- clearDecisionDraft();active=null;++previewGeneration;$('imagePreview').replaceChildren();loadingReview=Boolean(id);$('review').textContent=id?'Checking the selected session…':'Upload a bundled sample to begin.';
+ clearDecisionDraft();active=null;invalidateHuman(id?'Checking the selected human-review session…':'Select a sample session to compare the original and preview.');if(hasHumanReview){$('humanReason').value='';$('humanEvidence').textContent='Waiting for current evidence.';$('humanHistory').replaceChildren();$('reviewerIdentity').textContent='Synthetic reviewer identity has not been checked.';}++previewGeneration;$('imagePreview').replaceChildren();loadingReview=Boolean(id);$('review').textContent=id?'Checking the selected session…':'Upload a bundled sample to begin.';
  $('binding').textContent='Waiting for the selected review.';$('history').replaceChildren();controls();
  if(!id)return false;
  try{
   const view=await api('/api/review?session='+encodeURIComponent(id));
   if(generation!==reviewGeneration||$('sessions').value!==id)return false;
   if(view.binding.session_id!==id)throw Error('Review binding mismatch');
-  render(view);return true;
+  render(view);return await readHumanSelected(view,generation);
  }catch(error){
-  if(generation===reviewGeneration&&$('sessions').value===id){$('review').textContent='The current review could not be loaded. Refresh to try again.';message(error.message);}
+  if(generation===reviewGeneration&&$('sessions').value===id){active=null;invalidateHuman('The current evidence could not be loaded. Human decisions are disabled.');$('review').textContent='The current review could not be loaded. Refresh to try again.';message(error.message);}
   return false;
  }finally{if(generation===reviewGeneration){loadingReview=false;controls()}}
 }
@@ -1195,22 +1276,26 @@ async function execute(){
    const sample=await fetch('/api/sample?sample='+encodeURIComponent(p.sample),{credentials:'same-origin',cache:'no-store'});
    if(!sample.ok)throw Error('Sample unavailable');
    result=await api('/api/upload?sample='+encodeURIComponent(p.sample),{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Demo-Operation':p.operation},body:await readBoundedResponseBytes(sample,{maxBytes:${CAP},minBytes:1,errorMessage:'Sample response is missing, invalid, or exceeds the size limit'})});
-   savePending(null);let refreshed=false;try{refreshed=await list(result.binding.session_id)}catch{active=null;loadingReview=false;$('review').textContent='The current review could not be loaded. Refresh to try again.';controls()}
+   savePending(null);let refreshed=false;try{refreshed=await list(result.binding.session_id)}catch{active=null;loadingReview=false;invalidateHuman('Current review unavailable. Human decisions are disabled.');$('review').textContent='The current review could not be loaded. Refresh to try again.';controls()}
    if(refreshed)message(result.idempotent?'Existing upload reconciled. Current review refreshed.':'Synthetic original stored, read back, and verified.');
    else message((result.idempotent?'Existing upload reconciled.':'Upload saved.')+' The current review could not be refreshed. Use Refresh current byte check to try again.');
   }else if(p.kind==='preview'){
    result=await api('/api/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p.body)});
    savePending(null);await readSelected();message(result.idempotent?'Existing synthetic preview reconciled.':'Synthetic preview stored with bound assessment and audit.');
+  }else if(p.kind==='human'){
+   result=await api('/api/human-decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p.body)});
+   savePending(null);const refreshed=await readSelected();message((result.idempotent?'Existing human decision reconciled.':'Human decision saved in append-only history.')+(refreshed?' Current review evidence loaded.':' Current review could not be refreshed; human decisions remain disabled.')+' Restaurant truth is not confirmed; Ready is not created; publication approval is not granted.');
   }else{
    result=await api('/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p.body)});
    savePending(null);
-   if(result.binding.session_id===$('sessions').value)render(result);
+   if(result.binding.session_id===$('sessions').value){if(hasHumanReview)await readSelected();else render(result);}
    message(result.idempotent?'Existing decision reconciled. Current eligibility refreshed.':'Technical decision saved in append-only history.');
   }
  }catch(error){
+  invalidateHuman('Decision outcome is unconfirmed or current evidence is unavailable. Human decisions are disabled.');
   if(error.message==='session_expired'){
    savePending(null);message('That upload session expired. Its server history is preserved. Choose Upload & verify sample to start a new session.');
-  }else if(['reason_required','stale_decision','stale_verification','replay_conflict','current_verification_required','preview_already_exists','stale_image_assessment','image_authority_changed','image_authority_expired','derivative_rights_denied','processing_authority_denied'].includes(error.message)){
+  }else if(['human_review_authority_denied','human_review_authority_changed','human_review_authority_expired','stale_human_review','stale_human_preview','human_review_rights_denied','human_review_rights_expired','human_review_evidence_changed','media_read_denied','reason_required','stale_decision','stale_verification','replay_conflict','current_verification_required','preview_already_exists','stale_image_assessment','image_authority_changed','image_authority_expired','derivative_rights_denied','processing_authority_denied'].includes(error.message)){
    savePending(null);const refreshed=await readSelected();message(error.message+(refreshed?'. The current review has been refreshed.':'. The current review could not be refreshed. Use Refresh current byte check to try again.'));
   }else if(['synthetic_session_limit_reached','only_bundled_synthetic_bytes_allowed','unknown_synthetic_sample'].includes(error.message)){
    savePending(null);message(error.message+'. No new upload was accepted.');
@@ -1233,6 +1318,14 @@ $('submitDecision').onclick=()=>{
  if(!(${validDecisionReason.toString()})(reason)){message('Enter a technical reason of 3–128 characters with at least one letter or number and no control characters.');$('decisionReason').focus?.();return;}
  const body={...decisionDraft,operation_id:crypto.randomUUID(),reason};clearDecisionDraft();savePending({kind:'decision',body});return execute();
 };
+if(hasHumanReview){
+ $('humanReason').oninput=controls;
+ for(const [id,decision]of [['retainHuman','RETAIN_FOR_PREPARATION'],['rejectHuman','REJECT_FOR_PREPARATION']])$(id).onclick=()=>{
+  if(!humanReady()||!validHumanReason())return;
+  savePending({kind:'human',body:{binding:human.binding,preview_id:human.preview.preview_id,expected_review_version:human.review_version,operation_id:crypto.randomUUID(),decision,reason:$('humanReason').value}});
+  return execute();
+ };
+}
 $('refresh').onclick=async()=>{if(await readSelected())message('Fresh current byte check complete.')};
 $('sessions').onchange=readSelected;
 list().then(ok=>{if(ok)message(pending?'A pending operation can be retried with its original ID.':'Private synthetic demo connected.')}).catch(e=>message(e.message));controls();
@@ -1240,10 +1333,15 @@ list().then(ok=>{if(ok)message(pending?'A pending operation can be retried with 
 </script></body></html>`;
 const HEADERS={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
 const json=(data,status=200)=>Response.json(data,{status,headers:HEADERS});
-export default {
+// Production integrations must pass trusted server wiring. Omission or null denies reads.
+function createWorker({mediaReadAccess:access=null}={}) {return {
  async fetch(request,env) {
   try {
-   const url=new URL(request.url);if(url.searchParams.size>1)fail('malformed_request',400);
+   const url=new URL(request.url);
+   const humanImage=['/api/human-original','/api/human-preview'].includes(url.pathname);
+   const allowed=humanImage?['session','evidence']:url.pathname==='/api/human-review'?['session']:null;
+   if(allowed){if(url.searchParams.size!==allowed.length||allowed.some(k=>url.searchParams.getAll(k).length!==1)||[...url.searchParams.keys()].some(k=>!allowed.includes(k)))fail('malformed_request',400);}
+   else if(url.searchParams.size>1)fail('malformed_request',400);
    const owner=await identity(request);
    if(url.pathname==='/'&&request.method==='GET') {
     const nonce=crypto.randomUUID();
@@ -1276,25 +1374,43 @@ export default {
    if(url.pathname==='/api/review'&&request.method==='GET') {
     if(!url.searchParams.has('session'))fail('malformed_request',400);const sessionId=url.searchParams.get('session');Tenant.safeId(sessionId,'malformed_request');
     const row=await first(database(env),'SELECT binding FROM demo_sessions WHERE session_id=? AND owner_ref=?',sessionId,owner);
-    if(!row?.binding)fail('review_unavailable',404);return json((await current(env,owner,JSON.parse(row.binding))).view);
+    if(!row?.binding)fail('review_unavailable',404);return json((await current(env,owner,JSON.parse(row.binding),access)).view);
    }
    if(url.pathname==='/api/preview'&&request.method==='POST') {
     if(url.search||request.headers.get('Content-Type')!=='application/json')fail('malformed_request',400);
     let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBytes(request.body,4096)))}catch{fail('malformed_request',400)}
-    return json(await processPreview(env,owner,input));
+    return json(await processPreview(env,owner,input,access));
    }
    if(url.pathname==='/api/preview'&&request.method==='GET') {
     if(!url.searchParams.has('session'))fail('malformed_request',400);
     const sessionId=url.searchParams.get('session');Tenant.safeId(sessionId,'malformed_request');
     const row=await first(database(env),'SELECT binding FROM demo_sessions WHERE session_id=? AND owner_ref=?',sessionId,owner);
     if(!row?.binding)fail('preview_unavailable',404);
-    const preview=await readPreview(env,owner,JSON.parse(row.binding));
+    const preview=await readPreview(env,owner,JSON.parse(row.binding),access);
     return new Response(preview.png,{headers:{...HEADERS,'Content-Type':'image/png','Content-Security-Policy':"default-src 'none'; sandbox",'Cross-Origin-Resource-Policy':'same-origin'}});
+   }
+   if((url.pathname==='/api/human-review'||humanImage)&&request.method==='GET') {
+    const sessionId=url.searchParams.get('session');Tenant.safeId(sessionId,'malformed_request');
+    if(humanImage)Tenant.safeHash(url.searchParams.get('evidence'),'malformed_request');
+    const row=await first(database(env),'SELECT binding FROM demo_sessions WHERE session_id=? AND owner_ref=?',sessionId,owner);
+    if(!row?.binding)fail('review_unavailable',404);const binding=JSON.parse(row.binding);
+    if(url.pathname==='/api/human-review')return json(await humanReview(env,owner,binding,access));
+    if(url.pathname==='/api/human-original'){
+     const original=await readOriginal(env,owner,binding,url.searchParams.get('evidence'),access);
+     return new Response(original.bytes,{headers:{...HEADERS,'Content-Type':original.media_type,'Content-Security-Policy':"default-src 'none'; sandbox",'Cross-Origin-Resource-Policy':'same-origin','X-Evidence-Id':original.record.original_ref_sha256}});
+    }
+    const preview=await readHumanPreview(env,owner,binding,url.searchParams.get('evidence'),access);
+    return new Response(preview.png,{headers:{...HEADERS,'Content-Type':'image/png','Content-Security-Policy':"default-src 'none'; sandbox",'Cross-Origin-Resource-Policy':'same-origin','X-Evidence-Id':preview.record.preview_id}});
+   }
+   if(url.pathname==='/api/human-decision'&&request.method==='POST') {
+    if(url.search||request.headers.get('Content-Type')!=='application/json')fail('malformed_request',400);
+    let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBytes(request.body,4096)))}catch{fail('malformed_request',400)}
+    return json(await decideHuman(env,owner,input,access));
    }
    if(url.pathname==='/api/decision'&&request.method==='POST') {
     if(url.search||request.headers.get('Content-Type')!=='application/json')fail('malformed_request',400);
     let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBytes(request.body,4096)))}catch{fail('malformed_request',400)}
-    return json(await decide(env,owner,input));
+    return json(await decide(env,owner,input,access));
    }
    fail('not_found',404);
   } catch(error) {
@@ -1302,5 +1418,7 @@ export default {
    return json({error:code,synthetic:true},error.status??(error?.code?400:503));
   }
  }
-};
-export {Intake,Receipt,Outbox,Event,Intent,FIXTURES,bytesOf,hashBytes,upload,current,decide,buildRecords,PAGE,processPreview,readPreview,createMediaReadAccess};
+};}
+// The owner-private demo explicitly selects its synthetic-only server adapter.
+export default createWorker({mediaReadAccess:syntheticMediaReadAccess});
+export {createWorker,humanReview,decideHuman,readOriginal,readHumanPreview,Intake,Receipt,Outbox,Event,Intent,FIXTURES,bytesOf,hashBytes,upload,current,decide,buildRecords,PAGE,processPreview,readPreview,createMediaReadAccess};

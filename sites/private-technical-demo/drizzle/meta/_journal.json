@@ -29,6 +29,13 @@
       "when": 1791605182604,
       "tag": "0003_immutable_image_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1791691320387,
+      "tag": "0004_synthetic_preparation_review",
+      "breakpoints": true
     }
   ]
 }
