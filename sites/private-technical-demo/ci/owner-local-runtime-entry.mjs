@@ -2,10 +2,7 @@
 // This loopback fixture deliberately supplies a fictional identity; it is not authentication.
 import {createDemoWorker, hashBytes} from '../worker/index.js';
 import {createOwnerRequestService} from '../worker/owner-requests.mjs';
-
-export const LOCAL_IDENTITY = 'veroxa-owner-local-fixture-20261011';
-export const LOCAL_TENANT = 'synthetic.owner.local-proof-20261011';
-export const LOCAL_ORIGIN = 'http://127.0.0.1:8792';
+import {LOCAL_IDENTITY, LOCAL_TENANT, LOCAL_ORIGIN} from './owner-local-fixture-constants.mjs';
 
 const demo = createDemoWorker({
   ownerRequestServiceFactory: env => createOwnerRequestService({

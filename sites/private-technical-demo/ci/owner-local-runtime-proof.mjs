@@ -8,7 +8,7 @@ import {pathToFileURL} from 'node:url';
 import {createOwnerRequestTools} from '../worker/owner-request-contract.mjs';
 import {draftTools} from '../worker/onboarding-draft.mjs';
 import {hashBytes} from '../worker/index.js';
-import {LOCAL_IDENTITY, LOCAL_TENANT, LOCAL_ORIGIN} from './owner-local-runtime-entry.mjs';
+import {LOCAL_IDENTITY, LOCAL_TENANT, LOCAL_ORIGIN} from './owner-local-fixture-constants.mjs';
 
 const tools = createOwnerRequestTools(draftTools);
 export const PROOF_LIMITS = Object.freeze({first: 7, after_restart: 4, request_ms: 10000, phase_ms: 120000});
