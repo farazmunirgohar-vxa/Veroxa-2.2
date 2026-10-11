@@ -1,0 +1,130 @@
+{
+  "schema_version": "veroxa.frozen-local-save-evidence/v1",
+  "source_ref": "5e0839f660778d7dd4970638122ca93f02300490",
+  "source_tree": "ab0a7e36494fdea27a8c2ccfbee95464d87d525c",
+  "local_reconstruction_commit": "d4502c8efde9649a781eae0cd751e51697349c6e",
+  "disposition": "PASS_NEW_LOCAL_FLOW_ONLY_HISTORICAL_FAILURE_UNRESOLVED",
+  "source_modified": false,
+  "files": [
+    {
+      "path": "evidence/REPORT.md",
+      "bytes": 6815,
+      "sha256": "de8edf9d3b4712e3fbbba595b546360a4c914144cd578508155daa2c2cd959b7"
+    },
+    {
+      "path": "evidence/disposable-local-state.tar.gz",
+      "bytes": 47098,
+      "sha256": "ae223c47f55e0d6e1d7d490acfc2c41a49106a1951dbdfbfa3eca21831129319"
+    },
+    {
+      "path": "evidence/exact-built-worker.tar.gz",
+      "bytes": 433631,
+      "sha256": "089828fc4ccaee67dd7151094c573e7fd4b09fdcbfc583944798d739f3663356"
+    },
+    {
+      "path": "evidence/exact-source.tar.gz",
+      "bytes": 441305,
+      "sha256": "cfe762c584db774e46911a100e013f66e015312d7fcb44ef6073f8fccb9b9941"
+    },
+    {
+      "path": "evidence/fast-checks.log",
+      "bytes": 19889,
+      "sha256": "56958b22e4da92684e2875b43b4f25107faea541e197482e463cf489164ecea2"
+    },
+    {
+      "path": "evidence/finite-first-save/commands.json",
+      "bytes": 1603,
+      "sha256": "388124660200e7817c24aa24ea2456f7bc1f9e4dabce4941b1f1a550c4a69ca5"
+    },
+    {
+      "path": "evidence/finite-first-save/inputs.json",
+      "bytes": 1054,
+      "sha256": "9501810ed9b2bc92d45ef515956f8b434ffaf72df73b9c509eaf1a01d51c410b"
+    },
+    {
+      "path": "evidence/finite-first-save/local-migrations.sql",
+      "bytes": 10874,
+      "sha256": "f280fd2d109e2b9826d95da835a7fa5e1b24f70b20b964a9b7ed5f2002267dc6"
+    },
+    {
+      "path": "evidence/finite-first-save/migration-output.log",
+      "bytes": 4228,
+      "sha256": "a346d39598409b77cd0d935351d289f62afdac54d074c7fbe67d79b3229133ec"
+    },
+    {
+      "path": "evidence/finite-first-save/request-evidence.json",
+      "bytes": 9899,
+      "sha256": "c32636ca4ea1b021db4f940c0c0e3d40ea5a7ea916d09703e89c9f7caa40cc53"
+    },
+    {
+      "path": "evidence/finite-first-save/result.json",
+      "bytes": 12588,
+      "sha256": "ae8cb3577f3b2971ba045ec4a139775856eff742113b11167a32b22a5601899c"
+    },
+    {
+      "path": "evidence/finite-first-save/workerd.log",
+      "bytes": 21213,
+      "sha256": "5972b6c00d38d430b58a12356fa797837779865406cedf58d46e421e6552351d"
+    },
+    {
+      "path": "evidence/finite-first-save-output.log",
+      "bytes": 152,
+      "sha256": "cdc19fb710a9d1c79a74bba41c6f42bc362d0a6fed0484a1bc2b9fce78750570"
+    },
+    {
+      "path": "evidence/full-checks.log",
+      "bytes": 44522,
+      "sha256": "473af80e11b56196121b0c060d73db6e2aa17af7394cca7081c5b316c0af9817"
+    },
+    {
+      "path": "evidence/install-invocation-note.txt",
+      "bytes": 152,
+      "sha256": "165f933c96c6eadff5def80c55638e529e5ecb1cbe4399bd0d559403fde39462"
+    },
+    {
+      "path": "evidence/install-locked.log",
+      "bytes": 470,
+      "sha256": "74a46ffda48f28fcb51a0e5de8672601a8aacc5437c47500b57992f6ddfdf342"
+    },
+    {
+      "path": "evidence/install-offline.log",
+      "bytes": 645,
+      "sha256": "0a3ab251ff4f2c95131c90deea331d6abcbcd9aae1f9a66b7e47be162cce96b8"
+    },
+    {
+      "path": "evidence/offline-synthetic-readback.json",
+      "bytes": 12986,
+      "sha256": "309bcfaff2956c06332670d6e3e6fc8d0322ee90dd61f896dd07b4780f98ab18"
+    },
+    {
+      "path": "evidence/post-runtime-integrity.log",
+      "bytes": 181,
+      "sha256": "d0282232793b4c502934e4330fa45b1433918c597fe7338ec4bbe0650b1478eb"
+    },
+    {
+      "path": "evidence/pre-runtime-build.json",
+      "bytes": 57042,
+      "sha256": "3387b843cb91056f83e80d772c4b6c6b7fa26f4544a6b4146398dd4daa9e1ff8"
+    },
+    {
+      "path": "evidence/recorder-checks.log",
+      "bytes": 1396,
+      "sha256": "47e278bb27a6923b0c69524ee872c8d6721e129632c4a3e458f5b0097bd2edeb"
+    },
+    {
+      "path": "evidence/teardown.json",
+      "bytes": 151,
+      "sha256": "1929cb5e7d3a891755fe4835c044c54cb25897467c50f9bb93324cefb3ab02a2"
+    },
+    {
+      "path": "finite-first-save.mjs",
+      "bytes": 11339,
+      "sha256": "d77fb2ae0dc3a133cc7eb704edd8504d4108ee5a4ef9cf30447667666a38cd44"
+    },
+    {
+      "path": "source-tree.json",
+      "bytes": 75525,
+      "sha256": "f6c3d24495eb78cb5753cb7c00e6bccb829f2643b577cf51bd2fc5123db7b402"
+    }
+  ]
+}

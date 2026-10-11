@@ -1,0 +1,21 @@
+✔ intent is persisted before request preparation throws; fetch is never called (3.393003ms)
+✔ 503 plain text preserves exact intent and safe response headers before status assertion (5.159823ms)
+✔ successful JSON response followed by an external assertion failure preserves both phases (2.5115ms)
+✔ lost acknowledgement remains unknown even when mock server says it committed; no retry/readback (0.707815ms)
+✔ body-read failure keeps status and headers already persisted (2.066383ms)
+✔ response status survives a header inspection failure (0.45327ms)
+✔ JSON parse failure retains transport observations without raw response content (0.991655ms)
+✔ normal flow returns unchanged response/JSON and stable artifact shape without success inference (4.680986ms)
+✔ credentials, unknown payload keys/values and unsafe headers are never retained (1.654304ms)
+✔ upload operation and all fixed request variants retain their known synthetic intent (11.565335ms)
+✔ failed initial intent persistence prevents even request preparation (0.892899ms)
+✔ snapshots are detached; concurrent synthetic requests retain distinct sequence and operation IDs (1.0899ms)
+✔ runtime harness integrates incremental evidence and does not remove existing source assertions (0.486819ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 162.129274

@@ -1,0 +1,31 @@
+{
+  "source_ref": "5e0839f660778d7dd4970638122ca93f02300490",
+  "source_tree": "ab0a7e36494fdea27a8c2ccfbee95464d87d525c",
+  "built_config_sha256": "e6d4e4561517d52837d2b0ea8f86b936ff462e564d22bf099087b06f6f914739",
+  "migration_files": [
+    {
+      "name": "0000_many_mentor.sql",
+      "sha256": "ebe35fa8bb171e2a7299f520974deb8cd7e6c86e8f668095946ae2bfe39304ac"
+    },
+    {
+      "name": "0001_immutable_records.sql",
+      "sha256": "bd317b68bf7dc4b35ec770e9bd59c4f749ca8aa356a55b008771727b8e18f782"
+    },
+    {
+      "name": "0002_synthetic_image_previews.sql",
+      "sha256": "ad5d89021c67c1dc1c92128c0a368da3fb8ea564f36a24d100a42a13c464149a"
+    },
+    {
+      "name": "0003_immutable_image_evidence.sql",
+      "sha256": "2e7048405c6a27337d3d82f74073090050463352b66c10d11d43b72728b349e2"
+    },
+    {
+      "name": "0004_synthetic_preparation_review.sql",
+      "sha256": "27b54a701bc65b6ee34816104df718e1a33a5ece876b666003251014a53c348a"
+    }
+  ],
+  "fixture": "jpeg8-landscape",
+  "origin": "http://127.0.0.1:8794",
+  "request_limit": 12,
+  "server_start_limit": 2
+}

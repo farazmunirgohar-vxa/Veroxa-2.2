@@ -1,0 +1,67 @@
+{
+  "disposition": "ACCEPT_BOUNDED_ORDINARY_REPLAY_REJECT_GRACEFUL_RESTART_EVIDENCE",
+  "review_mode": "INDEPENDENT_OFFLINE_ARTIFACT_REVIEW_ONLY",
+  "producer_manifest_members": 17,
+  "producer_manifest_sha256": "2b0f5a7925ec02b99a4005ab01d14a64529ff7310d79c8567211b30227a90966",
+  "producer_prior_manifest_members_unchanged": 24,
+  "current_source_tree": "ab0a7e36494fdea27a8c2ccfbee95464d87d525c",
+  "tracked_source_bytes_and_modes_verified": 234,
+  "retained_source_build_archive_gate_exit": 0,
+  "source_build_receipt_sha256": "3387b843cb91056f83e80d772c4b6c6b7fa26f4544a6b4146398dd4daa9e1ff8",
+  "application_requests_recorded": 12,
+  "application_requests_logged_by_lifecycle": [
+    11,
+    1
+  ],
+  "official_lifecycles": [
+    {
+      "number": 1,
+      "ready": true,
+      "stop_requested": true,
+      "exit_code": 0,
+      "exit_signal": null,
+      "exit_observed": true,
+      "close_observed": true
+    },
+    {
+      "number": 2,
+      "ready": true,
+      "stop_requested": true,
+      "exit_code": 0,
+      "exit_signal": null,
+      "exit_observed": true,
+      "close_observed": true
+    }
+  ],
+  "current_matching_owned_runtime_processes": [],
+  "replay_same_request_body": true,
+  "replay_same_full_decision": true,
+  "reject_supersedes_retain": true,
+  "full_history_matches_after_graceful_restart": true,
+  "history_sha256": "aa1d7bac6e8d7c5bd5ed8725a39f1baf583cb0e6800b123d39f683dab6a19585",
+  "independent_archive_counts": {
+    "demo_human_decisions": 2,
+    "demo_human_audit": 2,
+    "demo_human_operations": 2,
+    "demo_guards": 0
+  },
+  "retained_operation": "human.runtime.retain.2bd767e4-a8bf-42d6-a0e1-6f2ff928c559",
+  "rejected_operation": "human.runtime.reject.f02aa6bc-f6fe-40a7-9396-bb3476dc5771",
+  "independent_http_requests": 0,
+  "independent_runtime_launches": 0,
+  "application_source_fix_established": false,
+  "historical_failure_cause_established": false,
+  "historical_operation_outcome": "UNKNOWN",
+  "remaining_runtime_gaps": [
+    "Other fixtures",
+    "Negative/unauthorized and altered-operation cases",
+    "Revocation/current-versus-historical authority",
+    "Races and fault rollback",
+    "Migration upgrades",
+    "Crash/power-loss durability",
+    "Browser/mobile interaction",
+    "Hosted identity, durability and deployed parity"
+  ],
+  "scheduler_state_assessed": false,
+  "full_release_qualified": false
+}

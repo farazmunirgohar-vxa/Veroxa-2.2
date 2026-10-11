@@ -1,0 +1,545 @@
+CHECK: Standalone helper and runner regressions
+✔ bounded response streams an unknown-length body without buffering past the cap (4.851134ms)
+✔ bounded response cancels as soon as a chunk crosses the cap (1.128908ms)
+✔ bounded response rejects an oversized declaration before reading (0.748746ms)
+✔ bounded response rejects declared-length mismatch and invalid UTF-8 (0.454982ms)
+✔ bounded response does not compare decompressed bytes with compressed length (0.544664ms)
+✔ invalid limits and missing body fail closed (4.971131ms)
+✔ non-decimal Content-Length syntax is rejected (2.07852ms)
+✔ empty body, minimum size and exact upper bound are enforced (3.39227ms)
+✔ locked or failed streams do not leak their underlying error (1.113724ms)
+✔ invalid stream chunk is cancelled and its reader released (0.604673ms)
+✔ retained chunks cannot be changed by a producer reusing its buffer (0.499067ms)
+✔ UTF-8 code points may straddle stream chunks (0.439909ms)
+✔ Buffer chunks are copied rather than retaining Buffer.slice aliases (0.624903ms)
+✔ compressed bodies still enforce the decoded stream cap (0.55548ms)
+✔ runs requested checks exactly once in order (1.033816ms)
+✔ nonzero stops before later checks and cannot be masked by success (0.361764ms)
+✔ signal stops before later checks and cannot be masked by success (0.119327ms)
+✔ launch error stops before later checks and cannot be masked by success (0.08137ms)
+✔ unknown stops before later checks and cannot be masked by success (0.172385ms)
+✔ timeout stops before later checks and cannot be masked by success (0.099056ms)
+✔ full is fast checks followed by lint, types, and one build (1.492174ms)
+✔ commands use explicit working directories, no shell or automatic retries (0.154438ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 130.745299
+PASS: Standalone helper and runner regressions
+CHECK: Publication-gate regressions
+...................
+----------------------------------------------------------------------
+Ran 19 tests in 0.915s
+
+OK
+VERIFIED: exact committed source, complete build, and archive bytes/modes. No publication performed.
+receipt_sha256=c04d44f3012ec04cd53f9a640b7bdb941040e12efc1ad9234cfc35a87e341845
+PASS: Publication-gate regressions
+CHECK: Pinned response-reader parity
+PASS: Pinned response-reader parity
+CHECK: Site suites and internal codec checks
+✔ single-source inline package is fresh and nonce/CSP path remains intact (185.340163ms)
+✔ sample route and bounded client preserve exact bytes: sample.one (34.888205ms)
+✔ sample route and bounded client preserve exact bytes: sample.two (4.436892ms)
+✔ sample route and bounded client preserve exact bytes: jpeg8-landscape (14.048277ms)
+✔ sample route and bounded client preserve exact bytes: png8-alpha (4.953035ms)
+✔ sample route and bounded client preserve exact bytes: png8-portrait (4.608026ms)
+✔ absent body stops before upload and retains one operation for explicit retry (2.785293ms)
+✔ empty body stops before upload and retains one operation for explicit retry (2.89785ms)
+✔ oversized declaration stops before upload and retains one operation for explicit retry (4.334771ms)
+✔ malformed length stops before upload and retains one operation for explicit retry (3.983093ms)
+✔ truncated body stops before upload and retains one operation for explicit retry (2.61392ms)
+✔ oversized stream stops before upload and retains one operation for explicit retry (3.597743ms)
+✔ malformed chunk stops before upload and retains one operation for explicit retry (3.492468ms)
+✔ failed stream stops before upload and retains one operation for explicit retry (2.787147ms)
+✔ failed fetch stops before upload and retains one operation for explicit retry (3.669099ms)
+✔ unavailable HTTP response stops before upload and retains one operation for explicit retry (2.474715ms)
+✔ exact 200000-byte chunked transport cap is inclusive, declared=false (17.941887ms)
+✔ exact 200000-byte chunked transport cap is inclusive, declared=true (17.780068ms)
+✔ download in progress rejects duplicate upload/retry clicks and failure releases controls (3.845139ms)
+✔ bundled image jpeg8-landscape produces a real, hashed private PNG with one atomic record chain (340.453565ms)
+✔ bundled image png8-alpha produces a real, hashed private PNG with one atomic record chain (226.73771ms)
+✔ bundled image png8-portrait produces a real, hashed private PNG with one atomic record chain (122.305816ms)
+✔ old arbitrary-byte fixtures cannot enter image preview processing (26.494087ms)
+✔ owner and full source binding gate both creation and private reads (117.269634ms)
+✔ revoked processing permission blocks processing and existing preview reads (137.735733ms)
+✔ revoked internal_review permission blocks processing and existing preview reads (132.427189ms)
+✔ revoked crop_resize permission blocks processing and existing preview reads (139.95433ms)
+✔ expired permissions fail before materializing a preview (28.720735ms)
+✔ rights revocation while awaiting R2 read is observed before commit (30.259969ms)
+✔ atomic SQL guard prevents late rights change: processing=0, revision=revision+1 (41.080484ms)
+✔ atomic SQL guard prevents late rights change: revision=revision+1 (56.747943ms)
+✔ atomic SQL guard prevents late rights change: expires_at=unixepoch()-1 (54.540263ms)
+✔ R2 replacement with identical bytes blocks processing and delivery (133.309806ms)
+✔ R2 replacement during awaited work cannot produce a valid preview (30.920766ms)
+✔ assessment bound to an older rights revision cannot be served or replayed (169.24708ms)
+✔ modified persisted assessment fails closed on read and exact operation replay (138.131307ms)
+✔ same-key exact replay returns the stored output; changed payload conflicts (141.703804ms)
+✔ client permission or transformation authority is rejected by exact input schema (14.577139ms)
+✔ committed preview survives lost acknowledgement with exact replay reconciliation (136.578319ms)
+✔ each assessment SQL fault leaves no partial assessment or derivative (413.086914ms)
+✔ every derivative SQL fault rolls back preview, operation and audit atomically (1207.727875ms)
+✔ assessment, preview, operation and audit records are append-only (88.379451ms)
+✔ derivative commit guard observes late rights change: processing=0, revision=revision+1 (78.513868ms)
+✔ derivative commit guard observes late rights change: revision=revision+1 (83.532454ms)
+✔ derivative commit guard observes late rights change: expires_at=unixepoch()-1 (85.968817ms)
+✔ HTTP preview creation and GET enforce visitor identity and private no-store delivery (159.154556ms)
+✔ HTTP preview rejects absent visitor identity and cross-origin creation (18.942435ms)
+✔ same operation key with a different valid source binding conflicts (115.510967ms)
+✔ concurrent exact preview retries converge to one immutable derivative (147.072413ms)
+✔ assessment mutation at derivative transaction boundary prevents derivative commit (90.843735ms)
+✔ persisted PNG byte corruption prevents read and idempotent replay (119.461987ms)
+✔ rights revoked during private GET cannot escape its final authority recheck (96.296137ms)
+✔ server fixture issues a distinct synthetic actor grant and no inherited content acceptance (959.279973ms)
+✔ full original and preview binding supports synthetic human review: jpeg8-landscape (603.853018ms)
+✔ full original and preview binding supports synthetic human review: png8-alpha (286.167252ms)
+✔ full original and preview binding supports synthetic human review: png8-portrait (354.169056ms)
+✔ unprocessed images and historical arbitrary-byte samples cannot be human-retained or rejected (128.613912ms)
+✔ wrong owner cannot inspect original, human history, or commit a decision (116.190636ms)
+✔ full binding rejects substitution of tenant_id (97.166033ms)
+✔ full binding rejects substitution of session_id (90.39247ms)
+✔ full binding rejects substitution of receipt_id (86.622107ms)
+✔ full binding rejects substitution of event_id (78.861286ms)
+✔ full binding rejects substitution of job_id (98.398489ms)
+✔ full binding rejects substitution of verification_result_id (78.148382ms)
+✔ full binding rejects substitution of review_id (81.219608ms)
+✔ exact schema rejects client identity, role, rights, effect and prototype authority injection (97.123051ms)
+✔ invalid human request fails closed: {"preview_id":"0000000000000000000000000000000000000000000000000000000000000000"} (133.037535ms)
+✔ invalid human request fails closed: {"expected_review_version":-1} (108.619634ms)
+✔ invalid human request fails closed: {"expected_review_version":1} (250.519687ms)
+✔ invalid human request fails closed: {"expected_review_version":0.1} (105.382644ms)
+✔ invalid human request fails closed: {"expected_review_version":9007199254740991} (108.888851ms)
+✔ invalid human request fails closed: {"operation_id":"x"} (100.782009ms)
+✔ invalid human request fails closed: {"decision":"APPROVE_TECHNICAL"} (98.379651ms)
+✔ invalid human request fails closed: {"decision":"PUBLISH"} (93.356767ms)
+✔ invalid human request fails closed: {"reason":"\u0000"} (93.299824ms)
+✔ server grant denial gates reads and writes: owner_ref='d6736675537228e7714b7fd7d3660ca581d09f6e92733d74065199a9354fea8d' (133.981771ms)
+✔ server grant denial gates reads and writes: actor_ref='5424af9c455da39ca3d4d9908b66872d6ebdf9f4ebf4a75b627e22f9949ea367' (118.562761ms)
+✔ server grant denial gates reads and writes: actor_ref='0000000000000000000000000000000000000000000000000000000000000000' (136.378328ms)
+✔ server grant denial gates reads and writes: tenant_id='synthetic.other' (102.295314ms)
+✔ server grant denial gates reads and writes: can_read=0 (108.349913ms)
+✔ server grant denial gates reads and writes: expires_at=1 (92.178599ms)
+✔ a missing grant is never reconstructed from owner identity or preview success (101.359816ms)
+✔ the exact human action requires its own can_retain grant (106.139183ms)
+✔ the exact human action requires its own can_reject grant (97.403054ms)
+✔ current rights change blocks both human choices: processing=0 (142.70785ms)
+✔ current rights change blocks both human choices: internal_review=0 (132.232731ms)
+✔ current rights change blocks both human choices: crop_resize=0 (305.159968ms)
+✔ current rights change blocks both human choices: expires_at=1 (151.205004ms)
+✔ current rights change blocks both human choices: revision=revision+1 (191.519919ms)
+✔ a same-byte replacement is a different original and cannot be retained or delivered (262.133334ms)
+✔ corrupt or missing original bytes block all human writes and private original delivery (856.577466ms)
+✔ tampered demo_records fails closed before human decision (102.446724ms)
+✔ tampered demo_image_assessments fails closed before human decision (107.855026ms)
+✔ tampered demo_image_previews fails closed before human decision (108.907922ms)
+✔ tampered demo_image_audit fails closed before human decision (117.508412ms)
+✔ persisted preview BLOB corruption blocks retain and reject (164.603575ms)
+✔ atomic guard sees late grant change can_retain=0 (356.877618ms)
+✔ atomic guard sees late grant change revision=revision+1 (407.367554ms)
+✔ atomic guard sees late grant change expires_at=1 (368.430188ms)
+✔ atomic guard sees late rights change processing=0 (317.127803ms)
+✔ atomic guard sees late rights change internal_review=0 (391.088804ms)
+✔ atomic guard sees late rights change crop_resize=0 (507.359038ms)
+✔ atomic guard sees late rights change revision=revision+1 (392.061741ms)
+✔ atomic guard sees late rights change expires_at=1 (348.669912ms)
+✔ atomic guard sees late persisted evidence change demo_records (307.216766ms)
+✔ atomic guard sees late persisted evidence change demo_image_assessments (322.59754ms)
+✔ atomic guard sees late persisted evidence change demo_image_previews (581.740125ms)
+✔ atomic guard sees late persisted evidence change demo_image_audit (358.829389ms)
+✔ atomic guard sees late preview BLOB mutation (338.271237ms)
+✔ late original replacement during awaited reads is rejected (227.805128ms)
+✔ revocation during private original delivery cannot escape the final recheck (298.309244ms)
+✔ exact replay preserves the original decision after a later rejection (884.601633ms)
+✔ operation key cannot be reused for a changed payload or a different valid source (474.034469ms)
+✔ same-key concurrent retries converge to one exact decision (440.820138ms)
+✔ competing version-zero decisions have exactly one winner (524.770388ms)
+✔ lost commit acknowledgement reconciles exact immutable output (339.740993ms)
+✔ every SQL statement fault rolls back decision, audit and operation together (3589.774627ms)
+✔ decision, human audit and operation records are append-only (306.881427ms)
+✔ retention is invalidated without rewriting history after grant can_retain=0 (321.024164ms)
+✔ retention is invalidated without rewriting history after grant revision=revision+1 (520.512761ms)
+✔ retention is invalidated without rewriting history after grant expires_at=1 (314.936797ms)
+✔ retention is invalidated without rewriting history after rights processing=0 (341.322429ms)
+✔ retention is invalidated without rewriting history after rights revision=revision+1 (322.557974ms)
+✔ retention is invalidated without rewriting history after rights expires_at=1 (362.489772ms)
+✔ retention is invalidated after original replacement with history preserved (458.002044ms)
+✔ private HTTP original, preview and human review enforce identity and no-store (734.35706ms)
+✔ HTTP human decisions reject anonymous, service-only, cross-origin and extra-identity submissions (76.588101ms)
+✔ HTTP reasons are bounded, control-free and required for rejection (87.969725ms)
+✔ atomic guard sees late session binding change (309.008244ms)
+✔ atomic guard sees late session result change (354.947516ms)
+✔ atomic guard sees late session session_record change (276.47232ms)
+✔ corrupted persisted demo_human_decisions cannot be silently read or replayed (479.553824ms)
+✔ corrupted persisted demo_human_audit cannot be silently read or replayed (403.461496ms)
+✔ corrupted operation payload_digest cannot produce successful exact replay (293.44893ms)
+✔ corrupted operation decision_id cannot produce successful exact replay (532.772741ms)
+✔ corrupted operation result cannot produce successful exact replay (316.511952ms)
+✔ atomic guard rejects late predecessor corruption in demo_human_decisions (783.00397ms)
+✔ atomic guard rejects late predecessor corruption in demo_human_audit (673.075766ms)
+✔ grant revision change during awaited original read prevents retain (300.16303ms)
+✔ preview evidence corruption invalidates retained status without changing history (305.27125ms)
+✔ atomic guard rejects late predecessor operation payload_digest corruption (715.257574ms)
+✔ atomic guard rejects late predecessor operation result corruption (580.165146ms)
+✔ atomic guard protects older history as well as latest predecessor: demo_human_decisions (757.806523ms)
+✔ atomic guard protects older history as well as latest predecessor: demo_human_audit (880.114783ms)
+✔ atomic guard protects older history as well as latest predecessor: demo_human_operations (816.164728ms)
+✔ evidence-pinned original and preview HTTP reads return only exact requested evidence (545.397596ms)
+✔ a new explicit review can bind a newly issued grant revision while old judgment stays invalidated (729.235442ms)
+✔ both exact current images must load before human decisions; rejection also needs reason (37.614521ms)
+✔ preview-first load is insufficient until current original also loads (5.331364ms)
+✔ zero-width decode completion fails closed for both actions (5.268481ms)
+✔ bounded rejection reason rejects blank, overlong, and control characters (4.415711ms)
+✔ retain posts only exact allowed fields and never claims truth, Ready, or publishing (7.003733ms)
+✔ rejection reason is literal text in append-only history, never HTML (4.277007ms)
+✔ rapid repeated decision clicks issue one operation and preserve its ID (5.397131ms)
+✔ lost acknowledgement invalidates acceptance and exact retry reconciles same operation (2.855507ms)
+✔ persisted human retry reload keeps exact operation, preview, reason, and version (2.574101ms)
+✔ session switch removes old images and stale human response cannot restore them (2.74954ms)
+✔ clearing selection invalidates in-flight human response and all action state (2.107402ms)
+✔ same-session refresh rejects both detached image load and error callbacks (2.490669ms)
+✔ detached images from prior session cannot disable or enable new session decisions (2.090228ms)
+✔ current-element replacement invalidates callbacks even with same session and generation (1.848049ms)
+✔ current image error after a retained view clears acceptance and refuses subsequent stale load (2.760887ms)
+✔ blocked rights preserve immutable history, show invalidation, and never fetch images (4.018215ms)
+✔ current human API error invalidates previously retained status and actions (4.761582ms)
+✔ technical read error clears prior human evidence and never loads another human review (3.52762ms)
+✔ human binding, source hash, authority kind, or truth boundary mismatch fails closed (25.206351ms)
+✔ successful decision followed by failed refresh reports saved history without current acceptance (7.690297ms)
+✔ same-session newer review response wins over older request sequence (4.034168ms)
+✔ eligible revised authority allows fresh judgment without inheriting old retention (3.405009ms)
+✔ terminal rights denial clears pending decision and refreshes into blocked history (3.366992ms)
+✔ direct click invocation cannot send before both image loads (2.246098ms)
+✔ wrong image URL cannot enable an exact-evidence decision (2.028395ms)
+✔ both preparation actions require a meaningful current reason after image load (2.638667ms)
+✔ changing an already loaded image URL disables direct decision submission (2.411461ms)
+✔ served interface marker matches the exact template SHA-256 (16.976682ms)
+✔ marker survives repeat reads while request nonces remain distinct (4.976249ms)
+✔ full revision is keyboard-discoverable text; explanatory steps stay a list (0.572495ms)
+✔ template changes affect identity; marker does not bypass identity or introduce reloads (2.122835ms)
+✔ served template identity is reconstructible without source/build equivalence assumptions (3.837888ms)
+✔ async canonical SHA-256 agrees with Node baseline hashing (14.828229ms)
+✔ strict schema rejects extra keys, unsafe prototypes, control keys and unsafe numbers (1.415891ms)
+✔ actual sample upload creates one bound atomic chain (62.240495ms)
+✔ identical upload retry returns stored result without another write (55.825981ms)
+✔ same upload operation with a different valid sample conflicts (29.657224ms)
+✔ arbitrary bytes and oversize input are rejected before storage (7.281644ms)
+✔ R2 uncertain acknowledgement reconciles with real bounded readback (21.797902ms)
+✔ finalize SQL failure leaves no receipt/intent/event/result and retries stored bytes (16.966236ms)
+✔ D1 finalize lost acknowledgement rereads exact operation result (20.389472ms)
+✔ two concurrent matching uploads converge to one complete chain (22.855835ms)
+✔ approve, reject and exact replay preserve immutable decision history (96.528437ms)
+✔ same decision operation with changed payload conflicts (69.704197ms)
+✔ concurrent distinct decisions cannot both commit expected version zero (34.179998ms)
+✔ concurrent matching decision retries converge to the same result (38.144524ms)
+✔ decision operation failure rolls decision back, leaving no partial history (41.385355ms)
+✔ aborting SQL precondition prevents stale writes even after successful pre-read (25.777909ms)
+✔ changed bytes revoke current technical clearance and block new approval (73.05142ms)
+✔ replaced object version blocks approval even if bytes are identical (21.348949ms)
+✔ forged binding, owner and stale attempt fail closed (15.427024ms)
+✔ all HTTP routes require Sites visitor identity, with no service bypass (7.525183ms)
+✔ HTTP request rejects origin changes, client roles and blank decision reasons (34.456302ms)
+✔ mobile page contains responsive controls, clear boundaries, and no personal file picker (4.992313ms)
+✔ port output passes original PR151 validators with byte-identical receipt, intent and event derivation (45.098628ms)
+✔ HTTP end-to-end upload, read, decision and reload use persisted rows (45.350835ms)
+✔ same decision ID recovers committed result after lost acknowledgement (17.484902ms)
+✔ real SQLite CHECK guard aborts rather than allowing a zero-row guard through (2.517017ms)
+✔ expired pending session cannot accept even exact stored bytes (7.633594ms)
+✔ session cap is enforced in the same real SQL batch as reservation (152.31144ms)
+✔ embedded mobile script parses independently without browser execution (1.73374ms)
+✔ receipt/event validators reject changed persisted source hashes (13.864906ms)
+✔ database-clock expiry guard catches session expiry after all async prechecks (6.964715ms)
+✔ fresh delayed acceptance remains source-bound on later current-review rebuild (11.982386ms)
+✔ HTTP APPROVE_TECHNICAL requires a meaningful bounded reason before new persistence (67.823915ms)
+✔ HTTP REJECT_TECHNICAL requires a meaningful bounded reason before new persistence (69.79081ms)
+✔ custom reason exact retry remains idempotent; changed reason conflicts without another record (29.577442ms)
+✔ bounded HTML-like reason persists literally; content and publication claims remain unchanged (25.104756ms)
+✔ legacy empty approval can be read and exactly replayed but cannot authorize a new empty decision (51.587105ms)
+✔ 128-character reason is accepted unchanged at the exact boundary (13.883113ms)
+✔ valid server access preserves review, preview and immutable history (343.029565ms)
+✔ missing principal denies review and preview before R2 or records (214.106786ms)
+✔ service principal denies review and preview before R2 or records (160.343116ms)
+✔ wrong principal denies review and preview before R2 or records (155.234993ms)
+✔ missing membership denies review and preview before R2 or records (142.873301ms)
+✔ wrong membership tenant denies review and preview before R2 or records (133.475971ms)
+✔ wrong membership principal denies review and preview before R2 or records (147.175896ms)
+✔ unsupported role denies review and preview before R2 or records (126.6731ms)
+✔ insufficient actions denies review and preview before R2 or records (121.150941ms)
+✔ expired grant denies review and preview before R2 or records (152.485166ms)
+✔ revoked grant denies review and preview before R2 or records (132.077212ms)
+✔ stale grant denies review and preview before R2 or records (141.630896ms)
+✔ invalid revision denies review and preview before R2 or records (135.814526ms)
+✔ missing object denies review and preview before R2 or records (138.824131ms)
+✔ wrong object tenant denies review and preview before R2 or records (127.453253ms)
+✔ wrong owner denies review and preview before R2 or records (151.109775ms)
+✔ substituted binding denies review and preview before R2 or records (119.382614ms)
+✔ extra grant field denies review and preview before R2 or records (134.830258ms)
+✔ extra principal field denies review and preview before R2 or records (132.071938ms)
+✔ resolvePrincipal failure denies without effects (129.572668ms)
+✔ resolveMembership failure denies without effects (108.848983ms)
+✔ resolveObject failure denies without effects (126.256049ms)
+✔ missing production wiring cannot fall back to synthetic authority (138.807506ms)
+✔ preview action cannot be obtained from review-only or preview-only grant (152.118184ms)
+✔ fresh checks honor revocation, expiry and changed revision after successful reads (216.288873ms)
+✔ revocation during object resolution is detected before bytes (139.531606ms)
+✔ revocation immediately before R2 admission is detected (150.928397ms)
+✔ revocation during an admitted R2 read withholds the result (143.090362ms)
+✔ a new valid revision cannot replace an in-flight grant snapshot (126.802647ms)
+✔ untrusted accessor records are denied without invoking the accessor (129.042795ms)
+✔ two synthetic adapter tenants cannot substitute bindings or client authority (115.70467ms)
+✔ existing HTTP identity and owner SQL defeat forged IDs, roles and service bypass (120.684744ms)
+✔ missing permission prevents preview creation before R2 or any D1 mutation (103.695377ms)
+✔ missing permission prevents existing preview delivery and exact replay before R2 or any D1 mutation (229.562106ms)
+✔ wrong permission owner prevents preview creation before R2 or any D1 mutation (39.711237ms)
+✔ wrong permission owner prevents existing preview delivery and exact replay before R2 or any D1 mutation (214.635232ms)
+✔ processing revoked prevents preview creation before R2 or any D1 mutation (29.426528ms)
+✔ processing revoked prevents existing preview delivery and exact replay before R2 or any D1 mutation (154.785103ms)
+✔ internal review revoked prevents preview creation before R2 or any D1 mutation (34.094202ms)
+✔ internal review revoked prevents existing preview delivery and exact replay before R2 or any D1 mutation (139.86599ms)
+✔ crop/resize revoked prevents preview creation before R2 or any D1 mutation (29.209447ms)
+✔ crop/resize revoked prevents existing preview delivery and exact replay before R2 or any D1 mutation (142.139617ms)
+✔ expired permission prevents preview creation before R2 or any D1 mutation (24.29537ms)
+✔ expired permission prevents existing preview delivery and exact replay before R2 or any D1 mutation (123.468764ms)
+✔ invalid rights revision prevents preview creation before R2 or any D1 mutation (26.939501ms)
+✔ invalid rights revision prevents existing preview delivery and exact replay before R2 or any D1 mutation (130.488871ms)
+✔ known rights denial precedes an unread missing original; restored rights still require original bytes (113.169824ms)
+✔ owner and immutable record denials retain precedence over image rights (29.26833ms)
+✔ technical review remains available under its own grant when derivative rights are denied (38.878167ms)
+✔ byte-only samples retain byte verification and their existing outcome ordering (27.374628ms)
+✔ creation withholds result after an admitted original fetch when processing=0, revision=revision+1 (29.656388ms)
+✔ creation withholds result after an admitted original fetch when crop_resize=0, revision=revision+1 (29.53353ms)
+✔ creation withholds result after an admitted original fetch when expires_at=1 (29.902611ms)
+✔ creation withholds result after an admitted original fetch when revision=revision+1 (29.187079ms)
+✔ read withholds result after an admitted original fetch when processing=0, revision=revision+1 (122.612259ms)
+✔ read withholds result after an admitted original fetch when crop_resize=0, revision=revision+1 (113.120745ms)
+✔ read withholds result after an admitted original fetch when expires_at=1 (114.436865ms)
+✔ read withholds result after an admitted original fetch when revision=revision+1 (108.124328ms)
+✔ the final permission read still withholds an otherwise valid preview after late revocation (130.419339ms)
+✔ known missing grant blocks all human R2 reads and writes while preserving history (1067.494207ms)
+✔ known revoked grant blocks all human R2 reads and writes while preserving history (640.036817ms)
+✔ known expired grant blocks all human R2 reads and writes while preserving history (608.961243ms)
+✔ known wrong tenant grant blocks all human R2 reads and writes while preserving history (511.272227ms)
+✔ known wrong actor grant blocks all human R2 reads and writes while preserving history (502.09213ms)
+✔ known missing rights blocks all human R2 reads and writes while preserving history (607.268878ms)
+✔ known revoked rights blocks all human R2 reads and writes while preserving history (579.215274ms)
+✔ known expired rights blocks all human R2 reads and writes while preserving history (471.628257ms)
+✔ known stale rights blocks all human R2 reads and writes while preserving history (735.634193ms)
+✔ trusted adapter absent denial is propagated through human metadata, both images, and decisions (200.397054ms)
+✔ trusted adapter revoked denial is propagated through human metadata, both images, and decisions (220.351546ms)
+✔ trusted adapter expired denial is propagated through human metadata, both images, and decisions (215.21769ms)
+✔ trusted adapter stale denial is propagated through human metadata, both images, and decisions (230.299267ms)
+✔ trusted adapter cross tenant denial is propagated through human metadata, both images, and decisions (194.95983ms)
+✔ trusted adapter wrong object denial is propagated through human metadata, both images, and decisions (199.885519ms)
+✔ trusted adapter service principal denial is propagated through human metadata, both images, and decisions (180.08649ms)
+✔ production worker missing wiring denies and request fields cannot choose authority (188.556523ms)
+✔ strict human image queries require one exact pin and reject duplicates, wrong evidence, and extra fields before R2 (195.828807ms)
+✔ both actions require current meaningful reasons without weakening technical reason policy (213.514275ms)
+✔ late adapter revocation after an admitted R2 read denies the response and decision (247.61906ms)
+✔ newly valid trusted grant revision invalidates retained approval without erasing history (501.878745ms)
+✔ additive local upgrade preserves old image and technical evidence and never backfills reviewer grants (212.27816ms)
+✔ a newly generated preview cannot inherit a decision bound to the older preview (644.547578ms)
+✔ metadata cannot return cached history after adapter revocation during its admitted byte check (259.613817ms)
+✔ exact historical reconciliation rechecks trusted access after slow history validation (616.211317ms)
+✔ stored fixed rejection reason is visible in both current status and history (33.954275ms)
+✔ absent reason uses an honest fallback without inventing an assessment (2.828778ms)
+✔ null reason uses an honest fallback without inventing an assessment (1.998231ms)
+✔ empty reason uses an honest fallback without inventing an assessment (1.832306ms)
+✔ whitespace reason uses an honest fallback without inventing an assessment (1.793969ms)
+✔ non-string reason uses an honest fallback without inventing an assessment (1.778586ms)
+✔ over-bound reason uses an honest fallback without inventing an assessment (1.817695ms)
+✔ control-character reason uses an honest fallback without inventing an assessment (2.063407ms)
+✔ bounded HTML-like reason is inserted only as inert text (2.428516ms)
+✔ latest reason cannot be confused with an older rejection history entry (2.056477ms)
+✔ missing legacy latest-decision field does not borrow a historical reason (3.673115ms)
+✔ selection change clears old reasons and stale response cannot restore them (2.366866ms)
+✔ blocked byte check never claims bytes are currently verified (1.92271ms)
+✔ approve opens a reason step; only explicit submit sends the exact reason (3.555301ms)
+✔ reject opens a reason step; only explicit submit sends the exact reason (2.104258ms)
+✔ cancel discards the draft without a request, storage entry or decision (1.792217ms)
+✔ repeated buttons and double submit produce one operation with the first entered reason (2.235772ms)
+✔ session change discards an unsubmitted reason and cannot submit the previous binding (1.770555ms)
+✔ refresh cancels an unsubmitted reason instead of binding it to a newer version (1.628596ms)
+✔ stale version response clears pending submission and requires a fresh decision (1.951763ms)
+✔ uncertain result preserves exact reason and operation ID through retry (2.070858ms)
+✔ reload retries a saved custom reason without silently replacing it (2.866423ms)
+✔ client validator rejects punctuation-only and over-bound input without creating pending state (1.847819ms)
+✔ reason equal to the former demo default is not assigned historical provenance (1.813799ms)
+✔ bounded response streams an unknown-length body without buffering past the cap (9.064337ms)
+✔ bounded response cancels as soon as a chunk crosses the cap (1.447117ms)
+✔ bounded response rejects an oversized declaration before reading (0.919237ms)
+✔ bounded response rejects declared-length mismatch and invalid UTF-8 (0.863245ms)
+✔ bounded response does not compare decompressed bytes with compressed length (0.567348ms)
+✔ invalid limits and missing body fail closed (5.921125ms)
+✔ non-decimal Content-Length syntax is rejected (3.211833ms)
+✔ empty body, minimum size and exact upper bound are enforced (7.385237ms)
+✔ locked or failed streams do not leak their underlying error (1.556428ms)
+✔ invalid stream chunk is cancelled and its reader released (1.402531ms)
+✔ retained chunks cannot be changed by a producer reusing its buffer (0.712502ms)
+✔ UTF-8 code points may straddle stream chunks (0.494521ms)
+✔ Buffer chunks are copied rather than retaining Buffer.slice aliases (0.565765ms)
+✔ compressed bodies still enforce the decoded stream cap (0.545295ms)
+✔ database time alone fences finalize expiry after application prechecks (43.298806ms)
+✔ accepted operation replay remains valid after original session expiry (51.808373ms)
+✔ empty selection invalidates an older in-flight review (10.52887ms)
+✔ session-cap terminal response clears retry state and reports no acceptance (5.575344ms)
+✔ REGRESSION: initial review read failure must stay visible without a permanent checking label (38.149942ms)
+✔ accepted upload followed by failed review refresh reports saved upload without recreating a retry (3.867001ms)
+✔ stale decision followed by failed current read cannot claim a refreshed review (6.699263ms)
+✔ preview image clears immediately on session change and stale response cannot restore it (4.36753ms)
+✔ rapid preview clicks preserve one pending operation and issue one request (3.776057ms)
+✔ historical byte-only sample disables and refuses preview creation (3.35892ms)
+✔ preview lost acknowledgement retries the exact persisted operation without a new ID (5.115134ms)
+✔ saved preview followed by failed refresh claims storage but never visibility or refreshed review (3.41301ms)
+✔ REGRESSION: delayed detached image error cannot replace a newer session preview (2.903538ms)
+✔ REGRESSION: detached image callback from same-session rerender is ignored while current error remains visible (2.942846ms)
+✔ REGRESSION: delayed image error after clearing selection cannot restore stale content (2.475807ms)
+✔ reservation lost acknowledgement reconciles before one create-only original (44.041042ms)
+✔ every finalize SQL statement failure rolls back all accepted records (128.268507ms)
+✔ all decision statement failures leave no partial immutable history (153.369652ms)
+✔ pending version changed during object write cannot finalize (13.275516ms)
+✔ exact decision binding result is guarded after pre-read (105.644581ms)
+✔ two owners may reuse operation IDs without sharing originals or sessions (30.250876ms)
+✔ same-origin intent is required and fails before writes (5.408126ms)
+✔ byte metadata changes block approval; rejection still records blocked observation (23.209146ms)
+✔ accepted upload replay is historical and current review separately rechecks bytes (12.598686ms)
+✔ session cap contention admits exactly one final slot (197.037102ms)
+✔ REGRESSION: expired during asynchronous storage must not be accepted (6.105467ms)
+✔ REGRESSION: accepted and verified timestamps must describe actual delayed readback (6.556633ms)
+✔ REGRESSION: displayed sample sizes match actual catalog bytes (2.109605ms)
+✔ REGRESSION: older review response must not overwrite the newly selected session (4.870563ms)
+✔ REGRESSION: session change must disable actions on the previous active session (2.811952ms)
+✔ REGRESSION: terminal expiry must not leave the UI permanently demanding impossible retries (3.214757ms)
+✔ pending upload reload preserves exact ID and recovers persisted result (47.510645ms)
+✔ rapid duplicate upload events retain one operation and complete one chain (20.767961ms)
+Synthetic codec: 92 contract checks passed, plus complete nearest-neighbor RGBA pixel comparisons for all three fixtures.
+✔ ci/synthetic-codec-tests.mjs (289.688299ms)
+ℹ tests 373
+ℹ suites 0
+ℹ pass 373
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33898.316905
+PASS: Site suites and internal codec checks
+CHECK: Full lint
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/identity/authority.mjs
+  82:27  warning  'ignored' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/intake/index.mjs
+  6:17  warning  'safeHash' is defined but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/media/index.mjs
+  5:59  warning  'deny' is defined but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/media/schema.mjs
+  262:31  warning  '_decisionRef' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/outbox/index.mjs
+  5:56  warning  'safeHash' is defined but never used  @typescript-eslint/no-unused-vars
+  5:66  warning  'snapshot' is defined but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/processing/local-verification.mjs
+  72:12  warning  'error' is defined but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/processing/synthetic-review-demo.mjs
+  89:14  warning  'expected_session_version' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  89:40  warning  'idempotency_key' is assigned a value but never used           @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/rights/schema.mjs
+  67:10  warning  'textList' is defined but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/tenant/authority.mjs
+  4:28  warning  'exact' is defined but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/truth/authority.mjs
+  183:41  warning  'request' is defined but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/baseline/product-os/truth/postgres-resolvers.mjs
+  1:52  warning  'safeInteger' is defined but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/local-contract-tests.mjs
+  6:16   warning  'Intake' is defined but never used        @typescript-eslint/no-unused-vars
+  6:44   warning  'Intent' is defined but never used        @typescript-eslint/no-unused-vars
+  6:100  warning  'buildRecords' is defined but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/reviewer-extra-regressions.mjs
+   7:32  warning  'decide' is defined but never used            @typescript-eslint/no-unused-vars
+  24:7   warning  'other' is assigned a value but never used    @typescript-eslint/no-unused-vars
+  27:7   warning  'input' is assigned a value but never used    @typescript-eslint/no-unused-vars
+  29:7   warning  'request' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/ci/synthetic-codec-tests.mjs
+  63:12  warning  'name' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+<LOCAL_WORKSPACE>/save-repair-2026-10-11/candidate/sites/private-technical-demo/worker/index.js
+   15:7    warning  'TENANT_SCHEMA' is assigned a value but never used          @typescript-eslint/no-unused-vars
+   20:7    warning  'HUMAN_PERMISSIONS' is assigned a value but never used      @typescript-eslint/no-unused-vars
+   24:7    warning  'SERVICE_PERMISSIONS' is assigned a value but never used    @typescript-eslint/no-unused-vars
+   82:10   warning  'validateTarget' is defined but never used                  @typescript-eslint/no-unused-vars
+   89:10   warning  'validateServerContext' is defined but never used           @typescript-eslint/no-unused-vars
+  113:10   warning  'validateObjectOwnership' is defined but never used         @typescript-eslint/no-unused-vars
+  135:7    warning  'MEDIA_EVIDENCE_SCHEMA' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  139:7    warning  'EFFECT_STATES' is assigned a value but never used          @typescript-eslint/no-unused-vars
+  141:7    warning  'DENIAL_CODES' is assigned a value but never used           @typescript-eslint/no-unused-vars
+  189:10   warning  'validateActor' is defined but never used                   @typescript-eslint/no-unused-vars
+  272:10   warning  'validateObservation' is defined but never used             @typescript-eslint/no-unused-vars
+  333:10   warning  'publicResult' is defined but never used                    @typescript-eslint/no-unused-vars
+  451:7    warning  'CLAIM_STATES' is assigned a value but never used           @typescript-eslint/no-unused-vars
+  454:7    warning  'DENIAL_CODES' is assigned a value but never used           @typescript-eslint/no-unused-vars
+  626:10   warning  'validateAuthority' is defined but never used               @typescript-eslint/no-unused-vars
+  645:16   warning  'validateTransactionEvidence' is defined but never used     @typescript-eslint/no-unused-vars
+  675:16   warning  'validateEmitRequest' is defined but never used             @typescript-eslint/no-unused-vars
+  700:58   warning  'canonical' is assigned a value but never used              @typescript-eslint/no-unused-vars
+  700:127  warning  'sha256' is assigned a value but never used                 @typescript-eslint/no-unused-vars
+
+✖ 40 problems (0 errors, 40 warnings)
+
+PASS: Full lint
+CHECK: TypeScript
+PASS: TypeScript
+CHECK: One official build
+
+  vinext build  (Vite 8.0.13)
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+
+
+[1/5] analyze client references...
+[2Ktransforming...✓ 252 modules transformed.
+rendering chunks...
+✓ built in 813ms
+[2/5] analyze server references...
+[2Ktransforming...✓ 78 modules transformed.
+rendering chunks...
+✓ built in 117ms
+[3/5] build rsc environment...
+[2Ktransforming...✓ 251 modules transformed.
+rendering chunks...
+computing gzip size...
+✓ built in 785ms
+[4/5] build client environment...
+[2Ktransforming...✓ 124 modules transformed.
+rendering chunks...
+computing gzip size...
+✓ built in 582ms
+[5/5] build ssr environment...
+[2Ktransforming...✓ 84 modules transformed.
+rendering chunks...
+computing gzip size...
+✓ built in 511ms
+[0m
+  Route (app)
+  ┌ λ /          
+  └ λ /api/:path+
+
+  λ API
+
+  Build complete. Run `vinext start` to start the production server.
+
+PASS: One official build
+All requested local checks passed. No publication or hosted operation was performed.
