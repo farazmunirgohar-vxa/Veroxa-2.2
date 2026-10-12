@@ -27,7 +27,7 @@ export function createMediaComparisonSurface(candidate) {
     return new Response(image.bytes,{headers:{...HEADERS,'Content-Type':image.media_type,'X-Evidence-Id':pin,
      'Content-Security-Policy':"default-src 'none'; sandbox",'Cross-Origin-Resource-Policy':'same-origin'}});
    }
-   initial=tools.envelope(await service.read(owner,id),owner,id);
+   initial=tools.readerEnvelope(await service.read(owner,id),owner,id);
    if(!page)return json(initial,200);
   }catch(error){
    const status=[400,403,404,409].includes(error?.status)?error.status:503;

@@ -39,7 +39,34 @@ export function createComparisonTools() {
   const copy=v=>v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,copy(v[k])])):v;
   return copy(value);
  }
- return Object.freeze({exact,hash,session,envelope});
+ function assignment(value,reader,id) {
+  exact(value,['schema_version','kind','tenant_id','reader_ref_sha256','source_owner_ref_sha256','binding',
+   'original_ref_sha256','preview_id','assignment_version','action','assignment_ref_sha256']);
+  if(value.schema_version!=='veroxa.synthetic-team-media-assignment/v1'||value.kind!=='synthetic_team_media_reader'
+   ||value.tenant_id!=='synthetic.restaurant'||value.reader_ref_sha256!==hash(reader)
+   ||hash(value.source_owner_ref_sha256)===reader||value.action!=='media-comparison:read')fail();
+  positive(value.assignment_version);hash(value.assignment_ref_sha256);hash(value.original_ref_sha256);
+  if(value.preview_id!==null)hash(value.preview_id);
+  exact(value.binding,bindingKeys);
+  if(value.binding.tenant_id!==value.tenant_id||session(value.binding.session_id)!==session(id))fail();
+  for(const key of bindingKeys.slice(2))hash(value.binding[key]);
+  return {...value,binding:Object.fromEntries(bindingKeys.map(k=>[k,value.binding[k]]))};
+ }
+ function readerEnvelope(value,reader,id) {
+  const schema=value&&Object.getOwnPropertyDescriptor(value,'schema_version');
+  if(!schema||!Object.hasOwn(schema,'value'))fail();
+  if(schema.value==='veroxa.synthetic-media-comparison/v1')return envelope(value,reader,id);
+  exact(value,['schema_version','synthetic','team_ref','assignment','comparison']);
+  if(schema.value!=='veroxa.synthetic-team-media-comparison/v1'||value.synthetic!==true||value.team_ref!==hash(reader))fail();
+  const a=assignment(value.assignment,reader,id),c=envelope(value.comparison,a.source_owner_ref_sha256,id);
+  if(bindingKeys.some(k=>a.binding[k]!==c.binding[k])
+   ||a.original_ref_sha256!==c.original.evidence_id||a.preview_id!==(c.preview?.evidence_id??null))fail();
+  return {schema_version:value.schema_version,synthetic:true,team_ref:reader,assignment:a,comparison:c};
+ }
+ const view=value=>value.schema_version==='veroxa.synthetic-team-media-comparison/v1'?value.comparison:value;
+ const sameAssignment=(a,b)=>a.schema_version===b.schema_version
+  &&JSON.stringify(a.assignment??null)===JSON.stringify(b.assignment??null);
+ return Object.freeze({exact,hash,session,envelope,assignment,readerEnvelope,view,sameAssignment});
 }
 
 // Access and environment are captured exclusively by trusted server construction.
@@ -48,14 +75,20 @@ export function createMediaComparison(h,access,environment) {
  const {storedCurrent,readPreviewEvidence,database,first,hashBytes,canonical,fixture,boundedBytes,sourceBound,fail}=h;
  const tools=createComparisonTools();
  const denied=()=>fail('comparison_denied',403);
- async function collect(owner,id) {
+ async function collect(reader,id) {
   if(!access)denied();
-  try{tools.hash(owner);tools.session(id);}catch{fail('malformed_request',400);}
+  try{tools.hash(reader);tools.session(id);}catch{fail('malformed_request',400);}
+  const scope=h.resolveReadScope?await h.resolveReadScope(reader,id):null;
+  const owner=scope?scope.assignment.record.source_owner_ref_sha256:reader;
+  const context=scope?Object.freeze({kind:'synthetic_team_media_read',env:environment,reader_ref_sha256:reader,
+   source_owner_ref_sha256:owner,assignment_ref_sha256:scope.assignment.record.assignment_ref_sha256}):undefined;
   const db=database(environment);
   const row=await first(db,"SELECT binding FROM demo_sessions WHERE session_id=? AND owner_ref=? AND state='ACCEPTED'",id,owner);
   if(!row?.binding)fail('comparison_not_found',404);
   const binding=JSON.parse(row.binding);sourceBound(binding);
-  const c=await storedCurrent(environment,owner,binding,access),f=fixture(c.row.fixture_id);
+  if(scope&&canonical(scope.assignment.record.binding)!==canonical(binding))denied();
+  const c=await storedCurrent(environment,owner,binding,access,context),f=fixture(c.row.fixture_id);
+  if(scope&&canonical(scope)!==canonical(c.accessEvidence))denied();
   // storedCurrent validated this exact session and verified-object evidence.
   // Bind the actual mutable storage key to both immutable locator commitments.
   const locator=c.row.r2_key,slot=JSON.parse(c.row.session_record).slots[0],verified=c.records.verified;
@@ -65,7 +98,7 @@ export function createMediaComparison(h,access,environment) {
    ||slot.object_id!==verified.object_id||slot.object_id!==c.records.original.object_id)fail('comparison_locator_mismatch',409);
   let preview=null,status=f.width?'NO_PREVIEW':'UNSUPPORTED';
   if(f.width){
-   try{preview=await readPreviewEvidence(environment,owner,binding,access);status='AVAILABLE';}
+   try{preview=await readPreviewEvidence(environment,owner,binding,access,context);status='AVAILABLE';}
    catch(error){if(error?.code!=='preview_unavailable')throw error;}
   }
   if(!preview)await c.recheckAccess();
@@ -81,12 +114,28 @@ export function createMediaComparison(h,access,environment) {
     assessment_id:preview.record.assessment_id,rules_sha256:preview.record.rules_sha256,media_type:preview.record.media_type,
     byte_length:preview.record.byte_length,width:preview.record.width,height:preview.record.height}:null,
    byte_verification:'NOT_PERFORMED',business_truth:'UNCONFIRMED',legal_rights:'UNDETERMINED',content_review:'NOT_PERFORMED',ready:'NOT_CREATED',publication_approval:'NOT_GRANTED'},owner,id);
+  let response=view;
+  if(scope){
+   const a=scope.assignment.record;
+   if(a.original_ref_sha256!==view.original.evidence_id||a.preview_id!==(view.preview?.evidence_id??null))denied();
+   await access.authorize(context,binding,'preview:read',scope);
+   response=tools.readerEnvelope({schema_version:'veroxa.synthetic-team-media-comparison/v1',synthetic:true,
+    team_ref:reader,assignment:a,comparison:view},reader,id);
+  }
   // Metadata checks above await several reads. Recheck the actual locator last,
   // against the same accepted source snapshot, including after an image fetch.
   const finalLocator=await first(c.db,"SELECT r2_key FROM demo_sessions WHERE session_id=? AND owner_ref=? AND state='ACCEPTED' AND version=2 AND binding=? AND result=? AND session_record=?",
    id,owner,c.row.binding,c.row.result,c.row.session_record);
   if(typeof finalLocator?.r2_key!=='string'||finalLocator.r2_key!==locator)fail('comparison_locator_mismatch',409);
-  return {...c,locator,preview,view};
+  if(scope){
+   // Recheck Team authority after source reads, then retain the existing final-key fence.
+   // These sequential snapshots cannot make external authority and D1 one transaction.
+   await access.authorize(context,binding,'preview:read',scope);
+   const key=await first(c.db,"SELECT r2_key FROM demo_sessions WHERE session_id=? AND owner_ref=? AND state='ACCEPTED' AND version=2 AND binding=? AND result=? AND session_record=?",
+    id,owner,c.row.binding,c.row.result,c.row.session_record);
+   if(typeof key?.r2_key!=='string'||key.r2_key!==locator)fail('comparison_locator_mismatch',409);
+  }
+  return {...c,locator,preview,view,response,scope,context};
  }
  function stable(a,b) {
   if(a.locator!==b.locator||a.row.r2_key!==a.locator||b.row.r2_key!==b.locator
@@ -102,13 +151,35 @@ export function createMediaComparison(h,access,environment) {
   if(pin!==c.view[kind].evidence_id)fail('comparison_pin_mismatch',409);
   // Pins and every knowable permission/evidence failure precede original-byte admission.
   const admitted=await collect(owner,id);stable(c,admitted);
-  const object=await environment.BUCKET.get(admitted.locator),expected=c.view.original;
+  const locator=admitted.locator,expected=c.view.original;
+  if(c.scope){
+   // Storage/F2 observations are complete. Compare final sequential authority
+   // observations with the original request, then check time in THIS continuation.
+   const observed=await access.authorize(c.context,c.view.binding,'preview:read',c.scope);
+   access.checkExpiry(observed);
+  }
+  // No await between that synchronous expiry check and invoking this captured key.
+  const object=await environment.BUCKET.get(locator);
   if(!object?.body||object.size!==expected.byte_length||object.version!==expected.storage_version||object.httpMetadata?.contentType!==expected.media_type)fail('comparison_original_unavailable',409);
   const bytes=await boundedBytes(object.body);
   if(bytes.length!==expected.byte_length||await hashBytes(bytes)!==expected.content_sha256)fail('comparison_original_unavailable',409);
   const after=await collect(owner,id);stable(c,after);
-  return {bytes:kind==='original'?bytes:after.preview.png,media_type:c.view[kind].media_type,evidence_id:pin};
+  const result={bytes:kind==='original'?bytes:after.preview.png,media_type:c.view[kind].media_type,evidence_id:pin};
+  if(c.scope){
+   const observed=await access.authorize(c.context,c.view.binding,'preview:read',c.scope);
+   access.checkExpiry(observed);
+  }
+  // Service-result release, not HTTP delivery or revocation of delivered pixels.
+  return result;
  }
- return Object.freeze({read:async(owner,id)=>(await collect(owner,id)).view,
+ async function read(owner,id){
+  const c=await collect(owner,id);
+  if(c.scope){
+   const observed=await access.authorize(c.context,c.view.binding,'preview:read',c.scope);
+   access.checkExpiry(observed);
+  }
+  return c.response;
+ }
+ return Object.freeze({read,
   readOriginal:(owner,id,pin)=>image(owner,id,pin,'original'),readPreview:(owner,id,pin)=>image(owner,id,pin,'preview')});
 }

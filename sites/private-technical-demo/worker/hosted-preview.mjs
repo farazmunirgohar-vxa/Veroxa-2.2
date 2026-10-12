@@ -13,13 +13,13 @@ export function createHostedPreview(h) {
   if(!Number.isSafeInteger(p.revision)||p.revision<1||p.expires_at<=epoch())fail('image_authority_expired',403);
   return p;
  }
- async function gate(env,owner,binding,access,action,readOriginal=true) {
+ async function gate(env,owner,binding,access,action,readOriginal=true,readContext) {
   sourceBound(binding);
   let admittedPermission;
   const c=await current(env,owner,binding,access,action,async ({db,row,f})=>{
    // Byte-only samples retain their existing verification/unsupported-format ordering.
    if(f.width)admittedPermission=canonical(await permission(db,owner,row.session_id));
-  },readOriginal);
+  },readOriginal,readContext);
   if(readOriginal&&c.view.current_eligibility.state!=='VERIFIED')fail('current_verification_required');
   const f=fixture(c.row.fixture_id);if(!f.width)fail('byte_only_sample_not_decodable',400);
   const p=await permission(c.db,owner,c.row.session_id),freshPermission=canonical(p);
@@ -53,8 +53,8 @@ export function createHostedPreview(h) {
   if(a.assessment_id!==record.assessment_id||a.record!==canonical(await signedRecord(await assessmentBasis(c,await PREVIEW_RULES_SHA256),'assessment_id')))fail('stale_image_assessment');
   return a;
  }
- async function readPreviewInternal(env,owner,binding,access,readOriginal=true) {
-  const c=await gate(env,owner,binding,access,'preview:read',readOriginal);
+ async function readPreviewInternal(env,owner,binding,access,readOriginal=true,readContext) {
+  const c=await gate(env,owner,binding,access,'preview:read',readOriginal,readContext);
   if(!readOriginal){
    exact(c.p,['session_id','owner_ref','revision','processing','internal_review','crop_resize','expires_at']);
    if(c.p.session_id!==binding.session_id||c.p.owner_ref!==owner||!Number.isSafeInteger(c.p.expires_at)||c.p.expires_at<=epoch())fail('image_authority_expired',403);
@@ -74,7 +74,7 @@ export function createHostedPreview(h) {
   const png=new Uint8Array(row.png);if(png.length<1||png.length>131072||png.length!==record.byte_length||await hashBytes(png)!==record.content_sha256)fail('preview_blob_mismatch');
   const audit=await first(c.db,'SELECT record FROM demo_image_audit WHERE preview_id=?',record.preview_id);
   if(!audit||audit.record!==canonical({preview_id:record.preview_id,assessment_id:a.assessment_id,owner_ref:owner,action:'synthetic_preview_created',authority_revision:c.p.revision}))fail('preview_audit_mismatch');
-  const fresh=await gate(env,owner,binding,access,'preview:read',readOriginal);same(c,fresh);const after=await validateAssessment(fresh);if(after.record!==a.record)fail('stale_image_assessment');
+  const fresh=await gate(env,owner,binding,access,'preview:read',readOriginal,readContext);same(c,fresh);const after=await validateAssessment(fresh);if(after.record!==a.record)fail('stale_image_assessment');
   await c.recheckAccess();
   // Final permission query follows the last awaited access/assessment check.
   const final=await first(c.db,'SELECT * FROM demo_image_permissions WHERE session_id=? AND owner_ref=?',binding.session_id,owner);
@@ -123,5 +123,5 @@ export function createHostedPreview(h) {
   }catch{const recovered=await replay();if(recovered)return recovered;await gate(env,owner,input.binding);fail('preview_outcome_unconfirmed_retry_same_operation',503);}
   const persisted=await readPreview(env,owner,input.binding);return {...persisted.record,idempotent:false};
  }
- return {processPreview,readPreview,readPreviewEvidence:(env,owner,binding,access)=>readPreviewInternal(env,owner,binding,access,false)};
+ return {processPreview,readPreview,readPreviewEvidence:(env,owner,binding,access,readContext)=>readPreviewInternal(env,owner,binding,access,false,readContext)};
 }

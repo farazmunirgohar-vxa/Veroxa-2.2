@@ -8,7 +8,7 @@ const initial=()=>({schema_version:'veroxa.synthetic-media-comparison/v1',synthe
  status:'AVAILABLE',label:'Bundled synthetic sample',original:{evidence_id:'6'.repeat(64),content_sha256:'7'.repeat(64),storage_version:'version.1',media_type:'image/png',byte_length:200,width:240,height:120},
  preview:{evidence_id:'8'.repeat(64),content_sha256:'9'.repeat(64),source_sha256:'7'.repeat(64),assessment_id:'b'.repeat(64),rules_sha256:'c'.repeat(64),media_type:'image/png',byte_length:100,width:128,height:64},
  byte_verification:'NOT_PERFORMED',business_truth:'UNCONFIRMED',legal_rights:'UNDETERMINED',content_review:'NOT_PERFORMED',ready:'NOT_CREATED',publication_approval:'NOT_GRANTED'});
-function harness(value=initial(),unavailable='denied',{observer=true}={}){
+function harness(value=initial(),unavailable='denied',{observer=true,reader=OWNER}={}){
  class Element{
   constructor(tag='div'){this.tag=tag;this.children=[];this.textContent='';this.disabled=false;this.parent=null;this.attrs={};this.complete=false;this.naturalWidth=0;this.naturalHeight=0;}
   get isConnected(){return this.root===true||Boolean(this.parent?.isConnected);}
@@ -27,7 +27,7 @@ function harness(value=initial(),unavailable='denied',{observer=true}={}){
   sessionStorage:new Proxy({},{get(){throw Error('No storage');}}),localStorage:new Proxy({},{get(){throw Error('No storage');}}),
   fetch:async(path,options)=>{calls.push({path,options});const r=await transport.run(path,options);return {ok:r.status>=200&&r.status<300,status:r.status,
    json:async()=>{const data=r.json?await r.json():r.value;return vm.runInContext('JSON.parse('+JSON.stringify(JSON.stringify(data))+')',context);}};}});
- const html=renderMediaComparisonPage(OWNER,ID,'test-nonce',value,unavailable);
+ const html=renderMediaComparisonPage(reader,ID,'test-nonce',value,unavailable);
  vm.runInContext(html.match(/<script nonce="test-nonce">([\s\S]+)<\/script>/)[1],context);
  const image=kind=>elements[kind==='original'?'compareOriginal':'comparePreview'].children[0];
  const load=kind=>{const img=image(kind);img.complete=true;img.naturalWidth=100;img.naturalHeight=80;img.onload();};
@@ -145,4 +145,51 @@ test('renderer rejects malformed bootstrap or nonce',()=>{
  assert.throws(()=>renderMediaComparisonPage(OWNER,ID,'"><script>'));
  assert.throws(()=>renderMediaComparisonPage('bad',ID,'nonce'));
  assert.throws(()=>renderMediaComparisonPage(OWNER,ID,'nonce',{status:'AVAILABLE'}));
+});
+
+const TEAM='d'.repeat(64);
+function assigned(){const comparison=initial();return {schema_version:'veroxa.synthetic-team-media-comparison/v1',synthetic:true,team_ref:TEAM,
+ assignment:{schema_version:'veroxa.synthetic-team-media-assignment/v1',kind:'synthetic_team_media_reader',tenant_id:'synthetic.restaurant',
+  reader_ref_sha256:TEAM,source_owner_ref_sha256:OWNER,binding:comparison.binding,original_ref_sha256:comparison.original.evidence_id,
+  preview_id:comparison.preview.evidence_id,assignment_version:1,action:'media-comparison:read',assignment_ref_sha256:'e'.repeat(64)},comparison};}
+const teamHarness=(value=assigned(),options={})=>harness(value,'denied',{reader:TEAM,...options});
+for(const order of [['original','preview'],['preview','original']])test('Team page retains distinct identity and both-image order '+order.join('/'),async()=>{
+ const v=assigned(),h=teamHarness(v);assert.match(h.html,/Explicitly assigned synthetic Team reader/);assert.match(h.html,/does not associate media with an Owner request/);
+ for(const k of order)assert.equal(h.image(k).getAttribute('src'),'/api/media-'+k+'?session='+ID+'&evidence='+v.comparison[k].evidence_id);
+ h.load(order[0]);assert.equal(state(h),'Loading both images');h.load(order[1]);assert.equal(state(h),'Both images loaded');
+ await refresh(h);assert.equal(state(h),'Loading both images');assert.equal(h.calls.length,1);
+});
+for(const mode of ['assignment_id','assignment_version','reader','source_owner','original','preview','grant_extra','legacy'])test('Team page rejects changed '+mode,async()=>{
+ const h=teamHarness();let v=assigned();
+ if(mode==='assignment_id')v.assignment.assignment_ref_sha256='f'.repeat(64);
+ if(mode==='assignment_version')v.assignment.assignment_version=2;
+ if(mode==='reader')v.assignment.reader_ref_sha256=OWNER;if(mode==='source_owner')v.assignment.source_owner_ref_sha256=TEAM;
+ if(mode==='original')v.comparison.original.evidence_id='f'.repeat(64);if(mode==='preview')v.comparison.preview.evidence_id='f'.repeat(64);
+ if(mode==='grant_extra')v.assignment.role='team';if(mode==='legacy')v=initial();
+ h.transport.run=async()=>({status:200,value:v});await refresh(h);empty(h);assert.equal(state(h),'Comparison unavailable');
+});
+test('Team null preview assignment cannot silently acquire a first preview',async()=>{
+ const value=assigned();value.assignment.preview_id=null;value.comparison.preview=null;value.comparison.status='NO_PREVIEW';
+ const h=teamHarness(value);h.transport.run=async()=>({status:200,value:assigned()});await refresh(h);empty(h);assert.equal(state(h),'Comparison unavailable');
+});
+for(const mode of ['error','source_changed','detached','replaced','ancestor_detached'])test('Team image '+mode+' clears both images',()=>{
+ const h=teamHarness();const img=h.image('original');
+ if(mode==='error')img.onerror();else{
+  if(mode==='source_changed')img.setAttribute('src','/wrong');if(mode==='detached')h.elements.compareOriginal.replaceChildren();
+  if(mode==='replaced')h.elements.compareOriginal.replaceChildren(new h.Element('img'));if(mode==='ancestor_detached')h.elements.compareOriginal.parent=null;
+  h.mutate();
+ }
+ empty(h);assert.equal(state(h),'Comparison unavailable');
+});
+test('Team page with absent observer, lost access and pagehide fails closed',async()=>{
+ const unavailable=teamHarness(assigned(),{observer:false});empty(unavailable);assert.equal(unavailable.elements.refreshComparison.disabled,true);
+ const denied=teamHarness();denied.transport.run=async()=>({status:403});await refresh(denied);empty(denied);assert.equal(state(denied),'Access unavailable');
+ assert.equal(denied.elements.refreshComparison.disabled,true);
+ const h=teamHarness();let finish;h.transport.run=()=>new Promise(resolve=>{finish=resolve;});const pending=refresh(h);h.events.pagehide();
+ finish({status:200,value:assigned()});await pending;empty(h);assert.equal(state(h),'Page inactive');h.events.pageshow({persisted:true});assert.equal(h.reloads(),1);
+});
+test('Team labels remain inert text inside the assigned view',()=>{
+ const v=assigned();v.comparison.label='</script><img src=x onerror="globalThis.executed=true">';const h=teamHarness(v);
+ assert.ok(text(h.elements.comparisonEvidence).includes(v.comparison.label));assert.equal(vm.runInContext('globalThis.executed',h.context),undefined);
+ assert.equal((h.html.match(/<script nonce=/g)||[]).length,1);assert.equal((h.html.match(/<\/script>/g)||[]).length,1);
 });
