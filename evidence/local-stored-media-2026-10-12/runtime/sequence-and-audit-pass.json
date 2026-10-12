@@ -1,0 +1,25 @@
+{
+  "at": "2026-10-12T00:13:06.183Z",
+  "provisional_stage_result": true,
+  "terminal_acceptance": "Requires clean process-lifetime.json, exit0, clean launcher and independent review; any fatal evidence overrides this file.",
+  "ordinary_http_requests": 7,
+  "application_starts": 2,
+  "test_entry_compilations": 1,
+  "official_builds": 0,
+  "copied_state_audits": 2,
+  "audit_results_each": 16,
+  "all_application_rows_and_trigger_definitions_unchanged": true,
+  "returned_original_equals_uploaded_sample": true,
+  "returned_preview_equals_persisted_png": true,
+  "foreign_key_check": "empty",
+  "quick_check": "ok",
+  "integrity_check": "UNVERIFIED",
+  "uncovered_integrity_checks": [
+    "UNIQUE constraint integrity",
+    "index-content versus table-content consistency"
+  ],
+  "scope": "Worker-layer synthetic local stored-media comparison only",
+  "browser_script_executed": false,
+  "transport_release_gate": "UNRESOLVED",
+  "external_owned_process_group_teardown": "must be verified separately before independent acceptance"
+}

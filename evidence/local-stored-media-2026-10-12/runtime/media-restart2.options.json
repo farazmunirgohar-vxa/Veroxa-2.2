@@ -1,0 +1,32 @@
+{
+  "config": "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/media-local.wrangler.json",
+  "entrypoint": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-XiFyp0/media-local-entry.js",
+  "envFiles": [],
+  "sendMetrics": false,
+  "build": {
+    "bundle": false,
+    "processEntrypoint": false,
+    "moduleRoot": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-XiFyp0",
+    "additionalModules": [],
+    "findAdditionalModules": false
+  },
+  "dev": {
+    "remote": false,
+    "inspector": false,
+    "persist": "<WORKSPACE>/stored-media-local-proof-20261011-bf958fd/state",
+    "server": {
+      "hostname": "127.0.0.1",
+      "port": 8792,
+      "secure": false
+    },
+    "auth": "throws without accessing credentials",
+    "liveReload": false,
+    "testScheduled": false,
+    "enableContainers": false,
+    "generateTypes": false,
+    "tunnel": {
+      "enabled": false
+    },
+    "logLevel": "info"
+  }
+}

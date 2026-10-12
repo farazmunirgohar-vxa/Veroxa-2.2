@@ -1,0 +1,65 @@
+{
+  "status": "PASS_SYNTAX_ONLY",
+  "checks": [
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--check",
+        "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/media-fixture-constants.mjs"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "sha256": "8d37fa1c779a6ccb9c3a3f230c748f2cc309d9cb9a797df06fbed08a337b67ce"
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--check",
+        "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/media-local-entry.mjs"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "sha256": "93c7c9fd0ecbeb648b78c11656b3b0319dc93936f6f81e4a2d84546246160c57"
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--check",
+        "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/proposed-client.mjs"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "sha256": "287928530d5b55ae76968c3a2f282707e7b84d93eed8296e1e084384b43106e4"
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--check",
+        "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/proposed-runtime.mjs"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "sha256": "6f682786dd035500846151b8508c4b5f1bfa170edbf3a6405e7d024715a35436"
+    },
+    {
+      "check": "ast.parse without import or execution",
+      "path": "proposed-launch.py",
+      "sha256": "37e823e31da6f471b7dffe299d059dae0772e1ade84337f77a2954c878cf9dc0",
+      "pass": true
+    },
+    {
+      "check": "ast.parse without import or execution",
+      "path": "isolated-launch-guard-tests.py",
+      "sha256": "74318c6a4a101a6bcb9831e805d202e46964ed8cb47d74ebfe1547ec8942f174",
+      "pass": true
+    }
+  ],
+  "NODE_OPTIONS_pre_start_presence_guard_passed": true,
+  "environment_values_inspected": false,
+  "environment_or_routing_changes": 0,
+  "application_or_driver_imports": 0
+}

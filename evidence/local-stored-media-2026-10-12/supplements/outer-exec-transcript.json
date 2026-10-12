@@ -1,0 +1,33 @@
+{
+  "schema": "veroxa.supplementary-existing-tool-transcript/v1",
+  "kind": "EXTRACT_FROM_EXISTING_CONVERSATION_TOOL_TRANSCRIPT",
+  "created_after_evidence_freeze": true,
+  "not_an_original_runtime_log": true,
+  "not_a_regenerated_tool_result": true,
+  "source": "The executor's existing conversation contains this exact tools.write_stdin call and terminal return inside a functions.exec cell. This record copies that available transcript; no new polling or execution was performed.",
+  "dispatch": "stored-media-local-proof-20261011-bf958fd",
+  "runtime_session_id": 55624,
+  "tool_call": {
+    "outer_tool": "functions.exec",
+    "nested_tool": "tools.write_stdin",
+    "arguments": {
+      "session_id": 55624,
+      "chars": "",
+      "yield_time_ms": 1000,
+      "max_output_tokens": 1600
+    },
+    "exact_call_statement": "text(await tools.write_stdin({session_id:55624,chars:\"\",\"yield_time_ms\":1000,\"max_output_tokens\":1600}));"
+  },
+  "terminal_result_verbatim": "{\"chunk_id\":\"b2c7bb\",\"wall_time_seconds\":2.699197255,\"exit_code\":0,\"original_token_count\":0,\"output\":\"\"}",
+  "terminal_result": {
+    "chunk_id": "b2c7bb",
+    "wall_time_seconds": 2.699197255,
+    "exit_code": 0,
+    "original_token_count": 0,
+    "output": ""
+  },
+  "result_context": "This was the first nested tool result in that functions.exec call. The second nested call read retained stdout/stderr/fatal and launcher result files. The terminal write_stdin return omitted session_id, as visible above; its session identity is provided by the exact call arguments.",
+  "frozen_evidence_manifest_sha256": "17178343726c6942d272b312c775eecd8743b7681f8e00fd178fc7b0a4d48481",
+  "frozen_evidence_changed": false,
+  "new_runtime_poll_or_invocation": false
+}

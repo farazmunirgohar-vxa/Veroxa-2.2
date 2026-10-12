@@ -1,0 +1,16 @@
+{
+  "path": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-XiFyp0/media-local-entry.js",
+  "type": "esm",
+  "modules": [],
+  "runtime_source_sha256": "6c2c8b033a4a795d61c6f4d904cda7ba4d3f2454871a9a98c2c9cf3b54dd35e5",
+  "files": [
+    {
+      "name": "media-local-entry.js",
+      "sha256": "abca44d3af4c4d413b9ab87d68cddf054c8f71d1378f48991d22563a590fae99"
+    },
+    {
+      "name": "media-local-entry.js.map",
+      "sha256": "cbe9647546cb35a97db1cac96181576f7145de708f538fd88d74e7df7319618b"
+    }
+  ]
+}

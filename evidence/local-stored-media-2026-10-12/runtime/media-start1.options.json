@@ -1,0 +1,28 @@
+{
+  "config": "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/media-local.wrangler.json",
+  "entrypoint": "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/media-local-entry.mjs",
+  "envFiles": [],
+  "sendMetrics": false,
+  "build": {
+    "bundle": true
+  },
+  "dev": {
+    "remote": false,
+    "inspector": false,
+    "persist": "<WORKSPACE>/stored-media-local-proof-20261011-bf958fd/state",
+    "server": {
+      "hostname": "127.0.0.1",
+      "port": 8792,
+      "secure": false
+    },
+    "auth": "throws without accessing credentials",
+    "liveReload": false,
+    "testScheduled": false,
+    "enableContainers": false,
+    "generateTypes": false,
+    "tunnel": {
+      "enabled": false
+    },
+    "logLevel": "info"
+  }
+}

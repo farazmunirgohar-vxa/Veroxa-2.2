@@ -1,0 +1,70 @@
+{
+  "status": "PASS_PURE_MOCKED_NO_SPAWN_REGRESSIONS",
+  "passed": 8,
+  "failed": 0,
+  "launcher_sha256": "37e823e31da6f471b7dffe299d059dae0772e1ade84337f77a2954c878cf9dc0",
+  "driver_sha256": "6f682786dd035500846151b8508c4b5f1bfa170edbf3a6405e7d024715a35436",
+  "guard_fragment_sha256": "faae8d39eaa5a9882e31722d3d0dcfecdcd9991e7070fa4fa23cf8b685228fe9",
+  "application_driver_launcher_imports": 0,
+  "actual_spawns": 0,
+  "environment_values_read": false,
+  "environment_mutations": 0,
+  "cases": [
+    {
+      "name": "absent options reaches only mocked Popen",
+      "pass": true,
+      "mock_Popen_calls": 1,
+      "actual_spawns": 0,
+      "environment_value_reads": 0,
+      "environment_mutations": 0
+    },
+    {
+      "name": "present options prevents all mocked spawning",
+      "pass": true,
+      "mock_Popen_calls": 0,
+      "actual_spawns": 0,
+      "environment_value_reads": 0,
+      "environment_mutations": 0
+    },
+    {
+      "name": "platform routing name is preserved",
+      "pass": true,
+      "mock_Popen_calls": 1,
+      "actual_spawns": 0,
+      "environment_value_reads": 0,
+      "environment_mutations": 0
+    },
+    {
+      "name": "preload name blocks with routing present",
+      "pass": true,
+      "mock_Popen_calls": 0,
+      "actual_spawns": 0,
+      "environment_value_reads": 0,
+      "environment_mutations": 0
+    },
+    {
+      "name": "unrelated name does not grant or block startup",
+      "pass": true,
+      "mock_Popen_calls": 1,
+      "actual_spawns": 0,
+      "environment_value_reads": 0,
+      "environment_mutations": 0
+    },
+    {
+      "name": "preload name blocks before any credential-bearing value is read",
+      "pass": true,
+      "mock_Popen_calls": 0,
+      "actual_spawns": 0,
+      "environment_value_reads": 0,
+      "environment_mutations": 0
+    },
+    {
+      "name": "driver change is exact proposal path plus removal of routing-name rejection only",
+      "pass": true
+    },
+    {
+      "name": "actual guard AST is presence-only and precedes the sole Popen",
+      "pass": true
+    }
+  ]
+}
