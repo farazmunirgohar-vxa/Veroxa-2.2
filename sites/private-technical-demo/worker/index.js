@@ -1,4 +1,5 @@
 import {createMediaComparison} from './media-comparison.mjs';
+import {createTeamMediaReadAccess as teamMediaReadAccessFactory} from './team-media-access.mjs';
 import {createMediaComparisonSurface} from './media-comparison-surface.mjs';
 import {createOwnerRequestService, createTeamRequestReadService} from './owner-requests.mjs';
 import {createTeamRequestSurface} from './team-request-surface.mjs';
@@ -1023,11 +1024,11 @@ async function current(env,owner,binding,access,action) {
  return currentWithReadAdmission(env,owner,binding,access,action);
 }
 // Preview-only admission is an internal dependency; public current() cannot supply it.
-async function currentWithReadAdmission(env,owner,binding,access=syntheticMediaReadAccess,action='technical-review:read',admitOriginalRead,readOriginal=true) {
+async function currentWithReadAdmission(env,owner,binding,access=syntheticMediaReadAccess,action='technical-review:read',admitOriginalRead,readOriginal=true,readContext) {
  binding=Tenant.freeze(snapshot(binding));sourceBound(binding); const db=database(env);
  // The optional adapter is a server-side dependency, never parsed from an HTTP request.
  if(!access || typeof access.authorize!=='function')fail('media_read_denied',403);
- const context={env,owner};
+ const context=readContext??{env,owner};
  const row=await first(db,"SELECT * FROM demo_sessions WHERE session_id=? AND owner_ref=? AND state='ACCEPTED'",binding.session_id,owner);
  if(!row || row.binding!==canonical(binding)) fail('review_unavailable',404);
  const grant=await access.authorize(context,binding,action);
@@ -1127,6 +1128,26 @@ async function decide(env,owner,raw) {
 }
 
 const {processPreview,readPreview,readPreviewEvidence}=createHostedPreview({current:currentWithReadAdmission,hashBytes,canonical,digest,exact,sourceBound,fail,fixture,boundedBytes,checkSigned,signedRecord,snapshot});
+
+// A distinct private brand prevents assignment adapters entering the legacy Owner service.
+const teamComparisonAdapters=new WeakSet();
+export function createTeamMediaReadAccess(resolvers={}) {
+ let captured={};
+ try{const {resolvePrincipal,resolveAssignment,resolveObject,now}=resolvers;
+  captured=Object.freeze({resolvePrincipal,resolveAssignment,resolveObject,now});
+ }catch{/* Throwing construction is deny-only, before storage binding access. */}
+ const access=teamMediaReadAccessFactory({...Tenant,canonical,hashBytes,fail},captured);
+ if([captured.resolvePrincipal,captured.resolveAssignment,captured.resolveObject,captured.now].every(fn=>typeof fn==='function'))
+  teamComparisonAdapters.add(access);
+ return access;
+}
+export function createTeamMediaComparisonService({mediaReadAccess,environment}={}) {
+ const access=teamComparisonAdapters.has(mediaReadAccess)?mediaReadAccess:null;
+ return createMediaComparison({storedCurrent:(env,owner,binding,adapter,context)=>
+  currentWithReadAdmission(env,owner,binding,adapter,'preview:read',undefined,false,context),
+  readPreviewEvidence,database,first,hashBytes,canonical,fixture,boundedBytes,sourceBound,fail,
+  resolveReadScope:(reader,id)=>access.resolve({reader_ref_sha256:reader},id)},access,environment);
+}
 
 // The metadata-only dependency stays private; public current() always verifies bytes.
 export function createStoredMediaComparisonService({mediaReadAccess,environment} = {}) {
