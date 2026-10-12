@@ -1,0 +1,87 @@
+{
+  "original": "<WORKSPACE>/stored-media-local-proof-20261011-bf958fd/state",
+  "audit_target": "<WORKSPACE>/stored-media-local-proof-20261011-bf958fd/after-state-byte-copy",
+  "all_file_bytes_identical_before_open": true,
+  "files": [
+    {
+      "path": "v3/cache/miniflare-CacheObject/metadata.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "path": "v3/cache/miniflare-CacheObject/metadata.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "3c6ca0f6dd64f128e7453de96ffcbcc7340c96b5db49fe3175f0bedc98da2acb"
+    },
+    {
+      "path": "v3/cache/miniflare-CacheObject/metadata.sqlite-wal",
+      "bytes": 8272,
+      "sha256": "030037aa4ade7f57d2dea206bd3f767a6166d38fb3ac3a5a542dc4a8a83f6c2e"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "e59fc08f4de17ba2c398d998a2fcdecdc1f4e539bb474fd14634535248b7c5b6"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-wal",
+      "bytes": 1825192,
+      "sha256": "2a8920ab2405563ae1ecfb4383e196974674721c967280eae61e7eff2bdb7dae"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/metadata.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/metadata.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "2d0e6f6bc80f1907f547c1f2603a29c735e6050a0f60b6fab0a8c142c2f50685"
+    },
+    {
+      "path": "v3/d1/miniflare-D1DatabaseObject/metadata.sqlite-wal",
+      "bytes": 8272,
+      "sha256": "6b2b5920363f3a869972ee28b5da6410fbc6401076a8910c5c854f34f04cc41b"
+    },
+    {
+      "path": "v3/r2/miniflare-R2BucketObject/938b2e19a1b7116362dc6e335bd9f353b1f2387997ca147ba51d1d7a0eee5d42.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "path": "v3/r2/miniflare-R2BucketObject/938b2e19a1b7116362dc6e335bd9f353b1f2387997ca147ba51d1d7a0eee5d42.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "b45bfef868dc95f7658f3076ea56cf1d0bbaea3afcc9ac0a9c5911c0675c6293"
+    },
+    {
+      "path": "v3/r2/miniflare-R2BucketObject/938b2e19a1b7116362dc6e335bd9f353b1f2387997ca147ba51d1d7a0eee5d42.sqlite-wal",
+      "bytes": 37112,
+      "sha256": "3b7bebed052ae711c00c2eb56f156766260b44bef015f5e1ae0c81b4f28127c2"
+    },
+    {
+      "path": "v3/r2/miniflare-R2BucketObject/metadata.sqlite",
+      "bytes": 4096,
+      "sha256": "4c34b48e33536be849e9810707c97ff2b5625bb5cbf1637dbe384cfffdda3b9d"
+    },
+    {
+      "path": "v3/r2/miniflare-R2BucketObject/metadata.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "009ab8974cf2ff2fd6ec4deebc6d84665a2949addcc732a6fab7b6b98b32c567"
+    },
+    {
+      "path": "v3/r2/miniflare-R2BucketObject/metadata.sqlite-wal",
+      "bytes": 8272,
+      "sha256": "d97c1390c6bdfa659568263fd0d606549c2f0be6b559ece1b73a0f95c3ac6c08"
+    },
+    {
+      "path": "v3/r2/veroxa-stored-media-local-fixture/blobs/0b81f7c1e2cbb53dc2b140b684622d48d19a36bb447cb380041ebdc627736ac3000001a12d749c50",
+      "bytes": 8876,
+      "sha256": "76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d"
+    }
+  ]
+}

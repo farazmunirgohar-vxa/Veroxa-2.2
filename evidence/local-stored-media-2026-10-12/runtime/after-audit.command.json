@@ -1,0 +1,20 @@
+{
+  "executable": "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+  "args": [
+    "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/node_modules/wrangler/wrangler-dist/cli.js",
+    "d1",
+    "execute",
+    "DB",
+    "--config",
+    "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/media-local.wrangler.json",
+    "--local",
+    "--persist-to",
+    "<WORKSPACE>/stored-media-local-proof-20261011-bf958fd/after-state-byte-copy",
+    "--file",
+    "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/state-audit.sql",
+    "--json"
+  ],
+  "cwd": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo",
+  "pid": 355,
+  "deadline_ms": 30000
+}

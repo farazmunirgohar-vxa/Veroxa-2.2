@@ -1,0 +1,325 @@
+[
+  {
+    "results": [],
+    "success": true,
+    "meta": {
+      "duration": 1
+    }
+  },
+  {
+    "results": [],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "owner_ref": "69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec",
+        "assessment_id": "2a37bbde0eb9647bf88e2ef794897fd6e96b1648f15ebf0c345301a14fc83896",
+        "record": "{\"assessment_id\":\"2a37bbde0eb9647bf88e2ef794897fd6e96b1648f15ebf0c345301a14fc83896\",\"authority_revision\":1,\"content_review\":\"NOT_PERFORMED\",\"event_id\":\"1d3de01c1c8baf3dbb6db88d551fbffdd5367f43b9735e283a776a27b08dbc5a\",\"fixture_id\":\"jpeg8-landscape\",\"format_validation\":\"DECODED_SYNTHETIC_IMAGE\",\"height\":96,\"job_id\":\"df10d476e328c10a9315e54d9d68916d00cc4181a42ecf42659de205cb7ab35e\",\"original_ref_sha256\":\"0f60166ab3e417b930d6853ef95c0cee3b592611e19297915758dbb142d91ff5\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"review_id\":\"dfe7fdf9c9cb6d8947440df5fcdf5babb731be5dd467e9d5e766790d7a77f0f4\",\"rules_sha256\":\"ca1f580f685dd9e041de066114d811e6a816872ffd35c3d37452cf47d928824a\",\"schema_version\":\"product.processing/hosted-synthetic-assessment/v1\",\"session_id\":\"session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"source_sha256\":\"76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d\",\"storage_version\":\"d686debdb3eee55903bfc4a28cc9fcdd\",\"tenant_id\":\"synthetic.restaurant\",\"verification_result_id\":\"14d8f81894d0bb08109dbaefc871f82dcafe376bba93c83f679184310d668cdb\",\"verified_ref_sha256\":\"a2e2e437da9c6eba7e9ef2824ece28d5f059fcb03977451138ec72d88138633e\",\"width\":192}"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "preview_id": "57e931960cdea25840549d5aee155590db25ea9a1a69f2055cb7263373abb37d",
+        "record": "{\"action\":\"synthetic_preview_created\",\"assessment_id\":\"2a37bbde0eb9647bf88e2ef794897fd6e96b1648f15ebf0c345301a14fc83896\",\"authority_revision\":1,\"owner_ref\":\"69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec\",\"preview_id\":\"57e931960cdea25840549d5aee155590db25ea9a1a69f2055cb7263373abb37d\"}"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "owner_ref": "69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec",
+        "revision": 1,
+        "processing": 1,
+        "internal_review": 1,
+        "crop_resize": 1,
+        "expires_at": 1791767579
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "owner_ref": "69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec",
+        "preview_id": "57e931960cdea25840549d5aee155590db25ea9a1a69f2055cb7263373abb37d",
+        "record": "{\"ai_enhancement\":\"NOT_PERFORMED\",\"assessment_id\":\"2a37bbde0eb9647bf88e2ef794897fd6e96b1648f15ebf0c345301a14fc83896\",\"authority_revision\":1,\"byte_length\":2746,\"content_review\":\"NOT_PERFORMED\",\"content_sha256\":\"c49df26f892913c6282aacbbceb8e06a49bfa219682f6e750af9581984f97bd1\",\"event_id\":\"1d3de01c1c8baf3dbb6db88d551fbffdd5367f43b9735e283a776a27b08dbc5a\",\"height\":64,\"job_id\":\"df10d476e328c10a9315e54d9d68916d00cc4181a42ecf42659de205cb7ab35e\",\"media_type\":\"image/png\",\"preview_id\":\"57e931960cdea25840549d5aee155590db25ea9a1a69f2055cb7263373abb37d\",\"publication_approval\":\"NOT_GRANTED\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"review_id\":\"dfe7fdf9c9cb6d8947440df5fcdf5babb731be5dd467e9d5e766790d7a77f0f4\",\"rules_sha256\":\"ca1f580f685dd9e041de066114d811e6a816872ffd35c3d37452cf47d928824a\",\"schema_version\":\"product.media/hosted-synthetic-preview/v1\",\"session_id\":\"session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"source_sha256\":\"76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d\",\"storage_version\":\"d686debdb3eee55903bfc4a28cc9fcdd\",\"tenant_id\":\"synthetic.restaurant\",\"verification_result_id\":\"14d8f81894d0bb08109dbaefc871f82dcafe376bba93c83f679184310d668cdb\",\"version\":1,\"width\":128}",
+        "png_hex": "89504E470D0A1A0A0000000D4948445200000080000000400806000000D2D67F7F00000A8149444154785EED9A59561CE712846B2396E8EA6AE4555C869E0706612190644BD6B2E441BE20612CA0A7EA81411BBA404F480BC81B917FCBC77ECE877CA907CE11F447C4395964FEF1A72A2A8C8F243FE8C8CAF854729767925CBE93A47F21F9615D92615556D36D490675C98D5B423637EC0576D851766570A0EC6A7F4FD9387DA32C35C95253596892554DB0D424EBEDFF7578240F6957A6A3BFF07526F3F13B5980BD1F376402763ED891F9B0A1DF939D0FFACA4EA04FF67678A89FCDD25D6527FD37FA3D35037BA62C35C95253596892F5F68F58A878F487E446E7120F2F25D7C6C3B8792E497A2885FE6B14B728B9C13329743F840775F98BB2C9E8A3B2FAA0C026283ED9E4A6A12C35C952932C35C952932C35C97AFB2FFA28E4E8BD166A3118CBB4DD95C9CD018A7628D3FE4F32196DE2DFCF64DE3E527636FE353CA8E14765F541819DA52D65E79F1BCA52932C35C952932C3595A526586FFF88DDB432FE84E21C49D269A37B3665A5FB74595074091F52FB4256AFC89DEA43209BBFD95276B5BFAB6C8CEE229BF4C74B169A60A949969A6455935D0B4DB2DEFE93D1C9B2F8C7285C1B45DA94BBDED35024B0939BA64C3BE7F27079AAEC7CD05576869F939D0F027B3F7CAEECA23F52561F12586A92A526596A92A526596FFF882352BB04858AAF313AFB3BE8929728D40646E7AEC45D749B3E287429D802C64F785025653976C9B2F864E3F199B2D4244B4DB2D424AB9ACB0745D6DBFF5BE72D3A1732BD6AA198DBB2485FA0481B7297EEC8AC7BA19FDF8F7E57F661F449597E4E966397FFBEBFC61806CBF14C96BF43969AFC9C9A64A94956BB7D39F63DFD239EA31CA5ECA604674381A37754D5F19874FFC4B8FD24B9AB5F6525EDEB991B5FFD10D8DE4FCAE63852970525BB323A52969A64A9A92C349585A6B2D404EBEDCF7354C7EE651163715BA6E9738C4E9C93377599773ECA0293647AF50B4627BA09ECE47A4FD959F74765A783D781ED0D959D8DFEABAC6A928526596A92A526596A92F5F68F341CE17CE488649784422178758EE5FBE148BBE9BB149D3766275EC8778392B24FC6DB8145E0221BC62ECE5D149F2C35C952932C35C952932C35F5A13AFBCF7BE7E888E76144F67196A25077E916BAEC58BEA4A94CC6EFE5AE1F3A8FECEDA8A4EC0334B5A8E830B23AA2C1CED29EB2D4244B4DB2D4244B4DB2D424EBED1F5943947788B3FA5B43947788B3FA47BC168542D5714DDAC1B8FC183A0F85E217CFD142279547C3F2F20AF5B3B2B9EB9AB27A2D03C7E2EA998BB14B969A64A949969AFF62A1A923DAD97F36AEA3A0AF43381AECCAA27BA25DC242CD78251BFE258B764FBB89AC1695E1EC734D597611D9F9B0ADECFDD5D3C042932C35C9AAA6B2EF020B4DB2DEFE913544798738ABBF3544798738AB7FA44B168C085E8B0A294628C2D1239C0F1C91EC12162AEEBCD07354597413D9FC3596326075C90236FFB9A92C03979EB9D0244B4DB2D4244B4DB2D424EBED3F1D71043F93491BC549515484A3DB1E8A842BD743A71FAE65DD03F972B9A3ECDD7525B0D7085B6075C9C2EBD9673C285ECBA049969A64A949969A64A949969A64BDFD236B88F20E71567F6B88F20E7156FF6C15ECBC8AF5F68FAC21CA3BC459FDAD21CA3BC459FDB355B0F32AD6DB1F13C016A2BC439CD5DF1AA2BC439CD53F5B053BAF62BDFD236B88F20E71567F6B88F20E7156FF6C15CC4239AE62BDFD236B88F20E71567F6B88F20E7156FF6C15ECBC8AF5F68FAC21CA3BC459FDAD21CA3BC459FDB355B0F32AD6DB3F7B29D418A2BC439CD53F5B053BAF62BDFDB397428D21CA3BC459FDB35530A689E72AD6DB3F7B29D418A2BC439CD53F5B053BAF62BDFDB397428D21CA3BC459FDB355B0F32AD6DB3F7B29D418A2BC439CD53F5B053BAF62BDFDA3D5EAB124659C8D7514BF762EF91ACEDD12C66EB5899FD764B584A2569AF8AC2564E34AAA6CAEDC55362EBF50B650C488061B1771EE82A5A6B2D0244B4DB2D4244B4DB2DEFE5F2B1FE4A1D8936915C5AF9ECBBC86EDD96657EE6AD89A5551C4223AAF84B15BDB52765E4A959D57D04960FF573E547656FA21B09B3F2B4B4DB2AA09969A64A949969A64BDFDA37CA92B71ED48E22A8A5EB992FC1A0AD73A947CE9851436D17195A2E4CBFB52583BC6CFBA92ABFFB6643176C1B2F8CAC29C6CB2858701969A645513AC6AF24141932C35C97AFB7F29F56556399259190B97F2B54CD7B05E6D62155B7E25B3E21B99948A28D6BE2CD63E283BAD229C819D5770F682BD454195C51F1FD9590BE738586A92A526596A92A526596A92F5F68F1ED7909CD979F8EBCAAF6194D68AB2B2B9A7458A2BD8AEB57025C3CF0B8D53219BAFA0E8649BD8B0815D2D2DD932421CD8A4840D1CD8A00916BF4B969A6455132C7F4ED6DB5F3B4F8B8F1085824EAB65B9DBD80B45023B696EC9E43F6D7968E09AA56C2FB05BE836B033686AF1D15D64E7C54B65A949969A6483E65ED0240B4DB2DEFED1E3EA997649B28E4E6C6CA12858AF967E4487204D4338D9684BA17C8551FA5EC816F0453657C139AA2C9239D85C13231B6C1E23872C35C952932C35C952932C35C97AFB73446A97B0F828208B342FBED26EBA2B234DAF87424DAAE852B215A4F3E5830A2C021758169FEC0C9F93A526596A92A526596A7E7B5064BDFDA3B8FA2E8CDD3A1274096763F140566B48DA2DFCAFDAFA89243516F177140EF766B071633FB01B085160F3A5B7CAE68B63657318BD6455132C35C9AA26586A92A526596F7F9EA31CA57F17B4F4526660391EE71BA7A1A0648A6960EBFBA1A09B6F95BD478E507659D069E55859D504AB9A60A949969AFA40A905D6DB3F4A8A17E88883E5D87DA585CA95B66575FD833C290F708EFE218F4B58C3D670EF06FBA85255F6490D0CD8B811588E5DB239FC0E596A92A526596A92A5A68E73682AEBECCF70C4F39123925D3243A0BAC594E039FAB58C7B36BAE97613D7AE2AC634D8DB3256B560BFD477959D207091E5D8253BD9EC2BAB672E586A92A526596A92A526596FFFC81AA2BC439CD5DF1AA2BC439CD53F2A54B0870798941BE8085CA536FE5C76DE6FFA95543EE1CCC52A96DD04568B0A36DEC2150D6CAE8C3BBB3EA89EB2B9FA3365A949969A6455F39F2C34C97AFBEBB508ECB482E508588E4876090BA50F006375B136D06E0AEC5B65270D5CD138A2F55AC6A2229C710463EC92D5070556CF5CB0D4FC170BCD30CE7DFD236B88F20E71567F6B88F20E71567F4C008C518CC818D702168AE1E8511145AA9E4861638071599478FD50BEAFE3450D2E649A95C03631A619A4B064219BB4B69465D791A526596A92A5A62E64A0A92C34759C3BFBEB420423728A6BE1B7707457E4F2E42474090A35597F290FB5E542A6091EECA271ACAC2E64C0CE5AD8C22DC35960F795A526D9A089331F9A64A949D6DB3FB28628EF1067F5B78628EF1067F5CF56C1CEAB586FFFC81AA2BC439CD5DF1AA2BC439CD53F5B053BAF62BDFD31016C21CA3BC459FDAD21CA3BC459FDB3553057A28EAB586FFFC81AA2BC439CD5DF1AA2BC439CD53F5B05A3489EAB586F7F6C026D21CA3BC459FDAD21CA3BC459FDB35530FE503C57B1DEFE7825CC16A2BC439CD5DF1AA2BC439CD53F5B053BAF62BDFDB397428D21CA3BC459FDB355B0F32AD6DB3F7B29D418A2BC439CD53F5B053BAF62BDFDB397428D21CA3BC459FDB355B0F32AD6DB3F7B29D418A2BC439CD53F5B0543D37315EBED9FBD146A0C51DE21CEEA9FAD829D57B1DEFEFF07B73611D1B3CF09A20000000049454E44AE426082",
+        "png_bytes": 2746
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "owner_ref": "69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec",
+        "operation_id": "comparison.local.preview.20261011",
+        "payload_digest": "f7afb69562735b61eef0fb84026cecd5bb481dbc0404a5d333951cf82c70c1c7",
+        "preview_id": "57e931960cdea25840549d5aee155590db25ea9a1a69f2055cb7263373abb37d"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "kind": "event",
+        "record_id": "1d3de01c1c8baf3dbb6db88d551fbffdd5367f43b9735e283a776a27b08dbc5a",
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "record": "{\"authority_ref_sha256\":\"9114f680aceaab2a02252301cf6765b80eb13ec5b054ecee50bba484e0a3f1bb\",\"authority_version\":1,\"commit_ref_sha256\":\"a2defa8a4f42594fd943c70958abab1e98ea695d7c4012829d4cdd492d58c095\",\"committed_at\":1791763979,\"correlation_id\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"event_id\":\"1d3de01c1c8baf3dbb6db88d551fbffdd5367f43b9735e283a776a27b08dbc5a\",\"event_name\":\"intake.receipt.committed\",\"event_version\":1,\"future_job_creation_readback\":\"NOT_RUN_ABSENT\",\"idempotency_key\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"logical_state\":\"CLAIMABLE\",\"payload_byte_length\":171,\"payload_bytes_base64\":\"eyJyZWNlaXB0X2lkIjoiYTI4ZGNmZDY4M2JmN2U3YmZkNjUzYTU4ZjEzODBmOTQ5ZGY0OWZlMmMzZGRmNDUyOWM2YWRjODZjNjk1NDgyNSIsInNjaGVtYV92ZXJzaW9uIjoicHJvZHVjdC5pbnRha2UvcHJvY2Vzc2luZy1pbnRlbnQvdjEiLCJ0ZW5hbnRfaWQiOiJzeW50aGV0aWMucmVzdGF1cmFudCJ9\",\"payload_encoding\":\"base64\",\"payload_schema_version\":\"product.outbox/payload/v1\",\"payload_sha256\":\"3c53adc6101f6b0b691ec5b26aa37ffab16b59161d761e9b019f499c105e5f56\",\"payload_version\":1,\"principal_kind\":\"human\",\"principal_ref_sha256\":\"69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"receipt_schema_version\":\"product.intake/receipt/v1\",\"receipt_sha256\":\"073decec1a14bb1841f586bb3901c8c686641d3abcb16f9b9f8d92ff22d7fa8c\",\"schema_version\":\"product.outbox/event/v1\",\"tenant_id\":\"synthetic.restaurant\",\"transaction_evidence_ref_sha256\":\"6a57d34ee4eb307e4cefe87ba1c3b8e1f6ed5e3e4d214c5dbb92544400941946\",\"transaction_id\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"transaction_version\":1}"
+      },
+      {
+        "kind": "intent",
+        "record_id": "a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825",
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "record": "{\"receipt\":{\"accepted_at\":1791763979,\"authority_ref_sha256\":\"9114f680aceaab2a02252301cf6765b80eb13ec5b054ecee50bba484e0a3f1bb\",\"authority_version\":1,\"intent_sha256\":\"3f9608c066db8e54dacb0b3444d0a87e32d728ecd8402dbb3453579797f66e28\",\"object_records\":[{\"byte_length\":8876,\"content_sha256\":\"76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d\",\"media_type\":\"image/jpeg\",\"object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"original_ref_sha256\":\"0f60166ab3e417b930d6853ef95c0cee3b592611e19297915758dbb142d91ff5\",\"rights_authority_ref_sha256\":\"03a4324f57b71981b687a5dfa01d18937108fdc5e8df74a07bb0bd4bc0adce49\",\"rights_ledger_revision\":1,\"slot\":1,\"storage_locator_sha256\":\"8f697c780ef138a6519de94b2068826f5402f32faea045f8fe1ec246c464c362\",\"storage_object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"storage_provider_id\":\"sites.r2\",\"storage_version\":\"version.640ea5298d8b7b4b2c6984a90cbb6ab4df95c6be8cf1cd62\",\"verification_ref_sha256\":\"a2e2e437da9c6eba7e9ef2824ece28d5f059fcb03977451138ec72d88138633e\"}],\"principal_kind\":\"human\",\"principal_ref_sha256\":\"69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec\",\"purpose\":\"media.upload\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"schema_version\":\"product.intake/receipt/v1\",\"session_id\":\"session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"session_version\":1,\"tenant_id\":\"synthetic.restaurant\"},\"request\":{\"correlation_id\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"event_name\":\"intake.receipt.committed\",\"event_version\":1,\"idempotency_key\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"payload\":{\"byte_length\":171,\"bytes_base64\":\"eyJyZWNlaXB0X2lkIjoiYTI4ZGNmZDY4M2JmN2U3YmZkNjUzYTU4ZjEzODBmOTQ5ZGY0OWZlMmMzZGRmNDUyOWM2YWRjODZjNjk1NDgyNSIsInNjaGVtYV92ZXJzaW9uIjoicHJvZHVjdC5pbnRha2UvcHJvY2Vzc2luZy1pbnRlbnQvdjEiLCJ0ZW5hbnRfaWQiOiJzeW50aGV0aWMucmVzdGF1cmFudCJ9\",\"encoding\":\"base64\",\"schema_version\":\"product.outbox/payload/v1\",\"sha256\":\"3c53adc6101f6b0b691ec5b26aa37ffab16b59161d761e9b019f499c105e5f56\",\"version\":1},\"receipt\":{\"accepted_at\":1791763979,\"authority_ref_sha256\":\"9114f680aceaab2a02252301cf6765b80eb13ec5b054ecee50bba484e0a3f1bb\",\"authority_version\":1,\"intent_sha256\":\"3f9608c066db8e54dacb0b3444d0a87e32d728ecd8402dbb3453579797f66e28\",\"object_records\":[{\"byte_length\":8876,\"content_sha256\":\"76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d\",\"media_type\":\"image/jpeg\",\"object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"original_ref_sha256\":\"0f60166ab3e417b930d6853ef95c0cee3b592611e19297915758dbb142d91ff5\",\"rights_authority_ref_sha256\":\"03a4324f57b71981b687a5dfa01d18937108fdc5e8df74a07bb0bd4bc0adce49\",\"rights_ledger_revision\":1,\"slot\":1,\"storage_locator_sha256\":\"8f697c780ef138a6519de94b2068826f5402f32faea045f8fe1ec246c464c362\",\"storage_object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"storage_provider_id\":\"sites.r2\",\"storage_version\":\"version.640ea5298d8b7b4b2c6984a90cbb6ab4df95c6be8cf1cd62\",\"verification_ref_sha256\":\"a2e2e437da9c6eba7e9ef2824ece28d5f059fcb03977451138ec72d88138633e\"}],\"principal_kind\":\"human\",\"principal_ref_sha256\":\"69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec\",\"purpose\":\"media.upload\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"schema_version\":\"product.intake/receipt/v1\",\"session_id\":\"session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"session_version\":1,\"tenant_id\":\"synthetic.restaurant\"},\"schema_version\":\"product.outbox/emit-request/v1\",\"tenant_id\":\"synthetic.restaurant\",\"transaction_id\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"transaction_version\":1},\"transaction\":{\"commit_ref_sha256\":\"a2defa8a4f42594fd943c70958abab1e98ea695d7c4012829d4cdd492d58c095\",\"committed_at\":1791763979,\"correlation_id\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"evidence_ref_sha256\":\"6a57d34ee4eb307e4cefe87ba1c3b8e1f6ed5e3e4d214c5dbb92544400941946\",\"expires_at\":9007199254740991,\"payload_sha256\":\"3c53adc6101f6b0b691ec5b26aa37ffab16b59161d761e9b019f499c105e5f56\",\"principal_kind\":\"human\",\"principal_ref_sha256\":\"69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"schema_version\":\"product.outbox/transaction-evidence/v1\",\"state\":\"COMMITTED\",\"tenant_id\":\"synthetic.restaurant\",\"transaction_id\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"transaction_version\":1,\"verified_at\":1791763979}}"
+      },
+      {
+        "kind": "original",
+        "record_id": "0f60166ab3e417b930d6853ef95c0cee3b592611e19297915758dbb142d91ff5",
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "record": "{\"byte_length\":8876,\"content_sha256\":\"76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d\",\"ingestion_evidence_ref_sha256\":\"a2e2e437da9c6eba7e9ef2824ece28d5f059fcb03977451138ec72d88138633e\",\"media_type\":\"image/jpeg\",\"object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"object_ref_sha256\":\"ed9b0dccce07599e824bae8d1371a521aa28f3339d8f93f709bc902706f8a3c5\",\"original_ref_sha256\":\"0f60166ab3e417b930d6853ef95c0cee3b592611e19297915758dbb142d91ff5\",\"recorded_at\":1791763979,\"schema_version\":\"product.media/original/v1\",\"tenant_id\":\"synthetic.restaurant\",\"version\":1}"
+      },
+      {
+        "kind": "receipt",
+        "record_id": "a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825",
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "record": "{\"accepted_at\":1791763979,\"authority_ref_sha256\":\"9114f680aceaab2a02252301cf6765b80eb13ec5b054ecee50bba484e0a3f1bb\",\"authority_version\":1,\"intent_sha256\":\"3f9608c066db8e54dacb0b3444d0a87e32d728ecd8402dbb3453579797f66e28\",\"object_records\":[{\"byte_length\":8876,\"content_sha256\":\"76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d\",\"media_type\":\"image/jpeg\",\"object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"original_ref_sha256\":\"0f60166ab3e417b930d6853ef95c0cee3b592611e19297915758dbb142d91ff5\",\"rights_authority_ref_sha256\":\"03a4324f57b71981b687a5dfa01d18937108fdc5e8df74a07bb0bd4bc0adce49\",\"rights_ledger_revision\":1,\"slot\":1,\"storage_locator_sha256\":\"8f697c780ef138a6519de94b2068826f5402f32faea045f8fe1ec246c464c362\",\"storage_object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"storage_provider_id\":\"sites.r2\",\"storage_version\":\"version.640ea5298d8b7b4b2c6984a90cbb6ab4df95c6be8cf1cd62\",\"verification_ref_sha256\":\"a2e2e437da9c6eba7e9ef2824ece28d5f059fcb03977451138ec72d88138633e\"}],\"principal_kind\":\"human\",\"principal_ref_sha256\":\"69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec\",\"purpose\":\"media.upload\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"schema_version\":\"product.intake/receipt/v1\",\"session_id\":\"session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"session_version\":1,\"tenant_id\":\"synthetic.restaurant\"}"
+      },
+      {
+        "kind": "result",
+        "record_id": "14d8f81894d0bb08109dbaefc871f82dcafe376bba93c83f679184310d668cdb",
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "record": "{\"byte_integrity\":\"VERIFIED\",\"content_review\":\"NOT_PERFORMED\",\"event_id\":\"1d3de01c1c8baf3dbb6db88d551fbffdd5367f43b9735e283a776a27b08dbc5a\",\"format_validation\":\"NOT_PERFORMED\",\"job_id\":\"df10d476e328c10a9315e54d9d68916d00cc4181a42ecf42659de205cb7ab35e\",\"kind\":\"original-bytes-sha256/v1\",\"objects\":[{\"byte_length\":8876,\"content_sha256\":\"76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d\",\"declared_media_type\":\"image/jpeg\",\"object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"original_ref_sha256\":\"0f60166ab3e417b930d6853ef95c0cee3b592611e19297915758dbb142d91ff5\"}],\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"result_id\":\"14d8f81894d0bb08109dbaefc871f82dcafe376bba93c83f679184310d668cdb\",\"schema_version\":\"product.processing/byte-verification/v1\",\"tenant_id\":\"synthetic.restaurant\"}"
+      },
+      {
+        "kind": "review",
+        "record_id": "dfe7fdf9c9cb6d8947440df5fcdf5babb731be5dd467e9d5e766790d7a77f0f4",
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "record": "{\"event_id\":\"1d3de01c1c8baf3dbb6db88d551fbffdd5367f43b9735e283a776a27b08dbc5a\",\"job_id\":\"df10d476e328c10a9315e54d9d68916d00cc4181a42ecf42659de205cb7ab35e\",\"kind\":\"TECHNICAL_BYTE_VERIFICATION\",\"label\":\"Original bytes verified; human and content review still required\",\"marketing_content\":\"NOT_CREATED\",\"publication_approval\":\"NOT_GRANTED\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"review_id\":\"dfe7fdf9c9cb6d8947440df5fcdf5babb731be5dd467e9d5e766790d7a77f0f4\",\"schema_version\":\"product.team/technical-review/v1\",\"status\":\"AWAITING_HUMAN_CONTENT_REVIEW\",\"tenant_id\":\"synthetic.restaurant\",\"verification_result_id\":\"14d8f81894d0bb08109dbaefc871f82dcafe376bba93c83f679184310d668cdb\"}"
+      },
+      {
+        "kind": "verified",
+        "record_id": "a2e2e437da9c6eba7e9ef2824ece28d5f059fcb03977451138ec72d88138633e",
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "record": "{\"byte_length\":8876,\"content_sha256\":\"76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d\",\"media_type\":\"image/jpeg\",\"object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"schema_version\":\"product.intake/verified-object/v1\",\"session_id\":\"session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"session_version\":1,\"slot\":1,\"storage_locator_sha256\":\"8f697c780ef138a6519de94b2068826f5402f32faea045f8fe1ec246c464c362\",\"storage_object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"storage_provider_id\":\"sites.r2\",\"storage_version\":\"version.640ea5298d8b7b4b2c6984a90cbb6ab4df95c6be8cf1cd62\",\"tenant_id\":\"synthetic.restaurant\",\"verification_ref_sha256\":\"a2e2e437da9c6eba7e9ef2824ece28d5f059fcb03977451138ec72d88138633e\",\"verified_at\":1791763979}"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 1
+    }
+  },
+  {
+    "results": [
+      {
+        "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+        "owner_ref": "69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec",
+        "operation_id": "comparison.local.upload.20261011",
+        "payload_digest": "cb0982c093dd5c5c987734527e6f03878084f267d80de1e97959d2a50ddb17a3",
+        "fixture_id": "jpeg8-landscape",
+        "r2_key": "synthetic/73861cc742258e8b20bf5c6150a63d55b133dad44ee140d510cd116784d6223a/76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d",
+        "state": "ACCEPTED",
+        "version": 2,
+        "created_at": 1791763979,
+        "session_record": "{\"authority_ref_sha256\":\"9114f680aceaab2a02252301cf6765b80eb13ec5b054ecee50bba484e0a3f1bb\",\"authority_version\":1,\"expires_at\":1791764579,\"intent\":{\"allowed_media_types\":[\"image/jpeg\"],\"max_object_bytes\":200000,\"object_count\":1,\"purpose\":\"media.upload\",\"schema_version\":\"product.intake/intent/v1\",\"session_ttl_seconds\":600,\"version\":1},\"intent_sha256\":\"3f9608c066db8e54dacb0b3444d0a87e32d728ecd8402dbb3453579797f66e28\",\"issued_at\":1791763979,\"principal_kind\":\"human\",\"principal_ref_sha256\":\"69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec\",\"purpose\":\"media.upload\",\"schema_version\":\"product.intake/session/v1\",\"session_id\":\"session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"slots\":[{\"object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"slot\":1,\"storage_locator_sha256\":\"8f697c780ef138a6519de94b2068826f5402f32faea045f8fe1ec246c464c362\"}],\"state\":\"PENDING\",\"tenant_id\":\"synthetic.restaurant\",\"version\":1}",
+        "binding": "{\"event_id\":\"1d3de01c1c8baf3dbb6db88d551fbffdd5367f43b9735e283a776a27b08dbc5a\",\"job_id\":\"df10d476e328c10a9315e54d9d68916d00cc4181a42ecf42659de205cb7ab35e\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"review_id\":\"dfe7fdf9c9cb6d8947440df5fcdf5babb731be5dd467e9d5e766790d7a77f0f4\",\"session_id\":\"session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"tenant_id\":\"synthetic.restaurant\",\"verification_result_id\":\"14d8f81894d0bb08109dbaefc871f82dcafe376bba93c83f679184310d668cdb\"}",
+        "result": "{\"binding\":{\"event_id\":\"1d3de01c1c8baf3dbb6db88d551fbffdd5367f43b9735e283a776a27b08dbc5a\",\"job_id\":\"df10d476e328c10a9315e54d9d68916d00cc4181a42ecf42659de205cb7ab35e\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"review_id\":\"dfe7fdf9c9cb6d8947440df5fcdf5babb731be5dd467e9d5e766790d7a77f0f4\",\"session_id\":\"session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"tenant_id\":\"synthetic.restaurant\",\"verification_result_id\":\"14d8f81894d0bb08109dbaefc871f82dcafe376bba93c83f679184310d668cdb\"},\"event\":{\"authority_ref_sha256\":\"9114f680aceaab2a02252301cf6765b80eb13ec5b054ecee50bba484e0a3f1bb\",\"authority_version\":1,\"commit_ref_sha256\":\"a2defa8a4f42594fd943c70958abab1e98ea695d7c4012829d4cdd492d58c095\",\"committed_at\":1791763979,\"correlation_id\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"event_id\":\"1d3de01c1c8baf3dbb6db88d551fbffdd5367f43b9735e283a776a27b08dbc5a\",\"event_name\":\"intake.receipt.committed\",\"event_version\":1,\"future_job_creation_readback\":\"NOT_RUN_ABSENT\",\"idempotency_key\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"logical_state\":\"CLAIMABLE\",\"payload_byte_length\":171,\"payload_bytes_base64\":\"eyJyZWNlaXB0X2lkIjoiYTI4ZGNmZDY4M2JmN2U3YmZkNjUzYTU4ZjEzODBmOTQ5ZGY0OWZlMmMzZGRmNDUyOWM2YWRjODZjNjk1NDgyNSIsInNjaGVtYV92ZXJzaW9uIjoicHJvZHVjdC5pbnRha2UvcHJvY2Vzc2luZy1pbnRlbnQvdjEiLCJ0ZW5hbnRfaWQiOiJzeW50aGV0aWMucmVzdGF1cmFudCJ9\",\"payload_encoding\":\"base64\",\"payload_schema_version\":\"product.outbox/payload/v1\",\"payload_sha256\":\"3c53adc6101f6b0b691ec5b26aa37ffab16b59161d761e9b019f499c105e5f56\",\"payload_version\":1,\"principal_kind\":\"human\",\"principal_ref_sha256\":\"69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"receipt_schema_version\":\"product.intake/receipt/v1\",\"receipt_sha256\":\"073decec1a14bb1841f586bb3901c8c686641d3abcb16f9b9f8d92ff22d7fa8c\",\"schema_version\":\"product.outbox/event/v1\",\"tenant_id\":\"synthetic.restaurant\",\"transaction_evidence_ref_sha256\":\"6a57d34ee4eb307e4cefe87ba1c3b8e1f6ed5e3e4d214c5dbb92544400941946\",\"transaction_id\":\"intake.a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"transaction_version\":1},\"r2_version\":\"d686debdb3eee55903bfc4a28cc9fcdd\",\"receipt\":{\"accepted_at\":1791763979,\"authority_ref_sha256\":\"9114f680aceaab2a02252301cf6765b80eb13ec5b054ecee50bba484e0a3f1bb\",\"authority_version\":1,\"intent_sha256\":\"3f9608c066db8e54dacb0b3444d0a87e32d728ecd8402dbb3453579797f66e28\",\"object_records\":[{\"byte_length\":8876,\"content_sha256\":\"76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d\",\"media_type\":\"image/jpeg\",\"object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"original_ref_sha256\":\"0f60166ab3e417b930d6853ef95c0cee3b592611e19297915758dbb142d91ff5\",\"rights_authority_ref_sha256\":\"03a4324f57b71981b687a5dfa01d18937108fdc5e8df74a07bb0bd4bc0adce49\",\"rights_ledger_revision\":1,\"slot\":1,\"storage_locator_sha256\":\"8f697c780ef138a6519de94b2068826f5402f32faea045f8fe1ec246c464c362\",\"storage_object_id\":\"original.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"storage_provider_id\":\"sites.r2\",\"storage_version\":\"version.640ea5298d8b7b4b2c6984a90cbb6ab4df95c6be8cf1cd62\",\"verification_ref_sha256\":\"a2e2e437da9c6eba7e9ef2824ece28d5f059fcb03977451138ec72d88138633e\"}],\"principal_kind\":\"human\",\"principal_ref_sha256\":\"69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec\",\"purpose\":\"media.upload\",\"receipt_id\":\"a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825\",\"schema_version\":\"product.intake/receipt/v1\",\"session_id\":\"session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5\",\"session_version\":1,\"tenant_id\":\"synthetic.restaurant\"},\"synthetic\":true,\"verification_attempt\":1}"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "name": "demo_decisions_no_delete",
+        "tbl_name": "demo_decisions",
+        "sql": "CREATE TRIGGER demo_decisions_no_delete BEFORE DELETE ON demo_decisions BEGIN SELECT RAISE(ABORT,'immutable decision'); END"
+      },
+      {
+        "name": "demo_decisions_no_update",
+        "tbl_name": "demo_decisions",
+        "sql": "CREATE TRIGGER demo_decisions_no_update BEFORE UPDATE ON demo_decisions BEGIN SELECT RAISE(ABORT,'immutable decision'); END"
+      },
+      {
+        "name": "demo_operations_no_delete",
+        "tbl_name": "demo_decision_operations",
+        "sql": "CREATE TRIGGER demo_operations_no_delete BEFORE DELETE ON demo_decision_operations BEGIN SELECT RAISE(ABORT,'immutable operation'); END"
+      },
+      {
+        "name": "demo_operations_no_update",
+        "tbl_name": "demo_decision_operations",
+        "sql": "CREATE TRIGGER demo_operations_no_update BEFORE UPDATE ON demo_decision_operations BEGIN SELECT RAISE(ABORT,'immutable operation'); END"
+      },
+      {
+        "name": "demo_records_no_delete",
+        "tbl_name": "demo_records",
+        "sql": "CREATE TRIGGER demo_records_no_delete BEFORE DELETE ON demo_records BEGIN SELECT RAISE(ABORT,'immutable record'); END"
+      },
+      {
+        "name": "demo_records_no_update",
+        "tbl_name": "demo_records",
+        "sql": "CREATE TRIGGER demo_records_no_update BEFORE UPDATE ON demo_records BEGIN SELECT RAISE(ABORT,'immutable record'); END"
+      },
+      {
+        "name": "image_assessment_no_delete",
+        "tbl_name": "demo_image_assessments",
+        "sql": "CREATE TRIGGER image_assessment_no_delete BEFORE DELETE ON demo_image_assessments BEGIN SELECT RAISE(ABORT,'immutable assessment'); END"
+      },
+      {
+        "name": "image_assessment_no_update",
+        "tbl_name": "demo_image_assessments",
+        "sql": "CREATE TRIGGER image_assessment_no_update BEFORE UPDATE ON demo_image_assessments BEGIN SELECT RAISE(ABORT,'immutable assessment'); END"
+      },
+      {
+        "name": "image_audit_no_delete",
+        "tbl_name": "demo_image_audit",
+        "sql": "CREATE TRIGGER image_audit_no_delete BEFORE DELETE ON demo_image_audit BEGIN SELECT RAISE(ABORT,'immutable audit'); END"
+      },
+      {
+        "name": "image_audit_no_update",
+        "tbl_name": "demo_image_audit",
+        "sql": "CREATE TRIGGER image_audit_no_update BEFORE UPDATE ON demo_image_audit BEGIN SELECT RAISE(ABORT,'immutable audit'); END"
+      },
+      {
+        "name": "image_preview_no_delete",
+        "tbl_name": "demo_image_previews",
+        "sql": "CREATE TRIGGER image_preview_no_delete BEFORE DELETE ON demo_image_previews BEGIN SELECT RAISE(ABORT,'immutable preview'); END"
+      },
+      {
+        "name": "image_preview_no_update",
+        "tbl_name": "demo_image_previews",
+        "sql": "CREATE TRIGGER image_preview_no_update BEFORE UPDATE ON demo_image_previews BEGIN SELECT RAISE(ABORT,'immutable preview'); END"
+      },
+      {
+        "name": "owner_setup_operations_binding",
+        "tbl_name": "owner_setup_operations",
+        "sql": "CREATE TRIGGER owner_setup_operations_binding BEFORE INSERT ON owner_setup_operations BEGIN\n SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM owner_setup_requests r JOIN owner_setup_versions v ON r.request_id=v.request_id\n WHERE r.request_id=NEW.request_id AND r.tenant_id=NEW.tenant_id AND r.owner_ref=NEW.owner_ref\n AND v.version=NEW.version AND v.operation_id=NEW.operation_id\n AND json_extract(NEW.input_json,'$.operation_id')=NEW.operation_id\n AND json_extract(NEW.input_json,'$.expected_version')=NEW.version-1\n AND ((NEW.version=1 AND json_type(NEW.input_json,'$.request_id')='null') OR json_extract(NEW.input_json,'$.request_id')=NEW.request_id)\n AND json_extract(NEW.input_json,'$.draft')=json_extract(v.record,'$.draft')) THEN RAISE(ABORT,'invalid operation binding') END;\nEND"
+      },
+      {
+        "name": "owner_setup_operations_no_delete",
+        "tbl_name": "owner_setup_operations",
+        "sql": "CREATE TRIGGER owner_setup_operations_no_delete BEFORE DELETE ON owner_setup_operations BEGIN SELECT RAISE(ABORT,'immutable request operation'); END"
+      },
+      {
+        "name": "owner_setup_operations_no_update",
+        "tbl_name": "owner_setup_operations",
+        "sql": "CREATE TRIGGER owner_setup_operations_no_update BEFORE UPDATE ON owner_setup_operations BEGIN SELECT RAISE(ABORT,'immutable request operation'); END"
+      },
+      {
+        "name": "owner_setup_requests_no_delete",
+        "tbl_name": "owner_setup_requests",
+        "sql": "CREATE TRIGGER owner_setup_requests_no_delete BEFORE DELETE ON owner_setup_requests BEGIN SELECT RAISE(ABORT,'immutable request'); END"
+      },
+      {
+        "name": "owner_setup_requests_no_update",
+        "tbl_name": "owner_setup_requests",
+        "sql": "CREATE TRIGGER owner_setup_requests_no_update BEFORE UPDATE ON owner_setup_requests BEGIN SELECT RAISE(ABORT,'immutable request'); END"
+      },
+      {
+        "name": "owner_setup_versions_no_delete",
+        "tbl_name": "owner_setup_versions",
+        "sql": "CREATE TRIGGER owner_setup_versions_no_delete BEFORE DELETE ON owner_setup_versions BEGIN SELECT RAISE(ABORT,'immutable request version'); END"
+      },
+      {
+        "name": "owner_setup_versions_no_update",
+        "tbl_name": "owner_setup_versions",
+        "sql": "CREATE TRIGGER owner_setup_versions_no_update BEFORE UPDATE ON owner_setup_versions BEGIN SELECT RAISE(ABORT,'immutable request version'); END"
+      },
+      {
+        "name": "owner_setup_versions_sequence",
+        "tbl_name": "owner_setup_versions",
+        "sql": "CREATE TRIGGER owner_setup_versions_sequence BEFORE INSERT ON owner_setup_versions BEGIN\n SELECT CASE WHEN NEW.version != COALESCE((SELECT MAX(version) FROM owner_setup_versions WHERE request_id=NEW.request_id),0)+1\n THEN RAISE(ABORT,'stale request version') END;\n SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM owner_setup_requests r WHERE r.request_id=NEW.request_id\n AND json_extract(NEW.record,'$.request_id')=r.request_id AND json_extract(NEW.record,'$.tenant_id')=r.tenant_id\n AND json_extract(NEW.record,'$.owner_ref')=r.owner_ref AND json_extract(NEW.record,'$.created_at')=r.created_at\n AND json_extract(NEW.record,'$.version')=NEW.version AND json_extract(NEW.record,'$.expected_version')=NEW.version-1\n AND json_extract(NEW.record,'$.operation_id')=NEW.operation_id AND json_extract(NEW.record,'$.saved_at')=NEW.saved_at\n AND json_extract(NEW.record,'$.state')='UNCONFIRMED' AND NEW.saved_at>=r.created_at\n AND (NEW.version!=1 OR NEW.saved_at=r.created_at)) THEN RAISE(ABORT,'invalid request binding') END;\nEND"
+      },
+      {
+        "name": "preview_operation_no_delete",
+        "tbl_name": "demo_preview_operations",
+        "sql": "CREATE TRIGGER preview_operation_no_delete BEFORE DELETE ON demo_preview_operations BEGIN SELECT RAISE(ABORT,'immutable preview operation'); END"
+      },
+      {
+        "name": "preview_operation_no_update",
+        "tbl_name": "demo_preview_operations",
+        "sql": "CREATE TRIGGER preview_operation_no_update BEFORE UPDATE ON demo_preview_operations BEGIN SELECT RAISE(ABORT,'immutable preview operation'); END"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  },
+  {
+    "results": [
+      {
+        "quick_check": "ok"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "duration": 0
+    }
+  }
+]

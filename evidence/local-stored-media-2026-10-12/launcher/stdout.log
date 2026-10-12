@@ -1,0 +1,9 @@
+[wrangler:info] Ready on http://127.0.0.1:8792
+[wrangler:info] GET /api/sample 200 OK (7ms)
+[wrangler:info] POST /api/upload 200 OK (56ms)
+[wrangler:info] POST /api/preview 200 OK (152ms)
+[wrangler:info] Ready on http://127.0.0.1:8792
+[wrangler:info] GET /api/media-comparison 200 OK (78ms)
+[wrangler:info] GET /media/compare 200 OK (41ms)
+[wrangler:info] GET /api/media-original 200 OK (115ms)
+[wrangler:info] GET /api/media-preview 200 OK (103ms)

@@ -1,0 +1,40 @@
+{
+  "at": "2026-10-12T00:13:01.208Z",
+  "url": "http://127.0.0.1:8792/",
+  "inspector": false,
+  "bindings": {
+    "BUCKET": {
+      "type": "r2_bucket",
+      "bucket_name": "veroxa-stored-media-local-fixture",
+      "remote": false
+    },
+    "DB": {
+      "type": "d1",
+      "database_name": "veroxa-stored-media-local-fixture",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "remote": false
+    }
+  },
+  "build": {
+    "additionalModules": [],
+    "processEntrypoint": false,
+    "bundle": false,
+    "findAdditionalModules": false,
+    "moduleRoot": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-XiFyp0",
+    "moduleRules": [],
+    "define": {},
+    "custom": {
+      "watch": "./src"
+    },
+    "format": "modules",
+    "nodejsCompatMode": null,
+    "jsxFactory": "React.createElement",
+    "jsxFragment": "React.Fragment",
+    "exports": [
+      "__INTERNAL_WRANGLER_MIDDLEWARE__",
+      "default"
+    ]
+  },
+  "entrypoint": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-XiFyp0/media-local-entry.js",
+  "projectRoot": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo"
+}

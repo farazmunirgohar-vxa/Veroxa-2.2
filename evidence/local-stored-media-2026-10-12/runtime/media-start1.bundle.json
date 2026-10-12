@@ -1,0 +1,168 @@
+{
+  "id": 0,
+  "path": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-XiFyp0/media-local-entry.js",
+  "type": "esm",
+  "entry": {
+    "file": "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/media-local-entry.mjs",
+    "projectRoot": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo",
+    "configPath": "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/media-local.wrangler.json",
+    "format": "modules",
+    "moduleRoot": "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011",
+    "exports": [
+      "default"
+    ],
+    "name": "veroxa-stored-media-local-proof-only"
+  },
+  "sourceMapPath": ".wrangler/tmp/dev-XiFyp0/media-local-entry.js.map",
+  "sourceMapMetadata": {
+    "tmpDir": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/.wrangler/tmp/bundle-trMTjY",
+    "entryDirectory": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo"
+  },
+  "dependencies": {
+    "wrangler-modules-watch:wrangler:modules-watch": {
+      "bytesInOutput": 135
+    },
+    "node_modules/wrangler/templates/modules-watch-stub.js": {
+      "bytesInOutput": 143
+    },
+    "node_modules/jpeg-js/lib/encoder.js": {
+      "bytesInOutput": 25424
+    },
+    "node_modules/jpeg-js/lib/decoder.js": {
+      "bytesInOutput": 41950
+    },
+    "node_modules/jpeg-js/index.js": {
+      "bytesInOutput": 276
+    },
+    ".wrangler/tmp/bundle-trMTjY/middleware-loader.entry.ts": {
+      "bytesInOutput": 3158
+    },
+    ".wrangler/tmp/bundle-trMTjY/middleware-insertion-facade.js": {
+      "bytesInOutput": 229
+    },
+    "../../../../stored-media-local-proof-proposal-r2-20261011/media-local-entry.mjs": {
+      "bytesInOutput": 2679
+    },
+    "worker/index.js": {
+      "bytesInOutput": 100312
+    },
+    "worker/media-comparison.mjs": {
+      "bytesInOutput": 10307
+    },
+    "worker/media-comparison-surface.mjs": {
+      "bytesInOutput": 3896
+    },
+    "worker/media-comparison-page.mjs": {
+      "bytesInOutput": 9868
+    },
+    "worker/owner-requests.mjs": {
+      "bytesInOutput": 10772
+    },
+    "worker/onboarding-draft.mjs": {
+      "bytesInOutput": 6204
+    },
+    "worker/owner-request-contract.mjs": {
+      "bytesInOutput": 5468
+    },
+    "worker/team-request-contract.mjs": {
+      "bytesInOutput": 1498
+    },
+    "worker/team-request-surface.mjs": {
+      "bytesInOutput": 2629
+    },
+    "worker/team-request-page.mjs": {
+      "bytesInOutput": 8713
+    },
+    "worker/incoming-body.mjs": {
+      "bytesInOutput": 4309
+    },
+    "worker/owner-request-surface.mjs": {
+      "bytesInOutput": 2023
+    },
+    "worker/owner-request-handler.mjs": {
+      "bytesInOutput": 2353
+    },
+    "worker/onboarding-page.mjs": {
+      "bytesInOutput": 17639
+    },
+    "worker/owner-request-client.mjs": {
+      "bytesInOutput": 9468
+    },
+    "worker/bounded-response-inline.mjs": {
+      "bytesInOutput": 2628
+    },
+    "worker/synthetic-image-fixtures.mjs": {
+      "bytesInOutput": 26429
+    },
+    "worker/hosted-preview.mjs": {
+      "bytesInOutput": 13467
+    },
+    "worker/synthetic-image-codec.mjs": {
+      "bytesInOutput": 7200
+    },
+    "node_modules/fast-png/lib/index.js": {
+      "bytesInOutput": 319
+    },
+    "node_modules/fast-png/lib/png_decoder.js": {
+      "bytesInOutput": 16057
+    },
+    "node_modules/fast-png/node_modules/fflate/esm/browser.js": {
+      "bytesInOutput": 21299
+    },
+    "node_modules/iobuffer/lib/iobuffer.js": {
+      "bytesInOutput": 17059
+    },
+    "node_modules/iobuffer/lib/text.js": {
+      "bytesInOutput": 290
+    },
+    "node_modules/fast-png/lib/helpers/crc.js": {
+      "bytesInOutput": 1171
+    },
+    "node_modules/fast-png/lib/helpers/decode_interlace_adam7.js": {
+      "bytesInOutput": 2372
+    },
+    "node_modules/fast-png/lib/helpers/apply_unfilter.js": {
+      "bytesInOutput": 755
+    },
+    "node_modules/fast-png/lib/helpers/unfilter.js": {
+      "bytesInOutput": 2410
+    },
+    "node_modules/fast-png/lib/helpers/decode_interlace_null.js": {
+      "bytesInOutput": 1833
+    },
+    "node_modules/fast-png/lib/helpers/signature.js": {
+      "bytesInOutput": 679
+    },
+    "node_modules/fast-png/lib/helpers/text.js": {
+      "bytesInOutput": 1548
+    },
+    "node_modules/fast-png/lib/internal_types.js": {
+      "bytesInOutput": 456
+    },
+    "node_modules/fast-png/lib/png_encoder.js": {
+      "bytesInOutput": 7332
+    },
+    "node_modules/fast-png/lib/types.js": {
+      "bytesInOutput": 27
+    },
+    "node_modules/fast-png/lib/convert_indexed_to_rgb.js": {
+      "bytesInOutput": 27
+    },
+    "worker/media-access.mjs": {
+      "bytesInOutput": 3623
+    },
+    "../../../../stored-media-local-proof-proposal-r2-20261011/media-fixture-constants.mjs": {
+      "bytesInOutput": 221
+    },
+    "node_modules/wrangler/templates/middleware/middleware-ensure-req-body-drained.ts": {
+      "bytesInOutput": 538
+    },
+    "node_modules/wrangler/templates/middleware/middleware-miniflare3-json-error.ts": {
+      "bytesInOutput": 640
+    },
+    "node_modules/wrangler/templates/middleware/common.ts": {
+      "bytesInOutput": 835
+    }
+  },
+  "modules": []
+}

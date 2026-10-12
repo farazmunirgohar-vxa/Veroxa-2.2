@@ -1,0 +1,16 @@
+SELECT * FROM demo_decision_operations ORDER BY owner_ref,operation_id;
+SELECT * FROM demo_decisions ORDER BY decision_id;
+SELECT * FROM demo_guards ORDER BY token;
+SELECT * FROM demo_image_assessments ORDER BY session_id;
+SELECT * FROM demo_image_audit ORDER BY preview_id;
+SELECT * FROM demo_image_permissions ORDER BY session_id;
+SELECT session_id,owner_ref,preview_id,record,hex(png) AS png_hex,length(png) AS png_bytes FROM demo_image_previews ORDER BY session_id;
+SELECT * FROM demo_preview_operations ORDER BY owner_ref,operation_id;
+SELECT * FROM demo_records ORDER BY kind,record_id;
+SELECT * FROM demo_sessions ORDER BY session_id;
+SELECT * FROM owner_setup_operations ORDER BY tenant_id,owner_ref,operation_id;
+SELECT * FROM owner_setup_requests ORDER BY request_id;
+SELECT * FROM owner_setup_versions ORDER BY request_id,version;
+SELECT name,tbl_name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name;
+PRAGMA foreign_key_check;
+PRAGMA quick_check;

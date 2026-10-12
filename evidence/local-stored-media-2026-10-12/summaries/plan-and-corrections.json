@@ -1,0 +1,119 @@
+{
+  "schema": "veroxa.published-plan-correction-summary/v1",
+  "record_kind": "Technical summary; raw original/revised plans and internal reports are retained separately.",
+  "original_disposition": "HOLD_CORRECTIONS_AND_PARENT_RESOLUTION_REQUIRED",
+  "original_findings": [
+    {
+      "id": "F1",
+      "class": "startup_guard_ordering",
+      "file": "proposed-launch.py",
+      "line": 67,
+      "related_file": "proposed-runtime.mjs",
+      "related_line": 285,
+      "finding": "NODE_OPTIONS is rejected only after Node startup, too late to prevent startup preloads. Currently absent; no injection observed.",
+      "minimal_correction": "Name-only NODE_OPTIONS guard in Python before Popen; retain driver guard; pure mocked no-spawn regression; freeze and review new bytes."
+    },
+    {
+      "id": "F2",
+      "class": "current_capability_conflicts_with_frozen_plan",
+      "file": "proposed-runtime.mjs",
+      "line": 285,
+      "finding": "Current environment contains NODE_USE_ENV_PROXY, which the frozen preflight rejects. Only presence was inspected; no value or configuration was read.",
+      "minimal_option_for_parent_resolution": "Treat the platform-provided routing flag separately from code-injection/credential controls, preserve routing unchanged and keep ordinary fetch; revise only the flag rejection and related truthful scope text after explicit parent resolution and exact-byte re-review. Direct transport path and present reachability are not proved. Do not invoke the current frozen plan or alter proxy/network controls."
+    }
+  ],
+  "revision_2_disposition": "PASS_TARGETED_REVISION_2_PLAN_REVIEW_ONLY",
+  "closed_findings": [
+    {
+      "id": "F1",
+      "result": "Python name-only NODE_OPTIONS rejection immediately precedes the sole Popen. The Node-side guard remains. No environment value is read or changed; eight isolated mocked no-spawn checks independently matched."
+    },
+    {
+      "id": "F2",
+      "result": "Removed only NODE_USE_ENV_PROXY from the mistaken rejection list. Platform routing remains unchanged; the ordinary client is unchanged. No custom dispatcher, agent, probe, bypass or alternate route. Physical routing remains unverified."
+    }
+  ],
+  "plan_checks": {
+    "javascript_syntax_files_passed": 4,
+    "python_AST_files_passed": 2,
+    "independent_no_spawn_guard_cases_passed": 8,
+    "independent_lifetime_cases_passed": 15,
+    "independent_path_audit_cases_passed": 33,
+    "lifetime_block_byte_identical": true,
+    "lifetime_block_sha256": "2a3849c189a830aadbc362f819355923742af7c0a3e14b233a3c3e7811c4ad3b",
+    "reviewer_readonly_comparison_note": "An initial comparison command omitted PREPARATION-RESULT.json from its expected diff set; including all four declared changed files reproduced the stored diff exactly. No proposal defect or runtime failure."
+  },
+  "finite_limits": {
+    "launcher_invocations": 1,
+    "application_starts": 2,
+    "fixture_compilations": 1,
+    "same_byte_restarts": 1,
+    "HTTP_total": 7,
+    "positive_POST": 2,
+    "GET": 5,
+    "migrations": 5,
+    "state_copies": 2,
+    "read_only_audits": 2,
+    "statements_per_audit": 16,
+    "official_builds": 0,
+    "external_spend_USD": 0
+  },
+  "original_not_invoked": true,
+  "corrections_completed_before_runtime": true,
+  "review_only_corrections": [
+    "Original plan review corrected a cross-VM prototype comparison only in its isolated test artifact.",
+    "Revision-2 review initially omitted PREPARATION-RESULT.json from its expected changed-file list; the corrected comparison matched all four declared changed files. Neither event was a proposal defect or runtime failure."
+  ],
+  "source_records": [
+    {
+      "origin": "plan-review-original/REVIEW.json",
+      "bytes": 6631,
+      "sha256": "c15dcdb9822da3e4fc2592fb123e6f580ced93574e49c943109d95929f86b627"
+    },
+    {
+      "origin": "plan-review-original/REVIEW.md",
+      "bytes": 5928,
+      "sha256": "8c9f953ae1982151cb1825c4bbffe1a561997ef7e0cd38f94b9c07df79ff3930"
+    },
+    {
+      "origin": "plan-review-original/review-index.json",
+      "bytes": 2148,
+      "sha256": "f88eb5f3ea98c7a9d2789b0b2e79babafd728589473df8e73ce9ad7c4818a806"
+    },
+    {
+      "origin": "plan-review-revision-2/REVIEW.json",
+      "bytes": 6778,
+      "sha256": "aa77489e90c8cd3a9dcd5ed1c9e8a306f4a0baa877890e3f103335a72a50c151"
+    },
+    {
+      "origin": "plan-review-revision-2/REVIEW.md",
+      "bytes": 1821,
+      "sha256": "d6bc80d8d9cb440c24449166a5b6e3a1cc37d58cff5a223df768f984126ee78b"
+    },
+    {
+      "origin": "plan-review-revision-2/review-index.json",
+      "bytes": 2129,
+      "sha256": "9262da6a9d10977550ebe2c820c924086da931ae136b8ddbf02980ad1448326c"
+    },
+    {
+      "origin": "proposal-original/proposal-files.json",
+      "bytes": 3389,
+      "sha256": "04612074c10fe0574a22652d79495e30d1a5959d5d551f02ad9c591e4cc9ef44"
+    },
+    {
+      "origin": "proposal-revision-2/proposal-files.json",
+      "bytes": 4501,
+      "sha256": "c5d86a8cb4a7ac5b2bbcd9864e380cbea39b5da65b33c26c8179bbf75af63e2d"
+    },
+    {
+      "origin": "proposal-revision-2/revision-freeze.json",
+      "bytes": 1604,
+      "sha256": "83ba3cc85a8a7f6d13432df8d276f7ffa4bb0ba9eb84b36c4cdfafab51510ea1"
+    },
+    {
+      "origin": "proposal-revision-2/revision.diff",
+      "bytes": 19134,
+      "sha256": "05c26117d6678116e8f3b1d8a38c213daa8e27d601ab0a2ad31076ad420a10ab"
+    }
+  ]
+}

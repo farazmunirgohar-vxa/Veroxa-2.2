@@ -1,0 +1,50 @@
+{
+  "requests": 4,
+  "total_requests": 7,
+  "owner": "69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec",
+  "metadata": {
+    "binding": {
+      "event_id": "1d3de01c1c8baf3dbb6db88d551fbffdd5367f43b9735e283a776a27b08dbc5a",
+      "job_id": "df10d476e328c10a9315e54d9d68916d00cc4181a42ecf42659de205cb7ab35e",
+      "receipt_id": "a28dcfd683bf7e7bfd653a58f1380f949df49fe2c3ddf4529c6adc86c6954825",
+      "review_id": "dfe7fdf9c9cb6d8947440df5fcdf5babb731be5dd467e9d5e766790d7a77f0f4",
+      "session_id": "session.73861cc742258e8b20bf5c6150a63d55b133dad44ee140d5",
+      "tenant_id": "synthetic.restaurant",
+      "verification_result_id": "14d8f81894d0bb08109dbaefc871f82dcafe376bba93c83f679184310d668cdb"
+    },
+    "business_truth": "UNCONFIRMED",
+    "byte_verification": "NOT_PERFORMED",
+    "content_review": "NOT_PERFORMED",
+    "label": "Synthetic JPEG · 192 × 96",
+    "legal_rights": "UNDETERMINED",
+    "original": {
+      "byte_length": 8876,
+      "content_sha256": "76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d",
+      "evidence_id": "0f60166ab3e417b930d6853ef95c0cee3b592611e19297915758dbb142d91ff5",
+      "height": 96,
+      "media_type": "image/jpeg",
+      "storage_version": "d686debdb3eee55903bfc4a28cc9fcdd",
+      "width": 192
+    },
+    "owner_ref": "69b061f8bb44f8b464a2aa0329c713aa12e915f1181f2952f297c1324c182eec",
+    "preview": {
+      "assessment_id": "2a37bbde0eb9647bf88e2ef794897fd6e96b1648f15ebf0c345301a14fc83896",
+      "byte_length": 2746,
+      "content_sha256": "c49df26f892913c6282aacbbceb8e06a49bfa219682f6e750af9581984f97bd1",
+      "evidence_id": "57e931960cdea25840549d5aee155590db25ea9a1a69f2055cb7263373abb37d",
+      "height": 64,
+      "media_type": "image/png",
+      "rules_sha256": "ca1f580f685dd9e041de066114d811e6a816872ffd35c3d37452cf47d928824a",
+      "source_sha256": "76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d",
+      "width": 128
+    },
+    "publication_approval": "NOT_GRANTED",
+    "ready": "NOT_CREATED",
+    "schema_version": "veroxa.synthetic-media-comparison/v1",
+    "status": "AVAILABLE",
+    "synthetic": true
+  },
+  "ordinary_pinned_image_reads": 2,
+  "browser_script_executed": false,
+  "official_build_runtime_exercised": false
+}

@@ -1,0 +1,66 @@
+{
+  "schema": "veroxa.stored-media-source-binding-summary/v1",
+  "repository": "farazmunirgohar-vxa/Veroxa-2.2",
+  "source_pr": 178,
+  "source_remote_head": "933a9094e36d21798097640337621e302b5ae9d3",
+  "source_tree": "fd3785d386415770771312bea311df4fd3b18458",
+  "source_remote_parent": "f454e1ec2c0511c9462afa83562693dfdf06519c",
+  "accepted_local_commit": "bf958fd99185a5ffd560728b7e06c5114439e0fe",
+  "raw_local_remote_ancestry_equal": false,
+  "future_evidence_commit_sole_parent_required": "933a9094e36d21798097640337621e302b5ae9d3",
+  "intended_repository_prefix": "evidence/local-stored-media-2026-10-12",
+  "remote_preservation_method": {
+    "fresh_files": 12,
+    "unchanged_files_via_verified_immutable_PR176_baseline": 247,
+    "all_259_freshly_fetched": false
+  },
+  "packaging_local_verification": {
+    "files": 259,
+    "bytes": 2079200,
+    "derived_git_tree": "fd3785d386415770771312bea311df4fd3b18458",
+    "local_commit": "bf958fd99185a5ffd560728b7e06c5114439e0fe",
+    "remote_head": "933a9094e36d21798097640337621e302b5ae9d3",
+    "all_bytes_modes_blobs_and_tracked_paths_match": true,
+    "no_source_diff": true,
+    "fresh_remote_fetch_claim": false
+  },
+  "prior_independent_verification": {
+    "official_build_files": 74,
+    "dependency_entries": 52390,
+    "source_archive_and_build_archive_checked": true
+  },
+  "source_records": [
+    {
+      "origin": "source-manifest",
+      "bytes": 67305,
+      "sha256": "d283bc2af1b2a1d29b0c69d359f1afb8af00617ab3baa56eb5519c1b02c45254"
+    },
+    {
+      "origin": "remote-source-receipt",
+      "bytes": 92178,
+      "sha256": "30d425de9ae5b83276dce5537a260d9fba060cec12319b0a7835c8b1f92b5201"
+    },
+    {
+      "origin": "source-build-receipt",
+      "bytes": 62391,
+      "sha256": "36068bf71490c7aadc65c01ee7a91e0de59f3572eacc152438f84b0eecd67eb1"
+    },
+    {
+      "origin": "source-archive",
+      "bytes": 2304000,
+      "sha256": "7b949134a538f8afacd43fadb3c7305aa3a86ec3f22c6da4643661a5a6b5f6e9"
+    },
+    {
+      "origin": "official-build-archive",
+      "bytes": 446528,
+      "sha256": "3865e38a5a1496041d4dda9b9e7ef60007f00ba3ba4d03fe11210adf87a8cb28"
+    },
+    {
+      "origin": "dependency-manifest",
+      "bytes": 10704271,
+      "sha256": "3308e39959438d2c7d237265b1cc428091946c70f534a1e4817154d2c7408851"
+    }
+  ],
+  "generated_build_and_dependencies_not_included": true,
+  "no_official_build_or_runtime_run_in_packaging": true
+}

@@ -1,0 +1,10 @@
+{
+  "at": "2026-10-12T00:13:06.202Z",
+  "status": "CLEAN_EXIT_PENDING_LAUNCHER_REVIEW",
+  "fatal": false,
+  "stage_checks_complete": true,
+  "active_dev": false,
+  "observed_exit_code": 0,
+  "required_exit_code": 0,
+  "stage_pass_is_not_terminal_acceptance": true
+}

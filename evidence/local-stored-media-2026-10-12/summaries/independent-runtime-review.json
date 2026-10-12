@@ -1,0 +1,177 @@
+{
+  "schema": "veroxa.published-stored-media-runtime-review-summary/v1",
+  "record_kind": "Technical publication summary derived from retained independent review; not a new review or raw report.",
+  "review_disposition": "PASS_BOUNDED_WORKER_LOCAL_RUNTIME_EVIDENCE",
+  "source": {
+    "remote_PR": 178,
+    "remote_head": "933a9094e36d21798097640337621e302b5ae9d3",
+    "local_commit": "bf958fd99185a5ffd560728b7e06c5114439e0fe",
+    "tree": "fd3785d386415770771312bea311df4fd3b18458",
+    "remote_parent": "f454e1ec2c0511c9462afa83562693dfdf06519c",
+    "local_remote_raw_ancestry_equal": false,
+    "source_files_verified": 259,
+    "official_build_files_verified": 74,
+    "dependency_entries_verified": 52390,
+    "source_and_build_archives_all_members_verified": true,
+    "Git_tree_independently_rederived": true,
+    "remote_preservation_fresh_files": 12,
+    "remote_preservation_reused_immutable_baseline_files": 247
+  },
+  "runtime": {
+    "frozen_files": 142,
+    "frozen_bytes": 7685837,
+    "HTTP": 7,
+    "POST_positive_setup": 2,
+    "GET": 5,
+    "statuses": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "migrations": 5,
+    "application_starts": 2,
+    "fixture_compilations": 1,
+    "exact_byte_restarts": 1,
+    "copied_state_audits": 2,
+    "resultsets_per_audit": 16,
+    "application_tables_unchanged": 13,
+    "trigger_definitions_unchanged": 22,
+    "exact_application_row_counts": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      7,
+      1,
+      0,
+      0,
+      0
+    ],
+    "foreign_key_check": "empty",
+    "quick_check": "ok",
+    "original_bytes": 8876,
+    "original_sha256": "76246833e5d50e70ee313d713b18fcfe937e5c21e03e3c8cb06720db0919144d",
+    "stored_returned_PNG_bytes": 2746,
+    "preview_sha256": "c49df26f892913c6282aacbbceb8e06a49bfa219682f6e750af9581984f97bd1",
+    "preview_dimensions": [
+      128,
+      64
+    ],
+    "Node_lifetime_seconds": 18.454,
+    "Node_lifetime_exit": 0,
+    "launcher_waited_child_exit": 0,
+    "owned_leftovers_before_after": [],
+    "signals": [],
+    "fatal_markers": [],
+    "source_edit_or_official_build_or_runtime_retry_observed": false,
+    "source_map_exact_direct_files": 45,
+    "source_map_generated_vendor_entries_retained": 3
+  },
+  "accepted_scope": [
+    "Fixed server-owned synthetic media owner and synthetic.restaurant tenant; no client authority selectors or grants",
+    "Two positive setup operations, accepted session binding and immutable media lineage, synthetic rights revision, exact original locator and version commitments",
+    "Metadata-only comparison and nonce-bound page pins, two independently hash-checked stored original/preview responses after exact-byte restart",
+    "Two closed D1/R2 state copies; audit commands use copy paths only; all thirteen application table results and twenty-two migration trigger definitions identical",
+    "Original closed state matches final pre-audit receipt; runtime original-after-copy-audit checks and their exact source are verified",
+    "Central error and extra-reload fatal latch remains through teardown/exit; clean Node lifetime plus launcher owned-group result",
+    "Original and revision2 proposals preserved; Python pre-spawn NODE_OPTIONS name guard retained; platform routing setting untouched"
+  ],
+  "physical_copy_note": {
+    "before_after_application_rows_equal": true,
+    "copy_post_audit_changes": {
+      "before": [
+        "v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-shm",
+        "v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-wal"
+      ],
+      "after": [
+        "v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-shm",
+        "v3/d1/miniflare-D1DatabaseObject/faaf2b0445ab934c3aac48ddf0cdfade8f9bac050be98993748742cdd2cb05fb.sqlite-wal"
+      ]
+    },
+    "interpretation": "D1 WAL/SHM files in each audit copy changed during the permitted engine open. Their final bytes are frozen. Raw original physical metadata across ordinary restart is not claimed identical. Original state was never opened by this reviewer."
+  },
+  "limits": [
+    "No browser script/rendering/CSP enforcement execution",
+    "No framework or retained official-build runtime execution",
+    "No hosted authentication, membership, identity or durability proof",
+    "No full integrity_check, UNIQUE or index-content/table-content consistency proof",
+    "Actual physical direct-versus-proxied route remains UNVERIFIED; no values inspected or route diagnosed",
+    "Official-adapter transport RELEASE gate remains UNRESOLVED",
+    "Positive fixed-fixture flow only; negative/default-denial claims remain source/test-layer evidence",
+    "Sequential D1/R2 reads are not one transaction and cannot retract already delivered bytes",
+    "Captured fetch-delivered response bodies are application bytes, not raw compressed wire framing",
+    "No whole-workflow reliability, unattended recovery or crash-proof ownership proof",
+    "PR171 human-review competing migration remains separate and uncombined",
+    "Readiness 4/32 unchanged; no Ready, publication, merge, deployment or activation authority"
+  ],
+  "source_records": [
+    {
+      "origin": "runtime-review/REVIEW.json",
+      "bytes": 11357,
+      "sha256": "e9f72a290b9190080144b8e2ee90bd195b215368425f6cc574871bc6134b73da"
+    },
+    {
+      "origin": "runtime-review/REVIEW.md",
+      "bytes": 5746,
+      "sha256": "fa80a5832ef54bc0b55aa066000aa20efc2af015abdf81eafea0c8fdfd953ddf"
+    },
+    {
+      "origin": "runtime-review/review-index.json",
+      "bytes": 3268,
+      "sha256": "847f758b92cd12e9f0bca2b5b4b2c09af2ff78fc6251cc314cf083a5a63d8da1"
+    },
+    {
+      "origin": "runtime/EXECUTOR-RESULT.json",
+      "bytes": 9181,
+      "sha256": "820cae5aaa9ed8f163d916f0f91583c42491ebc10f46937cb1256940b3ca780b"
+    },
+    {
+      "origin": "runtime/postflight-verification.json",
+      "bytes": 1173,
+      "sha256": "7c35e0e5a27bafa629152998fcadb30d035b05fb690adeabd51185b1a042e257"
+    },
+    {
+      "origin": "runtime/postflight-verify.py",
+      "bytes": 5590,
+      "sha256": "ff79c056469ceec370ec32f264cdb591441bfcebade2eb6280514d232c25784a"
+    },
+    {
+      "origin": "outer-exit-supplement",
+      "bytes": 1751,
+      "sha256": "95e55131abe194a4184fbf6050383c64e551c6ab15e78afdffb8d31ea773a8a9"
+    }
+  ],
+  "outer_exit_provenance": {
+    "status": "SUPPORTED_BY_EXECUTOR_SUPPLIED_EXISTING_TOOL_TRANSCRIPT_EXTRACT",
+    "exit_code": 0,
+    "session_id": 55624,
+    "terminal_chunk_id": "b2c7bb",
+    "supplement_path": "supplements/outer-exec-transcript.json",
+    "qualification": "Created after freeze from the executor conversation exact existing tools.write_stdin call/result, supplied through parent. Not an originally frozen platform tool log independently retrieved by reviewer. Matches clean launcher/Node records. No new polling or invocation. Hardcoded postflight field was not used as independent proof.",
+    "original_frozen_postflight_outer_exit_field": "Hardcoded assertion; not accepted as independent outer-tool exit proof."
+  },
+  "review_method_corrections": {
+    "runtime_defect": false,
+    "detail": "Initial reviewer regexp stopped at CASE END; second reviewer regexp expected a standalone END line although some triggers are one-line. Final delimiter parser uses immutable migration statement-breakpoint boundaries and validates all 22 exact definitions. Initial outputs preserved. No runtime/source defect or rerun.",
+    "preserved_initial_outputs": [
+      "offline-checks.json",
+      "offline-checks.stdout",
+      "offline-checks.stderr",
+      "verify_offline.py",
+      "supplemental-checks-v1.json",
+      "verify_supplement-v1.py"
+    ],
+    "final_trigger_validation": "All 22 full definitions match exact migration statements using statement-breakpoint parsing."
+  },
+  "readiness": "4/32 unchanged",
+  "package_review": "Pending separate independent package review",
+  "no_new_execution": "The packaging task only read files, parsed text, hashed bytes and wrote separate evidence files."
+}

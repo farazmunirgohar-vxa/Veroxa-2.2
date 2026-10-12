@@ -1,0 +1,38 @@
+{
+  "at": "2026-10-12T00:12:59.140Z",
+  "url": "http://127.0.0.1:8792/",
+  "inspector": false,
+  "bindings": {
+    "BUCKET": {
+      "type": "r2_bucket",
+      "bucket_name": "veroxa-stored-media-local-fixture",
+      "remote": false
+    },
+    "DB": {
+      "type": "d1",
+      "database_name": "veroxa-stored-media-local-fixture",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "remote": false
+    }
+  },
+  "build": {
+    "additionalModules": [],
+    "processEntrypoint": false,
+    "bundle": true,
+    "moduleRoot": "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011",
+    "moduleRules": [],
+    "define": {},
+    "custom": {
+      "watch": "./src"
+    },
+    "format": "modules",
+    "nodejsCompatMode": null,
+    "jsxFactory": "React.createElement",
+    "jsxFragment": "React.Fragment",
+    "exports": [
+      "default"
+    ]
+  },
+  "entrypoint": "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/media-local-entry.mjs",
+  "projectRoot": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo"
+}

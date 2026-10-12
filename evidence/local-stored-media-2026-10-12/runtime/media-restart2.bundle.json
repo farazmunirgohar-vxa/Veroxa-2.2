@@ -1,0 +1,21 @@
+{
+  "id": 0,
+  "path": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-XiFyp0/media-local-entry.js",
+  "type": "esm",
+  "entry": {
+    "file": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-XiFyp0/media-local-entry.js",
+    "projectRoot": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo",
+    "configPath": "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/media-local.wrangler.json",
+    "format": "modules",
+    "moduleRoot": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo/.wrangler/tmp/dev-XiFyp0",
+    "exports": [
+      "__INTERNAL_WRANGLER_MIDDLEWARE__",
+      "default"
+    ],
+    "name": "veroxa-stored-media-local-proof-only"
+  },
+  "sourceMapPath": null,
+  "sourceMapMetadata": null,
+  "dependencies": {},
+  "modules": []
+}

@@ -1,0 +1,11 @@
+{
+  "executable": "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+  "args": [
+    "<WORKSPACE>/stored-media-local-proof-proposal-r2-20261011/proposed-client.mjs",
+    "setup",
+    "<WORKSPACE>/stored-media-local-proof-20261011-bf958fd/http"
+  ],
+  "cwd": "<WORKSPACE>/stored-media-comparison-f1f2-20261011T2314Z/candidate/sites/private-technical-demo",
+  "pid": 258,
+  "deadline_ms": 60000
+}

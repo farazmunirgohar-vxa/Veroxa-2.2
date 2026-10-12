@@ -1,0 +1,12 @@
+{
+  "starts": 2,
+  "test_entry_compilations": 1,
+  "same_byte_restarts": 1,
+  "requests": 7,
+  "positive_POST_requests": 2,
+  "GET_requests": 5,
+  "elapsed_ms": 7412,
+  "api_teardowns": 2,
+  "artifact_identity_equal": true,
+  "transport_release_gate": "UNRESOLVED"
+}
