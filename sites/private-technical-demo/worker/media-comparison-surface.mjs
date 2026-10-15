@@ -1,9 +1,10 @@
+import {isAttachmentService} from './owner-media-attachments.mjs';
 import {createComparisonTools} from './media-comparison.mjs';
 import {renderMediaComparisonPage} from './media-comparison-page.mjs';
 const tools=createComparisonTools();
 const HEADERS={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
  'Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
-export function createMediaComparisonSurface(candidate) {
+export function createMediaComparisonSurface(candidate,attachment) {
  let service=null;
  try{tools.exact(candidate,['read','readOriginal','readPreview']);if(Object.values(candidate).every(x=>typeof x==='function'))service=candidate;}catch{/* Missing or partial construction cannot grant read capability. */}
  return Object.freeze({async fetch(request,owner){
@@ -35,8 +36,12 @@ export function createMediaComparisonSurface(candidate) {
    if(!page)return reject(code,status);
    unavailable=status===403?'denied':status===404?'empty':'unavailable';
   }
+  let selection=null;
+  if(initial?.schema_version==='veroxa.synthetic-media-comparison/v1'&&initial.status==='AVAILABLE'&&isAttachmentService(attachment)){
+   try{selection=await attachment.select(owner,id);}catch{/* Saving is an independently admitted optional capability. */}
+  }
   const nonce=crypto.randomUUID();
-  return new Response(renderMediaComparisonPage(owner,id,nonce,initial,unavailable),{headers:{...HEADERS,'Content-Type':'text/html; charset=utf-8',
+  return new Response(renderMediaComparisonPage(owner,id,nonce,initial,unavailable,selection),{headers:{...HEADERS,'Content-Type':'text/html; charset=utf-8',
    'Content-Security-Policy':`default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src '${initial?'self':'none'}'; img-src '${initial?'self':'none'}'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://chatgpt.com`}});
  }});
 }

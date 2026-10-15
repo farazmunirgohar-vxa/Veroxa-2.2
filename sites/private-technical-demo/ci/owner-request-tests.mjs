@@ -160,7 +160,7 @@ test('additive migration upgrades the safe journal without altering baseline rec
   const db = new DatabaseSync(':memory:');
   try {
     const journal = JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json', import.meta.url)));
-    for (const entry of journal.entries.slice(0, -1)) db.exec(readFileSync(new URL('../drizzle/' + entry.tag + '.sql', import.meta.url), 'utf8'));
+    for (const entry of journal.entries.slice(0, 4)) db.exec(readFileSync(new URL('../drizzle/' + entry.tag + '.sql', import.meta.url), 'utf8'));
     db.exec(`INSERT INTO demo_sessions VALUES('baseline','owner','op','digest','fixture','key','ACCEPTED',2,1,'{}','{}','{}');
       INSERT INTO demo_records VALUES('baseline','record','baseline','{"preserve":"exact"}');`);
     const before = db.prepare('SELECT * FROM demo_sessions').all(), records = db.prepare('SELECT * FROM demo_records').all();
