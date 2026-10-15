@@ -135,7 +135,7 @@ export function createMediaComparison(h,access,environment) {
     id,owner,c.row.binding,c.row.result,c.row.session_record);
    if(typeof key?.r2_key!=='string'||key.r2_key!==locator)fail('comparison_locator_mismatch',409);
   }
-  return {...c,locator,preview,view,response,scope,context};
+  return {...c,sourceView:c.view,locator,preview,view,response,scope,context};
  }
  function stable(a,b) {
   if(a.locator!==b.locator||a.row.r2_key!==a.locator||b.row.r2_key!==b.locator
@@ -178,6 +178,7 @@ export function createMediaComparison(h,access,environment) {
    const observed=await access.authorize(c.context,c.view.binding,'preview:read',c.scope);
    access.checkExpiry(observed);
   }
+  if(h.captureAttachment)h.captureAttachment(c);
   return c.response;
  }
  return Object.freeze({read,

@@ -20,6 +20,14 @@ async function history(db, scope) {
         LEFT JOIN owner_setup_operations o ON o.request_id=v.request_id AND o.version=v.version
         ORDER BY v.version`, scope.tenant_id, scope.owner_ref, scope.tenant_id, scope.owner_ref).all();
       const rows = response.results;
+      return validateOwnerAttachmentHistory(rows, scope);
+    } catch { fail('owner_request_unavailable', 503); }
+  }
+
+// Pure validation of complete rows captured by the attachment's single SQL read.
+// This returns data only, never an authority capability or a reusable admission.
+export function validateOwnerAttachmentHistory(rows, scope) {
+ try {
       if (!Array.isArray(rows) || !rows.length) fail('owner_request_unavailable', 503);
       if (rows[0].binding_id === null) {
         if (rows.length !== 1 || rows[0].operation_count !== 0) fail('owner_request_unavailable', 503);
@@ -48,8 +56,8 @@ async function history(db, scope) {
         operations.set(record.operation_id, {input, saved: record}); latest = record;
       }
       return {current: latest, operations};
-    } catch { fail('owner_request_unavailable', 503); }
-  }
+ } catch { fail('owner_request_unavailable',503); }
+}
 
 // Owner policy never admits a Team role. No production membership provider or activation flag.
 // A trusted server caller must supply both policy and database wiring explicitly.
