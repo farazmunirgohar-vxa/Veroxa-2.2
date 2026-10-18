@@ -1,6 +1,6 @@
 {
  "name":"veroxa-team-package-local-proof-only",
- "main":"fixture.mjs",
+ "main":"modules/fixture.mjs",
  "no_bundle":true,
  "compatibility_date":"2026-05-15",
  "compatibility_flags":["nodejs_compat"],
