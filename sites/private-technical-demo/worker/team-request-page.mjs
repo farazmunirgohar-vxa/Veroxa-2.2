@@ -35,6 +35,8 @@ function teamRequestClient(owners, tools, team, initial, unavailable) {
     line(metadata, 'p', 'Created: ' + timestamp(last.created_at));
     line(metadata, 'p', 'Saved: ' + timestamp(last.saved_at));
     line(metadata, 'p', 'Operation: ' + last.operation_id + ' · previous version ' + last.expected_version);
+    const packageLink = line(metadata, 'a', 'Read the saved request and its attachment receipts');
+    packageLink.href = '/team/package?request_id=' + encodeURIComponent(last.request_id);
     line(container, 'h3', 'UNCONFIRMED · supplied by Owner');
     line(container, 'p', 'Synthetic restaurant label: ' + last.draft.restaurant_label);
     line(container, 'p', 'Priority: ' + last.draft.priority);
