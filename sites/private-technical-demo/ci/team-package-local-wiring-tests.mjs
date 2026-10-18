@@ -12,7 +12,7 @@ import {runtimePlan,childEnvironment,OUTPUT,stopLocalWorker,restartAfterTeardown
 import {LOCAL_ORIGIN,LOCAL_OWNER,LOCAL_TEAM,LOCAL_IMAGE,UPLOAD_OPERATION,PROOF_LIMITS,DOMAIN_TABLES} from './team-package-local-constants.mjs';
 import {environment} from './synthetic-storage.mjs';
 const hash=value=>createHash('sha256').update(value).digest('hex');
-const audit=db=>{const values=DOMAIN_TABLES.map(name=>({name,rows:db.db.prepare('SELECT * FROM "'+name+'" ORDER BY rowid').all()}));return {sha256:hash(JSON.stringify(values)),counts:Object.fromEntries(values.map(v=>[v.name,v.rows.length]))};};
+const audit=db=>{const values=DOMAIN_TABLES.map(name=>({name,rows:db.db.prepare('SELECT * FROM "'+name+'" ORDER BY rowid').all()}));return {tables:values,sha256:hash(JSON.stringify(values)),counts:Object.fromEntries(values.map(v=>[v.name,v.rows.length]))};};
 test('finite ordinary imported Worker flow proves exact18+4 sequence without HTTP or runtime launch',async t=>{
  const local=environment(t),observations=[],fixture=createLocalPackageFixture({observe:row=>observations.push(row)}),env={PACKAGE_TEST_DB:local.DB,PACKAGE_TEST_BUCKET:local.BUCKET,FIXTURE_EXPIRES_AT:String(Math.floor(Date.now()/1000)+7200)};
  let calls=0;const call=async step=>{calls++;const headers={'Authorization':'ignored caller','Cookie':'ignored caller','oai-authenticated-user-id':'ignored caller'};
@@ -46,7 +46,7 @@ test('runtime plan is fixed local-only, retained no-bundle config, finite budget
  assert.throws(()=>runtimePlan('/tmp/different'));
  assert.deepEqual(PROOF_LIMITS,{first:18,after_restart:4,total_requests:22,starts:2,compilations:1,migrations:1,request_ms:10000,command_ms:30000,phase_ms:120000,runtime_ms:480000,teardown_ms:30000,reserve_ms:60000,response_bytes:524288});
  const env=childEnvironment();assert.equal(env.WRANGLER_SEND_METRICS,'false');assert.ok(Object.keys(env).every(key=>!/(TOKEN|SECRET|PASSWORD|API_KEY|CREDENTIAL)/i.test(key)));assert.ok(env.XDG_CONFIG_HOME.startsWith(OUTPUT));
- const config=JSON.parse(readFileSync(new URL('./team-package-local-wrangler.json',import.meta.url)));assert.equal(config.no_bundle,true);assert.equal(config.main,'fixture.mjs');assert.equal(config.dev.ip,'127.0.0.1');assert.equal(config.send_metrics,false);
+ const config=JSON.parse(readFileSync(new URL('./team-package-local-wrangler.json',import.meta.url)));assert.equal(config.no_bundle,true);assert.equal(config.main,'modules/fixture.mjs');assert.equal(config.dev.ip,'127.0.0.1');assert.equal(config.send_metrics,false);
  assert.equal(config.d1_databases.length,1);assert.equal(config.d1_databases[0].remote,false);assert.equal(config.r2_buckets.length,1);assert.equal(config.r2_buckets[0].remote,false);assert.equal(config.account_id,undefined);assert.equal(config.services,undefined);assert.equal(config.routes,undefined);
 });
 test('fixture constants and runtime code remain outside the production import graph',()=>{
@@ -55,10 +55,10 @@ test('fixture constants and runtime code remain outside the production import gr
   for(const match of source.matchAll(/\b(?:from|import)\s*(?:\(\s*)?['"]([^'"]+)['"]/g)){if(!match[1].startsWith('.'))continue;const target=path.resolve(path.dirname(file),match[1]);const found=[target,target+'.ts',target+'.tsx',target.replace(/\.mjs$/,'.mts')].find(existsSync);assert.ok(found);visit(found);}}
  for(const file of ['app/team/package/route.ts','app/onboarding/route.ts','build/sites-worker.ts'])visit(file);
 });
-function teardownHarness({code=0,signal=null,already=false,unsolicited=false,forced=false,deliveryError=false}={}){
+function teardownHarness({code=0,signal=null,already=false,unsolicited=false,forced=false,deliveryError=false,timeoutMs=PROOF_LIMITS.teardown_ms}={}){
  const child=new EventEmitter();Object.assign(child,{pid:123456,exitCode:already?code:null,signalCode:already?signal:null});
- const events=[],signals=[];let timer,starts=1;
- const stop=()=>stopLocalWorker(child,{event:value=>events.push(value),schedule:callback=>{timer=callback;return 1;},cancel:()=>{},kill:(pid,sent)=>{
+ const events=[],signals=[];let timer,scheduled,starts=1;
+ const stop=()=>stopLocalWorker(child,{event:value=>events.push(value),timeout_ms:timeoutMs,schedule:(callback,ms)=>{timer=callback;scheduled=ms;return 1;},cancel:()=>{},kill:(pid,sent)=>{
   signals.push({pid,signal:sent});if(deliveryError)throw Error('Synthetic missing process.');
   if(sent==='SIGKILL'){child.emit('exit',code,signal);return;}
   if(unsolicited)child.emit('exit',code,signal);
@@ -66,7 +66,7 @@ function teardownHarness({code=0,signal=null,already=false,unsolicited=false,for
   else queueMicrotask(()=>child.emit('exit',code,signal));
  }});
  const result=restartAfterTeardown(stop,()=>{starts++;return 'second-start';});
- return {result,events,signals,starts:()=>starts};
+ return {result,events,signals,starts:()=>starts,scheduled:()=>scheduled};
 }
 for(const code of [0,143])test('owned SIGTERM normal numeric exit '+code+' admits exactly one restart',async()=>{
  const h=teardownHarness({code});assert.equal(await h.result,'second-start');assert.equal(h.starts(),2);
@@ -84,4 +84,100 @@ for(const [name,options,reason] of [
  if(options.forced){assert.deepEqual(h.signals.map(v=>v.signal),['SIGTERM','SIGKILL']);assert.ok(h.events.some(v=>v.type==='teardown_late_exit'&&v.forced&&v.exit_code===0&&v.signal===null&&!v.accepted));}
  if(options.already)assert.deepEqual(h.signals,[]);
  if(!options.already&&!options.forced&&!options.deliveryError)assert.equal(h.events[0].signal,options.signal??null);
+});
+
+// Recovery regressions operate in process only; no Worker/listener/schema/HTTP.
+import {mkdtempSync,mkdirSync,writeFileSync,appendFileSync,rmSync} from 'node:fs';
+import os from 'node:os';
+import {setTimeout as delay} from 'node:timers/promises';
+import {once} from 'node:events';
+import {isolatedPaths,assertOutsideModule,createRuntimeLogFence} from './team-package-local-isolation.mjs';
+import {installedWatcher} from './team-package-local-watcher.mjs';
+test('every mutable output and schema stays outside dedicated immutable module root',()=>{
+ const paths=isolatedPaths();assert.equal(paths.bundle,path.join(paths.moduleRoot,'fixture.mjs'));
+ for(const file of [paths.schema,paths.config,paths.state,paths.runtimeLog,paths.registry,paths.miniflareRegistry,paths.xdg,paths.tools,paths.tmp,paths.reviews])assert.doesNotThrow(()=>assertOutsideModule(paths.moduleRoot,file));
+ for(const file of [paths.moduleRoot,paths.bundle,path.join(paths.moduleRoot,'logs/runtime.log'),path.join(paths.moduleRoot,'nested/../schema.sql')])assert.throws(()=>assertOutsideModule(paths.moduleRoot,file));
+ assert.doesNotThrow(()=>assertOutsideModule(paths.moduleRoot,paths.moduleRoot+'-sibling/log'));assert.throws(()=>isolatedPaths('/tmp/attempt-1'));
+});
+test('actual installed no-bundle watcher ignores sibling outputs and observes module changes',async t=>{
+ const root=mkdtempSync(path.join(os.tmpdir(),'vxa-watcher-isolation-')),moduleRoot=path.join(root,'modules'),bundle=path.join(moduleRoot,'fixture.mjs');mkdirSync(moduleRoot);writeFileSync(bundle,'export default {};\n');
+ const adapter=installedWatcher(),changes=[],watcher=adapter.create(moduleRoot,()=>changes.push('change'));
+ t.after(async()=>{await watcher.close();rmSync(root,{recursive:true,force:true});});
+ await Promise.race([once(watcher,'ready'),delay(3000).then(()=>{throw Error('Native watcher readiness timeout.');})]);
+ const names=['schema.sql','runtime.log','state/db.sqlite','registry/record','miniflare-registry/record','writer-evidence/review.json','wrangler.json','compile.metafile.json','requests.jsonl'];
+ for(const name of names){const file=path.join(root,name);mkdirSync(path.dirname(file),{recursive:true});writeFileSync(file,'initial\n');appendFileSync(file,'change\n');}
+ await delay(200);assert.equal(changes.length,0,'Sibling outputs triggered reload.');
+ // Positive control proves the installed watcher is active and its change hook runs.
+ const positive=once(watcher,'change');appendFileSync(bundle,'// positive module change\n');
+ await Promise.race([positive,delay(3000).then(()=>{throw Error('Native watcher missed module change.');})]);assert.equal(changes.length,1);
+ t.diagnostic(JSON.stringify({...adapter.receipt,outside_output_names:names,outside_change_events:0,positive_module_change_events:changes.length}));
+});
+test('strict exact-origin readiness survives chunks; generic ready and wrong origin never qualify',()=>{
+ let count=0;const fence=createRuntimeLogFence({onReady:()=>count++});
+ fence.push('Local server updated and ready\n');assert.equal(fence.ready,false);assert.equal(count,0);assert.throws(()=>fence.check(),/reload/);
+ const clean=createRuntimeLogFence({onReady:()=>count++});clean.push('Ready on http://127.0.0.1:87950\nReady on https://127.0.0.1:8795\n');assert.equal(clean.ready,false);
+ clean.push('Ready on http://127.0.');clean.push('0.1:8795\n');assert.equal(clean.ready,true);assert.equal(count,1);clean.check();
+});
+test('continuous runtime fence rejects reloads before and after readiness and repeated starts/ready',()=>{
+ for(const marker of ['Reloading local server...','Local server updated and ready'])for(const before of [true,false]){
+  let failures=0;const fence=createRuntimeLogFence({onFailure:()=>failures++});if(!before)fence.push('Ready on '+LOCAL_ORIGIN+'\n');
+  fence.push(marker+'\n');assert.throws(()=>fence.check(),/reload/);fence.push(marker+'\n');assert.equal(failures,1);
+ }
+ for(const marker of ['Starting local server...','Ready on '+LOCAL_ORIGIN]){const fence=createRuntimeLogFence();fence.push(marker+'\n'+marker+'\n');assert.throws(()=>fence.check(),/Unexpected/);}
+});
+test('runtime fence retains exact observations and rejects malformed audit lines',()=>{
+ const values=[],fence=createRuntimeLogFence({onObservation:value=>values.push(value)});fence.push('VXA_LOCAL_PROOF {"route":"/team/package","counts":{"r2_get":0}}\n');assert.equal(values[0].counts.r2_get,0);
+ fence.push('VXA_LOCAL_PROOF {broken}\n');assert.throws(()=>fence.check(),/Malformed/);
+});
+
+import {createDeadline,boundedDuration,createRuntimeClock} from './team-package-local-isolation.mjs';
+function fakeClock(){
+ let at=0,serial=0;const timers=new Map();
+ return {now:()=>at,schedule:(callback,ms)=>{const id=++serial;timers.set(id,{at:at+ms,callback});return id;},cancel:id=>timers.delete(id),
+  set:value=>{at=value;},advance(value){for(;;){const next=[...timers.entries()].filter(([,timer])=>timer.at<=value).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;at=next[1].at;timers.delete(next[0]);next[1].callback();}at=value;},count:()=>timers.size};
+}
+test('absolute phase timer aborts an active wait at120s; post-await checks reject boundary completion',()=>{
+ const clock=fakeClock(),events=[],budget=createDeadline(120000,{...clock,label:'Phase',onExpire:error=>events.push(String(error))});
+ clock.set(119999);assert.equal(budget.duration(10000),1);assert.equal(boundedDuration(10000,[130000,120000],clock),1);
+ let aborted=0;budget.signal.addEventListener('abort',()=>aborted++);clock.advance(120000);assert.equal(aborted,1);assert.equal(events.length,1);assert.throws(()=>budget.check(),/deadline/);
+ assert.throws(()=>boundedDuration(10000,[120000],clock),/deadline/);budget.close();assert.equal(clock.count(),0);
+});
+test('actual runtime clock actively aborts at480s and enforces absolute540s/60s reserve',()=>{
+ const clock=fakeClock(),events=[],runtime=createRuntimeClock({...clock,started:0,onMainExpire:()=>events.push('main'),onReserveExpire:()=>events.push('reserve')});
+ clock.set(479999);assert.equal(runtime.main.duration(30000),1);clock.advance(480000);assert.deepEqual(events,['main']);assert.ok(runtime.main.signal.aborted);
+ const reserve=runtime.enterReserve();assert.equal(reserve.deadline,540000);assert.equal(reserve.duration(30000),30000);
+ clock.set(539999);assert.equal(reserve.duration(30000),1);clock.advance(540000);assert.ok(reserve.signal.aborted);assert.ok(runtime.overall.signal.aborted);assert.throws(()=>reserve.check(),/deadline/);runtime.close();assert.equal(clock.count(),0);
+});
+test('early observation/teardown starts its own60s reserve and never extends the absolute cap',()=>{
+ const clock=fakeClock(),events=[],runtime=createRuntimeClock({...clock,started:0,onMainExpire:()=>events.push('main'),onReserveExpire:()=>events.push('reserve')});
+ clock.set(1000);const reserve=runtime.enterReserve();assert.equal(reserve.deadline,61000);assert.equal(runtime.enterReserve(),reserve);
+ clock.advance(61000);assert.deepEqual(events,['reserve']);assert.ok(reserve.signal.aborted);assert.equal(runtime.main.signal.aborted,false);runtime.close();assert.equal(clock.count(),0);
+});
+for(const boundary of ['before audit','after audit','last response'])test('phase deadline crossing '+boundary+' cannot admit next call or successful result',async t=>{
+ const clock=fakeClock(),local=environment(t),fixture=createLocalPackageFixture({observe:()=>{}}),env={PACKAGE_TEST_DB:local.DB,PACKAGE_TEST_BUCKET:local.BUCKET,FIXTURE_EXPIRES_AT:String(Math.floor(Date.now()/1000)+7200)};
+ let calls=0,audits=0,expired=0;
+ const call=async step=>{calls++;assert.equal(step.phase_deadline,120000);assert.ok(step.phase_signal instanceof AbortSignal);
+  const headers={};if(step.method==='POST')Object.assign(headers,{'Origin':LOCAL_ORIGIN,'Content-Type':step.binary?'application/octet-stream':'application/json','X-Demo-Intent':'synthetic-demo'});if(step.operation)headers['X-Demo-Operation']=step.operation;
+  const response=await fixture.fetch(new Request(LOCAL_ORIGIN+step.route,{method:step.method,headers,body:step.binary??(step.json?JSON.stringify(step.json):undefined)}),env);
+  const result={status:response.status,headers:Object.fromEntries(response.headers),bytes:new Uint8Array(await response.arrayBuffer())};if(boundary==='last response'&&calls===18)clock.set(120000);return result;
+ };
+ const domainAudit=async()=>{audits++;const value=audit(local.DB);if((boundary==='before audit'&&audits===1)||(boundary==='after audit'&&audits===2))clock.set(120000);return value;};
+ await assert.rejects(()=>runPackageProofPhase('first',{call,audit:domainAudit,clock,onDeadline:()=>expired++}),/deadline/);
+ assert.equal(calls,boundary==='before audit'?9:boundary==='after audit'?10:18);assert.equal(expired,1);assert.equal(clock.count(),0);
+});
+
+test('remaining deadline shortens the same strict teardown wait and never admits forced restart',async()=>{
+ const h=teardownHarness({timeoutMs:1,forced:true});await assert.rejects(h.result,/Worker teardown rejected/);assert.equal(h.scheduled(),1);assert.equal(h.starts(),1);assert.equal(h.events[0].reason,'graceful_timeout');
+});
+
+test('coincident absolute/reserve timers abort both signals and deliver exactly one cleanup effect',()=>{
+ const clock=fakeClock();let callbacks=0,cleanupEffects=0;const runtime=createRuntimeClock({...clock,started:0,onReserveExpire:()=>{callbacks++;cleanupEffects++;}});
+ clock.advance(480000);const reserve=runtime.enterReserve();assert.equal(reserve.deadline,runtime.overall.deadline);clock.advance(540000);
+ assert.equal(reserve.signal.aborted,true);assert.equal(runtime.overall.signal.aborted,true);assert.equal(callbacks,1);assert.equal(cleanupEffects,1);
+ for(const budget of [reserve,runtime.overall])assert.throws(()=>budget.check(),/deadline/);clock.advance(600000);assert.equal(callbacks,1);assert.equal(cleanupEffects,1);runtime.close();
+});
+test('early reserve expiry cannot redeliver cleanup when the later absolute timer aborts',()=>{
+ const clock=fakeClock();let callbacks=0;const runtime=createRuntimeClock({...clock,started:0,onReserveExpire:()=>callbacks++});clock.set(1000);const reserve=runtime.enterReserve();
+ clock.advance(61000);assert.equal(callbacks,1);assert.ok(reserve.signal.aborted);assert.equal(runtime.overall.signal.aborted,false);clock.advance(540000);
+ assert.ok(runtime.overall.signal.aborted);assert.equal(callbacks,1);runtime.close();
 });
