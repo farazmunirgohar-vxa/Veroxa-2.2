@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import entry,* as entryModule from './team-package-local-entry.mjs';
 import {createLocalPackageFixture} from './team-package-local-fixture.mjs';
 import {runPackageProofPhase} from './team-package-local-proof.mjs';
-import {runtimePlan,childEnvironment,OUTPUT,stopLocalWorker,restartAfterTeardown} from './team-package-local-runner.mjs';
+import {runtimePlan,childEnvironment,OUTPUT,stopLocalWorker,restartAfterTeardown,inspectPreparedPermissions,readPreparedArtifacts,atPreparedBoundary} from './team-package-local-runner.mjs';
 import {LOCAL_ORIGIN,LOCAL_OWNER,LOCAL_TEAM,LOCAL_IMAGE,UPLOAD_OPERATION,PROOF_LIMITS,DOMAIN_TABLES} from './team-package-local-constants.mjs';
 import {environment} from './synthetic-storage.mjs';
 const hash=value=>createHash('sha256').update(value).digest('hex');
@@ -87,7 +87,7 @@ for(const [name,options,reason] of [
 });
 
 // Recovery regressions operate in process only; no Worker/listener/schema/HTTP.
-import {mkdtempSync,mkdirSync,writeFileSync,appendFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,writeFileSync,appendFileSync,rmSync,chmodSync,lstatSync,unlinkSync,symlinkSync,renameSync} from 'node:fs';
 import os from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {once} from 'node:events';
@@ -180,4 +180,85 @@ test('early reserve expiry cannot redeliver cleanup when the later absolute time
  const clock=fakeClock();let callbacks=0;const runtime=createRuntimeClock({...clock,started:0,onReserveExpire:()=>callbacks++});clock.set(1000);const reserve=runtime.enterReserve();
  clock.advance(61000);assert.equal(callbacks,1);assert.ok(reserve.signal.aborted);assert.equal(runtime.overall.signal.aborted,false);clock.advance(540000);
  assert.ok(runtime.overall.signal.aborted);assert.equal(callbacks,1);runtime.close();
+});
+
+// Entirely new synthetic files. These tests never call prepare/execute or a process.
+function preparedInputs(t){
+ const output=mkdtempSync(path.join(os.tmpdir(),'vxa-permission-boundary-')),moduleRoot=path.join(output,'modules');mkdirSync(moduleRoot);
+ const names=['schema.sql','wrangler.json','modules/fixture.mjs','compile.metafile.json'];
+ const artifacts=Object.fromEntries(names.map(name=>{const bytes=Buffer.from('synthetic '+name+'\n');writeFileSync(path.join(output,name),bytes,{flag:'wx'});return [name,{sha256:hash(bytes),bytes:bytes.length}];}));
+ writeFileSync(path.join(output,'prepared.json'),JSON.stringify({artifacts}),{flag:'wx'});
+ for(const name of [...names,'prepared.json'])chmodSync(path.join(output,name),0o444);chmodSync(moduleRoot,0o555);
+ const expected=hash(readFileSync(path.join(output,'prepared.json')));
+ t.after(()=>{for(const name of ['modules','relocated-modules']){const file=path.join(output,name);if(existsSync(file)&&!lstatSync(file).isSymbolicLink())chmodSync(file,0o700);}rmSync(output,{recursive:true,force:true});});
+ return {output,moduleRoot,names:[...names,'prepared.json'],expected};
+}
+test('prepared inspection records exact string metadata and admits unchanged synthetic boundaries',async t=>{
+ const p=preparedInputs(t),before=inspectPreparedPermissions(p.output),calls=[];
+ for(const [name,entry] of Object.entries(before)){
+  const stat=lstatSync(path.join(p.output,name),{bigint:true});assert.equal(entry.mode_octal,name==='modules'?'0555':'0444');
+  for(const key of ['dev','ino','uid','gid','size','ctimeNs','mtimeNs']){assert.equal(typeof entry[key],'string');assert.equal(entry[key],stat[key].toString());}
+  assert.ok(BigInt(entry.ctimeNs)>BigInt(Number.MAX_SAFE_INTEGER));
+ }
+ assert.deepEqual(readPreparedArtifacts(p.expected,p.output).permissions,before);
+ const action=name=>atPreparedBoundary(p.expected,observation=>{assert.deepEqual(observation.permissions,before);calls.push(name);return name;},p.output);
+ assert.equal(action('migration'),'migration');assert.equal(action('launch1'),'launch1');
+ assert.equal(await restartAfterTeardown(async()=>{calls.push('owned-stop');},()=>action('launch2')),'launch2');
+ assert.deepEqual(calls,['migration','launch1','owned-stop','launch2']);assert.deepEqual(inspectPreparedPermissions(p.output),before);
+});
+for(const name of ['modules','schema.sql','wrangler.json','modules/fixture.mjs','compile.metafile.json','prepared.json'])test('prepared verification rejects unchanged-byte permission drift in '+name,t=>{
+ const p=preparedInputs(t),file=path.join(p.output,name),before=name==='modules'?null:hash(readFileSync(file));
+ readPreparedArtifacts(p.expected,p.output);chmodSync(file,name==='modules'?0o755:0o644);
+ if(before)assert.equal(hash(readFileSync(file)),before,'Mode drift need not change bytes.');
+ assert.throws(()=>readPreparedArtifacts(p.expected,p.output),/permission drift/);
+ let called=0;assert.throws(()=>atPreparedBoundary(p.expected,()=>called++,p.output),/permission drift/);assert.equal(called,0);
+});
+for(const [name,mode] of [['modules',0o4555],['schema.sql',0o2444],['wrangler.json',0o444|0o001]])test('prepared verification rejects special or executable permission bits on '+name,t=>{
+ const p=preparedInputs(t);chmodSync(path.join(p.output,name),mode);assert.throws(()=>readPreparedArtifacts(p.expected,p.output),/permission drift/);
+});
+test('drift after successful verification fences the next migration and first launch callbacks',t=>{
+ for(const boundary of ['migration','launch1']){
+  const p=preparedInputs(t);let migrations=0,starts=0;readPreparedArtifacts(p.expected,p.output);
+  if(boundary==='launch1')atPreparedBoundary(p.expected,()=>migrations++,p.output);
+  chmodSync(path.join(p.output,'modules/fixture.mjs'),0o644);
+  assert.throws(()=>atPreparedBoundary(p.expected,()=>boundary==='migration'?migrations++:starts++,p.output),/permission drift/);
+  assert.equal(migrations,boundary==='migration'?0:1);assert.equal(starts,0);
+ }
+});
+test('directory drift between launches rejects restart after successful owned teardown',async t=>{
+ const p=preparedInputs(t),child=new EventEmitter(),events=[];Object.assign(child,{pid:123456,exitCode:null,signalCode:null});
+ let starts=0;atPreparedBoundary(p.expected,()=>starts++,p.output);
+ const stop=async()=>{await stopLocalWorker(child,{event:value=>events.push(value),kill:()=>queueMicrotask(()=>child.emit('exit',143,null))});chmodSync(p.moduleRoot,0o755);};
+ await assert.rejects(()=>restartAfterTeardown(stop,()=>atPreparedBoundary(p.expected,()=>starts++,p.output)),/permission drift/);
+ assert.equal(starts,1);assert.equal(events[0].accepted,true);
+});
+for(const name of ['schema.sql','wrangler.json','modules/fixture.mjs','compile.metafile.json','prepared.json'])test('prepared verification rejects symlink replacement of '+name+' despite identical target bytes',t=>{
+ const p=preparedInputs(t),file=path.join(p.output,name),target=path.join(p.output,'same-bytes');
+ writeFileSync(target,readFileSync(file),{flag:'wx'});chmodSync(target,0o444);
+ if(name.startsWith('modules/'))chmodSync(p.moduleRoot,0o755);unlinkSync(file);symlinkSync(target,file);if(name.startsWith('modules/'))chmodSync(p.moduleRoot,0o555);
+ assert.throws(()=>readPreparedArtifacts(p.expected,p.output),/type drift/);
+});
+test('prepared verification rejects a symlink module directory and extra module files',t=>{
+ const p=preparedInputs(t);renameSync(p.moduleRoot,path.join(p.output,'relocated-modules'));symlinkSync(path.join(p.output,'relocated-modules'),p.moduleRoot);
+ assert.throws(()=>readPreparedArtifacts(p.expected,p.output),/type drift/);
+ const q=preparedInputs(t);chmodSync(q.moduleRoot,0o755);writeFileSync(path.join(q.moduleRoot,'extra.mjs'),'extra',{flag:'wx'});chmodSync(q.moduleRoot,0o555);
+ assert.throws(()=>readPreparedArtifacts(q.expected,q.output));
+});
+test('prepared boundary rejects changed manifest or artifact bytes and never invokes operation',t=>{
+ for(const name of ['prepared.json','schema.sql']){
+  const p=preparedInputs(t);let called=0;const file=path.join(p.output,name);chmodSync(file,0o644);appendFileSync(file,' ');chmodSync(file,0o444);
+  assert.throws(()=>atPreparedBoundary(p.expected,()=>called++,p.output));assert.equal(called,0);
+ }
+});
+for(const operation of ['migration','launch1','launch2'])test('time-consuming prepared inspection cannot cross main deadline into '+operation,t=>{
+ const p=preparedInputs(t),clock=fakeClock(),deadline=createDeadline(120000,{...clock,label:'Main runtime'});let called=0;
+ t.after(()=>deadline.close());
+ const inspect=(...args)=>{const observation=readPreparedArtifacts(...args);clock.set(120000);return observation;};
+ assert.throws(()=>atPreparedBoundary(p.expected,()=>called++,p.output,{deadline,inspect}),/deadline/);assert.equal(called,0);
+});
+for(const operation of ['migration','launch1','launch2'])test(operation+' command duration is recomputed after prepared inspection',t=>{
+ const p=preparedInputs(t),clock=fakeClock(),deadline=createDeadline(120000,{...clock,label:'Main runtime'});let observedTimeout;
+ t.after(()=>deadline.close());assert.equal(deadline.duration(PROOF_LIMITS.command_ms),30000);
+ const inspect=(...args)=>{const observation=readPreparedArtifacts(...args);clock.set(119999);return observation;};
+ atPreparedBoundary(p.expected,()=>{observedTimeout=deadline.duration(PROOF_LIMITS.command_ms);},p.output,{deadline,inspect});assert.equal(observedTimeout,1);
 });
