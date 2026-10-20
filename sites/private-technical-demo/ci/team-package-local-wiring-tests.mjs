@@ -91,8 +91,25 @@ import {mkdtempSync,mkdirSync,writeFileSync,appendFileSync,rmSync,chmodSync,lsta
 import os from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {once} from 'node:events';
-import {isolatedPaths,assertOutsideModule,createRuntimeLogFence} from './team-package-local-isolation.mjs';
+import {TASK_ROOT,PREPARATION_EXPIRES_AT,preparationExpiry,isolatedPaths,assertOutsideModule,createRuntimeLogFence} from './team-package-local-isolation.mjs';
 import {installedWatcher} from './team-package-local-watcher.mjs';
+test('candidate paths are fixed to the fresh task and reject every historical output root',()=>{
+ assert.equal(TASK_ROOT,'/workspace/scratch/ebe0ee8ccbea/fresh-candidate-20261020T0100Z');assert.equal(OUTPUT,path.join(TASK_ROOT,'prepared'));
+ for(const old of ['/workspace/scratch/a8298fbb1e0f/isolation-20261018T2225Z/prepared','/workspace/scratch/ebe0ee8ccbea/permission-boundaries-20261020/prepared',TASK_ROOT])assert.throws(()=>isolatedPaths(old),/fresh task directory/);
+});
+test('preparation expiry is bounded by both two hours from input time and the fixed UTC cap',()=>{
+ assert.equal(PREPARATION_EXPIRES_AT,'2026-10-20T03:00:00Z');const cap=Date.parse(PREPARATION_EXPIRES_AT),early=cap-3*3600000+999;
+ assert.equal(preparationExpiry(early),Math.floor(early/1000)+7200);assert.ok(preparationExpiry(early)*1000<=early+7200000);
+ assert.equal(preparationExpiry(cap-3600000),cap/1000);
+});
+for(const now of [NaN,Infinity,-Infinity,Number.MAX_SAFE_INTEGER+1,-1])test('preparation rejects invalid time '+String(now),()=>{
+ assert.throws(()=>preparationExpiry(now),/finite safe milliseconds/);
+});
+test('preparation rejects expiry and insufficient full runtime reserve before creating outputs',()=>{
+ const cap=Date.parse(PREPARATION_EXPIRES_AT),required=PROOF_LIMITS.runtime_ms+PROOF_LIMITS.reserve_ms;
+ for(const now of [cap+1,cap,cap-required,cap-required+1])assert.throws(()=>preparationExpiry(now),/expired or insufficient/);
+ assert.equal(preparationExpiry(cap-required-1),cap/1000);
+});
 test('every mutable output and schema stays outside dedicated immutable module root',()=>{
  const paths=isolatedPaths();assert.equal(paths.bundle,path.join(paths.moduleRoot,'fixture.mjs'));
  for(const file of [paths.schema,paths.config,paths.state,paths.runtimeLog,paths.registry,paths.miniflareRegistry,paths.xdg,paths.tools,paths.tmp,paths.reviews])assert.doesNotThrow(()=>assertOutsideModule(paths.moduleRoot,file));
