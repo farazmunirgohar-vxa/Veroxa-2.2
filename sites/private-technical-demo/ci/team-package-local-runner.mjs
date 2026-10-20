@@ -17,6 +17,34 @@ const digest=value=>createHash('sha256').update(value).digest('hex');
 const fileHash=file=>digest(readFileSync(file));
 const save=(file,value)=>writeFileSync(file,JSON.stringify(value,null,2)+'\n',{flag:'wx'});
 const git=(...args)=>{const r=spawnSync('git',args,{cwd:repo,encoding:'utf8',timeout:PROOF_LIMITS.command_ms});assert.equal(r.status,0,r.stderr);return r.stdout.trim();};
+const PREPARED_ARTIFACTS=['schema.sql','wrangler.json','modules/fixture.mjs','compile.metafile.json'];
+// A boundary observation, not a claim of continuous custody or actor attribution.
+// Bigint stat fields stay decimal strings; nanoseconds must never pass through Number.
+export function inspectPreparedPermissions(output=OUTPUT){
+ const root=lstatSync(output,{bigint:true});assert.ok(root.isDirectory()&&!root.isSymbolicLink(),'Prepared output must be a real directory.');
+ return Object.fromEntries([['modules','directory',0o555n],...PREPARED_ARTIFACTS.map(name=>[name,'file',0o444n]),['prepared.json','file',0o444n]].map(([name,kind,mode])=>{
+  const stat=lstatSync(path.join(output,name),{bigint:true});
+  assert.ok(!stat.isSymbolicLink()&&(kind==='directory'?stat.isDirectory():stat.isFile()),'Prepared input type drift: '+name);
+  assert.equal(stat.mode&0o7777n,mode,'Prepared input permission drift: '+name);
+  return [name,{kind,mode_octal:(stat.mode&0o7777n).toString(8).padStart(4,'0'),
+   ...Object.fromEntries(['dev','ino','uid','gid','size','ctimeNs','mtimeNs'].map(key=>[key,stat[key].toString()]))}];
+ }));
+}
+// This test seam only reads inputs. Production verify/execute keep their fixed OUTPUT.
+export function readPreparedArtifacts(expected,output=OUTPUT){
+ assert.match(expected,/^[a-f0-9]{64}$/);inspectPreparedPermissions(output);
+ const prepared=path.join(output,'prepared.json');assert.equal(fileHash(prepared),expected,'Prepared manifest changed.');
+ const manifest=JSON.parse(readFileSync(prepared));
+ assert.deepEqual(Object.keys(manifest.artifacts).sort(),[...PREPARED_ARTIFACTS].sort());
+ assert.deepEqual(readdirSync(path.join(output,'modules')),['fixture.mjs']);
+ for(const name of PREPARED_ARTIFACTS){const bytes=readFileSync(path.join(output,name));assert.equal(digest(bytes),manifest.artifacts[name].sha256,name);assert.equal(bytes.length,manifest.artifacts[name].bytes,name);}
+ return {manifest,permissions:inspectPreparedPermissions(output)};
+}
+export function atPreparedBoundary(expected,action,output=OUTPUT,{deadline,inspect=readPreparedArtifacts}={}){
+ assert.equal(typeof action,'function');deadline?.check();const observation=inspect(expected,output);deadline?.check();
+ // Keep the observation and operation synchronous with no await or hook between them.
+ return action(observation);
+}
 export function childEnvironment(output=OUTPUT){
  const env={};for(const key of ['PATH','LANG','LC_ALL','TZ','SystemRoot'])if(process.env[key])env[key]=process.env[key];
  const p=isolatedPaths(output);return {...env,TMPDIR:p.tmp,XDG_CONFIG_HOME:p.xdg,SITES_RUNTIME_ROOT:p.tools,
@@ -43,22 +71,19 @@ export async function prepare(){
  const compile=await build({absWorkingDir:site,entryPoints:['ci/team-package-local-entry.mjs'],outfile:paths.bundle,bundle:true,format:'esm',platform:'browser',target:'es2022',metafile:true,logLevel:'silent'});
  save(path.join(OUTPUT,'compile.metafile.json'),compile.metafile);
  const manifest={schema:'veroxa.team-package-local-preparation/v1',head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),sourceFiles,migrations,expiry,limits:PROOF_LIMITS,
-  artifacts:Object.fromEntries(['schema.sql','wrangler.json','modules/fixture.mjs','compile.metafile.json'].map(name=>[name,{sha256:fileHash(path.join(OUTPUT,name)),bytes:statSync(path.join(OUTPUT,name)).size}])),
+  artifacts:Object.fromEntries(PREPARED_ARTIFACTS.map(name=>[name,{sha256:fileHash(path.join(OUTPUT,name)),bytes:statSync(path.join(OUTPUT,name)).size}])),
   compiler_inputs:Object.keys(compile.metafile.inputs).map(relative=>({path:relative,sha256:fileHash(path.join(site,relative))})),compile_count:1,runtime_started:false,migrations_applied:false,module_root:paths.moduleRoot,output:OUTPUT};
  save(path.join(OUTPUT,'prepared.json'),manifest);for(const name of [...Object.keys(manifest.artifacts),'prepared.json'])chmodSync(path.join(OUTPUT,name),0o444);chmodSync(paths.moduleRoot,0o555);
- return {output:OUTPUT,manifest_sha256:fileHash(path.join(OUTPUT,'prepared.json')),head:manifest.head,tree:manifest.tree,artifacts:manifest.artifacts,compile_count:1,runtime_started:false,migrations_applied:false};
+ return {output:OUTPUT,manifest_sha256:fileHash(path.join(OUTPUT,'prepared.json')),head:manifest.head,tree:manifest.tree,artifacts:manifest.artifacts,permissions:inspectPreparedPermissions(),compile_count:1,runtime_started:false,migrations_applied:false};
 }
 export function verifyPrepared(expected){
- assert.match(expected,/^[a-f0-9]{64}$/);assert.equal(fileHash(path.join(OUTPUT,'prepared.json')),expected);
- const manifest=JSON.parse(readFileSync(path.join(OUTPUT,'prepared.json')));assert.equal(manifest.schema,'veroxa.team-package-local-preparation/v1');assert.equal(manifest.module_root,paths.moduleRoot);assert.equal(manifest.output,OUTPUT);
- assert.deepEqual(readdirSync(paths.moduleRoot),['fixture.mjs']);assert.ok(lstatSync(paths.moduleRoot).isDirectory()&&!lstatSync(paths.moduleRoot).isSymbolicLink());assert.ok(lstatSync(paths.bundle).isFile()&&!lstatSync(paths.bundle).isSymbolicLink());
+ const {manifest}=readPreparedArtifacts(expected);assert.equal(manifest.schema,'veroxa.team-package-local-preparation/v1');assert.equal(manifest.module_root,paths.moduleRoot);assert.equal(manifest.output,OUTPUT);
  const config=JSON.parse(readFileSync(paths.config));assert.equal(config.main,'modules/fixture.mjs');assert.equal(config.base_dir,undefined);
  assert.deepEqual(manifest.limits,PROOF_LIMITS);assert.equal(manifest.compile_count,1);assert.equal(manifest.migrations.length,6);
  assert.equal(git('status','--porcelain'),'');assert.equal(git('rev-parse','HEAD'),manifest.head);assert.equal(git('rev-parse','HEAD^{tree}'),manifest.tree);
  for(const item of manifest.sourceFiles)assert.equal(fileHash(path.join(repo,item.path)),item.sha256,item.path);
- for(const [name,artifact] of Object.entries(manifest.artifacts))assert.equal(fileHash(path.join(OUTPUT,name)),artifact.sha256,name);
  for(const item of manifest.compiler_inputs)assert.equal(fileHash(path.join(site,item.path)),item.sha256,item.path);
- assert.ok(manifest.expiry>Math.floor(Date.now()/1000)+(PROOF_LIMITS.runtime_ms+PROOF_LIMITS.reserve_ms)/1000,'Prepared fixture expired or insufficient remaining time.');return manifest;
+ assert.ok(manifest.expiry>Math.floor(Date.now()/1000)+(PROOF_LIMITS.runtime_ms+PROOF_LIMITS.reserve_ms)/1000,'Prepared fixture expired or insufficient remaining time.');readPreparedArtifacts(expected);return manifest;
 }
 function files(root){return readdirSync(root,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?files(path.join(root,entry.name)):entry.isFile()?[path.join(root,entry.name)]:[]);}
 function domainAudit(){
@@ -100,7 +125,7 @@ export async function restartAfterTeardown(stop,start){
  await stop();return start();
 }
 export async function execute(expected){
- const manifest=verifyPrepared(expected),plan=runtimePlan(),started=Date.now(),env=childEnvironment();
+ verifyPrepared(expected);const plan=runtimePlan(),started=Date.now(),env=childEnvironment();
  writeFileSync(path.join(OUTPUT,'execute.started'),new Date().toISOString()+'\n',{flag:'wx'});
  let child=null,ownedChild=null,stopping=null,teardownFault=null,main,reserve,overall,starts=0,total=0,fault=null,activeRequest=null,reserveExpiredHandled=false;const events=[],observations=[],fences=[],proofEvents=new EventEmitter();
  const event=value=>{events.push({at:new Date().toISOString(),...value});appendFileSync(path.join(OUTPUT,'events.jsonl'),JSON.stringify(events.at(-1))+'\n');};
@@ -127,8 +152,8 @@ export async function execute(expected){
   })();try{return await stopping;}finally{stopping=null;}
  }
  async function launch(){
-  remaining();assert.ok(++starts<=2);assert.equal(fileHash(paths.bundle),manifest.artifacts['modules/fixture.mjs'].sha256);const startupTimeout=main.duration(PROOF_LIMITS.command_ms);
-  child=spawn(process.execPath,plan.launch,{cwd:OUTPUT,env,stdio:['ignore','pipe','pipe'],detached:true});
+  remaining();assert.ok(++starts<=2);let startupTimeout;
+  child=atPreparedBoundary(expected,observation=>{event({type:'prepared_boundary',operation:'launch',number:starts,manifest_sha256:expected,permissions:observation.permissions});remaining();startupTimeout=main.duration(PROOF_LIMITS.command_ms);return spawn(process.execPath,plan.launch,{cwd:OUTPUT,env,stdio:['ignore','pipe','pipe'],detached:true});},OUTPUT,{deadline:main});
   const current=child;ownedChild=current;event({type:'start',number:starts,pid:current.pid,bundle_sha256:fileHash(paths.bundle),actual_worker_initialization_count:'UNKNOWN'});
   await new Promise((resolve,reject)=>{let settled=false;
    const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);main.signal.removeEventListener('abort',abort);if(error)reject(error);else resolve();};
@@ -169,7 +194,7 @@ export async function execute(expected){
   finally{activeRequest=null;}
  }
  try{
-  remaining();const migrated=spawnSync(process.execPath,plan.migration,{cwd:OUTPUT,env,encoding:'utf8',timeout:main.duration(PROOF_LIMITS.command_ms)});
+  remaining();const migrated=atPreparedBoundary(expected,observation=>{event({type:'prepared_boundary',operation:'migration',manifest_sha256:expected,permissions:observation.permissions});remaining();return spawnSync(process.execPath,plan.migration,{cwd:OUTPUT,env,encoding:'utf8',timeout:main.duration(PROOF_LIMITS.command_ms)});},OUTPUT,{deadline:main});
   writeFileSync(path.join(OUTPUT,'migration.log'),(migrated.stdout??'')+(migrated.stderr??''),{flag:'wx'});event({type:'migration',exit_code:migrated.status,signal:migrated.signal,error:migrated.error?String(migrated.error):null,count:1});remaining();assert.equal(migrated.error,undefined);assert.equal(migrated.signal,null);assert.equal(migrated.status,0,migrated.stderr);
   await launch();remaining();const first=await runPackageProofPhase('first',{call,audit:domainAudit,onDeadline:fail});save(path.join(OUTPUT,'first.result.json'),first);remaining();
   await restartAfterTeardown(()=>stop({withinMain:true}),launch);remaining();const after=await runPackageProofPhase('after_restart',{call,previous:first,audit:domainAudit,onDeadline:fail});save(path.join(OUTPUT,'after-restart.result.json'),after);remaining();
