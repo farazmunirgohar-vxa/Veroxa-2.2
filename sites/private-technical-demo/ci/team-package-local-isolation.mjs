@@ -2,8 +2,17 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {LOCAL_ORIGIN,PROOF_LIMITS} from './team-package-local-constants.mjs';
-export const TASK_ROOT='/workspace/scratch/a8298fbb1e0f/isolation-20261018T2225Z';
+export const TASK_ROOT='/workspace/scratch/ebe0ee8ccbea/fresh-candidate-20261020T0100Z';
+export const PREPARATION_EXPIRES_AT='2026-10-20T03:00:00Z';
 export const OUTPUT=path.join(TASK_ROOT,'prepared');
+// Select a finite fixture lifetime before preparation creates any output.
+export function preparationExpiry(now=Date.now()){
+ assert.ok(Number.isSafeInteger(now)&&now>=0,'Preparation time must be finite safe milliseconds.');
+ const cap=Date.parse(PREPARATION_EXPIRES_AT);assert.ok(Number.isSafeInteger(cap),'Invalid preparation expiry cap.');
+ const expiry=Math.min(Math.floor(now/1000)+7200,cap/1000);
+ assert.ok(expiry*1000-now>PROOF_LIMITS.runtime_ms+PROOF_LIMITS.reserve_ms,'Prepared fixture expired or insufficient remaining time.');
+ return expiry;
+}
 export function isolatedPaths(output=OUTPUT){
  assert.equal(path.resolve(output),OUTPUT,'Only this fresh task directory is admitted.');
  const moduleRoot=path.join(output,'modules');

@@ -9,7 +9,7 @@ import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {LOCAL_ORIGIN,PROOF_LIMITS,DOMAIN_TABLES,ROUTES} from './team-package-local-constants.mjs';
 import {runPackageProofPhase} from './team-package-local-proof.mjs';
-import {OUTPUT,isolatedPaths,createRuntimeLogFence,createRuntimeClock,boundedDuration} from './team-package-local-isolation.mjs';
+import {OUTPUT,isolatedPaths,preparationExpiry,createRuntimeLogFence,createRuntimeClock,boundedDuration} from './team-package-local-isolation.mjs';
 export {OUTPUT} from './team-package-local-isolation.mjs';
 const site=fileURLToPath(new URL('../',import.meta.url)),repo=path.resolve(site,'../..');
 const paths=isolatedPaths();
@@ -59,12 +59,13 @@ export function runtimePlan(output=OUTPUT){
 }
 export async function prepare(){
  assert.equal(git('status','--porcelain'),'','Freeze clean source before prepare.');
+ const expiry=preparationExpiry();
  mkdirSync(OUTPUT,{recursive:false});mkdirSync(paths.moduleRoot,{recursive:false});mkdirSync(paths.tmp,{recursive:false});writeFileSync(path.join(OUTPUT,'prepare.started'),new Date().toISOString()+'\n',{flag:'wx'});
  const sourceFiles=git('ls-files').split('\n').map(relative=>({path:relative,sha256:fileHash(path.join(repo,relative))}));
  const journal=JSON.parse(readFileSync(path.join(site,'drizzle/meta/_journal.json')));assert.equal(journal.entries.length,6);
  const migrations=journal.entries.map(entry=>{const relative='drizzle/'+entry.tag+'.sql';return {path:relative,sha256:fileHash(path.join(site,relative))};});
  writeFileSync(path.join(OUTPUT,'schema.sql'),migrations.map(item=>readFileSync(path.join(site,item.path),'utf8')).join('\n'),{flag:'wx'});
- const config=JSON.parse(readFileSync(path.join(site,'ci/team-package-local-wrangler.json'))),expiry=Math.min(Math.floor(Date.now()/1000)+7200,Date.parse('2026-10-19T01:30:00Z')/1000);
+ const config=JSON.parse(readFileSync(path.join(site,'ci/team-package-local-wrangler.json')));
  assert.equal(config.main,'modules/fixture.mjs');assert.equal(config.base_dir,undefined);
  config.vars={FIXTURE_EXPIRES_AT:String(expiry)};save(path.join(OUTPUT,'wrangler.json'),config);
  const {build}=await import('esbuild');
