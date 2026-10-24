@@ -2,23 +2,45 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {LOCAL_ORIGIN,PROOF_LIMITS} from './team-package-local-constants.mjs';
-export const TASK_ROOT='/workspace/scratch/ebe0ee8ccbea/fresh-candidate-20261020T0100Z';
-export const PREPARATION_EXPIRES_AT='2026-10-20T03:00:00Z';
-export const OUTPUT=path.join(TASK_ROOT,'prepared');
+// Configuration is supplied by a newly admitted task, never by a stale source date
+// or ambient environment. Validation is pure; importing this module starts nothing.
+export function preparationScope(config){
+ assert.ok(config&&Object.getPrototypeOf(config)===Object.prototype,'Explicit preparation task configuration is required.');
+ assert.deepEqual(Object.keys(config).sort(),['admittedAt','expiresAt','taskId','taskRoot']);
+ assert.match(config.taskId,/^[a-z0-9][a-z0-9-]{7,95}$/,'Invalid preparation task ID.');
+ assert.equal(typeof config.taskRoot,'string');
+ assert.equal(path.resolve(config.taskRoot),config.taskRoot,'Preparation task root must be normalized and absolute.');
+ assert.match(config.taskRoot,/^\/workspace\/scratch\/[A-Za-z0-9_-]+\/[a-z0-9][a-z0-9-]{7,95}$/,'Preparation task root must be an exclusive scratch task directory.');
+ assert.equal(path.basename(config.taskRoot),config.taskId,'Preparation task root/ID mismatch.');
+ const utc=value=>{assert.equal(typeof value,'string');assert.match(value,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,'Preparation times must be exact UTC seconds.');
+  const time=Date.parse(value);assert.ok(Number.isSafeInteger(time)&&time>=0,'Invalid preparation time.');assert.equal(new Date(time).toISOString(),value.replace('Z','.000Z'),'Invalid preparation calendar time.');return time;};
+ const admitted=utc(config.admittedAt),cap=utc(config.expiresAt),duration=cap-admitted;
+ assert.ok(duration>PROOF_LIMITS.runtime_ms+PROOF_LIMITS.reserve_ms&&duration<=7200000,'Preparation task lifetime must exceed runtime reserve and be at most two hours.');
+ return Object.freeze({...config});
+}
 // Select a finite fixture lifetime before preparation creates any output.
-export function preparationExpiry(now=Date.now()){
+export function preparationExpiry(config,now=Date.now()){
+ const scope=preparationScope(config);
  assert.ok(Number.isSafeInteger(now)&&now>=0,'Preparation time must be finite safe milliseconds.');
- const cap=Date.parse(PREPARATION_EXPIRES_AT);assert.ok(Number.isSafeInteger(cap),'Invalid preparation expiry cap.');
- const expiry=Math.min(Math.floor(now/1000)+7200,cap/1000);
+ assert.ok(now>=Date.parse(scope.admittedAt),'Preparation task is not yet effective.');
+ const cap=Date.parse(scope.expiresAt),expiry=Math.min(Math.floor(now/1000)+7200,cap/1000);
  assert.ok(expiry*1000-now>PROOF_LIMITS.runtime_ms+PROOF_LIMITS.reserve_ms,'Prepared fixture expired or insufficient remaining time.');
  return expiry;
 }
-export function isolatedPaths(output=OUTPUT){
- assert.equal(path.resolve(output),OUTPUT,'Only this fresh task directory is admitted.');
+export function verifyPreparationScope(config,manifest,now=Date.now()){
+ const scope=preparationScope(config);preparationExpiry(scope,now);
+ assert.deepEqual(manifest.preparation_scope,scope,'Prepared task configuration changed.');
+ assert.ok(Number.isSafeInteger(manifest.expiry)&&manifest.expiry<=Date.parse(scope.expiresAt)/1000,'Prepared fixture exceeds admitted expiry.');
+ assert.ok(manifest.expiry*1000-now>PROOF_LIMITS.runtime_ms+PROOF_LIMITS.reserve_ms,'Prepared fixture expired or insufficient remaining time.');
+ return scope;
+}
+export function isolatedPaths(config,output){
+ const scope=preparationScope(config),expected=path.join(scope.taskRoot,'prepared');
+ output??=expected;assert.equal(path.resolve(output),expected,'Only this explicitly admitted fresh task directory is allowed.');
  const moduleRoot=path.join(output,'modules');
  const result={output,moduleRoot,bundle:path.join(moduleRoot,'fixture.mjs'),config:path.join(output,'wrangler.json'),schema:path.join(output,'schema.sql'),
   state:path.join(output,'state'),runtimeLog:path.join(output,'runtime.log'),registry:path.join(output,'registry'),miniflareRegistry:path.join(output,'miniflare-registry'),
-  xdg:path.join(output,'xdg-config'),tools:path.join(output,'runtime-tools'),tmp:path.join(output,'tmp'),reviews:path.join(TASK_ROOT,'writer-evidence')};
+  xdg:path.join(output,'xdg-config'),tools:path.join(output,'runtime-tools'),tmp:path.join(output,'tmp'),reviews:path.join(scope.taskRoot,'writer-evidence')};
  for(const [name,file] of Object.entries(result))if(!['output','moduleRoot','bundle'].includes(name))assertOutsideModule(moduleRoot,file);
  return result;
 }

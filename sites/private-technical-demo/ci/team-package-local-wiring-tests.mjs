@@ -8,9 +8,11 @@ import {fileURLToPath} from 'node:url';
 import entry,* as entryModule from './team-package-local-entry.mjs';
 import {createLocalPackageFixture} from './team-package-local-fixture.mjs';
 import {runPackageProofPhase} from './team-package-local-proof.mjs';
-import {runtimePlan,childEnvironment,OUTPUT,stopLocalWorker,restartAfterTeardown,inspectPreparedPermissions,readPreparedArtifacts,atPreparedBoundary} from './team-package-local-runner.mjs';
+import {runtimePlan,childEnvironment,stopLocalWorker,restartAfterTeardown,inspectPreparedPermissions,readPreparedArtifacts,atPreparedBoundary} from './team-package-local-runner.mjs';
 import {LOCAL_ORIGIN,LOCAL_OWNER,LOCAL_TEAM,LOCAL_IMAGE,UPLOAD_OPERATION,PROOF_LIMITS,DOMAIN_TABLES} from './team-package-local-constants.mjs';
 import {environment} from './synthetic-storage.mjs';
+const taskConfig=Object.freeze({taskId:'synthetic-preparation-task',taskRoot:'/workspace/scratch/synthetic-tests/synthetic-preparation-task',admittedAt:'2030-01-01T00:00:00Z',expiresAt:'2030-01-01T02:00:00Z'});
+const OUTPUT=isolatedPaths(taskConfig).output;
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const audit=db=>{const values=DOMAIN_TABLES.map(name=>({name,rows:db.db.prepare('SELECT * FROM "'+name+'" ORDER BY rowid').all()}));return {tables:values,sha256:hash(JSON.stringify(values)),counts:Object.fromEntries(values.map(v=>[v.name,v.rows.length]))};};
 test('finite ordinary imported Worker flow proves exact18+4 sequence without HTTP or runtime launch',async t=>{
@@ -42,10 +44,10 @@ test('proof requires audit, stops at first unexpected HTTP result and never retr
  calls=0;await assert.rejects(()=>runPackageProofPhase('after_restart',{call,audit:async()=>({})}));assert.equal(calls,0);
 });
 test('runtime plan is fixed local-only, retained no-bundle config, finite budgets and credential-free subprocess environment',()=>{
- const plan=runtimePlan();assert.ok(plan.migration.includes('--local'));assert.ok(plan.launch.includes('--local'));assert.ok(plan.launch.includes('--no-bundle'));assert.ok(plan.launch.includes('127.0.0.1'));assert.ok(!plan.migration.includes('--remote'));
+ const plan=runtimePlan(taskConfig);assert.ok(plan.migration.includes('--local'));assert.ok(plan.launch.includes('--local'));assert.ok(plan.launch.includes('--no-bundle'));assert.ok(plan.launch.includes('127.0.0.1'));assert.ok(!plan.migration.includes('--remote'));
  assert.throws(()=>runtimePlan('/tmp/different'));
  assert.deepEqual(PROOF_LIMITS,{first:18,after_restart:4,total_requests:22,starts:2,compilations:1,migrations:1,request_ms:10000,command_ms:30000,phase_ms:120000,runtime_ms:480000,teardown_ms:30000,reserve_ms:60000,response_bytes:524288});
- const env=childEnvironment();assert.equal(env.WRANGLER_SEND_METRICS,'false');assert.ok(Object.keys(env).every(key=>!/(TOKEN|SECRET|PASSWORD|API_KEY|CREDENTIAL)/i.test(key)));assert.ok(env.XDG_CONFIG_HOME.startsWith(OUTPUT));
+ const env=childEnvironment(taskConfig);assert.equal(env.WRANGLER_SEND_METRICS,'false');assert.ok(Object.keys(env).every(key=>!/(TOKEN|SECRET|PASSWORD|API_KEY|CREDENTIAL)/i.test(key)));assert.ok(env.XDG_CONFIG_HOME.startsWith(OUTPUT));
  const config=JSON.parse(readFileSync(new URL('./team-package-local-wrangler.json',import.meta.url)));assert.equal(config.no_bundle,true);assert.equal(config.main,'modules/fixture.mjs');assert.equal(config.dev.ip,'127.0.0.1');assert.equal(config.send_metrics,false);
  assert.equal(config.d1_databases.length,1);assert.equal(config.d1_databases[0].remote,false);assert.equal(config.r2_buckets.length,1);assert.equal(config.r2_buckets[0].remote,false);assert.equal(config.account_id,undefined);assert.equal(config.services,undefined);assert.equal(config.routes,undefined);
 });
@@ -91,30 +93,14 @@ import {mkdtempSync,mkdirSync,writeFileSync,appendFileSync,rmSync,chmodSync,lsta
 import os from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {once} from 'node:events';
-import {TASK_ROOT,PREPARATION_EXPIRES_AT,preparationExpiry,isolatedPaths,assertOutsideModule,createRuntimeLogFence} from './team-package-local-isolation.mjs';
+import {isolatedPaths,assertOutsideModule,createRuntimeLogFence} from './team-package-local-isolation.mjs';
 import {installedWatcher} from './team-package-local-watcher.mjs';
-test('candidate paths are fixed to the fresh task and reject every historical output root',()=>{
- assert.equal(TASK_ROOT,'/workspace/scratch/ebe0ee8ccbea/fresh-candidate-20261020T0100Z');assert.equal(OUTPUT,path.join(TASK_ROOT,'prepared'));
- for(const old of ['/workspace/scratch/a8298fbb1e0f/isolation-20261018T2225Z/prepared','/workspace/scratch/ebe0ee8ccbea/permission-boundaries-20261020/prepared',TASK_ROOT])assert.throws(()=>isolatedPaths(old),/fresh task directory/);
-});
-test('preparation expiry is bounded by both two hours from input time and the fixed UTC cap',()=>{
- assert.equal(PREPARATION_EXPIRES_AT,'2026-10-20T03:00:00Z');const cap=Date.parse(PREPARATION_EXPIRES_AT),early=cap-3*3600000+999;
- assert.equal(preparationExpiry(early),Math.floor(early/1000)+7200);assert.ok(preparationExpiry(early)*1000<=early+7200000);
- assert.equal(preparationExpiry(cap-3600000),cap/1000);
-});
-for(const now of [NaN,Infinity,-Infinity,Number.MAX_SAFE_INTEGER+1,-1])test('preparation rejects invalid time '+String(now),()=>{
- assert.throws(()=>preparationExpiry(now),/finite safe milliseconds/);
-});
-test('preparation rejects expiry and insufficient full runtime reserve before creating outputs',()=>{
- const cap=Date.parse(PREPARATION_EXPIRES_AT),required=PROOF_LIMITS.runtime_ms+PROOF_LIMITS.reserve_ms;
- for(const now of [cap+1,cap,cap-required,cap-required+1])assert.throws(()=>preparationExpiry(now),/expired or insufficient/);
- assert.equal(preparationExpiry(cap-required-1),cap/1000);
-});
+import './team-package-local-configuration-tests.mjs';
 test('every mutable output and schema stays outside dedicated immutable module root',()=>{
- const paths=isolatedPaths();assert.equal(paths.bundle,path.join(paths.moduleRoot,'fixture.mjs'));
+ const paths=isolatedPaths(taskConfig);assert.equal(paths.bundle,path.join(paths.moduleRoot,'fixture.mjs'));
  for(const file of [paths.schema,paths.config,paths.state,paths.runtimeLog,paths.registry,paths.miniflareRegistry,paths.xdg,paths.tools,paths.tmp,paths.reviews])assert.doesNotThrow(()=>assertOutsideModule(paths.moduleRoot,file));
  for(const file of [paths.moduleRoot,paths.bundle,path.join(paths.moduleRoot,'logs/runtime.log'),path.join(paths.moduleRoot,'nested/../schema.sql')])assert.throws(()=>assertOutsideModule(paths.moduleRoot,file));
- assert.doesNotThrow(()=>assertOutsideModule(paths.moduleRoot,paths.moduleRoot+'-sibling/log'));assert.throws(()=>isolatedPaths('/tmp/attempt-1'));
+ assert.doesNotThrow(()=>assertOutsideModule(paths.moduleRoot,paths.moduleRoot+'-sibling/log'));assert.throws(()=>isolatedPaths(taskConfig,'/tmp/attempt-1'));
 });
 test('actual installed no-bundle watcher ignores sibling outputs and observes module changes',async t=>{
  const root=mkdtempSync(path.join(os.tmpdir(),'vxa-watcher-isolation-')),moduleRoot=path.join(root,'modules'),bundle=path.join(moduleRoot,'fixture.mjs');mkdirSync(moduleRoot);writeFileSync(bundle,'export default {};\n');

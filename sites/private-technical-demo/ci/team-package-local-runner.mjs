@@ -4,15 +4,12 @@ import {spawn,spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {EventEmitter,once} from 'node:events';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync,writeFileSync,mkdirSync,readdirSync,statSync,lstatSync,chmodSync,appendFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,readdirSync,statSync,lstatSync,realpathSync,chmodSync,appendFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {LOCAL_ORIGIN,PROOF_LIMITS,DOMAIN_TABLES,ROUTES} from './team-package-local-constants.mjs';
-import {runPackageProofPhase} from './team-package-local-proof.mjs';
-import {OUTPUT,isolatedPaths,preparationExpiry,createRuntimeLogFence,createRuntimeClock,boundedDuration} from './team-package-local-isolation.mjs';
-export {OUTPUT} from './team-package-local-isolation.mjs';
+import {preparationScope,verifyPreparationScope,isolatedPaths,preparationExpiry,createRuntimeLogFence,createRuntimeClock,boundedDuration} from './team-package-local-isolation.mjs';
 const site=fileURLToPath(new URL('../',import.meta.url)),repo=path.resolve(site,'../..');
-const paths=isolatedPaths();
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const fileHash=file=>digest(readFileSync(file));
 const save=(file,value)=>writeFileSync(file,JSON.stringify(value,null,2)+'\n',{flag:'wx'});
@@ -20,7 +17,7 @@ const git=(...args)=>{const r=spawnSync('git',args,{cwd:repo,encoding:'utf8',tim
 const PREPARED_ARTIFACTS=['schema.sql','wrangler.json','modules/fixture.mjs','compile.metafile.json'];
 // A boundary observation, not a claim of continuous custody or actor attribution.
 // Bigint stat fields stay decimal strings; nanoseconds must never pass through Number.
-export function inspectPreparedPermissions(output=OUTPUT){
+export function inspectPreparedPermissions(output){
  const root=lstatSync(output,{bigint:true});assert.ok(root.isDirectory()&&!root.isSymbolicLink(),'Prepared output must be a real directory.');
  return Object.fromEntries([['modules','directory',0o555n],...PREPARED_ARTIFACTS.map(name=>[name,'file',0o444n]),['prepared.json','file',0o444n]].map(([name,kind,mode])=>{
   const stat=lstatSync(path.join(output,name),{bigint:true});
@@ -30,8 +27,8 @@ export function inspectPreparedPermissions(output=OUTPUT){
    ...Object.fromEntries(['dev','ino','uid','gid','size','ctimeNs','mtimeNs'].map(key=>[key,stat[key].toString()]))}];
  }));
 }
-// This test seam only reads inputs. Production verify/execute keep their fixed OUTPUT.
-export function readPreparedArtifacts(expected,output=OUTPUT){
+// This test seam only reads inputs. Prepare/verify/execute bind an explicit task scope.
+export function readPreparedArtifacts(expected,output){
  assert.match(expected,/^[a-f0-9]{64}$/);inspectPreparedPermissions(output);
  const prepared=path.join(output,'prepared.json');assert.equal(fileHash(prepared),expected,'Prepared manifest changed.');
  const manifest=JSON.parse(readFileSync(prepared));
@@ -40,26 +37,28 @@ export function readPreparedArtifacts(expected,output=OUTPUT){
  for(const name of PREPARED_ARTIFACTS){const bytes=readFileSync(path.join(output,name));assert.equal(digest(bytes),manifest.artifacts[name].sha256,name);assert.equal(bytes.length,manifest.artifacts[name].bytes,name);}
  return {manifest,permissions:inspectPreparedPermissions(output)};
 }
-export function atPreparedBoundary(expected,action,output=OUTPUT,{deadline,inspect=readPreparedArtifacts}={}){
+export function atPreparedBoundary(expected,action,output,{deadline,inspect=readPreparedArtifacts}={}){
  assert.equal(typeof action,'function');deadline?.check();const observation=inspect(expected,output);deadline?.check();
  // Keep the observation and operation synchronous with no await or hook between them.
  return action(observation);
 }
-export function childEnvironment(output=OUTPUT){
+export function childEnvironment(scope){
+ const p=isolatedPaths(scope),output=p.output;
  const env={};for(const key of ['PATH','LANG','LC_ALL','TZ','SystemRoot'])if(process.env[key])env[key]=process.env[key];
- const p=isolatedPaths(output);return {...env,TMPDIR:p.tmp,XDG_CONFIG_HOME:p.xdg,SITES_RUNTIME_ROOT:p.tools,
+ return {...env,TMPDIR:p.tmp,XDG_CONFIG_HOME:p.xdg,SITES_RUNTIME_ROOT:p.tools,
   CLOUDFLARE_CF_FETCH_ENABLED:'false',WRANGLER_SEND_METRICS:'false',WRANGLER_WRITE_LOGS:'false',WRANGLER_LOG_PATH:path.join(output,'wrangler.log'),
   WRANGLER_REGISTRY_PATH:path.join(output,'registry'),MINIFLARE_REGISTRY_PATH:path.join(output,'miniflare-registry')};
 }
-export function runtimePlan(output=OUTPUT){
- assert.equal(path.resolve(output),OUTPUT);
- const p=isolatedPaths(output),cli=path.join(site,'node_modules/wrangler/bin/wrangler.js'),config=p.config,state=p.state;
+export function runtimePlan(scope){
+ const p=isolatedPaths(scope),cli=path.join(site,'node_modules/wrangler/bin/wrangler.js'),config=p.config,state=p.state;
  return {migration:[cli,'d1','execute','PACKAGE_TEST_DB','--local','--config',config,'--persist-to',state,'--file',p.schema],
   launch:[cli,'dev','--local','--config',config,'--persist-to',state,'--ip','127.0.0.1','--port','8795','--inspector-port','0','--no-bundle']};
 }
-export async function prepare(){
+export async function prepare(configuration){
+ const scope=preparationScope(configuration),paths=isolatedPaths(scope),OUTPUT=paths.output;
  assert.equal(git('status','--porcelain'),'','Freeze clean source before prepare.');
- const expiry=preparationExpiry();
+ const expiry=preparationExpiry(scope);
+ assert.equal(realpathSync(scope.taskRoot),scope.taskRoot,'Preparation task root must not traverse symlinks.');
  mkdirSync(OUTPUT,{recursive:false});mkdirSync(paths.moduleRoot,{recursive:false});mkdirSync(paths.tmp,{recursive:false});writeFileSync(path.join(OUTPUT,'prepare.started'),new Date().toISOString()+'\n',{flag:'wx'});
  const sourceFiles=git('ls-files').split('\n').map(relative=>({path:relative,sha256:fileHash(path.join(repo,relative))}));
  const journal=JSON.parse(readFileSync(path.join(site,'drizzle/meta/_journal.json')));assert.equal(journal.entries.length,6);
@@ -71,23 +70,25 @@ export async function prepare(){
  const {build}=await import('esbuild');
  const compile=await build({absWorkingDir:site,entryPoints:['ci/team-package-local-entry.mjs'],outfile:paths.bundle,bundle:true,format:'esm',platform:'browser',target:'es2022',metafile:true,logLevel:'silent'});
  save(path.join(OUTPUT,'compile.metafile.json'),compile.metafile);
- const manifest={schema:'veroxa.team-package-local-preparation/v1',head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),sourceFiles,migrations,expiry,limits:PROOF_LIMITS,
+ const manifest={schema:'veroxa.team-package-local-preparation/v2',preparation_scope:scope,head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),sourceFiles,migrations,expiry,limits:PROOF_LIMITS,
   artifacts:Object.fromEntries(PREPARED_ARTIFACTS.map(name=>[name,{sha256:fileHash(path.join(OUTPUT,name)),bytes:statSync(path.join(OUTPUT,name)).size}])),
   compiler_inputs:Object.keys(compile.metafile.inputs).map(relative=>({path:relative,sha256:fileHash(path.join(site,relative))})),compile_count:1,runtime_started:false,migrations_applied:false,module_root:paths.moduleRoot,output:OUTPUT};
  save(path.join(OUTPUT,'prepared.json'),manifest);for(const name of [...Object.keys(manifest.artifacts),'prepared.json'])chmodSync(path.join(OUTPUT,name),0o444);chmodSync(paths.moduleRoot,0o555);
- return {output:OUTPUT,manifest_sha256:fileHash(path.join(OUTPUT,'prepared.json')),head:manifest.head,tree:manifest.tree,artifacts:manifest.artifacts,permissions:inspectPreparedPermissions(),compile_count:1,runtime_started:false,migrations_applied:false};
+ return {output:OUTPUT,manifest_sha256:fileHash(path.join(OUTPUT,'prepared.json')),head:manifest.head,tree:manifest.tree,artifacts:manifest.artifacts,permissions:inspectPreparedPermissions(OUTPUT),compile_count:1,runtime_started:false,migrations_applied:false};
 }
-export function verifyPrepared(expected){
- const {manifest}=readPreparedArtifacts(expected);assert.equal(manifest.schema,'veroxa.team-package-local-preparation/v1');assert.equal(manifest.module_root,paths.moduleRoot);assert.equal(manifest.output,OUTPUT);
+export function verifyPrepared(expected,configuration){
+ const scope=preparationScope(configuration),paths=isolatedPaths(scope),OUTPUT=paths.output;
+ assert.equal(realpathSync(scope.taskRoot),scope.taskRoot,'Preparation task root must not traverse symlinks.');
+ const {manifest}=readPreparedArtifacts(expected,OUTPUT);assert.equal(manifest.schema,'veroxa.team-package-local-preparation/v2');verifyPreparationScope(scope,manifest);assert.equal(manifest.module_root,paths.moduleRoot);assert.equal(manifest.output,OUTPUT);
  const config=JSON.parse(readFileSync(paths.config));assert.equal(config.main,'modules/fixture.mjs');assert.equal(config.base_dir,undefined);
  assert.deepEqual(manifest.limits,PROOF_LIMITS);assert.equal(manifest.compile_count,1);assert.equal(manifest.migrations.length,6);
  assert.equal(git('status','--porcelain'),'');assert.equal(git('rev-parse','HEAD'),manifest.head);assert.equal(git('rev-parse','HEAD^{tree}'),manifest.tree);
  for(const item of manifest.sourceFiles)assert.equal(fileHash(path.join(repo,item.path)),item.sha256,item.path);
  for(const item of manifest.compiler_inputs)assert.equal(fileHash(path.join(site,item.path)),item.sha256,item.path);
- assert.ok(manifest.expiry>Math.floor(Date.now()/1000)+(PROOF_LIMITS.runtime_ms+PROOF_LIMITS.reserve_ms)/1000,'Prepared fixture expired or insufficient remaining time.');readPreparedArtifacts(expected);return manifest;
+ assert.ok(manifest.expiry>Math.floor(Date.now()/1000)+(PROOF_LIMITS.runtime_ms+PROOF_LIMITS.reserve_ms)/1000,'Prepared fixture expired or insufficient remaining time.');readPreparedArtifacts(expected,OUTPUT);return manifest;
 }
 function files(root){return readdirSync(root,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?files(path.join(root,entry.name)):entry.isFile()?[path.join(root,entry.name)]:[]);}
-function domainAudit(){
+function domainAudit(OUTPUT){
  const candidates=files(path.join(OUTPUT,'state')).filter(file=>file.endsWith('.sqlite'));let result=null;
  for(const file of candidates){const db=new DatabaseSync(file,{readOnly:true});try{
   if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_setup_requests'").get())continue;
@@ -125,8 +126,19 @@ export function stopLocalWorker(current,{event,kill=(pid,signal)=>process.kill(p
 export async function restartAfterTeardown(stop,start){
  await stop();return start();
 }
-export async function execute(expected){
- verifyPrepared(expected);const plan=runtimePlan(),started=Date.now(),env=childEnvironment();
+// The post-load verifier and first-effect callback run synchronously together.
+// Injected load/verify functions are an in-process regression seam; execute never
+// accepts or forwards caller overrides for them.
+export async function afterVerifiedProofLoad(expected,configuration,begin,{loadProof=()=>import('./team-package-local-proof.mjs'),verify=verifyPrepared}={}){
+ const scope=preparationScope(configuration);assert.equal(typeof begin,'function');
+ verify(expected,scope);const proof=await loadProof();
+ verify(expected,scope);return begin(proof,scope);
+}
+export async function execute(expected,config){
+ return afterVerifiedProofLoad(expected,config,(proof,scope)=>executeVerified(expected,scope,proof));
+}
+async function executeVerified(expected,scope,{runPackageProofPhase}){
+ const paths=isolatedPaths(scope),OUTPUT=paths.output,plan=runtimePlan(scope),started=Date.now(),env=childEnvironment(scope);
  writeFileSync(path.join(OUTPUT,'execute.started'),new Date().toISOString()+'\n',{flag:'wx'});
  let child=null,ownedChild=null,stopping=null,teardownFault=null,main,reserve,overall,starts=0,total=0,fault=null,activeRequest=null,reserveExpiredHandled=false;const events=[],observations=[],fences=[],proofEvents=new EventEmitter();
  const event=value=>{events.push({at:new Date().toISOString(),...value});appendFileSync(path.join(OUTPUT,'events.jsonl'),JSON.stringify(events.at(-1))+'\n');};
@@ -197,10 +209,10 @@ export async function execute(expected){
  try{
   remaining();const migrated=atPreparedBoundary(expected,observation=>{event({type:'prepared_boundary',operation:'migration',manifest_sha256:expected,permissions:observation.permissions});remaining();return spawnSync(process.execPath,plan.migration,{cwd:OUTPUT,env,encoding:'utf8',timeout:main.duration(PROOF_LIMITS.command_ms)});},OUTPUT,{deadline:main});
   writeFileSync(path.join(OUTPUT,'migration.log'),(migrated.stdout??'')+(migrated.stderr??''),{flag:'wx'});event({type:'migration',exit_code:migrated.status,signal:migrated.signal,error:migrated.error?String(migrated.error):null,count:1});remaining();assert.equal(migrated.error,undefined);assert.equal(migrated.signal,null);assert.equal(migrated.status,0,migrated.stderr);
-  await launch();remaining();const first=await runPackageProofPhase('first',{call,audit:domainAudit,onDeadline:fail});save(path.join(OUTPUT,'first.result.json'),first);remaining();
-  await restartAfterTeardown(()=>stop({withinMain:true}),launch);remaining();const after=await runPackageProofPhase('after_restart',{call,previous:first,audit:domainAudit,onDeadline:fail});save(path.join(OUTPUT,'after-restart.result.json'),after);remaining();
+  await launch();remaining();const first=await runPackageProofPhase('first',{call,audit:()=>domainAudit(OUTPUT),onDeadline:fail});save(path.join(OUTPUT,'first.result.json'),first);remaining();
+  await restartAfterTeardown(()=>stop({withinMain:true}),launch);remaining();const after=await runPackageProofPhase('after_restart',{call,previous:first,audit:()=>domainAudit(OUTPUT),onDeadline:fail});save(path.join(OUTPUT,'after-restart.result.json'),after);remaining();
   beginReserve();await stop();reserve.check();if(fault)throw fault;assert.equal(total,22);assert.equal(starts,2);assert.equal(observations.length,22);for(const fence of fences){fence.flush();fence.check();}
-  reserve.check();const domain=domainAudit();reserve.check();if(fault)throw fault;
+  reserve.check();const domain=domainAudit(OUTPUT);reserve.check();if(fault)throw fault;
   const result={schema:'veroxa.team-package-local-execution/v1',request_count:total,explicit_parent_starts:starts,actual_worker_initialization_count:'UNKNOWN',graceful_restart:true,compile_count:1,migration_count:1,manifest_sha256:expected,
    bundle_sha256:fileHash(paths.bundle),elapsed_ms:Date.now()-started,domain,observations,internal_start_log_counts:fences.map(fence=>fence.internalStartLogCount),
    teardown:'Both Wrangler parent processes exited after owned SIGTERM; no HTTP liveness request or full OS-process-tree claim.',scope:after.scope};
@@ -212,8 +224,11 @@ export async function execute(expected){
  }
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
- const [mode,arg,...extra]=process.argv.slice(2);assert.equal(extra.length,0);
- if(mode==='prepare'&&!arg)prepare().then(result=>console.log(JSON.stringify(result))).catch(error=>{console.error(error);process.exitCode=1;});
- else if(mode==='execute'&&arg)execute(arg).then(result=>console.log(JSON.stringify(result))).catch(error=>{console.error(error);process.exitCode=1;});
- else throw Error('Usage: node ci/team-package-local-runner.mjs prepare | execute <reviewed-prepared-manifest-sha256>. Execution requires separate controller dispatch.');
+ const [mode,configFile,arg,...extra]=process.argv.slice(2);assert.equal(extra.length,0);
+ assert.ok(configFile,'Explicit task configuration file is required.');
+ const stat=lstatSync(configFile);assert.ok(stat.isFile()&&!stat.isSymbolicLink()&&stat.size<=4096,'Task configuration must be a bounded regular file.');
+ const scope=preparationScope(JSON.parse(readFileSync(configFile,'utf8')));
+ if(mode==='prepare'&&!arg)prepare(scope).then(result=>console.log(JSON.stringify(result))).catch(error=>{console.error(error);process.exitCode=1;});
+ else if(mode==='execute'&&arg)execute(arg,scope).then(result=>console.log(JSON.stringify(result))).catch(error=>{console.error(error);process.exitCode=1;});
+ else throw Error('Usage: node ci/team-package-local-runner.mjs prepare task-config.json | execute task-config.json reviewed-prepared-manifest-sha256. Execution requires separate controller dispatch.');
 }
