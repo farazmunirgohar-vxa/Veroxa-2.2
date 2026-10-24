@@ -18,7 +18,7 @@ export function checkPlan(mode) {
   if (!['fast', 'full'].includes(mode)) throw new Error('Usage: node scripts/check.mjs fast|full');
   const plan = [
     { name: 'Standalone helper and runner regressions', command: node,
-      args: ['--test', ...helperTests, 'ci/workflow/check-runner-tests.mjs'], cwd: root },
+      args: ['--test', ...helperTests, 'ci/ai/openai-draft-provider-tests.mjs', 'ci/workflow/check-runner-tests.mjs'], cwd: root },
     { name: 'Publication-gate regressions', command: python,
       args: ['-B', '-m', 'unittest', 'discover', '-s', 'ci/workflow', '-p', 'test_*.py'], cwd: root },
     { name: 'Pinned response-reader parity', command: node,
