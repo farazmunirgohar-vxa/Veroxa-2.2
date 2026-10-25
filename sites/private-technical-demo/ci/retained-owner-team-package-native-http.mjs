@@ -18,7 +18,13 @@ const SCHEMAS = [
   ['0005_owner_media_attachments.sql', 'b86e92daf2000973f1b8c64cdba69c65e2f27f4cca6e81a7902033cbc7b54abd'],
 ];
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-export async function runNativePackageProof() {
+export async function runNativePackageProof(options = {}) {
+  assert.ok(options !== null && typeof options === 'object' && Object.getPrototypeOf(options) === Object.prototype, 'closed_factory_options');
+  const descriptors = Object.getOwnPropertyDescriptors(options);
+  assert.ok(Reflect.ownKeys(descriptors).every(key => key === 'createEntryFactory'), 'closed_factory_options');
+  const factory = descriptors.createEntryFactory;
+  assert.ok(!factory || (Object.hasOwn(factory, 'value') && typeof factory.value === 'function'), 'factory_function_required');
+  const createEntryFactory = factory ? factory.value : createRetainedOwnerTeamPackageEntry;
   const began = performance.now(), events = [], cases = [], readers = [], connections = [];
   const sockets = new Set(), handlers = new Set(), controllers = new Set(), incomingReaders = [];
   const secondaryRollbackFailures = [], counters = {prepare: 0, batch: 0, write: 0, get: 0, put: 0, delete: 0};
@@ -113,7 +119,7 @@ export async function runNativePackageProof() {
         return item ? {...item, size: item.bytes.length, body: new Blob([item.bytes]).stream()} : null;},
       async delete() {counters.delete++; throw Error('delete_denied');},
     };
-    entry = createRetainedOwnerTeamPackageEntry({database, bucket, now: () => at, expiresAt,
+    entry = createEntryFactory({database, bucket, now: () => at, expiresAt,
       resolvePrincipal: context => context?.principal, resolveTeamAssignment: () => assignmentState.assignment,
       resolveTeamObject: () => assignmentState.object});
     const rows = () => JSON.stringify(sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all()
