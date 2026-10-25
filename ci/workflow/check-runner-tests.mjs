@@ -63,6 +63,17 @@ test('both check modes schedule pure retained-demo suites once at the root and e
     assert.equal(packageCalls.length, 1, `${mode}: pure package suite exactly once`);
     assert.equal(packageCalls[0].cwd, siteStep.cwd, `${mode}: package suite uses Site cwd`);
     assert.ok(siteStep.args.includes(packageSuite));
+    const capabilitySuite = 'ci/retained-package-capability-tests.mjs';
+    const capabilityCalls = calls.flatMap(call => call.args.filter(arg => arg === capabilitySuite)
+      .map(() => call));
+    assert.equal(capabilityCalls.length, 1, `${mode}: pure capability suite exactly once`);
+    assert.equal(capabilityCalls[0].cwd, siteStep.cwd, `${mode}: capability suite uses Site cwd`);
+    assert.ok(siteStep.args.includes(capabilitySuite));
+    for (const excluded of ['retained-package-capability-worker.mjs', 'retained-demo-native-http',
+      'retained-owner-team-native-http', 'retained-owner-team-package-native-http']) {
+      assert.ok(calls.every(call => call.args.every(arg => !arg.includes(excluded))),
+        `${mode}: ${excluded} stays separately admitted`);
+    }
     assert.ok(calls.every(call => call.args.every(arg =>
       !arg.includes('retained-owner-team-native-http'))), `${mode}: native Owner/Team HTTP stays separately admitted`);
   }
