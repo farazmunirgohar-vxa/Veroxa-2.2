@@ -57,6 +57,14 @@ test('both check modes schedule pure retained-demo suites once at the root and e
     assert.notEqual(siteStep.cwd, rootStep.cwd);
     assert.ok(siteStep.args.every(arg => !arg.startsWith('ci/release/')),
       `${mode}: root-only suites never enter Site-relative helper paths`);
+    const packageSuite = 'ci/retained-owner-team-package-entry-tests.mjs';
+    const packageCalls = calls.flatMap(call => call.args.filter(arg => arg === packageSuite)
+      .map(() => call));
+    assert.equal(packageCalls.length, 1, `${mode}: pure package suite exactly once`);
+    assert.equal(packageCalls[0].cwd, siteStep.cwd, `${mode}: package suite uses Site cwd`);
+    assert.ok(siteStep.args.includes(packageSuite));
+    assert.ok(calls.every(call => call.args.every(arg =>
+      !arg.includes('retained-owner-team-native-http'))), `${mode}: native Owner/Team HTTP stays separately admitted`);
   }
 });
 
