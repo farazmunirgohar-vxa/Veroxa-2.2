@@ -14,30 +14,48 @@ const SCHEMAS=[
  ['0003_immutable_image_evidence.sql','2e7048405c6a27337d3d82f74073090050463352b66c10d11d43b72728b349e2'],
  ['0004_synthetic_owner_requests.sql','51f7809f5640c3bff086feb3ff04d7a5ec4613f102f1dd26da0878440aba2a29'],
  ['0005_owner_media_attachments.sql','b86e92daf2000973f1b8c64cdba69c65e2f27f4cca6e81a7902033cbc7b54abd']];
-let created=0,closed=0,requests=0,sqlCalls=0,objects=0,objectBytes=0;
+let created=0,closed=0,requests=0,objects=0,objectBytes=0;
 const events=[],start=performance.now();
 const event=x=>{assert.ok(events.length<4096);assert.ok(performance.now()-start<60000);events.push(x);};
-const countSQL=()=>assert.ok(++sqlCalls<=2000);
+// This meter counts raw SQLite API invocations dispatched, including raw throws.
+// Budget-denied calls never dispatch or increment; close always remains available.
+function apiBudget(limit,beforeClaim=()=>{}){
+ assert.ok(Number.isSafeInteger(limit)&&limit>0);let calls=0;
+ return Object.freeze({claim(){if(calls>=limit){const error=Error('sqlite_api_budget_exhausted');error.code='SQLITE_API_BUDGET_EXHAUSTED';throw error;}
+  beforeClaim();calls++;},get calls(){return calls;},get remaining(){return limit-calls;}});
+}
+function meteredSqlite(raw,budget){
+ const invoke=(target,name,args)=>{budget.claim();return target[name](...args);};
+ return Object.freeze({exec(...args){return invoke(raw,'exec',args);},prepare(...args){const statement=invoke(raw,'prepare',args);
+  return Object.freeze({get(...values){return invoke(statement,'get',values);},all(...values){return invoke(statement,'all',values);},run(...values){return invoke(statement,'run',values);}});},
+  get isTransaction(){return raw.isTransaction;},close(){return raw.close();}});
+}
+const realSqlBudget=apiBudget(2000),secondaryRollbackFailures=[];let secondaryRollbackOverflow=false;
+function preserveRollbackFailure(sql,original){
+ try{if(sql.isTransaction)sql.exec('ROLLBACK');}
+ catch(secondary){if(secondaryRollbackFailures.length<32)secondaryRollbackFailures.push({name:secondary.name,code:secondary.code??null,message:secondary.message});else secondaryRollbackOverflow=true;}
+ return original;
+}
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
 async function fixture(t){
  assert.ok(++created<=4);
  const schemas=SCHEMAS.map(([name,pin])=>{const b=readFileSync(new URL('../drizzle/'+name,import.meta.url));assert.equal(sha(b),pin);return b.toString('utf8');});
  assert.equal(sha(readFileSync(new URL('../worker/synthetic-image-fixtures.mjs',import.meta.url))),'eca5d940903ebe9769347f8c7003f93b6960bbee7f0641b4dcab60410c86bbf2');
  const bytes=bytesOf(FIXTURES.find(f=>f.id===P.image));assert.equal(bytes.length,1441);assert.equal(sha(bytes),'f77f8a5eddf6c04b468b70a0635666890c9914026ccfd470d54462ce016248f6');
- const sql=new DatabaseSync(':memory:');t.after(()=>{sql.close();closed++;event({kind:'database_closed'});});
+ const sql=meteredSqlite(new DatabaseSync(':memory:'),realSqlBudget);t.after(()=>{sql.close();closed++;event({kind:'database_closed'});});
  sql.exec('PRAGMA foreign_keys=ON');for(const schema of schemas)sql.exec(schema);
  assert.equal(sql.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").get().n,14);
  const owner=await hashBytes(P.owner),team=await hashBytes(P.team),map=new Map();
  let at=Math.floor(Date.now()/1000),principalHook=null,readHook=null,assignmentHook=null;
  const expiresAt=at+300,state={assignment:null,object:null},counters={prepare:0,batch:0,write:0,get:0,put:0,delete:0};
  const database={withSession(mode){assert.equal(mode,'first-primary');event({kind:'session'});return this;},
-  prepare(text){countSQL();counters.prepare++;event({kind:'prepare',verb:text.trim().split(/\s/)[0]});if(!/^\s*SELECT\b/i.test(text))counters.write++;
+  prepare(text){counters.prepare++;event({kind:'prepare',verb:text.trim().split(/\s/)[0]});if(!/^\s*SELECT\b/i.test(text))counters.write++;
    return {sql:text,args:[],bind(...args){return {...this,args:args.map(x=>Array.isArray(x)?new Uint8Array(x):x)};},
-    async first(){countSQL();if(readHook){const hook=readHook;readHook=null;await hook();}return sql.prepare(this.sql).get(...this.args)??null;},
-    async all(){countSQL();if(readHook){const hook=readHook;readHook=null;await hook();}return {results:sql.prepare(this.sql).all(...this.args)};}};},
-  async batch(items){countSQL();counters.batch++;assert.ok(items.length<=32);event({kind:'batch',count:items.length});sql.exec('BEGIN IMMEDIATE');
-   try{const result=items.map(s=>{countSQL();return sql.prepare(s.sql).run(...s.args);});sql.exec('COMMIT');return result;}
-   catch(error){if(sql.isTransaction)sql.exec('ROLLBACK');throw error;}}};
+    async first(){if(readHook){const hook=readHook;readHook=null;await hook();}return sql.prepare(this.sql).get(...this.args)??null;},
+    async all(){if(readHook){const hook=readHook;readHook=null;await hook();}return {results:sql.prepare(this.sql).all(...this.args)};}};},
+  async batch(items){counters.batch++;assert.ok(items.length<=32);event({kind:'batch',count:items.length});sql.exec('BEGIN IMMEDIATE');
+   try{const result=items.map(s=>{return sql.prepare(s.sql).run(...s.args);});sql.exec('COMMIT');return result;}
+   catch(error){throw preserveRollbackFailure(sql,error);}}};
  const bucket={async put(key,value,options){counters.put++;event({kind:'bucket_put'});assert.equal(options.onlyIf.get('If-None-Match'),'*');
   const copy=new Uint8Array(value);assert.equal(options.sha256,sha(copy));assert.ok(copy.length<=262144);if(map.has(key))return null;
   assert.ok(++objects<=16);objectBytes+=copy.length;assert.ok(objectBytes<=1048576);
@@ -126,7 +144,37 @@ test('expiry after awaited SQL observation prevents subsequent Owner writes',asy
  await started.promise;const counts={...f.counters};f.setClock(f.expiresAt);gate.resolve();await pending;
  assert.equal(f.counters.prepare,counts.prepare);assert.equal(f.counters.batch,0);assert.equal(f.sql.prepare('SELECT count(*) n FROM owner_setup_versions').get().n,0);
 });
+test('SQLite API budgets reject every exhausted method before effects, including after a raw throw',()=>{
+ let spyEffects=0;
+ for(const allowed of ['exec','prepare','get','all','run']){
+  const effects=[],budget=apiBudget(2),statement={get(){effects.push('get');spyEffects++;},all(){effects.push('all');spyEffects++;},run(){effects.push('run');spyEffects++;}};
+  const sql=meteredSqlite({exec(){effects.push('exec');spyEffects++;},prepare(){effects.push('prepare');spyEffects++;return statement;}},budget);
+  const prepared=sql.prepare('SELECT 1');
+  if(allowed==='exec')sql.exec('SELECT 1');else if(allowed==='prepare')sql.prepare('SELECT 1');else prepared[allowed]();
+  assert.deepEqual(effects,['prepare',allowed]);assert.equal(budget.calls,2);
+  for(const denied of [()=>sql.exec('SELECT 1'),()=>sql.prepare('SELECT 1'),()=>prepared.get(),()=>prepared.all(),()=>prepared.run()]){
+   assert.throws(denied,{code:'SQLITE_API_BUDGET_EXHAUSTED'});assert.equal(budget.calls,2);assert.equal(effects.length,2);
+  }
+ }
+ const rawFailure=Error('fictional_raw_sql_failure'),budget=apiBudget(1);
+ const sql=meteredSqlite({exec(){spyEffects++;throw rawFailure;}},budget);
+ assert.throws(()=>sql.exec('SELECT 1'),error=>error===rawFailure);assert.equal(budget.calls,1);
+ assert.throws(()=>sql.exec('SELECT 1'),{code:'SQLITE_API_BUDGET_EXHAUSTED'});assert.equal(budget.calls,1);assert.equal(spyEffects,11);assert.ok(spyEffects<=100);
+});
+test('a real memory database closes after exhaustion without unmetered rollback or replacing the original error',()=>{
+ assert.ok(++created<=4);const raw=new DatabaseSync(':memory:'),local=apiBudget(2,()=>realSqlBudget.claim()),sql=meteredSqlite(raw,local);
+ const before=realSqlBudget.calls,secondaryBefore=secondaryRollbackFailures.length;let original;
+ try{
+  sql.exec('BEGIN IMMEDIATE');const prepared=sql.prepare('SELECT 1');
+  try{prepared.get();}catch(error){original=error;}
+  assert.equal(original?.code,'SQLITE_API_BUDGET_EXHAUSTED');assert.equal(local.calls,2);assert.equal(realSqlBudget.calls,before+2);
+  assert.equal(raw.isTransaction,true);assert.equal(preserveRollbackFailure(sql,original),original);
+  assert.equal(local.calls,2);assert.equal(realSqlBudget.calls,before+2);assert.equal(secondaryRollbackFailures.length,secondaryBefore+1);
+  assert.equal(secondaryRollbackFailures.at(-1).code,'SQLITE_API_BUDGET_EXHAUSTED');assert.equal(raw.isTransaction,true);
+ }finally{sql.close();closed++;event({kind:'database_closed'});}
+ assert.equal(raw.isOpen,false);
+});
 test('all disposable databases and finite counters close exactly once',()=>{
- assert.equal(created,3);assert.equal(closed,created);assert.ok(requests<=200&&sqlCalls<=2000&&objects<=16&&objectBytes<=1048576);
- console.log('VXA_PACKAGE_MEMORY '+JSON.stringify({created,closed,requests,sqlCalls,objects,objectBytes,events:events.length,elapsed_ms:performance.now()-start}));
+ assert.equal(created,4);assert.equal(closed,created);assert.equal(secondaryRollbackOverflow,false);assert.ok(requests<=200&&realSqlBudget.calls<=2000&&objects<=16&&objectBytes<=1048576);
+ console.log('VXA_PACKAGE_MEMORY '+JSON.stringify({created,closed,requests,totalSQLiteApiCalls:realSqlBudget.calls,objects,objectBytes,events:events.length,secondaryRollbackFailures,secondaryRollbackOverflow,elapsed_ms:performance.now()-start}));
 });
