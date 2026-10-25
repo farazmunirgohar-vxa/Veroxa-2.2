@@ -29,3 +29,49 @@ test('commands use explicit working directories, no shell or automatic retries',
     assert.equal(options.cwd, '.'); return { status: 0 };
   }, () => {});
 });
+
+test('both check modes schedule pure retained-demo suites once at the root and exclude native HTTP', () => {
+  const pureSuites = ['ci/release/retained-demo-runtime-tests.mjs',
+    'ci/release/retained-demo-http-bridge-tests.mjs'];
+  for (const mode of ['fast', 'full']) {
+    const scheduled = checkPlan(mode);
+    const rootStep = scheduled.find(step => step.name === 'Standalone helper and runner regressions');
+    assert.ok(rootStep, `${mode}: root regressions remain scheduled`);
+    assert.equal(rootStep.args[0], '--test');
+    const calls = [];
+    assert.equal(runChecks(scheduled, (command, args, options) => {
+      calls.push({ command, args, cwd: options.cwd }); return { status: 0 };
+    }, () => {}), 0);
+    assert.equal(calls.length, scheduled.length);
+    for (const suite of pureSuites) {
+      const occurrences = calls.flatMap(call => call.args.filter(arg => arg === suite)
+        .map(() => call));
+      assert.equal(occurrences.length, 1, `${mode}: ${suite} exactly once`);
+      assert.equal(occurrences[0].cwd, rootStep.cwd, `${mode}: ${suite} uses the root cwd`);
+      assert.ok(rootStep.args.includes(suite));
+    }
+    assert.ok(calls.every(call => call.args.every(arg =>
+      !arg.includes('retained-demo-native-http-tests'))), `${mode}: native listener suite is separately admitted`);
+    const siteStep = scheduled.find(step => step.name === 'Site suites and internal codec checks');
+    assert.ok(siteStep);
+    assert.notEqual(siteStep.cwd, rootStep.cwd);
+    assert.ok(siteStep.args.every(arg => !arg.startsWith('ci/release/')),
+      `${mode}: root-only suites never enter Site-relative helper paths`);
+  }
+});
+
+test('failure in the root step containing pure retained-demo suites blocks every later check', () => {
+  for (const mode of ['fast', 'full']) {
+    const calls = [], logs = [];
+    const result = runChecks(checkPlan(mode), (_command, args, options) => {
+      calls.push({ args, cwd: options.cwd });
+      assert.ok(args.includes('ci/release/retained-demo-runtime-tests.mjs'));
+      assert.ok(args.includes('ci/release/retained-demo-http-bridge-tests.mjs'));
+      return { status: 23 };
+    }, line => logs.push(line));
+    assert.equal(result, 23);
+    assert.equal(calls.length, 1, `${mode}: no later suite, lint, type check or build after failure`);
+    assert.match(logs.at(-1), /BLOCKED: Standalone helper and runner regressions; exit 23/);
+    assert.doesNotMatch(logs.join('\n'), /All requested local checks passed|CHECK: Publication-gate|CHECK: One official build/);
+  }
+});

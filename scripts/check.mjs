@@ -13,12 +13,14 @@ const siteTests = ['team-package-local-wiring-tests', 'team-package-tests', 'own
   .map(name => `ci/${name}.mjs`);
 const helperTests = ['ci/regressions/bounded-response-donor-tests.mjs',
   'ci/regressions/bounded-response-hardening-tests.mjs'];
+const retainedDemoTests = ['ci/release/retained-demo-runtime-tests.mjs',
+  'ci/release/retained-demo-http-bridge-tests.mjs'];
 
 export function checkPlan(mode) {
   if (!['fast', 'full'].includes(mode)) throw new Error('Usage: node scripts/check.mjs fast|full');
   const plan = [
     { name: 'Standalone helper and runner regressions', command: node,
-      args: ['--test', ...helperTests, 'ci/ai/openai-draft-provider-tests.mjs', 'ci/workflow/check-runner-tests.mjs'], cwd: root },
+      args: ['--test', ...helperTests, 'ci/ai/openai-draft-provider-tests.mjs', 'ci/workflow/check-runner-tests.mjs', ...retainedDemoTests], cwd: root },
     { name: 'Publication-gate regressions', command: python,
       args: ['-B', '-m', 'unittest', 'discover', '-s', 'ci/workflow', '-p', 'test_*.py'], cwd: root },
     { name: 'Pinned response-reader parity', command: node,
