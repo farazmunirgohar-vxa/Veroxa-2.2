@@ -69,6 +69,11 @@ test('both check modes schedule pure retained-demo suites once at the root and e
     assert.equal(capabilityCalls.length, 1, `${mode}: pure capability suite exactly once`);
     assert.equal(capabilityCalls[0].cwd, siteStep.cwd, `${mode}: capability suite uses Site cwd`);
     assert.ok(siteStep.args.includes(capabilitySuite));
+    const profileSuite = 'ci/retained-package-capability-platform-profile-tests.mjs';
+    const profileCalls = calls.flatMap(call => call.args.filter(arg => arg === profileSuite).map(() => call));
+    assert.equal(profileCalls.length, 1, `${mode}: pure profile suite exactly once`);
+    assert.equal(profileCalls[0].cwd, siteStep.cwd, `${mode}: profile suite uses Site cwd`);
+    assert.ok(siteStep.args.includes(profileSuite));
     for (const excluded of ['retained-package-capability-worker.mjs', 'retained-demo-native-http',
       'retained-owner-team-native-http', 'retained-owner-team-package-native-http']) {
       assert.ok(calls.every(call => call.args.every(arg => !arg.includes(excluded))),
