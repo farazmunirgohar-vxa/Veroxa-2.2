@@ -1,9 +1,10 @@
-"""Disposable fictional bytes only. Secure-prefix simulation is explicit.
+"""Disposable fictional bytes with explicit fixed-host-prefix simulation.
 
-/workspace is currently world writable. Historical workspace positives patch only
-that ancestor policy check, not no-follow opens, kernel NOREPLACE, types or bytes.
-Separate unpatched regressions reject unsafe workspace ancestry and accept real
-secure-anchor directory traversal only; neither qualifies actual runtime.
+Positive toy filesystem tests simulate only /, /workspace and /workspace/scratch.
+The exclusive toy base and descendants retain real ownership/mode, no-follow,
+identity and kernel NOREPLACE checks. Unpatched policy cases and read-only host
+traversal independently check rejection or acceptance; no runtime is qualified.
+The unchanged production module header may retain historical host wording.
 """
 import copy
 import errno
@@ -25,6 +26,8 @@ SOURCE = Path(__file__).resolve().parents[2] / 'scripts/team-package-realize.py'
 SPEC = importlib.util.spec_from_file_location('team_package_realize', SOURCE)
 r = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(r)
+ORIGINAL_SAFE_ANCESTOR = r._safe_ancestor
+SIMULATED_HOST_ANCESTORS = frozenset(('/', '/workspace', '/workspace/scratch'))
 
 
 class RealizeTests(unittest.TestCase):
@@ -46,6 +49,7 @@ class RealizeTests(unittest.TestCase):
         self.clock = self.now
         self.clock_patch = patch.object(r.time, 'time', side_effect=lambda: self.clock)
         self.clock_patch.start()
+        self.addCleanup(self.clock_patch.stop)
         scope = {'taskId': self.task.name, 'taskRoot': str(self.task),
                  'admittedAt': '2030-01-01T00:00:00Z', 'expiresAt': '2030-01-01T02:00:00Z'}
         rows = [{'path': 'fictional/input.txt', 'sha256': 'd' * 64}]
@@ -75,17 +79,18 @@ class RealizeTests(unittest.TestCase):
         self.archive.write_bytes(self.archive_bytes)
         self.archive.chmod(0o444)
         self.digest = r.codec.sha(self.archive_bytes)
-        actual = r._safe_ancestor
+        self.assertEqual({str(parent) for parent in self.base.parents},
+                         SIMULATED_HOST_ANCESTORS)
+        self.assertNotIn(str(self.base), SIMULATED_HOST_ANCESTORS)
         def simulate_secure_prefix(info, path):
-            if path == '/workspace':
-                return  # Only the known insecure host prefix precondition is simulated.
-            return actual(info, path)
+            if path in SIMULATED_HOST_ANCESTORS:
+                return  # Exact strict host ancestors only, never the toy base.
+            return ORIGINAL_SAFE_ANCESTOR(info, path)
         self.prefix = patch.object(r, '_safe_ancestor', side_effect=simulate_secure_prefix)
         self.prefix.start()
+        self.addCleanup(self.prefix.stop)
 
     def tearDown(self):
-        self.prefix.stop()
-        self.clock_patch.stop()
         # Keep even successful fixtures: exact toy bytes and journals are evidence.
         print('FICTIONAL_EVIDENCE', self.base)
 
@@ -109,16 +114,37 @@ class RealizeTests(unittest.TestCase):
         self.archive.chmod(0o444)
         return r.codec.sha(data)
 
-    def test_actual_insecure_global_ancestor_fails_closed(self):
+    def test_unpatched_actual_host_traversal_matches_all_ancestor_policy(self):
         self.prefix.stop()
         try:
-            if os.stat('/workspace').st_mode & 0o022:
+            ancestors = [*reversed(self.task.parents), self.task]
+            infos = [parent.lstat() for parent in ancestors]
+            self.assertTrue(all(stat.S_ISDIR(info.st_mode) for info in infos))
+            unsafe = any(info.st_uid != os.geteuid() or info.st_mode & 0o022
+                         for info in infos)
+            if unsafe:
                 with self.assertRaisesRegex(r.RealizationError, 'Unsafe ancestor'):
-                    self.preserve()
-                self.assertTrue(self.root.exists())
-                self.assertFalse((self.task / 'preserve.attempt').exists())
+                    r.safe_directory(str(self.task))
+            else:
+                fd = r.safe_directory(str(self.task))
+                try:
+                    self.assertEqual(r.object_id(fd), [infos[-1].st_dev, infos[-1].st_ino])
+                finally:
+                    os.close(fd)
+            self.assertTrue(self.root.exists())
+            self.assertFalse((self.task / 'preserve.attempt').exists())
         finally:
             self.prefix.start()
+
+    def test_original_ancestor_policy_owner_and_write_bits(self):
+        uid = os.geteuid()
+        safe = SimpleNamespace(st_uid=uid, st_mode=stat.S_IFDIR | 0o700)
+        self.assertIsNone(ORIGINAL_SAFE_ANCESTOR(safe, '/fictional-policy-case'))
+        for owner, mode in [(uid + 1, 0o700), (uid, 0o720), (uid, 0o702)]:
+            with self.subTest(owner=owner, mode=mode):
+                info = SimpleNamespace(st_uid=owner, st_mode=stat.S_IFDIR | mode)
+                with self.assertRaisesRegex(r.RealizationError, 'Unsafe ancestor'):
+                    ORIGINAL_SAFE_ANCESTOR(info, '/fictional-policy-case')
 
     def test_closed_general_anchors_reject_traversal_and_lookalike_prefixes(self):
         for value in ['/root/veroxa-runtime/context/archive.tar',
@@ -132,42 +158,24 @@ class RealizeTests(unittest.TestCase):
             with self.subTest(path=value), self.assertRaises(r.RealizationError):
                 r.normalized(value)
 
-    def test_real_secure_ancestors_pass_without_security_mock_and_unsafe_children_fail(self):
-        # This checks only real directory traversal, never preparation or runtime.
-        self.prefix.stop()
+    def test_fixed_prefix_simulation_keeps_toy_traversal_and_child_rejection_real(self):
+        # Only strict host ancestors are simulated; this exclusive base is real.
+        task = self.base / 'fictional-secure-source-test'
+        task.mkdir(mode=0o700)
+        fd = r.safe_directory(str(task))
         try:
-            anchor = Path('/root/veroxa-runtime')
-            for parent in [Path('/'), Path('/root')]:
-                info = parent.lstat()
-                self.assertTrue(stat.S_ISDIR(info.st_mode))
-                r._safe_ancestor(info, str(parent))
-            try:
-                anchor.mkdir(mode=0o700)
-            except FileExistsError:
-                pass
-            info = anchor.lstat()
-            self.assertTrue(stat.S_ISDIR(info.st_mode))
-            r._safe_ancestor(info, str(anchor))
-            base = Path(tempfile.mkdtemp(prefix='secure-source-test-', dir=anchor))
-            task = base / 'fictional-secure-source-test'
-            task.mkdir(mode=0o700)
-            fd = r.safe_directory(str(task))
-            try:
-                self.assertEqual(r.object_id(fd), [task.stat().st_dev, task.stat().st_ino])
-            finally:
-                os.close(fd)
-            link = base / 'symlink-child'
-            link.symlink_to(task, target_is_directory=True)
-            with self.assertRaises(OSError):
-                r.safe_directory(str(link))
-            unsafe = base / 'unsafe-child'
-            unsafe.mkdir(mode=0o700)
-            unsafe.chmod(0o777)  # Own exclusively created toy inode only.
-            with self.assertRaisesRegex(r.RealizationError, 'Unsafe ancestor'):
-                r.safe_directory(str(unsafe))
-            print('NEW_SECURE_TOY_EVIDENCE', base)
+            self.assertEqual(r.object_id(fd), [task.stat().st_dev, task.stat().st_ino])
         finally:
-            self.prefix.start()
+            os.close(fd)
+        link = self.base / 'symlink-child'
+        link.symlink_to(task, target_is_directory=True)
+        with self.assertRaises(OSError):
+            r.safe_directory(str(link))
+        unsafe = self.base / 'unsafe-child'
+        unsafe.mkdir(mode=0o700)
+        unsafe.chmod(0o777)  # Own exclusively created toy inode only.
+        with self.assertRaisesRegex(r.RealizationError, 'Unsafe ancestor'):
+            r.safe_directory(str(unsafe))
 
     def test_exact_preserve_realize_manifest_bytes_and_fresh_mutable_state(self):
         original_stat = self.root.stat()
