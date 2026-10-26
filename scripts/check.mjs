@@ -10,7 +10,7 @@ const node = process.execPath;
 const python = process.env.PYTHON || 'python3';
 const siteTests = ['team-package-local-wiring-tests', 'team-package-tests', 'owner-media-attachment-tests', 'owner-media-attachment-page-tests', 'local-contract-tests', 'reviewer-regressions', 'reviewer-extra-regressions',
   'hosted-preview-tests', 'media-access-tests', 'media-rights-tests', 'onboarding-draft-tests', 'onboarding-page-tests', 'owner-request-tests', 'owner-request-client-tests', 'owner-local-wiring-tests', 'incoming-body-tests', 'team-request-tests', 'team-request-page-tests', 'media-comparison-tests', 'team-media-comparison-tests', 'media-comparison-page-tests', 'reason-entry-tests', 'interface-revision-tests', 'bounded-sample-tests', 'synthetic-codec-tests', 'retained-owner-team-entry-tests']
-  .concat('retained-owner-team-package-entry-tests', 'retained-package-capability-tests', 'retained-package-capability-platform-profile-tests')
+  .concat('team-package-decision-tests', 'retained-owner-team-package-entry-tests', 'retained-package-capability-tests', 'retained-package-capability-platform-profile-tests')
   .map(name => `ci/${name}.mjs`);
 const helperTests = ['ci/regressions/bounded-response-donor-tests.mjs',
   'ci/regressions/bounded-response-hardening-tests.mjs'];
