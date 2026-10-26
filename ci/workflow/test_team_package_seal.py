@@ -62,6 +62,23 @@ class SealTests(unittest.TestCase):
         self.assertFalse(r['runtime_eligible'])
         self.assertFalse((self.task / 'execute.started').exists())
 
+    def test_secure_root_grammar_keeps_exact_scope_and_immutable_bindings(self):
+        pins = copy.deepcopy(self.pins)
+        root = '/root/veroxa-runtime/synthetic-tests/' + self.task.name
+        pins['scope']['taskRoot'] = root
+        seal.validate_pins(pins, self.now)
+        for bad in ['/root/' + self.task.name, '/root/veroxa-runtime-evil/synthetic-tests/' + self.task.name,
+                    '/root/veroxa-runtime/synthetic.tests/' + self.task.name,
+                    root + '/', root + '/../' + self.task.name,
+                    '/root/veroxa-runtime/synthetic-tests/different-test-task']:
+            invalid = copy.deepcopy(pins)
+            invalid['scope']['taskRoot'] = bad
+            with self.subTest(root=bad), self.assertRaises(seal.SealError):
+                seal.validate_pins(invalid, self.now)
+        # New lexical eligibility cannot rebind the bytes of an old manifest.
+        with self.assertRaisesRegex(seal.SealError, 'scope mismatch'):
+            seal.validate_files(self.files, pins, self.now)
+
     def test_seal_exclusive_outer_mode_and_readback(self):
         output = self.base / 'seal.tar'
         result = seal.seal_prepared(self.root, output, self.pins, self.now)

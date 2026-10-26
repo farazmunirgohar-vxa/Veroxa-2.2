@@ -74,7 +74,7 @@ def validate_pins(pins, now):
     task = scope['taskId']
     require(isinstance(task, str) and re.fullmatch(r'[a-z0-9][a-z0-9-]{7,95}', task), 'Invalid task ID')
     root = scope['taskRoot']
-    require(isinstance(root, str) and re.fullmatch(r'/workspace/scratch/[A-Za-z0-9_-]+/' + re.escape(task), root),
+    require(isinstance(root, str) and re.fullmatch(r'(?:/workspace/scratch|/root/veroxa-runtime)/[A-Za-z0-9_-]+/' + re.escape(task), root),
             'Invalid task root')
     begin, end = utc(scope['admittedAt']), utc(scope['expiresAt'])
     require(RESERVE_SECONDS < end - begin <= 7200, 'Invalid scope lifetime')

@@ -1,8 +1,9 @@
 """Disposable fictional bytes only. Secure-prefix simulation is explicit.
 
-/workspace is currently world writable. Positive tests patch only its ancestor
-policy check, not no-follow opens, kernel NOREPLACE, types, modes or byte checks.
-An unpatched regression proves the current workspace is NOT qualified.
+/workspace is currently world writable. Historical workspace positives patch only
+that ancestor policy check, not no-follow opens, kernel NOREPLACE, types or bytes.
+Separate unpatched regressions reject unsafe workspace ancestry and accept real
+secure-anchor directory traversal only; neither qualifies actual runtime.
 """
 import copy
 import errno
@@ -116,6 +117,55 @@ class RealizeTests(unittest.TestCase):
                     self.preserve()
                 self.assertTrue(self.root.exists())
                 self.assertFalse((self.task / 'preserve.attempt').exists())
+        finally:
+            self.prefix.start()
+
+    def test_closed_general_anchors_reject_traversal_and_lookalike_prefixes(self):
+        for value in ['/root/veroxa-runtime/context/archive.tar',
+                      '/root/veroxa-runtime/context/evidence/producer',
+                      '/workspace/scratch/context/evidence/producer']:
+            self.assertEqual(r.normalized(value), value)
+        for value in ['/root/elsewhere/file', '/root/veroxa-runtime-evil/file',
+                      '/root/veroxa-runtime', '/root/veroxa-runtime/context/../file',
+                      '/root/veroxa-runtime//context/file', '/root/veroxa-runtime/context/file/',
+                      '/workspace/scratch-evil/context/file']:
+            with self.subTest(path=value), self.assertRaises(r.RealizationError):
+                r.normalized(value)
+
+    def test_real_secure_ancestors_pass_without_security_mock_and_unsafe_children_fail(self):
+        # This checks only real directory traversal, never preparation or runtime.
+        self.prefix.stop()
+        try:
+            anchor = Path('/root/veroxa-runtime')
+            for parent in [Path('/'), Path('/root')]:
+                info = parent.lstat()
+                self.assertTrue(stat.S_ISDIR(info.st_mode))
+                r._safe_ancestor(info, str(parent))
+            try:
+                anchor.mkdir(mode=0o700)
+            except FileExistsError:
+                pass
+            info = anchor.lstat()
+            self.assertTrue(stat.S_ISDIR(info.st_mode))
+            r._safe_ancestor(info, str(anchor))
+            base = Path(tempfile.mkdtemp(prefix='secure-source-test-', dir=anchor))
+            task = base / 'fictional-secure-source-test'
+            task.mkdir(mode=0o700)
+            fd = r.safe_directory(str(task))
+            try:
+                self.assertEqual(r.object_id(fd), [task.stat().st_dev, task.stat().st_ino])
+            finally:
+                os.close(fd)
+            link = base / 'symlink-child'
+            link.symlink_to(task, target_is_directory=True)
+            with self.assertRaises(OSError):
+                r.safe_directory(str(link))
+            unsafe = base / 'unsafe-child'
+            unsafe.mkdir(mode=0o700)
+            unsafe.chmod(0o777)  # Own exclusively created toy inode only.
+            with self.assertRaisesRegex(r.RealizationError, 'Unsafe ancestor'):
+                r.safe_directory(str(unsafe))
+            print('NEW_SECURE_TOY_EVIDENCE', base)
         finally:
             self.prefix.start()
 

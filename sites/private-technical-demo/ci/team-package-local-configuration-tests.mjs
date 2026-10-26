@@ -7,6 +7,18 @@ import {preparationScope,preparationExpiry,verifyPreparationScope,isolatedPaths}
 import {runtimePlan,childEnvironment,prepare,execute,verifyPrepared,afterVerifiedProofLoad} from './team-package-local-runner.mjs';
 const taskConfig=Object.freeze({taskId:'synthetic-preparation-task',taskRoot:'/workspace/scratch/synthetic-tests/synthetic-preparation-task',admittedAt:'2030-01-01T00:00:00Z',expiresAt:'2030-01-01T02:00:00Z'});
 const OUTPUT=isolatedPaths(taskConfig).output;
+test('explicit secure task roots preserve exact context, task, output and expiry binding',()=>{
+ const secure={...taskConfig,taskRoot:'/root/veroxa-runtime/synthetic-tests/'+taskConfig.taskId};
+ assert.deepEqual(preparationScope(secure),secure);
+ assert.equal(isolatedPaths(secure).output,secure.taskRoot+'/prepared');
+ assert.equal(preparationExpiry(secure,Date.parse('2030-01-01T00:30:00Z')),Date.parse(secure.expiresAt)/1000);
+ for(const root of ['/root/'+taskConfig.taskId,'/root/veroxa-runtime-evil/synthetic-tests/'+taskConfig.taskId,
+  '/root/veroxa-runtime/synthetic.tests/'+taskConfig.taskId,'/root/veroxa-runtime/synthetic-tests/../'+taskConfig.taskId,
+  '/root/veroxa-runtime/synthetic-tests/'+taskConfig.taskId+'/', '/root/veroxa-runtime/synthetic-tests/other-task-name'])
+  assert.throws(()=>preparationScope({...secure,taskRoot:root}));
+ const old={preparation_scope:taskConfig,expiry:Date.parse(taskConfig.expiresAt)/1000};
+ assert.throws(()=>verifyPreparationScope(secure,old,Date.parse('2030-01-01T00:30:00Z')),/configuration changed/);
+});
 test('preparation uses explicit task configuration and rejects missing, mismatched or unsafe roots',()=>{
  assert.equal(OUTPUT,path.join(taskConfig.taskRoot,'prepared'));
  assert.deepEqual(preparationScope(taskConfig),taskConfig);assert.ok(Object.isFrozen(preparationScope(taskConfig)));

@@ -5,8 +5,9 @@ Only independently pinned, canonical codec bytes can be realized at their origin
 v2 path. Linux renameat2 NOREPLACE is mandatory for producer preservation. Unknown
 outcomes consume the fixed external marker forever; neither API retries or repairs.
 Every absolute ancestor must be owned and non-writable by other users. An unsafe
-workspace prefix fails closed; positive disposable tests explicitly simulate only
-that secure-prefix precondition and do not qualify the current workspace.
+workspace prefix fails closed. Historical disposable tests explicitly simulate
+that secure-prefix precondition; a separate real directory-only regression uses
+the closed secure project anchor without mocking. Neither qualifies runtime.
 """
 import ctypes
 import errno
@@ -24,7 +25,7 @@ import time
 _SPEC = importlib.util.spec_from_file_location('team_package_seal', Path(__file__).with_name('team-package-seal.py'))
 codec = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(codec)
-ANCHOR = '/workspace/scratch'
+ANCHORS = ('/workspace/scratch', '/root/veroxa-runtime')
 MAX_ENTRIES = 4096
 MAX_TREE_BYTES = 64 * 1024 * 1024
 MAX_NAME_BYTES = 1024 * 1024
@@ -44,9 +45,10 @@ def require(value, message):
 
 
 def normalized(value):
-    require(type(value) is str and value.startswith(ANCHOR + '/')
+    require(type(value) is str and any(value.startswith(anchor + '/') for anchor in ANCHORS)
             and os.path.normpath(value) == value and '//' not in value
-            and not value.endswith('/'), 'Normalized path below trusted anchor required')
+            and not value.endswith('/') and not any(ord(c) < 32 or ord(c) == 127 for c in value),
+            'Normalized path below trusted anchor required')
     return value
 
 
