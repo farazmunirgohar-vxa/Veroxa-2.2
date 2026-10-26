@@ -8,6 +8,10 @@ export function ownerRequestClient(tools, owner, config) {
   let message = config.enabled ? 'No server record loaded. Loading will not replace your tab draft.'
     : 'Server saving is disabled in this source-only candidate. The tab draft still works. No restaurant membership is configured.';
   const line = (parent, value) => { const node = document.createElement('p'); node.textContent = value; parent.append(node); };
+  function timestamp(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) + ' milliseconds since Unix epoch' : date.toISOString();
+  }
   function render() {
     $('serverState').textContent = 'Server save: ' + state;
     $('serverMessage').textContent = message;
@@ -18,7 +22,7 @@ export function ownerRequestClient(tools, owner, config) {
     $('savedRequest').replaceChildren();
     if (saved) {
       line($('savedRequest'), 'Canonical synthetic request: ' + saved.request_id + ' · version ' + saved.version);
-      line($('savedRequest'), 'Created: ' + new Date(saved.created_at).toISOString() + ' · saved: ' + new Date(saved.saved_at).toISOString());
+      line($('savedRequest'), 'Created: ' + timestamp(saved.created_at) + ' · saved: ' + timestamp(saved.saved_at));
       line($('savedRequest'), 'All saved proposals are UNCONFIRMED. This is a verified server readback, not verified business truth.');
       line($('savedRequest'), 'Synthetic restaurant: ' + saved.draft.restaurant_label + ' · priority: ' + saved.draft.priority);
       for (const fact of saved.draft.facts) line($('savedRequest'), fact.category + ': ' + fact.wording + ' · ' + fact.valid_from

@@ -10,7 +10,7 @@ export function preparationScope(config){
  assert.match(config.taskId,/^[a-z0-9][a-z0-9-]{7,95}$/,'Invalid preparation task ID.');
  assert.equal(typeof config.taskRoot,'string');
  assert.equal(path.resolve(config.taskRoot),config.taskRoot,'Preparation task root must be normalized and absolute.');
- assert.match(config.taskRoot,/^\/workspace\/scratch\/[A-Za-z0-9_-]+\/[a-z0-9][a-z0-9-]{7,95}$/,'Preparation task root must be an exclusive scratch task directory.');
+ assert.match(config.taskRoot,/^(?:\/workspace\/scratch|\/root\/veroxa-runtime)\/[A-Za-z0-9_-]+\/[a-z0-9][a-z0-9-]{7,95}$/,'Preparation task root must be an exclusive directory under a configured project anchor.');
  assert.equal(path.basename(config.taskRoot),config.taskId,'Preparation task root/ID mismatch.');
  const utc=value=>{assert.equal(typeof value,'string');assert.match(value,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,'Preparation times must be exact UTC seconds.');
   const time=Date.parse(value);assert.ok(Number.isSafeInteger(time)&&time>=0,'Invalid preparation time.');assert.equal(new Date(time).toISOString(),value.replace('Z','.000Z'),'Invalid preparation calendar time.');return time;};

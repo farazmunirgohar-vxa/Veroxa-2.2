@@ -52,6 +52,37 @@ const prepare = async h => { complete(h); await click(h, 'loadRequest'); click(h
 const posts = h => h.calls.filter(call => call.options.method === 'POST');
 const count = db => db.db.prepare('SELECT COUNT(*) AS n FROM owner_setup_versions').get().n;
 
+function timestampRecord(at) {
+ return {schema_version:tools.SCHEMA,request_id:randomUUID(),tenant_id:'synthetic.owner.'+OWNER,owner_ref:OWNER,
+  created_at:at,version:1,saved_at:at,operation_id:randomUUID(),expected_version:0,state:'UNCONFIRMED',
+  draft:{schema_version:draftTools.SCHEMA,restaurant_label:'Fictional timestamp café',priority:'lunch',
+   facts:[{category:'hours',wording:'Fictional only',valid_from:'2026-10-11',valid_to:'2026-10-12',source_note:'',status:'UNCONFIRMED'}]}};
+}
+test('canonical extreme timestamps load and remain editable without Date range errors',async()=>{
+ const at=Number.MAX_SAFE_INTEGER-1,record=timestampRecord(at);
+ assert.equal(tools.record(record,OWNER).created_at,at);
+ const h=harness({handler:async()=>Response.json({schema_version:tools.SCHEMA,synthetic:true,request:record,operation:null})});
+ complete(h);await click(h,'loadRequest');
+ assert.equal(h.elements.serverState.textContent,'Server save: confirmed');
+ assert.ok(text(h.elements.savedRequest).includes('Created: '+at+' milliseconds since Unix epoch · saved: '+at+' milliseconds since Unix epoch'));
+ input(h,'priority','dinner');click(h,'checkDraft');
+ assert.equal(h.elements.priority.value,'dinner');assert.equal(h.elements.saveRequest.disabled,false);
+ assert.match(text(h.elements.savedRequest),/UNCONFIRMED/);assert.match(text(h.elements.savedRequest),/tab edits differ/);
+ assert.equal(posts(h).length,0);
+});
+test('ordinary saved timestamps retain ISO rendering',async()=>{
+ const at=1791696000000,record=timestampRecord(at),iso=new Date(at).toISOString();
+ const h=harness({handler:async()=>Response.json({schema_version:tools.SCHEMA,synthetic:true,request:record,operation:null})});
+ await click(h,'loadRequest');assert.ok(text(h.elements.savedRequest).includes('Created: '+iso+' · saved: '+iso));
+});
+test('invalid saved timestamps stay rejected before canonical rendering',async()=>{
+ for(const at of [0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER]){
+  const record=timestampRecord(at),h=harness({handler:async()=>Response.json({schema_version:tools.SCHEMA,synthetic:true,request:record,operation:null})});
+  await click(h,'loadRequest');assert.equal(h.elements.serverState.textContent,'Server save: unknown');
+  assert.doesNotMatch(text(h.elements.savedRequest),/Canonical synthetic request/);assert.equal(posts(h).length,0);
+ }
+});
+
 test('default page clearly disables server save/load without any automatic network access', () => {
   const h = harness({enabled: false}); complete(h);
   assert.equal(h.elements.saveRequest.disabled, true); assert.equal(h.elements.loadRequest.disabled, true);
