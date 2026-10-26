@@ -99,3 +99,12 @@ test('failure in the root step containing pure retained-demo suites blocks every
     assert.doesNotMatch(logs.join('\n'), /All requested local checks passed|CHECK: Publication-gate|CHECK: One official build/);
   }
 });
+
+test('both modes register technical decision persistence once without activating its API',()=>{
+ for(const mode of ['fast','full']){
+  const plan=checkPlan(mode),site=plan.find(x=>x.name==='Site suites and internal codec checks');
+  assert.equal(plan.flatMap(x=>x.args).filter(x=>x==='ci/team-package-decision-tests.mjs').length,1);
+  assert.ok(site.args.includes('ci/team-package-decision-tests.mjs'));
+  assert.ok(plan.every(x=>x.args.every(arg=>!arg.includes('team-package-decision-surface.mjs'))));
+ }
+});
