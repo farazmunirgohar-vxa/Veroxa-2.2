@@ -34,6 +34,10 @@ npm run build
 
 Expected reviewed results: 14 standalone helper tests; 162 Site tests plus 92 internal codec checks; full lint with zero errors and 41 inherited warnings; TypeScript and official build passing. Exact-candidate checks are recorded in the integration PR. Local results are not hosted CI or a fresh browser acceptance claim.
 
+## Run the demo
+
+See `sites/private-technical-demo/README.md`, "Run it locally": `npm run install:ci`, `npm run build`, `npm start`, then open http://127.0.0.1:8787 and sign in with the local stand-in. `.github/workflows/ci.yml` runs the checks above plus an end-to-end test of that path on every pull request, with no secrets and no deployment.
+
 ## Important boundaries
 
 This remains an owner-private, synthetic-only technical demonstration, not first-restaurant or production readiness. Existing hosted access and storage bindings are not changed by merging source. Source-controlled migration files are build/test inputs; merging them does not authorize applying migrations.

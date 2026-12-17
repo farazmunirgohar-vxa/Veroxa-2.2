@@ -10,9 +10,41 @@ This isolated directory preserves the runtime, build shell, dependency lock and 
 - Existing successful deployment: `appgdep_6ac9819a2bc481919cfbff3b5b16f2ec`.
 - `CHECKPOINT.json` lists every preserved source blob and deliberate omission. This is a curated snapshot, not an identical 203-file native repository mirror. This README and CHECKPOINT.json are archival additions and were not deployed.
 
-Source bytes are unchanged. Generated output, historical execution logs, original candidate SQL, unused D1 examples, and stale pre-deployment narrative documents are excluded. Drizzle migration SQL and metadata are retained as required build/test inputs. The official starter shell and its licensed sources are retained for reproducibility. The logical hosting configuration contains only the existing project ID and DB/BUCKET binding names; it is not a credential or permission grant. No workflows or deployment automation are added.
+Source bytes are unchanged. Generated output, historical execution logs, original candidate SQL, unused D1 examples, and stale pre-deployment narrative documents are excluded. Drizzle migration SQL and metadata are retained as required build/test inputs. The official starter shell and its licensed sources are retained for reproducibility. The logical hosting configuration contains only the existing project ID and DB/BUCKET binding names; it is not a credential or permission grant. No deployment automation is added. (A later change added a local-only CI workflow; see Checks below.)
 
-## Local checks
+## Run it locally
+
+Use Node 24. From this directory:
+
+```sh
+npm run install:ci     # install the locked dependencies
+npm run build          # build the Worker
+npm start              # set up the local database, then serve http://127.0.0.1:8787
+```
+
+Open http://127.0.0.1:8787. Signed out, you get a short page with a **Sign in** action. Locally that action uses a sign-in stand-in (`seedy@sites.test`) that runs in the Node start wrapper on this machine only; it is not part of the Worker and is absent from the built output. After signing in you can upload a bundled synthetic sample, review it, record a technical decision and create a preview.
+
+- `npm run db:setup` applies the source-controlled migrations to the **local** D1 emulator under `.wrangler/state`. It is repeatable. `npm start` and `npm run dev` run it for you. It never touches a hosted database.
+- `npm run dev` serves the same demo from source on http://127.0.0.1:5173 with the same sign-in stand-in.
+- `npm start -- --port 9000` picks another port. `npm run start:worker` runs the bare built Worker with no sign-in stand-in, for scripts that inject their own local identity.
+- If an API call returns `database_not_initialised`, the local database has no tables: run `npm run db:setup`. If setup reports tables that already exist, delete `.wrangler/state` (local synthetic data only) and run it again.
+- Unexpected Worker errors return a generic `temporarily_unavailable`; the cause is printed in the terminal running the server.
+
+Signed-out requests are always `401`. A browser page request to `/` gets the HTML sign-in page as the body; every other signed-out request gets `{"error":"sign_in_required"}`.
+
+## Checks
+
+```sh
+npm test               # 162 Site tests plus 92 internal codec checks
+npm run lint
+node node_modules/typescript/bin/tsc --noEmit
+npm run build
+npm run test:e2e       # built Worker in local workerd: signed-out page, sign-in, empty-database setup, upload, review, decision, preview
+```
+
+`.github/workflows/ci.yml` at the repository root runs all of these on every pull request. It uses no secrets and performs no deployment.
+
+## Original checkpoint checks
 
 Use Node 24. From this directory:
 

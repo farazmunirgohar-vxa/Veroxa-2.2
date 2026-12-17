@@ -1,0 +1,50 @@
+# Local, synthetic verification only. No secrets, no deployment, no hosted
+# database or storage, no paid services. Actions are pinned by commit.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [Veroxa]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Standalone helper tests
+        run: node --test ci/regressions/bounded-response-donor-tests.mjs ci/regressions/bounded-response-hardening-tests.mjs
+      - name: Install
+        working-directory: sites/private-technical-demo
+        run: npm run install:ci
+      - name: Response reader check
+        working-directory: sites/private-technical-demo
+        run: node scripts/package-response-reader.mjs --check
+      - name: Lint
+        working-directory: sites/private-technical-demo
+        run: npm run lint
+      - name: Type check
+        working-directory: sites/private-technical-demo
+        run: node node_modules/typescript/bin/tsc --noEmit
+      - name: Site tests
+        working-directory: sites/private-technical-demo
+        run: npm test
+      - name: Build
+        working-directory: sites/private-technical-demo
+        run: npm run build
+      - name: End-to-end entry path (built Worker, local emulators)
+        working-directory: sites/private-technical-demo
+        run: npm run test:e2e
