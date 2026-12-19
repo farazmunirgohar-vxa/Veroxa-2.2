@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - name: Successor source manifest
+        run: node ci/source-manifest.mjs --check
       - name: Standalone helper tests
         run: node --test ci/regressions/bounded-response-donor-tests.mjs ci/regressions/bounded-response-hardening-tests.mjs
       - name: Install
@@ -42,9 +44,18 @@ jobs:
       - name: Site tests
         working-directory: sites/private-technical-demo
         run: npm test
+      - name: Authentication regressions
+        working-directory: sites/private-technical-demo
+        run: npm run test:auth
+      - name: Source-mode startup
+        working-directory: sites/private-technical-demo
+        run: npm run test:dev
       - name: Build
         working-directory: sites/private-technical-demo
         run: npm run build
       - name: End-to-end entry path (built Worker, local emulators)
         working-directory: sites/private-technical-demo
         run: npm run test:e2e
+      - name: Raw Worker smoke and restart readback
+        working-directory: sites/private-technical-demo
+        run: npm run test:runtime

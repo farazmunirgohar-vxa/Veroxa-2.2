@@ -11,9 +11,12 @@
     "dev": "node scripts/run-framework.mjs dev",
     "build": "node scripts/run-framework.mjs build",
     "start": "node scripts/start-local.mjs",
-    "start:worker": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0",
+    "start:worker": "node scripts/start-worker-local.mjs",
     "db:setup": "node scripts/db-setup.mjs",
     "test": "node scripts/require-install.mjs && node --test ci/local-contract-tests.mjs ci/reviewer-regressions.mjs ci/reviewer-extra-regressions.mjs ci/hosted-preview-tests.mjs ci/reason-entry-tests.mjs ci/bounded-sample-tests.mjs ci/synthetic-codec-tests.mjs ci/regressions/bounded-response-donor-tests.mjs ci/regressions/bounded-response-hardening-tests.mjs",
+    "test:auth": "node --test ci/local-auth-regressions.mjs ci/auth-error-regressions.mjs",
+    "test:runtime": "node ci/local-runtime-runner.mjs",
+    "test:dev": "node --test ci/local-dev-tests.mjs",
     "test:e2e": "node scripts/require-install.mjs && node --test ci/entry-path-tests.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate"

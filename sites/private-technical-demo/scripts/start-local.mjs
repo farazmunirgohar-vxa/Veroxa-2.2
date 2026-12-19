@@ -12,8 +12,20 @@ import path from "node:path";
 import { projectRoot } from "./sites-env.mjs";
 import { DEFAULT_LOCAL_STATE, setupLocalDatabase } from "./db-setup.mjs";
 import { LOCAL_AUTH_EMAIL, localAuthMiddleware } from "../build/local-auth.mjs";
+import { readExecutionProfile } from "./execution-profile.mjs";
+
+if (readExecutionProfile() !== "portable") {
+  console.error("Local sign-in is disabled in the managed Sites execution profile.");
+  process.exit(77);
+}
 
 const args = process.argv.slice(2);
+const allowed = args.filter((arg, index) => arg === "--skip-db-setup" || arg === "--port" || args[index - 1] === "--port");
+if (allowed.length !== args.length || args.filter(arg => arg === "--port").length > 1 ||
+    (args.includes("--port") && !/^\d+$/.test(args[args.indexOf("--port") + 1] ?? ""))) {
+  console.error("Only --port <number> and --skip-db-setup are accepted.");
+  process.exit(64);
+}
 const option = (name, fallback) => {
   const index = args.indexOf(name);
   return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
@@ -115,7 +127,7 @@ const ready = new Promise((resolve, reject) => {
     reject(new Error(`Local Worker failed to start.\n${seen}`));
   });
 });
-// Worker logs (including unexpected-error causes) go to this terminal.
+// Worker logs (including sanitized unexpected-error markers) go to this terminal.
 worker.stdout.pipe(process.stderr, { end: false });
 worker.stderr.pipe(process.stderr, { end: false });
 

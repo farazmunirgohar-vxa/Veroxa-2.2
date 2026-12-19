@@ -21,25 +21,35 @@ export const LOCAL_AUTH_EMAIL = localEmail;
 /** Connect-style middleware: (request, response, next). */
 export function localAuthMiddleware({ secure = false } = {}) {
   return (request, response, next) => {
-    for (const name of Object.keys(request.headers)) {
-      if (name.startsWith("oai-authenticated-user-")) {
-        removeHeader(request, name);
-      }
+    // Strip every raw occurrence, including duplicates with different casing.
+    const identityNames = new Set(Object.keys(request.headers));
+    for (let i = 0; i < request.rawHeaders.length; i += 2) {
+      identityNames.add(request.rawHeaders[i].toLowerCase());
+    }
+    for (const name of identityNames) {
+      if (name.startsWith("oai-authenticated-user-")) removeHeader(request, name);
     }
 
     let authority;
     let url;
     try {
-      authority = new URL(
-        `${secure ? "https" : "http"}://${request.headers.host}`,
-      );
-      url = new URL(request.url ?? "/", authority);
-    } catch {
-      if (authPaths.has((request.url ?? "/").split("?")[0])) {
+      const hosts = request.rawHeaders.filter((name, index) =>
+        index % 2 === 0 && name.toLowerCase() === "host");
+      const host = request.headers.host;
+      if (hosts.length !== 1 || typeof host !== "string" ||
+          !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?$/i.test(host)) {
         respond(response, 403);
-      } else {
-        next();
+        return;
       }
+      authority = new URL(`${secure ? "https" : "http"}://${host}`);
+      const target = request.url ?? "/";
+      if (!target.startsWith("/") || target.startsWith("//") || target.includes("\\")) {
+        respond(response, 403);
+        return;
+      }
+      url = new URL(target, authority);
+    } catch {
+      respond(response, 403);
       return;
     }
 
@@ -49,8 +59,7 @@ export function localAuthMiddleware({ secure = false } = {}) {
       !localAddresses.has(request.socket.remoteAddress ?? "") ||
       url.origin !== authority.origin
     ) {
-      if (authPaths.has(url.pathname)) respond(response, 403);
-      else next();
+      respond(response, 403);
       return;
     }
 
@@ -95,7 +104,8 @@ export function localAuthMiddleware({ secure = false } = {}) {
 
     if (
       (request.headers.origin && request.headers.origin !== url.origin) ||
-      request.headers["sec-fetch-site"] === "cross-site"
+      (request.headers["sec-fetch-site"] !== undefined &&
+        !["same-origin", "none"].includes(request.headers["sec-fetch-site"]))
     ) {
       respond(response, 403);
       return;
@@ -164,7 +174,7 @@ function safeReturn(value) {
 
   try {
     const url = new URL(value, "http://localhost");
-    if (url.origin !== "http://localhost" || authPaths.has(url.pathname)) {
+    if (url.origin !== "http://localhost" || url.pathname.startsWith("//") || authPaths.has(url.pathname)) {
       return "/";
     }
     return `${url.pathname}${url.search}${url.hash}`;

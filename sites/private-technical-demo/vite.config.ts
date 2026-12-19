@@ -55,7 +55,7 @@ export default defineConfig(async ({ command }) => {
     server: {
       ...(managedLinux
         ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] }
-        : {}),
+        : { host: "127.0.0.1", strictPort: true }),
       ...(isCodexSeatbeltSandbox
         ? { watch: { useFsEvents: false, usePolling: true } }
         : {}),
@@ -67,6 +67,10 @@ export default defineConfig(async ({ command }) => {
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,
+        // predev migrates this same isolated emulator directory.
+        ...(!managedLinux && command === "serve" && process.env.SITES_LOCAL_STATE
+          ? { persistState: { path: process.env.SITES_LOCAL_STATE } }
+          : {}),
         config: {
           ...localBindingConfig,
           ...(command === "serve"

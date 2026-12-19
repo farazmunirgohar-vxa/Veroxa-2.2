@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
-const origin='http://127.0.0.1:8791';const identity='local-runtime-synthetic-user';const operation='runtime.upload.'+crypto.randomUUID();
+const origin=process.env.VEROXA_RUNTIME_ORIGIN||'http://127.0.0.1:8791';const identity='local-runtime-synthetic-user';const operation='runtime.upload.'+crypto.randomUUID();
 const call=async(path,{method='GET',body,type,auth=true,op}={})=>{
  const headers={...(auth?{'oai-authenticated-user-id':identity}:{}),...(method==='POST'?{'Origin':origin,'X-Demo-Intent':'synthetic-demo'}:{}),...(type?{'Content-Type':type}:{}),...(op?{'X-Demo-Operation':op}:{})};
  const response=await fetch(origin+path,{method,headers,body});return response;

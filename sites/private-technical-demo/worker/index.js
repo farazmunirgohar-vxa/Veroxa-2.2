@@ -9,6 +9,7 @@ async function hashBytes(value) {
  const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value;
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), v => v.toString(16).padStart(2,'0')).join('');
 }
+class ContractDeniedError extends Error {}
 const Tenant = (() => {
 const TENANT_SCHEMA = 'product.tenant/scope/v1';
 const CONTEXT_SCHEMA = 'product.tenant/server-context/v1';
@@ -26,7 +27,7 @@ const HASH = /^[0-9a-f]{64}$/;
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value)
   && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
-class TenantDeniedError extends Error {
+class TenantDeniedError extends ContractDeniedError {
   constructor(code) { super(code); this.name = 'TenantDeniedError'; this.code = code; }
 }
 const deny = code => { throw new TenantDeniedError(code); };
@@ -143,7 +144,7 @@ const DENIAL_CODES = Object.freeze([
   'dependency_denied', 'replay_conflict', 'unknown_effect', 'component_failure'
 ]);
 
-class IntakeDeniedError extends Error {
+class IntakeDeniedError extends ContractDeniedError {
   constructor(code) { super(code); this.name = 'IntakeDeniedError'; this.code = code; }
 }
 
@@ -463,7 +464,7 @@ const KEY = /^[a-z0-9][a-z0-9._:-]{7,127}$/u;
 const HASH = /^[0-9a-f]{64}$/u;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
 
-class OutboxDeniedError extends Error {
+class OutboxDeniedError extends ContractDeniedError {
   constructor(code) {
     super(code);
     this.name = 'OutboxDeniedError';
@@ -1226,7 +1227,7 @@ export default {
    try{owner=await identity(request);}
    catch(error) {
     // The API contract is unchanged: every signed-out request is 401. Only the body of a browser page request differs.
-    if(url.pathname==='/'&&wantsPage(request))return new Response(SIGNED_OUT_PAGE,{status:401,headers:{...HEADERS,'Content-Type':'text/html; charset=utf-8',
+    if(error instanceof DemoError&&error.code==='sign_in_required'&&error.status===401&&url.pathname==='/'&&wantsPage(request))return new Response(SIGNED_OUT_PAGE,{status:401,headers:{...HEADERS,'Content-Type':'text/html; charset=utf-8',
      'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://chatgpt.com"}});
     throw error;
    }
@@ -1281,10 +1282,12 @@ export default {
     console.error('demo_database_not_initialised: the D1 database has no demo tables. Locally, run `npm run db:setup`.');
     return json({error:'database_not_initialised',synthetic:true},503);
    }
-   const code=error instanceof DemoError?error.code:(error?.code&&/^[a-z_]+$/.test(error.code)?error.code:'temporarily_unavailable');
-   // The response stays generic; the cause goes to the Worker log only.
-   if(code==='temporarily_unavailable')console.error('demo_unexpected_error',error);
-   return json({error:code,synthetic:true},error.status??(error?.code?400:503));
+   // Only expected domain denials may return their own code/status. Never
+   // expose arbitrary upstream error codes, status, message, stack or cause.
+   if(error instanceof DemoError)return json({error:error.code,synthetic:true},error.status);
+   if(error instanceof ContractDeniedError)return json({error:error.code,synthetic:true},400);
+   console.error('demo_unexpected_error');
+   return json({error:'temporarily_unavailable',synthetic:true},503);
   }
  }
 };
