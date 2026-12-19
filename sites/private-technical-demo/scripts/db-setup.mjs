@@ -44,7 +44,7 @@ export function setupLocalDatabase({
   if (result.status !== 0) {
     const hint = /already exists/i.test(output)
       ? `\nThe local database at ${state} has tables that were not created by this command. ` +
-        `Delete that directory (it holds only local synthetic data) and run \`npm run db:setup\` again.`
+        `Stop the app, keep a private backup of that directory (including photos) and retry with SITES_LOCAL_STATE set to a new empty directory.`
       : "";
     throw new Error(`Local database setup failed.${hint}\n${output}`);
   }

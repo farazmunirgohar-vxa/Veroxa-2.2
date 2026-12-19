@@ -19,7 +19,7 @@ export const LOCAL_AUTH_COOKIE = localCookieName;
 export const LOCAL_AUTH_EMAIL = localEmail;
 
 /** Connect-style middleware: (request, response, next). */
-export function localAuthMiddleware({ secure = false } = {}) {
+export function localAuthMiddleware({ secure = false, pilotPort } = {}) {
   return (request, response, next) => {
     // Strip every raw occurrence, including duplicates with different casing.
     const identityNames = new Set(Object.keys(request.headers));
@@ -144,6 +144,9 @@ export function localAuthMiddleware({ secure = false } = {}) {
         signOut ? "Max-Age=0; " : ""
       }HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`,
     );
+    if (signOut && Number.isInteger(pilotPort)) {
+      response.appendHeader("Set-Cookie", `local_pilot_team_${pilotPort}=; Path=/pilot; Max-Age=0; HttpOnly; SameSite=Strict`);
+    }
     response.end();
   };
 }

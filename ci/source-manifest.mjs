@@ -1,4 +1,4 @@
-// Successor source manifest for the PR203 local-only repair. The archived
+// Current inventory of the PR202 and PR204 reconciliation. The archived
 // manifests retain their original meaning; this inventory describes the new
 // source bytes and modes, not CI or deployment results.
 import { createHash } from "node:crypto";
@@ -7,15 +7,17 @@ import { lstatSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const root=fileURLToPath(new URL("../",import.meta.url));
-const manifest="PR203-SOURCE.json";
+const manifest="INTEGRATION-SOURCE.json";
 const paths=[...new Set(execFileSync("git",["ls-files","-z","--cached","--others","--exclude-standard"],{
   cwd:root,encoding:"utf8",maxBuffer:8*1024*1024
 }).split("\0").filter(Boolean))].filter(name=>name!==manifest).sort((a,b)=>Buffer.compare(Buffer.from(a),Buffer.from(b)));
 const content={
   schema:"veroxa-source-successor/v1",
-  repair_start_commit:"abf8101eabae3081697cd4a18692d6e5ebe575f6",
-  repair_start_tree:"381a66ef657e15cfbfd64cd633d4a9f8042fef46",
-  scope:"PR203 synthetic demo source repair; no deployment or test verdict implied",
+  repair_start_commit:"b1bb06154965486b2321f7802c699573034fd73f",
+  repair_start_tree:"b8ffdd25b620f368559e8e4f20edea9c3def6c8e",
+  incoming_commit:"4205000d9875ceee302312d9b3f2d0d8497fb83f",
+  incoming_tree:"a3c29a1246ca12a735996b8ba16a82b85556623e",
+  scope:"PR202 and PR204 integration with a local synthetic restaurant pilot. No deployment or release verdict.",
   self_excluded:manifest,
   files:paths.map(name=>{
     const file=path.join(root,name),stat=lstatSync(file);

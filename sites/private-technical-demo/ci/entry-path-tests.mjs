@@ -3,6 +3,7 @@
 // decide, preview. Nothing here calls Worker internals or injects identity.
 // Requires `npm run build`. Uses its own throwaway local state directory.
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import {spawn,spawnSync} from 'node:child_process';
 import {existsSync,mkdtempSync,readFileSync,readdirSync,rmSync,statSync} from 'node:fs';
 import net from 'node:net';
@@ -18,15 +19,16 @@ if(!built&&process.env.CI)throw Error('entry-path tests need a build: run `npm r
 if(!built)console.error('entry-path tests need a build: run `npm run build` first.');
 const state=mkdtempSync(path.join(os.tmpdir(),'veroxa-entry-path-'));
 const env={...process.env,SITES_LOCAL_STATE:state};
-let child,origin,cookie='';
+let child,origin,invitation,cookie='';
 
 const freePort=()=>new Promise((resolve,reject)=>{const s=net.createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const {port}=s.address();s.close(()=>resolve(port))})});
 async function launch(...extra){
+ invitation=undefined;
  const port=await freePort();origin='http://127.0.0.1:'+port;
- child=spawn(process.execPath,['scripts/start-local.mjs','--port',String(port),...extra],{cwd:root,env,stdio:['ignore','pipe','pipe']});
- await new Promise((resolve,reject)=>{let seen='';const timer=setTimeout(()=>reject(Error('start timeout\n'+seen)),90000);
-  const output=chunk=>{seen+=chunk;if(seen.includes('Ready on '+origin)){clearTimeout(timer);resolve()}};
-  child.stdout.on('data',output);child.stderr.on('data',output);child.once('exit',code=>{clearTimeout(timer);reject(Error('start exited '+code+'\n'+seen))})});
+ child=spawn(process.execPath,['scripts/start-local.mjs','--port',String(port),...extra],{cwd:root,env:{...env,CI:''},stdio:['ignore','pipe','pipe']});
+ await new Promise((resolve,reject)=>{let seen='';const timer=setTimeout(()=>reject(Error('start timeout')),90000);
+  const output=chunk=>{seen+=chunk;if(seen.includes('Ready on '+origin)){invitation=seen.match(/\/pilot#team=([A-Za-z0-9_-]+)/)?.[1];clearTimeout(timer);resolve()}};
+  child.stdout.on('data',output);child.stderr.on('data',output);child.once('exit',code=>{clearTimeout(timer);reject(Error('start exited '+code))})});
 }
 async function halt(){
  if(!child||child.exitCode!==null)return;
@@ -116,4 +118,63 @@ test('the built output contains no local sign-in stand-in',{skip:!built},()=>{
 test('database setup is repeatable',{skip:!built},()=>{
  const again=spawnSync(process.execPath,['scripts/db-setup.mjs'],{cwd:root,env,encoding:'utf8'});
  assert.equal(again.status,0,again.stderr);assert.match(again.stdout,/up to date/);
+});
+
+test('Owner onboarding through ordinary upload, revision, Team review and private Ready recovery', {skip:!built}, async () => {
+ await halt();
+ await launch();
+ assert.ok(invitation, 'Missing Team invitation');
+ assert.equal((await call('/pilot/state',{signedIn:false})).status,401);
+ await signIn();
+ const page=await call('/pilot');
+ assert.equal(page.status,200);
+ assert.match(await page.text(),/Restaurant studio/);
+ for (const file of ['style.css','app.js']) assert.equal((await call('/pilot/'+file)).status,200);
+ const post=(path,data,session=cookie)=>call('/pilot/'+path,{method:'POST',type:'application/json',
+   headers:{Cookie:session,'X-Pilot-Intent':'synthetic'},body:JSON.stringify(data)});
+ const accept=async response=>{assert.equal(response.status,200);return response.json()};
+ const profile={name:'Orchard Example',website:'https://orchard.example',email:'test@orchard.example',
+  contact:'Fictional host',identity:'A sample soup kitchen.',voice:'Friendly',confirmed:true,
+  google:'Unavailable',instagram:'Unavailable',facebook:'Unavailable',doordash:'Unavailable',
+  ubereats:'Unavailable',grubhub:'Unavailable',ordering:'Unavailable'};
+ assert.equal((await post('profile',{profile:{...profile,website:''},revision:0})).status,400);
+ const saved=await accept(await post('profile',{profile,revision:0}));
+ assert.equal(saved.stage,'profile');
+ assert.equal(saved.photo,null);
+ const image=await sharp({create:{width:56,height:40,channels:3,background:'#ab6b38'}}).jpeg().toBuffer();
+ const stored=await accept(await call('/pilot/photo',{method:'POST',body:image,type:'image/jpeg',
+  headers:{'X-Pilot-Intent':'synthetic','X-Pilot-Revision':String(saved.revision)}}));
+ assert.equal(stored.stage,'photo');
+ const submit=async value=>accept(await post('prepare',{revision:value.revision}));
+ const draft=await submit(stored);
+ assert.equal(draft.stage,'review');
+ assert.match(draft.draft.mode,/simulated/i);
+ assert.ok(draft.draft.caption.includes(profile.name));
+ assert.equal((await call('/pilot/package')).status,409);
+ const decide=(session,revision,decision)=>post('review',{revision,decision,feedback:'Review the description.'},session);
+ assert.equal((await decide(cookie,draft.revision,'approve')).status,403);
+ const ticket=await post('team',{token:invitation});
+ assert.equal(ticket.status,200);
+ const team=cookie+'; '+ticket.headers.get('set-cookie').split(';')[0];
+ assert.equal((await post('team',{token:invitation})).status,403);
+ const returned=await accept(await decide(team,draft.revision,'changes'));
+ assert.equal(returned.stage,'changes');
+ const edited=await accept(await post('profile',{profile:{...profile,identity:'Fictional lunch menu.'},revision:returned.revision}));
+ const updated=await submit(edited);
+ assert.match(updated.draft.caption,/Fictional lunch menu/);
+ assert.equal((await decide(team,draft.revision,'approve')).status,409);
+ const ready=await accept(await decide(team,updated.revision,'approve'));
+ assert.equal(ready.stage,'ready');
+ const result=await accept(await call('/pilot/package'));
+ assert.equal(result.publication,false);
+ assert.equal(result.photo.sha256,stored.photo.sha256);
+ assert.equal(result.draft.caption,updated.draft.caption);
+ assert.equal(result.review.decision,'approve');
+ assert.equal((await sharp(Buffer.from(result.asset.base64,'base64')).metadata()).format,'jpeg');
+ assert.equal((await call('/pilot/package',{signedIn:false})).status,401);
+ await halt();
+ await launch();
+ await signIn();
+ assert.deepEqual(await accept(await call('/pilot/package')),result);
+ assert.equal((await accept(await call('/pilot/state',{headers:{Cookie:team}}))).role,'owner');
 });

@@ -63,6 +63,9 @@ const freePort = () => new Promise((resolve, reject) => {
 });
 const workerPort = await freePort();
 
+const { createPilot } = await import("../pilot/server.mjs");
+const pilot = createPilot({state:path.resolve(projectRoot,state), port});
+
 const worker = spawn(process.execPath, [
   "--import", path.join(projectRoot, "scripts/sites-env.mjs"),
   path.join(projectRoot, "node_modules/wrangler/bin/wrangler.js"),
@@ -81,6 +84,7 @@ const stop = (code = 0) => {
   stopping = true;
   server.close();
   server.closeAllConnections?.();
+  pilot.close();
   if (worker.exitCode === null) worker.kill("SIGTERM");
   process.exitCode = code;
 };
@@ -90,9 +94,17 @@ worker.once("exit", (code) => {
 });
 for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => stop(0));
 
-const authenticate = localAuthMiddleware({ secure: false });
+const authenticate = localAuthMiddleware({ secure: false, pilotPort: port });
 const server = http.createServer((request, response) => {
-  authenticate(request, response, () => {
+  authenticate(request, response, async () => {
+    if (/^\/pilot(?:[/?]|$)/.test(request.url)) {
+      try { await pilot(request, response); }
+      catch {
+        if (!response.headersSent) response.writeHead(500, {"Cache-Control":"no-store"});
+        response.end();
+      }
+      return;
+    }
     // rawHeaders carries the stand-in's edits and keeps the browser's Host, so
     // the Worker sees the public origin and its same-origin checks hold.
     const upstream = http.request({
@@ -138,6 +150,7 @@ try {
     server.listen(port, HOST, resolve);
   });
   console.log(`Ready on http://${HOST}:${port}`);
+  console.log(`Restaurant pilot http://${HOST}:${port}/pilot`);
   console.log(`Local sign-in stand-in: ${LOCAL_AUTH_EMAIL} (this machine only).`);
 } catch (error) {
   console.error(error.code === "EADDRINUSE" ? `Port ${port} is already in use. Pass --port <number>.` : error.message);
