@@ -16,8 +16,8 @@
     {
       "path": ".github/workflows/ci.yml",
       "mode": "100644",
-      "bytes": 2547,
-      "sha256": "c2c9a7e83995e95557092cf115ea7b0b9e6e3858cdf33121785cf24aaf9d445c"
+      "bytes": 3112,
+      "sha256": "04e8d2b5b3650e0e124493a7474423c7a264e83b5eb92d425b7e2e809ecbdd54"
     },
     {
       "path": ".gitignore",
@@ -46,8 +46,8 @@
     {
       "path": "README.md",
       "mode": "100644",
-      "bytes": 7080,
-      "sha256": "33ce22fc1b0eca92bd33136a01ef5d376b11ee50e40ed4182cbacae2281c91be"
+      "bytes": 7407,
+      "sha256": "a19d6ce0c7d6e74a1206a5ab46c642b0cfa407d87605f0074576ffd87c20d47e"
     },
     {
       "path": "ci/ai/openai-draft-provider-tests.mjs",

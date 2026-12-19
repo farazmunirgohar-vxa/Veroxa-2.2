@@ -43,6 +43,8 @@ The Site's immutable `ci/baseline/product-os/` files are retained solely as its 
 
 ## Reproduce local checks
 
+The full Linux security tests use the fixed path `/workspace/scratch` and require permission to create temporary directories there. Hosted CI prepares an empty directory on its disposable Linux machine before checkout. This prerequisite applies to the filesystem tests only. The restaurant launcher needs no privileged setup.
+
 The consolidated, fail-closed entrypoints are `node scripts/check.mjs fast` and `node scripts/check.mjs full`; see WORKFLOW.md for publication safeguards. The detailed component commands below remain available. Use Node 24.19.0 or the reviewed Node 24 environment. From repository root:
 
 ```sh
