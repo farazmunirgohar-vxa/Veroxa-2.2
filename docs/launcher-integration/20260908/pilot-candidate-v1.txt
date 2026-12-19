@@ -1,0 +1,8 @@
+VXA harmless new-chat controller pilot
+Pilot identity: VXA-NEWCHAT-PILOT-20260908-001
+Role: next Veroxa Controller.
+Scope: harmless launcher integration only. This is not CTRL-004 and does not admit any real Veroxa build work.
+The preceding controller completed a local harmless calculation, 17 + 25 = 42. In this new Work chat within Veroxa OS 2.2, compute 42 + 1 locally, retain the result in a JSON evidence file, and return that file to Workflow Control.
+Use no paid services and spend USD 0. Do not modify project source, accepted evidence, historical failures, providers, credentials, customer data or Momo data. Do not merge, deploy, publish or contact anyone.
+Use the existing Veroxa Controller, Staff Network and Prompt Launcher role boundaries. Report the pilot identity, your controller context identity if exposed, the calculation, its result, and limitations. Do not invent missing destination or submission receipts.
+After this one harmless result, stop this pilot. Integration activation requires the parent Workflow Control context to reconcile the complete evidence and the independent final verification. No real successor build is authorized by this pilot.
