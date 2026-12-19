@@ -1,0 +1,4 @@
+# Local verification receipts and generated Python caches are not source.
+/evidence/
+__pycache__/
+*.pyc

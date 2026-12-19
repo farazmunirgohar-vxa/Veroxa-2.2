@@ -1,6 +1,18 @@
+import {createAttachmentService} from './owner-media-attachments.mjs';
+import {createOwnerMediaAttachmentSurface} from './owner-media-attachment-surface.mjs';
+import {createMediaComparison} from './media-comparison.mjs';
+import {createTeamMediaReadAccess as teamMediaReadAccessFactory} from './team-media-access.mjs';
+import {createMediaComparisonSurface} from './media-comparison-surface.mjs';
+import {createOwnerRequestService, createTeamRequestReadService} from './owner-requests.mjs';
+import {createTeamRequestSurface} from './team-request-surface.mjs';
+import {createTeamPackageReadService} from './team-package.mjs';
+import {createTeamPackageSurface} from './team-package-surface.mjs';
+import {IncomingBodyError, readIncomingBytes} from './incoming-body.mjs';
+import {createOwnerRequestSurface} from './owner-request-surface.mjs';
 import {boundedResponseScript} from './bounded-response-inline.mjs';
 import {IMAGE_FIXTURES} from './synthetic-image-fixtures.mjs';
 import {createHostedPreview} from './hosted-preview.mjs';
+import {createMediaReadAccess as mediaReadAccessFactory} from './media-access.mjs';
 // Async Worker port of strict PR151 pure record contracts. See PORT-BOUNDARY.md.
 // No Node imports, local filesystem, SQLite native API, or client-owned authority.
 const encodeBase64 = bytes => btoa(String.fromCharCode(...bytes));
@@ -9,6 +21,7 @@ async function hashBytes(value) {
  const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value;
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), v => v.toString(16).padStart(2,'0')).join('');
 }
+class ContractDeniedError extends Error {}
 const Tenant = (() => {
 const TENANT_SCHEMA = 'product.tenant/scope/v1';
 const CONTEXT_SCHEMA = 'product.tenant/server-context/v1';
@@ -26,7 +39,7 @@ const HASH = /^[0-9a-f]{64}$/;
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value)
   && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
-class TenantDeniedError extends Error {
+class TenantDeniedError extends ContractDeniedError {
   constructor(code) { super(code); this.name = 'TenantDeniedError'; this.code = code; }
 }
 const deny = code => { throw new TenantDeniedError(code); };
@@ -143,7 +156,7 @@ const DENIAL_CODES = Object.freeze([
   'dependency_denied', 'replay_conflict', 'unknown_effect', 'component_failure'
 ]);
 
-class IntakeDeniedError extends Error {
+class IntakeDeniedError extends ContractDeniedError {
   constructor(code) { super(code); this.name = 'IntakeDeniedError'; this.code = code; }
 }
 
@@ -463,7 +476,7 @@ const KEY = /^[a-z0-9][a-z0-9._:-]{7,127}$/u;
 const HASH = /^[0-9a-f]{64}$/u;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
 
-class OutboxDeniedError extends Error {
+class OutboxDeniedError extends ContractDeniedError {
   constructor(code) {
     super(code);
     this.name = 'OutboxDeniedError';
@@ -987,11 +1000,44 @@ async function upload(env,owner,operation,sampleId,bytes) {
  }
  return {...result,idempotent:false};
 }
-async function current(env,owner,binding) {
- await assertSyntheticAuthority(owner,'technical-review:read');
- sourceBound(binding); const db=database(env);
+// The deployed adapter is deliberately limited to the bundled synthetic demo.
+// Sites owner identity is not a restaurant/Team membership provider.
+const comparisonAdapters = new WeakSet();
+const createMediaReadAccess = (resolvers = {}) => {
+ // Capture each property exactly once, in the legacy adapter's order. Eligibility
+ // and authorization consume the same values even when the caller uses getters.
+ const {resolvePrincipal,resolveMembership,resolveObject,now}=resolvers;
+ const captured=Object.freeze({resolvePrincipal,resolveMembership,resolveObject,now});
+ const access=mediaReadAccessFactory({...Tenant, canonical}, captured);
+ if([resolvePrincipal,resolveMembership,resolveObject].every(fn=>typeof fn==='function')
+  &&(now===undefined||typeof now==='function'))comparisonAdapters.add(access);
+ return access;
+};
+const syntheticMediaReadAccess = createMediaReadAccess({
+ resolvePrincipal: ({owner}) => ({kind:'human',ref_sha256:owner}),
+ resolveMembership: ({principal,tenantId}) => tenantId===TENANT ? {
+  tenant_id:TENANT,principal_ref_sha256:principal.ref_sha256,membership_id:'synthetic.fixture-membership',
+  role:'synthetic_fixture_reviewer',actions:['technical-review:read','preview:read'],status:'active',
+  grant_revision:1,current_revision:1,expires_at:Number.MAX_SAFE_INTEGER
+ } : null,
+ resolveObject: async ({context:{env},principal,binding}) => {
+  const row=await first(database(env),"SELECT binding FROM demo_sessions WHERE session_id=? AND owner_ref=? AND state='ACCEPTED'",binding.session_id,principal.ref_sha256);
+  return row?.binding ? {tenant_id:TENANT,owner_ref_sha256:principal.ref_sha256,binding:JSON.parse(row.binding)} : null;
+ }
+});
+async function current(env,owner,binding,access,action) {
+ return currentWithReadAdmission(env,owner,binding,access,action);
+}
+// Preview-only admission is an internal dependency; public current() cannot supply it.
+async function currentWithReadAdmission(env,owner,binding,access=syntheticMediaReadAccess,action='technical-review:read',admitOriginalRead,readOriginal=true,readContext) {
+ binding=Tenant.freeze(snapshot(binding));sourceBound(binding); const db=database(env);
+ // The optional adapter is a server-side dependency, never parsed from an HTTP request.
+ if(!access || typeof access.authorize!=='function')fail('media_read_denied',403);
+ const context=readContext??{env,owner};
  const row=await first(db,"SELECT * FROM demo_sessions WHERE session_id=? AND owner_ref=? AND state='ACCEPTED'",binding.session_id,owner);
  if(!row || row.binding!==canonical(binding)) fail('review_unavailable',404);
+ const grant=await access.authorize(context,binding,action);
+ const recheckAccess=()=>access.authorize(context,binding,action,grant);
  if(row.version!==2) fail('binding_mismatch');
  const rows=await all(db,'SELECT kind,record_id,record FROM demo_records WHERE session_id=?',binding.session_id);
  const records=Object.fromEntries(rows.map(r=>[r.kind,JSON.parse(r.record)]));
@@ -1008,8 +1054,12 @@ async function current(env,owner,binding) {
   if(canonical(records[key])!==canonical(expected[key])) fail('binding_mismatch');
  }
  if(canonical(expected.binding)!==row.binding || stored.verification_attempt!==1) fail('binding_mismatch');
- let eligibility={state:'VERIFIED',code:null};
- try {await readObject(env.BUCKET,row.r2_key,f,stored.r2_version);} catch(error) {eligibility={state:'BLOCKED',code:error.code??'verification_unavailable'};}
+ // Record identity is proven before image-rights admission. Bytes still require R2 verification.
+ if(admitOriginalRead)await admitOriginalRead({db,row,f});
+ await recheckAccess();
+ let eligibility={state:'BLOCKED',code:'current_bytes_not_checked'};
+ if(readOriginal){eligibility={state:'VERIFIED',code:null};
+ try {await readObject(env.BUCKET,row.r2_key,f,stored.r2_version);} catch(error) {eligibility={state:'BLOCKED',code:error.code??'verification_unavailable'};}}
  const history=(await all(db,'SELECT record FROM demo_decisions WHERE owner_ref=? AND review_id=? ORDER BY version',owner,binding.review_id)).map(r=>JSON.parse(r.record));
  let prior=null;
  for(const d of history) {
@@ -1024,7 +1074,8 @@ async function current(env,owner,binding) {
  :latest?.decision==='APPROVE_TECHNICAL'&&eligibility.state==='VERIFIED'?'TECHNICALLY_APPROVED'
  :eligibility.state==='VERIFIED'?'AWAITING_TECHNICAL_DECISION':'TECHNICAL_REVIEW_BLOCKED',history,
  marketing_content:'NOT_CREATED',content_review:'NOT_PERFORMED',publication_approval:'NOT_GRANTED',synthetic_image_available:Boolean(f.width),synthetic_preview_exists:Boolean(f.width&&await first(db,'SELECT preview_id FROM demo_image_previews WHERE session_id=? AND owner_ref=?',row.session_id,owner))};
- return {db,row,records,view};
+ await recheckAccess();
+ return {db,row,records,view,recheckAccess,accessEvidence:grant};
 }
 function validDecisionReason(reason){
  return typeof reason==='string'&&reason.length<=128&&reason.trim().length>=3&&!/[\u0000-\u001f\u007f]/u.test(reason)&&/[\p{L}\p{N}]/u.test(reason);
@@ -1081,11 +1132,70 @@ async function decide(env,owner,raw) {
  return {...(await current(env,owner,input.binding)).view,operation_decision:decision,idempotent:false};
 }
 
-const {processPreview,readPreview}=createHostedPreview({current,hashBytes,canonical,digest,exact,sourceBound,fail,fixture,boundedBytes,checkSigned,signedRecord,snapshot});
+const {processPreview,readPreview,readPreviewEvidence}=createHostedPreview({current:currentWithReadAdmission,hashBytes,canonical,digest,exact,sourceBound,fail,fixture,boundedBytes,checkSigned,signedRecord,snapshot});
+
+// A distinct private brand prevents assignment adapters entering the legacy Owner service.
+const teamComparisonAdapters=new WeakSet();
+export function createTeamMediaReadAccess(resolvers={}) {
+ let captured={};
+ try{const {resolvePrincipal,resolveAssignment,resolveObject,now}=resolvers;
+  captured=Object.freeze({resolvePrincipal,resolveAssignment,resolveObject,now});
+ }catch{/* Throwing construction is deny-only, before storage binding access. */}
+ const access=teamMediaReadAccessFactory({...Tenant,canonical,hashBytes,fail},captured);
+ if([captured.resolvePrincipal,captured.resolveAssignment,captured.resolveObject,captured.now].every(fn=>typeof fn==='function'))
+  teamComparisonAdapters.add(access);
+ return access;
+}
+export function createTeamMediaComparisonService({mediaReadAccess,environment}={}) {
+ const access=teamComparisonAdapters.has(mediaReadAccess)?mediaReadAccess:null;
+ return createMediaComparison({storedCurrent:(env,owner,binding,adapter,context)=>
+  currentWithReadAdmission(env,owner,binding,adapter,'preview:read',undefined,false,context),
+  readPreviewEvidence,database,first,hashBytes,canonical,fixture,boundedBytes,sourceBound,fail,
+  resolveReadScope:(reader,id)=>access.resolve({reader_ref_sha256:reader},id)},access,environment);
+}
+
+// The metadata-only dependency stays private; public current() always verifies bytes.
+export function createStoredMediaComparisonService({mediaReadAccess,environment} = {}) {
+ return createMediaComparison({storedCurrent:(env,owner,binding,access)=>currentWithReadAdmission(env,owner,binding,access,'preview:read',undefined,false),
+  readPreviewEvidence,database,first,hashBytes,canonical,fixture,boundedBytes,sourceBound,fail},
+  comparisonAdapters.has(mediaReadAccess)?mediaReadAccess:null,environment);
+}
+
+// Only this factory supplies the private validated comparison capture. Team adapters do not qualify.
+export function createOwnerMediaAttachmentService({mediaReadAccess,environment,resolveAttachmentScope,now,issueId}={}) {
+ const valid=comparisonAdapters.has(mediaReadAccess);
+ const capture=valid?async(env,owner,id,db)=>{
+  let captured;
+  const service=createMediaComparison({storedCurrent:(e,o,b,a)=>currentWithReadAdmission(e,o,b,a,'preview:read',undefined,false),
+   readPreviewEvidence,database:()=>db,first,hashBytes,canonical,fixture,boundedBytes,sourceBound,fail,
+   captureAttachment:c=>{captured=c;}},mediaReadAccess,
+   // All downstream database() calls reuse the captured primary session, without fresh sessions.
+   {...env,DB:{prepare:db.prepare.bind(db),batch:db.batch.bind(db),withSession:()=>db}});
+  await service.read(owner,id);return captured;
+ }:null;
+ return createAttachmentService({environment,resolveAttachmentScope,capture,hashBytes,now,issueId});
+}
+
+// Request scope and independently assigned Team media authority remain separate.
+// No Owner adapter, request grant, or unbranded client-selected adapter qualifies.
+export function createTeamOwnerPackageService({mediaReadAccess,environment,resolveTeamScope,now}={}) {
+ const access=teamComparisonAdapters.has(mediaReadAccess)?mediaReadAccess:null;
+ const capture=access?async(env,team,id,db)=>{
+  let captured;
+  const service=createMediaComparison({storedCurrent:(e,o,b,a,context)=>currentWithReadAdmission(e,o,b,a,'preview:read',undefined,false,context),
+   readPreviewEvidence,database:()=>db,first,hashBytes,canonical,fixture,boundedBytes,sourceBound,fail,
+   resolveReadScope:(reader,session)=>access.resolve({reader_ref_sha256:reader},session),captureAttachment:c=>{captured=c;}},access,
+   {...env,DB:{prepare:db.prepare.bind(db),batch:db.batch.bind(db),withSession:()=>db}});
+  await service.read(team,id);return captured;
+ }:null;
+ return createTeamPackageReadService({environment,resolveTeamScope,capture,hashBytes,now,
+  authorize:access?c=>access.authorize(c.context,c.view.binding,'preview:read',c.scope):null,
+  checkExpiry:access?observed=>access.checkExpiry(observed):null});
+}
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Veroxa private synthetic technical review demo"><title>Veroxa • Private technical demo</title><style>
-:root{color-scheme:light;--ink:#153326;--muted:#55685d;--line:#d9e4dc;--green:#175c43;--paper:#f5f7f2;--warm:#f9f2de}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,sans-serif}main{max-width:1050px;margin:auto;padding:24px 20px 70px}header{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:36px}.brand{font-size:25px;letter-spacing:-1.2px;font-weight:750}.tag{border:1px solid var(--line);border-radius:50px;padding:5px 12px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;background:white}h1{font-size:clamp(32px,6vw,48px);letter-spacing:-1.9px;line-height:1.12;max-width:660px;margin:8px 0 18px}h2{font-size:21px;line-height:1.25;margin:0 0 14px}.intro{color:var(--muted);max-width:720px}.notice{background:var(--warm);border:1px solid #e5d9b2;padding:16px 20px;border-radius:14px;margin:24px 0;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1.35fr;gap:20px}.card{background:#fff;border:1px solid var(--line);padding:24px;border-radius:18px;min-width:0}.step{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}.muted,small{color:var(--muted)}button,select,input{font:inherit;border-radius:10px;min-height:48px;padding:10px 15px}button{background:var(--green);color:white;border:1px solid var(--green);cursor:pointer;font-weight:600}button.secondary{background:white;color:var(--ink);border-color:var(--line)}button.reject{background:#fff3ef;color:#873d28;border-color:#e0b9ab}button:disabled{opacity:.45;cursor:default}select,input{width:100%;border:1px solid var(--line);background:white;margin:10px 0 14px}.actions{display:flex;gap:10px;flex-wrap:wrap}.actions button{flex:1}.flow{padding:0;list-style:none;display:grid;gap:8px;margin:20px 0}.flow li{padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:14px}.flow b{margin-right:8px}#status{margin:16px 0;min-height:25px;font-size:14px;overflow-wrap:anywhere}#review{margin-top:18px}#history{padding-left:22px}#review,#history{overflow-wrap:anywhere}.code{font:12px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;background:var(--paper);padding:12px;border-radius:8px}.status{font-size:18px;font-weight:700;margin-bottom:12px}label{display:block;font-size:14px}details{margin-top:18px}summary{cursor:pointer;color:var(--green)}a{color:var(--green)}footer{font-size:12px;color:var(--muted);margin-top:24px}.empty{padding:22px 0;color:var(--muted)}:focus-visible{outline:3px solid #cc8830;outline-offset:3px}@media(max-width:700px){main{padding:20px 16px 48px}header{margin-bottom:28px}.grid{grid-template-columns:1fr}.card{padding:20px}.tag{font-size:10px}h1{letter-spacing:-1.2px}.actions button{flex-basis:100%}}
-</style></head><body><main><header><div class="brand">veroxa<span aria-hidden="true">.</span></div><span class="tag">Owner-private · synthetic demo</span></header><div class="step">Upload → Verify → Technical review</div><h1>Follow the bytes.<br>Keep the evidence.</h1><p class="intro">A small, private demonstration of original-byte verification and append-only technical decisions. Every step is tied to the same stored sample.</p><div class="notice"><strong>Synthetic fixtures only.</strong> These are bundled synthetic images and historical byte-only samples, not customer media. Roles and rights are demo fixtures. This does not enhance media with AI, review content or legal rights, grant publication approval, schedule, or post anything.</div><div class="grid"><section class="card"><div class="step">01 / Sample intake</div><h2>Start with a safe sample</h2><label for="sample">Bundled synthetic bytes</label><select id="sample">${FIXTURES.map(f=>`<option value="${f.id}">${f.label} · ${bytesOf(f).length} bytes</option>`).join('')}</select><button id="upload">Upload & verify sample</button><p class="muted"><small>No camera, personal file picker, or customer data. The server accepts only the exact bundled hash and size.</small></p><ol class="flow"><li><b>1</b> Create-only original storage</li><li><b>2</b> Actual readback and SHA-256 check</li><li><b>3</b> Bound receipt, intent and event</li><li><b>4</b> Synthetic technical decision history</li></ol><div id="status" role="status" aria-live="polite">Loading private demo…</div><button id="retry" class="secondary" hidden>Retry pending operation</button></section><section class="card"><div class="step">02 / Technical review</div><h2>Check the current evidence</h2><label for="sessions">Your previous sample sessions</label><select id="sessions"><option value="">No sessions loaded</option></select><button id="refresh" class="secondary">Refresh current byte check</button><div id="review" class="empty">Upload a bundled sample to begin.</div><div id="imagePreview"></div><button id="preview" class="secondary" disabled>Create synthetic preview</button><p><small>Preview uses nearest-neighbor resizing. It is not AI enhancement, color-accurate rendering, security sanitization, or content review.</small></p><div class="actions"><button id="approve" disabled>Approve technical bytes</button><button id="reject" class="reject" disabled>Reject technical bytes</button></div><small>Both technical decisions require your reason before submission. Reasons are saved in immutable history. Use only comments about this synthetic sample; do not enter personal, customer, or sensitive information. This is not AI/content review.</small><div id="decisionForm" hidden><h3 id="decisionHeading">Technical decision</h3><label for="decisionReason">Your technical reason (3–128 characters)</label><input id="decisionReason" type="text" minlength="3" maxlength="128" required aria-describedby="decisionHelp"><p id="decisionHelp" class="muted">Explain your decision about the synthetic sample. Include at least one letter or number. This records your judgment, not an AI or content assessment.</p><div class="actions"><button id="submitDecision" type="button">Submit technical decision</button><button id="cancelDecision" type="button" class="secondary">Cancel</button></div></div><details><summary>Receipt & binding details</summary><div id="binding" class="code">No review selected.</div></details><details open><summary>Append-only decision history</summary><ol id="history"><li>No technical decisions.</li></ol></details></section></div><footer>Hosted mode is real D1 records and R2 bytes only when configured and deployed. Local contract tests are emulated and do not establish hosted durability, phone sign-in, or visual acceptance. Stored bytes and D1 records do not share a cross-service transaction.</footer></main><script nonce="__NONCE__">
+:root{color-scheme:light;--ink:#153326;--muted:#55685d;--line:#d9e4dc;--green:#175c43;--paper:#f5f7f2;--warm:#f9f2de}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,sans-serif}main{max-width:1050px;margin:auto;padding:24px 20px 70px}header{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:36px}.brand{font-size:25px;letter-spacing:-1.2px;font-weight:750}.tag{border:1px solid var(--line);border-radius:50px;padding:5px 12px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;background:white}h1{font-size:clamp(32px,6vw,48px);letter-spacing:-1.9px;line-height:1.12;max-width:660px;margin:8px 0 18px}h2{font-size:21px;line-height:1.25;margin:0 0 14px}.intro{color:var(--muted);max-width:720px}.notice{background:var(--warm);border:1px solid #e5d9b2;padding:16px 20px;border-radius:14px;margin:24px 0;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1.35fr;gap:20px}.card{background:#fff;border:1px solid var(--line);padding:24px;border-radius:18px;min-width:0}.step{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}.muted,small{color:var(--muted)}button,select,input{font:inherit;border-radius:10px;min-height:48px;padding:10px 15px}button{background:var(--green);color:white;border:1px solid var(--green);cursor:pointer;font-weight:600}button.secondary{background:white;color:var(--ink);border-color:var(--line)}button.reject{background:#fff3ef;color:#873d28;border-color:#e0b9ab}button:disabled{opacity:.45;cursor:default}select,input{width:100%;border:1px solid var(--line);background:white;margin:10px 0 14px}.actions{display:flex;gap:10px;flex-wrap:wrap}.actions button{flex:1}.flow{padding:0;list-style:none;display:grid;gap:8px;margin:20px 0}.flow li{padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:14px}.flow b{margin-right:8px}#status{margin:16px 0;min-height:25px;font-size:14px;overflow-wrap:anywhere}#review{margin-top:18px}#history{padding-left:22px}#review,#history{overflow-wrap:anywhere}.code{font:12px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;background:var(--paper);padding:12px;border-radius:8px}.status{font-size:18px;font-weight:700;margin-bottom:12px}label{display:block;font-size:14px}details{margin-top:18px}summary{cursor:pointer;color:var(--green)}a{color:var(--green)}footer{font-size:12px;color:var(--muted);margin-top:24px}.revision{font-size:14px;margin:-16px 0 24px;overflow-wrap:anywhere}.revision code{font-family:ui-monospace,monospace}.empty{padding:22px 0;color:var(--muted)}:focus-visible{outline:3px solid #cc8830;outline-offset:3px}@media(max-width:700px){main{padding:20px 16px 48px}header{margin-bottom:28px}.grid{grid-template-columns:1fr}.card{padding:20px}.tag{font-size:10px}h1{letter-spacing:-1.2px}.actions button{flex-basis:100%}}
+</style></head><body><main><header><div class="brand">veroxa<span aria-hidden="true">.</span></div><span class="tag">Owner-private · synthetic demo · signed in · <a href="/signout-with-chatgpt?return_to=%2F">Sign out</a></span></header><details class="revision"><summary>Interface revision: <code>sha256:__INTERFACE_SHORT__</code></summary><p>Interface template SHA-256: <code>__INTERFACE_FULL__</code></p></details><div class="step">Upload → Verify → Technical review</div><h1>Follow the bytes.<br>Keep the evidence.</h1><p class="intro">A small, private demonstration of original-byte verification and append-only technical decisions. Every step is tied to the same stored sample.</p><nav aria-label="Demo navigation"><a href="/onboarding">Owner setup draft</a></nav><div class="notice"><strong>Synthetic fixtures only.</strong> These are bundled synthetic images and historical byte-only samples, not customer media. Roles and rights are demo fixtures. This does not enhance media with AI, review content or legal rights, grant publication approval, schedule, or post anything.</div><div class="grid"><section class="card"><div class="step">01 / Sample intake</div><h2>Start with a safe sample</h2><label for="sample">Bundled synthetic bytes</label><select id="sample">${FIXTURES.map(f=>`<option value="${f.id}">${f.label} · ${bytesOf(f).length} bytes</option>`).join('')}</select><button id="upload">Upload & verify sample</button><p class="muted"><small>No camera, personal file picker, or customer data. The server accepts only the exact bundled hash and size.</small></p><p id="flowHelp" class="muted"><small>What happens after upload (explanatory steps):</small></p><ol class="flow" aria-describedby="flowHelp"><li><b>1</b> Create-only original storage</li><li><b>2</b> Actual readback and SHA-256 check</li><li><b>3</b> Bound receipt, intent and event</li><li><b>4</b> Synthetic technical decision history</li></ol><div id="status" role="status" aria-live="polite">Loading private demo…</div><button id="retry" class="secondary" hidden>Retry pending operation</button></section><section class="card"><div class="step">02 / Technical review</div><h2>Check the current evidence</h2><label for="sessions">Your previous sample sessions</label><select id="sessions"><option value="">No sessions loaded</option></select><button id="refresh" class="secondary">Refresh current byte check</button><div id="review" class="empty">Upload a bundled sample to begin.</div><div id="imagePreview"></div><button id="preview" class="secondary" disabled>Create synthetic preview</button><p><small>Preview uses nearest-neighbor resizing. It is not AI enhancement, color-accurate rendering, security sanitization, or content review.</small></p><div class="actions"><button id="approve" disabled>Approve technical bytes</button><button id="reject" class="reject" disabled>Reject technical bytes</button></div><small>Both technical decisions require your reason before submission. Reasons are saved in immutable history. Use only comments about this synthetic sample; do not enter personal, customer, or sensitive information. This is not AI/content review.</small><div id="decisionForm" hidden><h3 id="decisionHeading">Technical decision</h3><label for="decisionReason">Your technical reason (3–128 characters)</label><input id="decisionReason" type="text" minlength="3" maxlength="128" required aria-describedby="decisionHelp"><p id="decisionHelp" class="muted">Explain your decision about the synthetic sample. Include at least one letter or number. This records your judgment, not an AI or content assessment.</p><div class="actions"><button id="submitDecision" type="button">Submit technical decision</button><button id="cancelDecision" type="button" class="secondary">Cancel</button></div></div><details><summary>Receipt & binding details</summary><div id="binding" class="code">No review selected.</div></details><details open><summary>Append-only decision history</summary><ol id="history"><li>No technical decisions.</li></ol></details></section></div><footer>Hosted mode is real D1 records and R2 bytes only when configured and deployed. Local contract tests are emulated and do not establish hosted durability, phone sign-in, or visual acceptance. Stored bytes and D1 records do not share a cross-service transaction.</footer></main><script nonce="__NONCE__">
 ${boundedResponseScript}
 const $=id=>document.getElementById(id);
 let decisionDraft=null;
@@ -1210,15 +1320,75 @@ $('sessions').onchange=readSelected;
 list().then(ok=>{if(ok)message(pending?'A pending operation can be retried with its original ID.':'Private synthetic demo connected.')}).catch(e=>message(e.message));controls();
 
 </script></body></html>`;
+// Shown only to a browser page request that carries no platform identity. It holds no script and no data.
+const SIGNED_OUT_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Veroxa private synthetic technical review demo"><title>Veroxa • Private technical demo</title><style>
+:root{color-scheme:light}body{margin:0;background:#f5f7f2;color:#153326;font:16px/1.55 system-ui,-apple-system,sans-serif}main{max-width:640px;margin:auto;padding:72px 20px}h1{font-size:28px;line-height:1.2;margin:0 0 16px}p{color:#55685d}a.go{display:inline-block;margin-top:12px;padding:10px 18px;border-radius:8px;background:#175c43;color:#fff;text-decoration:none;font-weight:600}
+</style></head><body><main><h1>Veroxa private technical demo</h1><p>A small, private demonstration of original-byte verification and append-only technical decisions. It uses bundled synthetic samples only. No restaurant or customer media is involved.</p><p>You are not signed in. Sign in to use the demo.</p><a class="go" id="signin" href="/signin-with-chatgpt?return_to=%2F">Sign in</a></main></body></html>`;
+const wantsPage=request=>request.method==='GET'&&(request.headers.get('Accept')||'').includes('text/html');
+const missingTable=error=>/no such table/i.test(String(error?.message)+' '+String(error?.cause?.message));
 const HEADERS={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
 const json=(data,status=200)=>Response.json(data,{status,headers:HEADERS});
-export default {
+// Only a trusted server entry may inject a service factory; the shipped default denies.
+export function createDemoWorker({ownerRequestServiceFactory = () => createOwnerRequestService(),
+ teamRequestServiceFactory = () => createTeamRequestReadService(),
+ teamOwnerPackageServiceFactory = () => createTeamOwnerPackageService(),
+ mediaComparisonServiceFactory = () => createStoredMediaComparisonService(),
+ ownerMediaAttachmentServiceFactory = () => createOwnerMediaAttachmentService()} = {}) {
+ return {
  async fetch(request,env) {
   try {
-   const url=new URL(request.url);if(url.searchParams.size>1)fail('malformed_request',400);
-   const owner=await identity(request);
+   const url=new URL(request.url);
+   const comparison=['/media/compare','/api/media-comparison','/api/media-original','/api/media-preview'].includes(url.pathname);
+   if(!comparison&&url.searchParams.size>1)fail('malformed_request',400);
+   let owner;
+   try{owner=await identity(request);}
+   catch(error) {
+    // The API contract is unchanged: every signed-out request is 401. Only the body of a browser page request differs.
+    if(error instanceof DemoError&&error.code==='sign_in_required'&&error.status===401&&url.pathname==='/'&&wantsPage(request))return new Response(SIGNED_OUT_PAGE,{status:401,headers:{...HEADERS,'Content-Type':'text/html; charset=utf-8',
+     'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://chatgpt.com"}});
+    throw error;
+   }
+   if(url.pathname==='/api/team-owner-package'||url.pathname==='/team/package'){
+    if(request.method!=='GET')return createTeamPackageSurface().fetch(request,owner);
+    let service;
+    try{if(typeof teamOwnerPackageServiceFactory==='function')service=await teamOwnerPackageServiceFactory(env);}catch{/* Missing wiring denies. */}
+    return createTeamPackageSurface(service).fetch(request,owner);
+   }
+   if(url.pathname==='/api/owner-media-attachment'){
+    let attachment;
+    try{if(typeof ownerMediaAttachmentServiceFactory==='function')attachment=await ownerMediaAttachmentServiceFactory(env);}catch{/* Deny malformed wiring. */}
+    return createOwnerMediaAttachmentSurface(attachment).fetch(request,owner);
+   }
+   if(comparison){
+    if(request.method!=='GET')return createMediaComparisonSurface().fetch(request,owner);
+    let service;
+    try{if(typeof mediaComparisonServiceFactory==='function')service=await mediaComparisonServiceFactory(env);}catch{/* Explicit wiring only; failure denies. */}
+    let attachment;
+    if(url.pathname==='/media/compare')try{if(typeof ownerMediaAttachmentServiceFactory==='function')attachment=await ownerMediaAttachmentServiceFactory(env);}catch{/* Optional capability remains absent. */}
+    return createMediaComparisonSurface(service,attachment).fetch(request,owner);
+   }
+   if(url.pathname==='/api/team-owner-request'||url.pathname==='/team/request') {
+    // Unsupported methods never construct the injected service or acquire a body.
+    if(request.method!=='GET')return createTeamRequestSurface().fetch(request,owner);
+    let service;
+    try { if(typeof teamRequestServiceFactory==='function')service=await teamRequestServiceFactory(env); }
+    catch { /* Missing or failed Team wiring remains default-denied. */ }
+    return createTeamRequestSurface(service).fetch(request,owner);
+   }
+   if(url.pathname==='/api/owner-setup'||(url.pathname==='/onboarding'&&request.method==='GET')) {
+    let service;
+    try { if(typeof ownerRequestServiceFactory==='function')service=await ownerRequestServiceFactory(env); }
+    catch { /* Missing or failed wiring must not disable the independent tab editor. */ }
+    return createOwnerRequestSurface(service).fetch(request,owner);
+   }
    if(url.pathname==='/'&&request.method==='GET') {
-    const nonce=crypto.randomUUID();return new Response(PAGE.replace('__NONCE__',nonce),{headers:{...HEADERS,'Content-Type':'text/html; charset=utf-8',
+    const nonce=crypto.randomUUID();
+    // Hash the exact interface template before substituting request-specific nonce or hash tokens.
+    // This identifies the instantiated HTML/CSS/client script, including build transforms.
+    // It is an interface-template identity, not a hosted deployment version.
+    const revision=await hashBytes(PAGE);
+    const html=PAGE.replace('__INTERFACE_SHORT__',revision.slice(0,12)).replace('__INTERFACE_FULL__',revision).replace('__NONCE__',nonce);
+    return new Response(html,{headers:{...HEADERS,'Content-Type':'text/html; charset=utf-8',
     'Content-Security-Policy':`default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://chatgpt.com`}});
    }
    if(!url.pathname.startsWith('/api/'))fail('not_found',404);
@@ -1232,7 +1402,9 @@ export default {
    }
    if(url.pathname==='/api/upload'&&request.method==='POST') {
     if(request.headers.get('Content-Type')!=='application/octet-stream'||!url.searchParams.has('sample'))fail('malformed_request',400);
-    return json(await upload(env,owner,request.headers.get('X-Demo-Operation'),url.searchParams.get('sample'),await boundedBytes(request.body)));
+    return json(await upload(env,owner,request.headers.get('X-Demo-Operation'),url.searchParams.get('sample'),await readIncomingBytes(request.body,CAP).catch(error=>{
+     if(error instanceof IncomingBodyError&&error.reason==='max_bytes')fail('limit_exceeded',413);throw error;
+    })));
    }
    if(url.pathname==='/api/sessions'&&request.method==='GET') {
     if(url.search)fail('malformed_request',400);const db=database(env);
@@ -1246,7 +1418,7 @@ export default {
    }
    if(url.pathname==='/api/preview'&&request.method==='POST') {
     if(url.search||request.headers.get('Content-Type')!=='application/json')fail('malformed_request',400);
-    let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBytes(request.body,4096)))}catch{fail('malformed_request',400)}
+    let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readIncomingBytes(request.body,4096)))}catch{fail('malformed_request',400)}
     return json(await processPreview(env,owner,input));
    }
    if(url.pathname==='/api/preview'&&request.method==='GET') {
@@ -1259,14 +1431,24 @@ export default {
    }
    if(url.pathname==='/api/decision'&&request.method==='POST') {
     if(url.search||request.headers.get('Content-Type')!=='application/json')fail('malformed_request',400);
-    let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBytes(request.body,4096)))}catch{fail('malformed_request',400)}
+    let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readIncomingBytes(request.body,4096)))}catch{fail('malformed_request',400)}
     return json(await decide(env,owner,input));
    }
    fail('not_found',404);
   } catch(error) {
-   const code=error instanceof DemoError?error.code:(error?.code&&/^[a-z_]+$/.test(error.code)?error.code:'temporarily_unavailable');
-   return json({error:code,synthetic:true},error.status??(error?.code?400:503));
+   if(!(error instanceof DemoError)&&missingTable(error)) {
+    console.error('demo_database_not_initialised: the D1 database has no demo tables. Locally, run `npm run db:setup`.');
+    return json({error:'database_not_initialised',synthetic:true},503);
+   }
+   // Only expected domain denials may return their own code/status. Never
+   // expose arbitrary upstream error codes, status, message, stack or cause.
+   if(error instanceof DemoError)return json({error:error.code,synthetic:true},error.status);
+   if(error instanceof ContractDeniedError)return json({error:error.code,synthetic:true},400);
+   console.error('demo_unexpected_error');
+   return json({error:'temporarily_unavailable',synthetic:true},503);
   }
  }
-};
-export {Intake,Receipt,Outbox,Event,Intent,FIXTURES,bytesOf,hashBytes,upload,current,decide,buildRecords,PAGE,processPreview,readPreview};
+ };
+}
+export default createDemoWorker();
+export {Intake,Receipt,Outbox,Event,Intent,FIXTURES,bytesOf,hashBytes,upload,current,decide,buildRecords,PAGE,SIGNED_OUT_PAGE,processPreview,readPreview,createMediaReadAccess};

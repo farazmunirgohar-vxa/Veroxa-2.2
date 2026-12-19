@@ -1,0 +1,80 @@
+# Local, synthetic verification only. No secrets, no deployment, no hosted
+# database or storage, no paid services. Actions are pinned by commit.
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [Veroxa]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The filesystem security tests require this exact anchor. Provision only
+      # an absent fixture directory on the disposable hosted VM, before checkout.
+      - name: Prepare isolated Linux test directory
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test ! -L /workspace
+          test ! -L /workspace/scratch
+          if [ ! -e /workspace/scratch ]; then
+            sudo -n install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /workspace/scratch
+          fi
+          test -d /workspace/scratch && test -w /workspace/scratch
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Direct target and nonempty change
+        run: |
+          node ci/review-target.mjs --ci
+          node --test ci/review-target-tests.mjs
+      - name: Successor source manifest
+        run: node ci/source-manifest.mjs --check
+      - name: Standalone helper tests
+        run: node --test ci/regressions/bounded-response-donor-tests.mjs ci/regressions/bounded-response-hardening-tests.mjs
+      - name: Install
+        working-directory: sites/private-technical-demo
+        run: npm run install:ci
+      - name: Response reader check
+        working-directory: sites/private-technical-demo
+        run: node scripts/package-response-reader.mjs --check
+      - name: Lint
+        working-directory: sites/private-technical-demo
+        run: npm run lint
+      - name: Type check
+        working-directory: sites/private-technical-demo
+        run: node node_modules/typescript/bin/tsc --noEmit
+      - name: Full synthetic Owner, Team and workflow regression coverage
+        run: node scripts/check.mjs fast
+      - name: Authentication regressions
+        working-directory: sites/private-technical-demo
+        run: npm run test:auth
+      - name: Source-mode startup
+        working-directory: sites/private-technical-demo
+        run: npm run test:dev
+      - name: Restaurant pilot checks
+        working-directory: sites/private-technical-demo
+        run: node --test pilot/*-tests.mjs
+      - name: Build
+        working-directory: sites/private-technical-demo
+        run: npm run build
+      - name: End-to-end entry path (built Worker, local emulators)
+        working-directory: sites/private-technical-demo
+        run: npm run test:e2e
+      - name: Raw Worker smoke and restart readback
+        working-directory: sites/private-technical-demo
+        run: npm run test:runtime

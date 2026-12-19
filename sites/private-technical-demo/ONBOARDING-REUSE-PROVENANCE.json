@@ -1,0 +1,37 @@
+{
+  "schema_version": "veroxa.onboarding-reuse-provenance/v1",
+  "base_commit": "ef7d719a5d8acaa4d6d4904d1a6e244e05a50abb",
+  "base_tree": "c86a9cca019753596658a268390bc84f7063fb9c",
+  "donors": [
+    {
+      "path": "ci/baseline/product-os/truth/schema.mjs",
+      "git_blob": "5e99ec9ace1d8a0e66ade54f4ddcfc4c047900e2",
+      "sha256": "b7bdffb0804cba779601d73f01426731178c2cb79706f5597d86296203007714",
+      "bytes": 4845
+    },
+    {
+      "path": "ci/baseline/product-os/truth/claims.mjs",
+      "git_blob": "6432a88eedd59b7f6a3864976d25b761a941f4d8",
+      "sha256": "0f164e5fa9caa9cebaa6e4e6fa3d5ee735fd42a63f4b86391e812dc62d098e4b",
+      "bytes": 2850
+    },
+    {
+      "path": "ci/baseline/product-os/truth/authority.mjs",
+      "git_blob": "f2266e97e7641126fdccdeb22d0b3710e73895ed",
+      "sha256": "debf3dabf9e490ad91b93943c0684de6e41590dde7210849fadeb2f38e689d2a",
+      "bytes": 11375
+    }
+  ],
+  "reuse": [
+    "Exact category vocabulary and maximum 128-character control-free wording from schema.mjs.",
+    "Strict ascending validity interval; date-only UI converts conceptually to positive UTC seconds in parity tests.",
+    "Exact wording remains unchanged. Source notes are supplied text and confer no source rank, evidence eligibility, confirmation, receipt, or authority.",
+    "claims.mjs and authority.mjs are semantic references only; no production import or copied API."
+  ],
+  "adaptations": [
+    "A separate strict versioned draft schema permits empty fields and partial proposals, then computes missing fields.",
+    "At most eight facts, 80-character synthetic label, five single-choice priorities, 128-character optional source note.",
+    "All facts have exactly UNCONFIRMED status. No donor ledger, assessment, owner confirmation, transaction, or receipt is instantiated.",
+    "Single pure factory shared with client through source serialization; server owner identity scopes tab storage only."
+  ]
+}
